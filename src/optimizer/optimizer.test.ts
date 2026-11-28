@@ -3427,6 +3427,230 @@ describe("Ashes of War", () => {
     expect(level(3).map(({ damage, stance }) => [damage, stance])).toEqual([[2058, 45]]);
   });
 
+  /**
+   * @returns a skill's attack on a weapon +25 with 99 in every stat, one handed, and its hits on the
+   * NG+1 training dummy (defense 144.4; negations: slash -10, strike -20, pierce -30, magic -5, fire
+   * -15, lightning -25, holy -35; 254846 HP), as logged with er-logger
+   */
+  const onNg1Dummy = (weaponName: string, ash: string) => {
+    const weapon = getWeapon(weaponName);
+    const result = getAshAttack(ashes, movesets, weapon, ash, false);
+    if (!("attack" in result)) throw new Error(result.unavailableReason);
+    const negation: Partial<Record<AttackPowerType, number>> = {
+      [AttackPowerType.MAGIC]: -5,
+      [AttackPowerType.FIRE]: -15,
+      [AttackPowerType.LIGHTNING]: -25,
+      [AttackPowerType.HOLY]: -35,
+    };
+    const build = optimizeBuild({
+      weapon,
+      regularUpgradeLevel: 25,
+      twoHanding: false,
+      startLevel: 9,
+      currentLevel: 9,
+      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+      bonusAttributes: noBonus,
+      objective: "totalAttack",
+      defenses: Object.fromEntries(
+        allDamageTypes.map((damageType) => [
+          damageType,
+          { defense: 144.4, negation: negation[damageType] ?? 0 },
+        ]),
+      ),
+      physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
+      limits: { ...noLimits, maxLevels: 0 },
+      attack: result.attack,
+      enemyHp: 254846,
+    });
+    return { attack: result.attack, build };
+  };
+  // Frames at 60 fps
+  const frames = (seconds: number | undefined) =>
+    seconds == null ? undefined : Math.round(seconds * 60);
+
+  it("matches Glintblade Phalanx on a Magic Beastman's Cleaver in game", () => {
+    // Magic Beastman's Cleaver +25 on the NG+1 dummy (log 2026-11-26 18-21-39): the 4 glintblades
+    // 235 with 5 stance each, firing in two pairs once the R2 follow-up starts, 191-194 frames into
+    // the cast's animation (193 and 195 from the press here, 191 and 193 into the animation); left
+    // alone, they fired 433 frames in. The R2 1319 with 22 stance and 21 stamina, hitting 40 frames
+    // into its animation (42 from the press here). Mashed casts came 118-120 frames apart (120
+    // here), the R2 started 91 frames into the cast (its earliest, 92 from the press here, 90 into
+    // the animation), and the L2 again 101 into the R2 (102 here). (The chain's first step's cycle,
+    // 120 here, is the L2's, not the R2's: not asserted.)
+    const { attack, build } = onNg1Dummy(
+      "Beastman's Magic Cleaver",
+      withFollowUp("Glintblade Phalanx", " chain"),
+    );
+    expect(build.attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance]))).toEqual([
+      [
+        [235, 5],
+        [235, 5],
+        [235, 5],
+        [235, 5],
+      ],
+      [[1319, 22]],
+    ]);
+    const { stepTimes, cycleTimes, stamina } = attack;
+    expect({
+      hits: stepTimes!.map((step) => step.hitTimes!.map(frames)),
+      earliest: [stepTimes![0].earliest!.attack, frames(stepTimes![0].earliest!.time)],
+      cycle: frames(cycleTimes![1]),
+      stamina,
+    }).toEqual({
+      hits: [[193, 193, 195, 195], [42]],
+      earliest: ["R2", 92],
+      cycle: 102,
+      stamina: [0, 21],
+    });
+  });
+
+  it("matches Glintstone Pebble on a Cold Great Katana in game", () => {
+    // Cold Great Katana +25 on the NG+1 dummy (log 2026-11-27 17-58-00, three casts): the pebble 746
+    // with 3 stance and 10 stamina, and the R2 follow-up 1898 with 22 stance, 50 blood loss and 127
+    // frostbite, and 30 stamina, hitting 41 frames into its animation (42 from the press here). The
+    // R2 started 78 frames into the pebble's animation, both times (its earliest, 78 from the press
+    // here), and rolls 80 frames into the pebble's and 88 into the R2's (80 and 88 from the press
+    // here, 78 and 86 into the animations). (The pebble hit 50-52 frames into its animation, 52-54
+    // from the press, not the calculated, approximate 50; and the chain's first step's cycle, 90
+    // here, is the L2's, not the R2's: neither asserted.)
+    const { attack, build } = onNg1Dummy(
+      "Cold Great Katana",
+      withFollowUp("Glintstone Pebble", " chain"),
+    );
+    expect(
+      build.attackSteps!.map((step) =>
+        step.map((hit) => [
+          hit.damage,
+          hit.stance,
+          hit.status[AttackPowerType.BLEED],
+          hit.status[AttackPowerType.FROST],
+        ]),
+      ),
+    ).toEqual([[[746, 3, undefined, undefined]], [[1898, 22, 50, 127]]]);
+    const { stepTimes, stamina } = attack;
+    expect({
+      hit: frames(stepTimes![1].hitTimes![0]),
+      earliest: [stepTimes![0].earliest!.attack, frames(stepTimes![0].earliest!.time)],
+      rolls: stepTimes!.map((step) => frames(step.roll)),
+      stamina,
+    }).toEqual({ hit: 42, earliest: ["R1/R2", 78], rolls: [80, 88], stamina: [10, 30] });
+  });
+
+  it("matches Hoarah Loux's Earthshaker on a Heavy Great Katana in game", () => {
+    // Heavy Great Katana +25 on the NG+1 dummy (log 2026-11-27 18-24-28): the first slam 1321 with 20
+    // stance, the second 1501 with 20, 25 stamina each; the second hits 76-77 frames into its
+    // animation (78 from the press here, 76 into the animation). Not asserted, as they differ (see
+    // data/in-game-tests.md): the first slam cast from idle hit 118-121 frames in (a buffered recast
+    // 124), not the calculated 123; the second started 149-154 frames into the first's animation,
+    // not 155; and the roar's 15 stance and ticks didn't show as separate hits.
+    const { attack, build } = onNg1Dummy(
+      "Heavy Great Katana",
+      withFollowUp("Hoarah Loux's Earthshaker", " chain"),
+    );
+    expect(
+      build
+        .attackSteps!.map((step) => step.filter((hit) => hit.damage > 0))
+        .map((step) => step.map((hit) => [hit.damage, hit.stance])),
+    ).toEqual([[[1321, 20]], [[1501, 20]]]);
+    expect({
+      hit: frames(attack.stepTimes![1].hitTimes![0]),
+      stamina: attack.stamina,
+    }).toEqual({ hit: 78, stamina: [25, 25] });
+  });
+
+  it("matches Lightning Ram on a Lightning Uchigatana in game", () => {
+    // Lightning Uchigatana +25 on the NG+1 dummy (log 2026-11-27 18-37-18): each ram 750 with 6
+    // stance and 18 stamina. The first hit 81 frames into its animation (82 from the press here, 80
+    // into the animation), and its recast (40010) started 112 frames in (112 here); the recast hit 11
+    // frames into its animation (12 from the press here, 10 into it), and chained into itself every
+    // 46 frames (46 here)
+    const { attack, build } = onNg1Dummy("Lightning Uchigatana", "Lightning Ram");
+    expect(build.attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance]))).toEqual([
+      [[750, 6]],
+      [[750, 6]],
+    ]);
+    const { stepTimes, cycleTimes, stamina } = attack;
+    expect({
+      hits: stepTimes!.map((step) => step.hitTimes!.map(frames)),
+      cycles: cycleTimes!.map(frames),
+      stamina,
+    }).toEqual({ hits: [[82], [12]], cycles: [112, 46], stamina: [18, 18] });
+  });
+
+  it("matches Lightning Slash on a Lightning Uchigatana in game", () => {
+    // Lightning Uchigatana +25 on the NG+1 dummy (log 2026-11-27 18-43-43, four casts that hit): the
+    // stomp 158 with 2 stance, the slash 1260 with 15 and 45 blood loss, and the Bolt 771 with 10;
+    // stamina 10 at the stomp, 37 frames into the animation, and 15 at the slash, 80 in. The stomp
+    // hit 38 frames into the animation and the slash 80-81 (39 and 82 from the press here, 37 and
+    // 80 into it). (The Bolt hit 108 frames in, not the calculated 98, where its window opens: see
+    // data/in-game-tests.md; not asserted.)
+    const { attack, build } = onNg1Dummy("Lightning Uchigatana", "Lightning Slash");
+    expect(
+      build.attackSteps![0].map((hit) => [
+        hit.damage,
+        hit.stance,
+        hit.status[AttackPowerType.BLEED],
+      ]),
+    ).toEqual([
+      [158, 2, undefined],
+      [1260, 15, 45],
+      [771, 10, undefined],
+    ]);
+    expect({
+      hits: attack.stepTimes![0].hitTimes!.slice(0, 2).map(frames),
+      stamina: attack.stamina,
+    }).toEqual({ hits: [39, 82], stamina: [25] });
+  });
+
+  it("matches Poison Moth Flight on a Quality Smithscript Dagger in game", () => {
+    // Quality Smithscript Dagger +25 on the NG+1 dummy (log 2026-11-27 19-08-03, three casts): 448
+    // with 2.5 stance and 250 poison, and 25 stamina, hitting 74-75 frames into its animation (75
+    // from the press here, 73 into it); on the poisoned dummy, the bonus 12992 (5% of its 254846 HP
+    // plus 250) 76 frames in (78 from the press here, 76 into it)
+    const plain = onNg1Dummy(
+      "Quality Smithscript Dagger",
+      withFollowUp("Poison Moth Flight", "Unpoisoned target"),
+    );
+    expect(
+      plain.build.attackSteps![0].map((hit) => [
+        hit.damage,
+        hit.stance,
+        hit.status[AttackPowerType.POISON],
+      ]),
+    ).toEqual([[448, 2.5, 250]]);
+    expect(plain.attack.stamina).toEqual([25]);
+    const poisoned = onNg1Dummy(
+      "Quality Smithscript Dagger",
+      withFollowUp("Poison Moth Flight", "Poisoned target"),
+    );
+    expect(poisoned.build.finalValue).toBe(448 + 12992);
+    expect(poisoned.attack.stepTimes![0].hitTimes!.map(frames)).toEqual([75, 78]);
+  });
+
+  it("matches Poisonous Mist on a Quality Great Katana in game", () => {
+    // Quality Great Katana +25 on the NG+1 dummy (log 2026-11-27 19-17-20): the weapon hit 1393 with
+    // 11 stance, 60 poison and 55 blood loss, and 30 stamina, 68 frames into the animation (71 from
+    // the press here, 69 into it); then the burst's 60 poison 70 frames in, and the cloud's 120 at
+    // 112 (its second tick, 42 later, set off poison)
+    const { attack, build } = onNg1Dummy("Quality Great Katana", "Poisonous Mist");
+    expect(
+      build.attackSteps![0].map((hit) => [
+        hit.damage,
+        hit.stance,
+        hit.status[AttackPowerType.POISON],
+        hit.status[AttackPowerType.BLEED],
+      ]),
+    ).toEqual([
+      [1393, 11, 60, 55],
+      [0, 0, 60, undefined],
+      [0, 0, 120, undefined],
+    ]);
+    expect({
+      hit: frames(attack.stepTimes![0].hitTimes![0]),
+      stamina: attack.stamina,
+    }).toEqual({ hit: 71, stamina: [30] });
+  });
+
   it("matches Charge Forth in game", () => {
     // Tested in game on a Spear +25 with 99 in every stat on the training dummy: four hits of 122 and
     // a final thrust of 748, and with the Godfrey Icon (×1.15 for charged skills) only the thrust
