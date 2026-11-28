@@ -21,6 +21,13 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 
 ## Discrepancies to look into
 
+- Occult Iron Greatsword +25 (3021225) with The Poison Flower Blooms Twice, one handed, on the
+  training dummy (log 2026-11-28 15-43-41). Damage, stance, rot, stamina and timing match in four
+  casts, but in the cast whose kick set off the rot (150 left of its meter, 160 built up), the
+  wave (287, Bullet 200002830, 0.1s, 1 to 2 m around it, due 82 frames into the animation) never
+  hit. Nothing in its bullet or AtkParam (600000111) depends on the target's state, so it may have
+  been where it was cast. Cast it again with the dummy close to setting off the rot.
+
 - Keen Highland Axe +25 (14100225) with Beast's Roar, one handed, on the training dummy, 99 in
   every stat, NG+1 (log 2026-11-26 00-13-18). With the axe's own ×1.1 passive for roars, the
   Shockwave did 681 (matches), but with the Roar Medallion and Shard of Alexander added it did 897,

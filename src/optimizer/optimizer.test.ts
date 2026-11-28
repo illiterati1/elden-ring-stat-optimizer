@@ -7447,6 +7447,41 @@ describe("Ashes of War", () => {
       "The Poison Flower Blooms Twice (Unafflicted target)",
       "The Poison Flower Blooms Twice (Poisoned or rotted target)",
     ]);
+    // On an Occult Iron Greatsword +25 on the NG+1 dummy (er-logger, 2026-11-28 15-43-41, four casts,
+    // no armor or talismans): the kick 972 with 11 stance and 160 rot, 70-71 frames into the
+    // animation (76-77 in two casts, late in its window, 70 to 80), the wave 287 with 9 at 82-83 (87
+    // after a late kick), 43 stamina at 70. On the rotted dummy: 972 and no rot, then the bonus 12992
+    // a frame after the kick (71 here), then 287. The wave missed the cast whose kick set off the rot
+    // (see data/in-game-tests.md). A roll buffered 13 frames ahead came 121 frames after L2 (120 here)
+    const occult = (target: string) =>
+      loggedOnNg1Dummy(
+        "Occult Iron Greatsword",
+        withFollowUp("The Poison Flower Blooms Twice", target),
+      );
+    const unafflicted = occult("Unafflicted target");
+    expect(unafflicted.steps).toMatchObject([
+      [
+        { damage: 972, stance: 11, status: { [AttackPowerType.SCARLET_ROT]: 160 } },
+        { damage: 287, stance: 9, status: {} },
+      ],
+    ]);
+    const { attack } = onNg1Dummy(
+      "Occult Iron Greatsword",
+      withFollowUp("The Poison Flower Blooms Twice", "Unafflicted target"),
+    );
+    expect([unafflicted.stamina, unafflicted.hitFrames, frames(attack.stepTimes![0].roll)]).toEqual(
+      [[43], [[72, 84]], 120],
+    );
+    const rotted = loggedSkill(
+      "Occult Iron Greatsword",
+      withFollowUp("The Poison Flower Blooms Twice", "Poisoned or rotted target"),
+    );
+    // The bonus is HP damage, in the total rather than the hit
+    expect(rotted.steps).toMatchObject([
+      [{ damage: 972, stance: 11, status: {} }, { damage: 287 }, {}],
+    ]);
+    expect(rotted.finalValue).toBe(972 + 287 + 12992);
+    expect(rotted.hitTimes).toEqual([[72, 84, 73]]);
   });
 
   it("matches Thunderbolt in game", () => {

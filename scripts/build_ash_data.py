@@ -1392,7 +1392,10 @@ CHAIN_SPLIT_KINDS = {"Stormcaller": ("Whirlwind", "AoE only")}
 # applies 20000860, which on a poisoned or rotted target applies 20000861 (5% of its max HP plus 250)
 # in place of its 160 scarlet rot (20000862), so that version doesn't build up rot (estimated
 # in game: about 5025 on the training dummy). Seen in game, though: on a target that's only
-# poisoned it still builds up rot, so this is right for a rotted target. Thiollier's Hidden Needle's
+# poisoned it still builds up rot, so this is right for a rotted target. Tested on a rotted NG+1
+# dummy (er-logger, 2026-11-28 15-43-41, an Occult Iron Greatsword +25): 12992, 5% of 254846 plus
+# 250, and no rot built up; it also ended the rot (20000861 replaced by 20000863 and 20000864,
+# stateInfo 11 and 10), whose ticks of 473 (0.18% plus 15, a second apart) stopped. Thiollier's Hidden Needle's
 # Sleep Evermore applies 20001040 (and 20001044, the same under another condition), which on a sleeping
 # target applies 20001041, 6.5% of its max HP plus 300 (tested in game at +25 with 99 in every stat:
 # its hit right, and the bonus on a sleeping target).
@@ -1994,6 +1997,10 @@ HIT_TIME_FITS = {
     # L2, its swing 110; #2's 59 frames after its start, its swing 90 as its animation says)
     ("Phantom Slash", "#1"): [66 / 60, None],
     ("Phantom Slash", "#2"): [57 / 60, None],
+    # The Poison Flower Blooms Twice's bonus on a rotted target lands a frame after its kick (er-logger,
+    # 2026-11-28 15-43-41, an Occult Iron Greatsword +25: 77 and 78 frames into the animation, the
+    # kick late in its window 70 to 80)
+    ("The Poison Flower Blooms Twice", "Poisoned or rotted target"): [None, None, 71 / 60],
     # Flame Skewer's R2 follow-up's flame is created in 5 windows, 36 to 44 frames into it, reaching
     # further each time; the dummy is hit by the third, 40-41 frames in (er-logger: a Flame Art
     # Greatsword +25, log 2026-11-26 18-00-31, and a Flame Art Godskin Stitcher +25, log 2026-11-28
