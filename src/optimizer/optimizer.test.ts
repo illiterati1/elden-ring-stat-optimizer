@@ -2853,6 +2853,7 @@ describe("Ashes of War", () => {
         (step.hitTimes ?? step.hits).map((time, i) => frames(time ?? step.hits[i])),
       ),
       cycles: attack.cycleTimes?.map(frames),
+      rolls: attack.stepTimes!.map((step) => frames(step.roll)),
       earliest: attack.stepTimes!.map(
         (step) => step.earliest && { ...step.earliest, time: frames(step.earliest.time)! },
       ),
@@ -7627,6 +7628,33 @@ describe("Ashes of War", () => {
     };
     expect(build("R1")).toEqual([[[1109, 15, 45]]]);
     expect(build("R2")).toEqual([[[1430, 30, 45]]]);
+  });
+
+  it("matches Unsheathe on a Nagakiba in game", () => {
+    // Nagakiba +25, one handed, on the NG+1 dummy (log 2026-11-28 16-34-57, four R1s and four R2s):
+    // the R1 1189 with 15 stance and 45 blood loss 28-29 frames after its press (27 into its
+    // animation; 28 here, 26), 27 stamina (the first R1, the log's first attack, cost none); the R2
+    // 1534 with 30 and 45, 32-33 after it (30-31 in; 32 here), 45 stamina. With L2 held, back in the
+    // stance 101 frames after the R1 (102 here) and 116 after the R2 (116). Rolls out (the roll's
+    // stamina) 64 after the R1 (64) and 76 after the R2 (76). Out of a fresh stance, an R1 pressed 13
+    // frames after L2 started 19 after it (not modeled: the stance's lead is the press's delay
+    // only). 10 FP an R1, 15 an R2 (not modeled)
+    const r1 = loggedOnNg1Dummy("Nagakiba", withFollowUp("Unsheathe", "R1"));
+    const r2 = loggedOnNg1Dummy("Nagakiba", withFollowUp("Unsheathe", "R2"));
+    const bleed = (steps: typeof r1.steps) =>
+      steps.map((step) => step.map((hit) => hit.status[AttackPowerType.BLEED]));
+    expect(r1.hits).toEqual([[[1189, 15]]]);
+    expect(bleed(r1.steps)).toEqual([[45]]);
+    expect(r1.stamina).toEqual([27]);
+    expect(r1.hitFrames).toEqual([[28]]);
+    expect(r1.cycles).toEqual([102]);
+    expect(r1.rolls).toEqual([64]);
+    expect(r2.hits).toEqual([[[1534, 30]]]);
+    expect(bleed(r2.steps)).toEqual([[45]]);
+    expect(r2.stamina).toEqual([45]);
+    expect(r2.hitFrames).toEqual([[32]]);
+    expect(r2.cycles).toEqual([116]);
+    expect(r2.rolls).toEqual([76]);
   });
 
   it("matches Vacuum Slice in game", () => {
