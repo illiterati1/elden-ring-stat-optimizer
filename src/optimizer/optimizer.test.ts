@@ -4911,6 +4911,27 @@ describe("Ashes of War", () => {
       ).toEqual([[[10, expect.closeTo(105, 0)]]]);
     });
 
+    it("matches Blind Spot on a Keen Reverse-Bladed Sword and Smithscript Cirque in game", () => {
+      // One-handed, no talismans or armor (log 2026-11-28 14-41-37, three casts each): 941 on a Keen
+      // Reverse-Bladed Sword +25, its pierce (the weapon's second type), and 938 on a Keen
+      // Smithscript Cirque +25 (slash only), 10 stance each; 12 stamina and 9 FP at the press, then
+      // 30 stamina at the hit, 40-41 frames after L2 (40 here). L2 buffered in it started the next
+      // cast 80 frames after the last one started, every time (80 here). So the Cold Reverse-Bladed
+      // Sword's 1101 (above) isn't from Blind Spot's physical type
+      for (const [weaponName, damage] of [
+        ["Keen Reverse-Bladed Sword", 941],
+        ["Keen Smithscript Cirque", 938],
+      ] as const) {
+        const { hits, hitTimes, cycles, stamina } = loggedSkill(weaponName, "Blind Spot");
+        expect({ hits, hitTimes, cycles, stamina }).toEqual({
+          hits: [[[expect.closeTo(damage, -0.5), 10]]],
+          hitTimes: [[40]],
+          cycles: [80],
+          stamina: [42],
+        });
+      }
+    });
+
     it("matches Blinkbolt on a Lightning Dagger in game", () => {
       // On a Lightning Dagger +25, one-handed (log 2026-11-26 00-30-05, five casts): 322 each, the
       // Shard of Alexander's and Rakshasa's bonuses (with them added, as the app does, 321). Golden

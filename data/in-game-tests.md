@@ -12,58 +12,27 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 
 ## Discrepancies to look into
 
-- Quality Guardian's Swordspear +25 (18110325) with Phantom Slash, one handed, on the training
-  dummy (log 2026-11-27 18-58-14). Damage and stance match (#1 976/8 and 917/7.5, #2 1005/8 and
-  955/7.75), stamina too (15: 5 at 1, then 10 at 97 in #1 and 86 in #2), and #1's hits land
-  67-68 and 106 frames in (calculated ~66 and 104; one cast's phantom hit 59), #2's phantom 56-57
-  (calculated ~57). But #2's slash lands 89 frames in, two casts, not the calculated 86, 3 frames
-  after its window opens.
+- Skills' hits taking the weapon's physical type where the game used another, on the NG+1 dummy
+  (log 2026-11-26 00-22-12, 00-58-31, 01-06-28): Blind Spot on a Cold Reverse-Bladed Sword +25
+  did 1101, the calculator's value at ×1.2 (strike), not its 1164 as pierce (×1.3); Blood Tax on a
+  Quality Banished Knight's Greatsword +25 855/356/356/1118, exactly standard (calculated as pierce
+  1112/463/463/1453); Blood Blade's slash on an Occult Uchigatana +25 382, standard (calculated
+  as slash 419; its wave is standard in both). Their tests pin the rest. But Blind Spot matched as
+  pierce on a Keen Reverse-Bladed Sword +25 (941) and as slash on a Keen Smithscript Cirque +25
+  (938), no talismans or armor (log 2026-11-28 14-41-37), so the Cold one's gap isn't its type:
+  recheck the Cold Reverse-Bladed Sword with a known setup.
 
-- Keen Great Katana +25 (66500225) with Overhead Stance, one handed, on the training dummy (log
-  2026-11-27 18-54-00). The R2 (878040070) matches in damage, stance and bleed (619/5.5/38,
-  708/5.5/41, 761/11/46), stamina (20 at 34, 56 and 100 from its animation's start, 60 in all) and
-  FP (10 at 34). But its hits land 36, 60 and 100-101 frames in, both times, not the calculated 34,
-  56 and 100: the second hit is 4 frames after its window opens. The stance R1 (1136/11/55 at 25)
-  and the R1 after it (61030000, 735/10.18/55 at 33) match (log 2026-11-27 18-51-18).
+- Blinkbolt on a Lightning Dagger +25 (log 2026-11-26 00-30-05): Golden Vow, cast 4 s before from
+  the left Sacred Dagger, didn't show in its damage (322; 358 with it), though it did on Blood
+  Blade and Blood Tax; and a buffered L2 started the next cast 99 frames after the press, twice
+  (calculated cycle 94).
 
-- Lightning Uchigatana +25 (9000625) with Lightning Slash, one handed, on the training dummy (log
-  2026-11-27 18-43-43). Damage, stance, bleed and stamina match (158/2, 1260/15 with 45 bleed,
-  771/10; 10 then 15 stamina), and the stomp and slash land 38 and 80-81 frames in, as calculated.
-  But the projectile (Bolt) hit 108 frames in, four casts, not the calculated ~98 (its window opens
-  at 98). An R1 pressed during the skill's recovery (29030010, the chain's step 2) did 691, the
-  calculated value with the skill's 85 lightning buff still on, about 4 seconds after the slash.
-
-- Sacred Bloodfiend's Arm +25 (12530725) with Golden Land, one handed, on the training dummy (log
-  2026-11-27 18-01-24). #1 matches (45 stamina, 35 at 74 then 10 at 110; 1126, 593 and the 1346
-  explosion at 75, 111, 143-144), and #2's damage and stamina match (1710, stance 7.5; 35). But
-  #2's hit lands 52 frames into its animation by wall clock (50 game frames), not the calculated
-  44, and its stamina drops at 41-44, as with Earthshaker's #2 (both are anim 662040010).
-
-- Occult Giant-Crusher +25 (23111225) with Earthshaker, one handed, on the training dummy (log
-  2026-11-26 17-52-21). Damage, stance and stamina match both steps (#1's 42 is two drops, 32 then
-  10 at about frame 91), and #1's hits land at the calculated frames. #2's hit lands 49-52 frames into its animation, 5-8 after the calculated 44 (three casts); its
-  45 stamina drops at 40-42, 2-4 frames before the TAE window.
-- Heavy Great Katana +25 (66500125) with Earthshaker, one handed, on the training dummy (log
-  2026-11-27 18-24-28). Damage, stance and stamina match both steps (1321 and 1501, stance 20,
-  25 each), and #2 (718040010) lands 76-77 frames in, as calculated. But #1 (718040000) cast from
-  idle hits 118-121 frames in (five casts), inside the window that opens at 92, not the calculated
-  123; its stamina drops at 117-120, before the 123.3 window. Only a buffered recast hit at 124.
-  The Initial Roar's 15 stance and the Roar Ticks didn't show as separate hits.
-- Quality Twinned Knight Swords +25 (10030325) with Double Slash, one handed, on the training
-  dummy (log 2026-11-26 17-37-47). Damage, stance and stamina match every step, and the hits land
-  at the calculated animation frames, except #1's second hit: 67 and 66 frames in, where its window
-  (612040300) opens at 64. On a Quality Gargoyle's Halberd +25 the same hit landed at 63. On a
-  Quality Uchigatana +25 (9000325, log 2026-11-26 17-45-25) everything matched too (587/691,
-  523/539/772, 1010), but #1's second hit landed 55 and 53 frames in, where its window opens at 52,
-  and #2's third 60 vs 58. On a Quality Beastman's Cleaver +25 (8080325, log 2026-11-26
-  17-47-10) everything matched (748/875, 669/688/971, 1236) and every hit landed within 1 frame,
-  except #2's first: 45 vs 42.
-
-- Keen Watchdog's Greatsword +25 (4010225) with Ghostflame Call, one handed, on the training dummy,
-  OFFLINE ONLY (99 in every stat, NG+1, Shard of Alexander, Magic Scorpion Charm, four Rakshasa
-  pieces) (logs 2026-11-26 01-13-20 and 01-18-40). Each hit's damage and tick count matches (Flare
-  ×4 every 24 frames, Ground Fire ×10 every ~31; L2 + R1 2918, as predict.ts gives), but the R1
-  slash landed anim+57 and +58 (four R1s), where the calculator gives 54 (its window starts at 54).
+- Four Rakshasa pieces: the game multiplies them (×1.0824), as predict.ts does, but the app's
+  `mergeArmorEffects` (src/app/useBuffs.ts) adds them (×1.08): Beast's Roar on a Keen Dagger 698
+  and 730, Blinkbolt 322, Blood Blade's wave 749, Ghostflame Call 392/321/656/321 in game; the app
+  gives 696, 728, 321, 748 and 391/320/654/320 (logs 2026-11-26 00-30-05, 00-58-31, 01-13-20,
+  2026-11-27 16-58-36). Ansbach's set was tested adding up (Blood Blade ×1.14), so they differ.
+  Tests pass the pieces' effects unmerged.
 
 - Keen Highland Axe +25 (14100225) with Beast's Roar, one handed, on the training dummy, 99 in
   every stat, NG+1 (log 2026-11-26 00-13-18). With the axe's own ×1.1 passive for roars, the
@@ -91,14 +60,30 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   SpEffects are plain \*AttackRate rows: the axe's 5141000 (×1.1, categories 106/116), the Roar
   Medallion's 321900 (×1.15, 106/116) and the Shard's 312310 (×1.15, 112/111).
 
-- Powerstance L1 chain with a Dagger +25 in each hand (log 2026-11-25 00-19-33): #4's 2nd and 3rd
-  hits land at anim +38 and +42/43, 3 frames after the calculator's 35 and 40, though their TAE
-  windows open at 34.8 and 39.8. All other hits are within 2 frames. Same with an Erdsteel Dagger
-  +25 in each hand (log 2026-11-25 21-21-13): +38 and +42, +38 and +43. Damage matched.
-- Powerstance L1 chain with a Beast Claw +25 in each hand (log 2026-11-25 00-33-00): #3's 1st hit
-  lands at anim +33 and +32 (two tries), 4–5 frames after the calculator's 28, where its TAE window
-  opens. Its 2nd hit (41) and all other hits are within 2 frames. Retested (log 2026-11-25
-  21-21-13): +33 and +32 again; damage, stance and bleed matched.
+- Lightning Uchigatana +25 (9000625) with Lightning Slash, one handed, on the training dummy (log
+  2026-11-27 18-43-43). Damage, stance, bleed and stamina match (158/2, 1260/15 with 45 bleed,
+  771/10; 10 then 15 stamina), and the stomp and slash land 38 and 80-81 frames in, as calculated.
+  But the projectile (Bolt) hit 108 frames in, four casts, not the calculated ~98 (its window opens
+  at 98). An R1 pressed during the skill's recovery (29030010, the chain's step 2) did 691, the
+  calculated value with the skill's 85 lightning buff still on, about 4 seconds after the slash.
+
+- Sacred Bloodfiend's Arm +25 (12530725) with Golden Land, one handed, on the training dummy (log
+  2026-11-27 18-01-24). #1 matches (45 stamina, 35 at 74 then 10 at 110; 1126, 593 and the 1346
+  explosion at 75, 111, 143-144), and #2's damage and stamina match (1710, stance 7.5; 35). But
+  #2's hit lands 52 frames into its animation by wall clock (50 game frames), not the calculated
+  44, and its stamina drops at 41-44, as with Earthshaker's #2 (both are anim 662040010).
+
+- Occult Giant-Crusher +25 (23111225) with Earthshaker, one handed, on the training dummy (log
+  2026-11-26 17-52-21). Damage, stance and stamina match both steps (#1's 42 is two drops, 32 then
+  10 at about frame 91), and #1's hits land at the calculated frames. #2's hit lands 49-52 frames into its animation, 5-8 after the calculated 44 (three casts); its
+  45 stamina drops at 40-42, 2-4 frames before the TAE window.
+
+- Keen Backhand Blade +25 (64500225) jumping R2, two handed, on the training dummy, 99 in every
+  stat, NG+1 (log 2026-11-26 15-17-01). Damage, stance and stamina match (569 + 569, 11 stance
+  each, 13 + 14 stamina), but the hits land 45–49 frames after the jump press (R2 pressed 6–14
+  frames after it, five tries), where the calculator gives 42 for both. The two hits also land 1–2
+  frames apart (+45/+47, +45/+46), not together. Jumping R1 matched: 476 + 476, +36 and +37 (calculated 36).
+
 - Thrusting shields' mounted R2 (Magic Carian Thrusting Shield +25 on Tree Sentinel, log 2026-11-25
   22-10-52): held, it raises the shield (anim 57038100), then does the charged hit at anim +140.5:
   945 and 33 stance for 36 stamina, as calculated, but 6 frames after its window (134, the
@@ -113,38 +98,53 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   the same log agrees: Scorpion Kite Shield +25 and Gilded Greatshield +25 taps only guarded, and
   their charged R2s matched (374, 33 stance, 27 stamina at anim 132; 695, 36, 37 at about 137,
   calculated 136). Thrusting shields (wepType 90) stay in.
-- Keen Backhand Blade +25 (64500225) jumping R2, two handed, on the training dummy, 99 in every
-  stat, NG+1 (log 2026-11-26 15-17-01). Damage, stance and stamina match (569 + 569, 11 stance
-  each, 13 + 14 stamina), but the hits land 45–49 frames after the jump press (R2 pressed 6–14
-  frames after it, five tries), where the calculator gives 42 for both. The two hits also land 1–2
-  frames apart (+45/+47, +45/+46), not together. Jumping R1 matched: 476 + 476, +36 and +37 (calculated 36).
 
-- Skill chains whose follow-up is an R2 time their first step's cycle to its L2 re-use, not the
-  R2: the follow-ups are labelled "#2", so `getFollowUpButton` (src/app/useAshes.ts) gives "L2".
-  In game the buffered R2 started 70 frames after L2 on Flame Skewer (calculated cycle 118, earliest
-  R2 68), 64 on Flaming Strike (82; 62), ~93 on Glintblade Phalanx (120; 92) and ~80 on Glintstone
-  Pebble (90; 78) (logs 2026-11-26 18-00-31, 18-12-49, 18-21-39, 2026-11-27 17-58-00; Flame
-  Skewer again on a Flame Art Godskin Stitcher, 2026-11-28 13-30-06: 70 after L2, twice). Other
-  MAIN_CHAINS with an R2 follow-up (Earthshaker, Golden Land) may be the same. Not asserted in tests.
+- Powerstance L1 chain with a Beast Claw +25 in each hand (log 2026-11-25 00-33-00): #3's 1st hit
+  lands at anim +33 and +32 (two tries), 4–5 frames after the calculator's 28, where its TAE window
+  opens. Its 2nd hit (41) and all other hits are within 2 frames. Retested (log 2026-11-25
+  21-21-13): +33 and +32 again; damage, stance and bleed matched.
 
-- Skills' hits taking the weapon's physical type where the game used another, on the NG+1 dummy
-  (log 2026-11-26 00-22-12, 00-58-31, 01-06-28): Blind Spot on a Cold Reverse-Bladed Sword +25
-  did 1101, the calculator's value at ×1.2 (strike), not its 1164 as pierce (×1.3); Blood Tax on a
-  Quality Banished Knight's Greatsword +25 855/356/356/1118, exactly standard (calculated as pierce
-  1112/463/463/1453); Blood Blade's slash on an Occult Uchigatana +25 382, standard (calculated
-  as slash 419; its wave is standard in both). Their tests pin the rest.
+- Heavy Great Katana +25 (66500125) with Earthshaker, one handed, on the training dummy (log
+  2026-11-27 18-24-28). Damage, stance and stamina match both steps (1321 and 1501, stance 20,
+  25 each), and #2 (718040010) lands 76-77 frames in, as calculated. But #1 (718040000) cast from
+  idle hits 118-121 frames in (five casts), inside the window that opens at 92, not the calculated
+  123; its stamina drops at 117-120, before the 123.3 window. Only a buffered recast hit at 124.
+  The Initial Roar's 15 stance and the Roar Ticks didn't show as separate hits.
 
-- Four Rakshasa pieces: the game multiplies them (×1.0824), as predict.ts does, but the app's
-  `mergeArmorEffects` (src/app/useBuffs.ts) adds them (×1.08): Beast's Roar on a Keen Dagger 698
-  and 730, Blinkbolt 322, Blood Blade's wave 749, Ghostflame Call 392/321/656/321 in game; the app
-  gives 696, 728, 321, 748 and 391/320/654/320 (logs 2026-11-26 00-30-05, 00-58-31, 01-13-20,
-  2026-11-27 16-58-36). Ansbach's set was tested adding up (Blood Blade ×1.14), so they differ.
-  Tests pass the pieces' effects unmerged.
+- Keen Great Katana +25 (66500225) with Overhead Stance, one handed, on the training dummy (log
+  2026-11-27 18-54-00). The R2 (878040070) matches in damage, stance and bleed (619/5.5/38,
+  708/5.5/41, 761/11/46), stamina (20 at 34, 56 and 100 from its animation's start, 60 in all) and
+  FP (10 at 34). But its hits land 36, 60 and 100-101 frames in, both times, not the calculated 34,
+  56 and 100: the second hit is 4 frames after its window opens. The stance R1 (1136/11/55 at 25)
+  and the R1 after it (61030000, 735/10.18/55 at 33) match (log 2026-11-27 18-51-18).
 
-- Blinkbolt on a Lightning Dagger +25 (log 2026-11-26 00-30-05): Golden Vow, cast 4 s before from
-  the left Sacred Dagger, didn't show in its damage (322; 358 with it), though it did on Blood
-  Blade and Blood Tax; and a buffered L2 started the next cast 99 frames after the press, twice
-  (calculated cycle 94).
+- Keen Watchdog's Greatsword +25 (4010225) with Ghostflame Call, one handed, on the training dummy,
+  OFFLINE ONLY (99 in every stat, NG+1, Shard of Alexander, Magic Scorpion Charm, four Rakshasa
+  pieces) (logs 2026-11-26 01-13-20 and 01-18-40). Each hit's damage and tick count matches (Flare
+  ×4 every 24 frames, Ground Fire ×10 every ~31; L2 + R1 2918, as predict.ts gives), but the R1
+  slash landed anim+57 and +58 (four R1s), where the calculator gives 54 (its window starts at 54).
+
+- Quality Guardian's Swordspear +25 (18110325) with Phantom Slash, one handed, on the training
+  dummy (log 2026-11-27 18-58-14). Damage and stance match (#1 976/8 and 917/7.5, #2 1005/8 and
+  955/7.75), stamina too (15: 5 at 1, then 10 at 97 in #1 and 86 in #2), and #1's hits land
+  67-68 and 106 frames in (calculated ~66 and 104; one cast's phantom hit 59), #2's phantom 56-57
+  (calculated ~57). But #2's slash lands 89 frames in, two casts, not the calculated 86, 3 frames
+  after its window opens.
+
+- Powerstance L1 chain with a Dagger +25 in each hand (log 2026-11-25 00-19-33): #4's 2nd and 3rd
+  hits land at anim +38 and +42/43, 3 frames after the calculator's 35 and 40, though their TAE
+  windows open at 34.8 and 39.8. All other hits are within 2 frames. Same with an Erdsteel Dagger
+  +25 in each hand (log 2026-11-25 21-21-13): +38 and +42, +38 and +43. Damage matched.
+
+- Quality Twinned Knight Swords +25 (10030325) with Double Slash, one handed, on the training
+  dummy (log 2026-11-26 17-37-47). Damage, stance and stamina match every step, and the hits land
+  at the calculated animation frames, except #1's second hit: 67 and 66 frames in, where its window
+  (612040300) opens at 64. On a Quality Gargoyle's Halberd +25 the same hit landed at 63. On a
+  Quality Uchigatana +25 (9000325, log 2026-11-26 17-45-25) everything matched too (587/691,
+  523/539/772, 1010), but #1's second hit landed 55 and 53 frames in, where its window opens at 52,
+  and #2's third 60 vs 58. On a Quality Beastman's Cleaver +25 (8080325, log 2026-11-26
+  17-47-10) everything matched (748/875, 669/688/971, 1236) and every hit landed within 1 frame,
+  except #2's first: 45 vs 42.
 
 - Small timing gaps found pinning logs, not asserted: Glintstone Pebble's pebble hits 50–52 frames
   into its animation (calculated ~50; log 2026-11-27 17-58-00); Hoarah Loux's Earthshaker #2
