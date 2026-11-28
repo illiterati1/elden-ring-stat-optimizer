@@ -55,8 +55,8 @@ Check the head of the task's output file for the log's path if the summary picks
 ## 3. Report
 
 Say what was tested: the weapon, skill and grip from the summary's equipment lines. The log doesn't
-record talismans or armor: read them from the save (see CLAUDE.local.md), and ask if the damage
-still doesn't fit rather than guess. Then give, for every attack in the log, including the last one,
+record talismans or armor: assume none, don't read the save for them, and ask what was worn if the
+damage doesn't fit rather than guess. Then give, for every attack in the log, including the last one,
 the press → animation start, the stamina drop vs the game's animation data (✓/✗), and the
 hits, with damage, stance and buildup. Use frames from each animation's start. Explain the summary's
 ✗s where the log shows why, e.g. ticks from an earlier cast that land during the next attack.

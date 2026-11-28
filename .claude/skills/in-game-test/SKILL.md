@@ -13,13 +13,12 @@ test, and update the to-do lists.
 `node tools/er-logger/summarize.mjs` (it picks the newest CSV in `tools/er-logger/logs/`), work out
 from its equipment line and animations what was tested, then follow the workflow below. Get the
 calculator's numbers with `npx vite-node scripts/predict.ts -- <weapon ID> --ash <ID> --anim <IDs>`.
-Pass the save's buffs (see CLAUDE.local.md). predict.ts already includes the dummy's negations; a
-test's `optimizeBuild` call needs them passed in, for every damage type (see Conventions), not only
-the one the skill seems to do.
+predict.ts already includes the dummy's negations; a test's `optimizeBuild` call needs them passed
+in, for every damage type (see Conventions), not only the one the skill seems to do.
 
-**Logs don't record talismans or armor.** Read them from the save (see CLAUDE.local.md), which can
-lag behind what was worn. If the damage still doesn't fit, ask which talismans and armor were worn;
-don't guess setups.
+**Logs don't record talismans or armor.** Start with no buffs. Don't read the save for them. If the
+damage doesn't fit, ask which talismans and armor were worn (CLAUDE.local.md says which ones change
+damage and how to pass them); don't guess setups.
 
 **Check every cast in the log**, including the last one, before reporting: each step's timing,
 cancels and roll-outs, stamina, FP, and each hit's damage, stance and buildup. Don't stop at the first
