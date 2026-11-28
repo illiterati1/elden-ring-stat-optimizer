@@ -7576,6 +7576,23 @@ describe("Ashes of War", () => {
     expect(attackSteps!.map((step) => step.map((hit) => hit.damage))).toEqual([[953], [1226]]);
   });
 
+  it("matches Troll's Roar on a Fire Giant-Crusher in game", () => {
+    // Fire Giant-Crusher +25, one handed, on the NG+1 dummy (log 2026-11-28 16-26-10, four roars,
+    // two R2s): the roar 1264 with 40 stance for 38 stamina, 86-88 frames after L2 (84-85 into its
+    // animation); the R2 1882 with 45 for 51, 103 frames into its animation. Mashed, by wall clock
+    // (the log's frame count dropped a few frames here): a recast started 156 frames after the last
+    // cast's animation (156 here, at its L2 cancel plus the press's delay), the R2 129-130 after the
+    // roar's (130), and L2 in the R2 the next roar 184 after it (185). 22 FP a roar (not modeled)
+    const { hits, stamina, hitFrames, cycles } = loggedOnNg1Dummy(
+      "Fire Giant-Crusher",
+      withFollowUp("Troll's Roar", " chain"),
+    );
+    expect(hits).toEqual([[[1264, 40]], [[1882, 45]]]);
+    expect(stamina).toEqual([38, 51]);
+    expect(hitFrames).toEqual([[86], [105]]);
+    expect(cycles).toEqual([130, 185]);
+  });
+
   it("matches Unsheathe in game", () => {
     // Tested in game on an Uchigatana +25 with 99 in every stat on the training dummy: the R1 1109 with
     // 15 stance, the R2 1430 with 30, and 45 blood loss each
