@@ -7843,6 +7843,31 @@ describe("Ashes of War", () => {
       [822, 352, 590, 590, 590],
       [953],
     ]);
+    // Logged with er-logger on a Magic Giant-Crusher +25, one handed (2026-11-28 16-56-52, 6 casts, 3
+    // with the R2): 1448 (7.5 stance) 73-75 frames into L2's animation, 475 (4.5) 105-107, the waves
+    // 680 (8) each at 114-115, 163-165 and 246-249 (fitted on a Greataxe: 116, 165, 248). 45 stamina
+    // at 73-75 and 38 at 105 (83). The R2 starts 137-138 frames into L2's animation (its R2 cancel's
+    // 136 plus 2) and hits 1387 (7.5) 52-54 frames into its own, 8-10 into its window (fitted), 45
+    // stamina at 44. Rolled out 162 frames into L2's animation and 122 into the R2's (their roll
+    // cancels' 160 and 120, plus 2). 16 FP for L2, 5 for the R2 (not modeled)
+    expect(
+      loggedOnNg1Dummy("Magic Giant-Crusher", withFollowUp("Waves of Darkness", " chain")),
+    ).toMatchObject({
+      hits: [
+        [
+          [1448, 7.5],
+          [475, 4.5],
+          [680, 8],
+          [680, 8],
+          [680, 8],
+        ],
+        [[1387, 7.5]],
+      ],
+      stamina: [83, 45],
+      // From the press: the animations' times plus the press's 2
+      hitFrames: [[76, 108, 118, 167, 250], [54]],
+      rolls: [162, 122],
+    });
   });
 
   it("names shields', staves', and seals' default skill", () => {

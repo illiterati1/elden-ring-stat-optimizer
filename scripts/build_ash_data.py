@@ -2132,6 +2132,10 @@ HIT_TIME_FITS = {
     # their windows open (34 and 84): Flail +25 on the training dummy, 7 tries over three logs
     # (2026-11-25 18-31-44, 18-43-27 and 18-46-03), each at 37-38 and 86-87
     ("Spinning Chain", "R2"): [38 / 60, 86 / 60],
+    # Waves of Darkness's R2 follow-up's swing (a717 40010, a weapon capsule, AtkParam 300000813) lands
+    # 52-54 frames into its animation, 8-10 after its window opens (44; open to 62): Magic
+    # Giant-Crusher +25 on the training dummy, three tries (er-logger, 2026-11-28 16-56-52: 54, 52, 52)
+    ("Waves of Darkness", "#2"): [52 / 60],
     # Spinning Strikes' R2 follow-up's swings land 27 and 88 frames into its animation (611040070), 9
     # and 4 after their windows open (18 and 84): Quality Glaive +25 on the training dummy, one try
     # (log 2026-11-27 21-12-36). Its first swing is a wide sweep (its window is open 18-32), so it
