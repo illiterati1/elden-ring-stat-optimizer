@@ -470,7 +470,7 @@ function getStanceRepeat(skill: string, label: string) {
 /**
  * Skills chosen as chains ("R2 chain", "Charged R2 chain") from their follow-ups "R2 #1", "R2 #2",
  * etc.: ones that buff the following R2s, and ones cast again as a follow-up (Carian Sovereignty's
- * "Uncharged" and "Charged" chains)
+ * "Uncharged" and "Charged" chains, and Torch Attack's)
  */
 const chainSkills: ReadonlySet<string> = new Set([
   "War Cry",
@@ -534,6 +534,7 @@ const chainSkills: ReadonlySet<string> = new Set([
   "Tremendous Phalanx",
   "Thunderbolt",
   "Thunderstorm",
+  "Torch Attack",
   "Troll's Roar",
   "Waterfowl Dance",
   "Waves of Darkness",
@@ -630,12 +631,37 @@ export const buffedR2Skills: ReadonlySet<string> = new Set([
  * Skills that are one of the weapon's own attacks, by attack: Shield Strike is the shield's R1
  * chain, one or two handed (tested in game: the Carian Thrusting Shield +25's two handed total
  * 2768 with 99 in every stat, and the Heater Shield's, with the R1s' stance). One handed, its own
- * rows have the one handed R1s' motion values. Torches' Torch Attack is their R2 (seen in game).
+ * rows have the one handed R1s' motion values. Torches' Torch Attack is their R2 chain only two
+ * handed: it's the left hand's skill (SwordArtsParam 117 is grayed out in the right hand and two handed), with its own
+ * animations one handed (build_ash_data.py), and a right hand torch's one handed L2 punches with the
+ * empty left hand, but two handed L2 does the torch's two handed R2 chain (tested in game with
+ * er-logger, 2026-11-28 16-00-34, a Torch +0 at 99 in every stat on the NG+1 dummy: 91 damage, 12.65
+ * stance and 16 stamina a step, as its R2s; L2 held 82 frames didn't charge it).
  */
-const movesetSkills: ReadonlyMap<string, AttackName> = new Map([
-  ["Shield Strike", "R1"],
-  ["Torch Attack", "R2"],
+const movesetSkills: ReadonlyMap<string, { attack: AttackName; twoHandedOnly?: true }> = new Map([
+  ["Shield Strike", { attack: "R1" }],
+  ["Torch Attack", { attack: "R2", twoHandedOnly: true }],
 ]);
+
+/**
+ * @returns a chain of the weapon's own attacks pressed with L2 (movesetSkills), whose steps go on at
+ * their right hand attack cancel, not at their own button's cancel (tested in game: a two handed
+ * Torch's Torch Attack, er-logger 2026-11-28 16-00-34, its R2 #1 into #2 49-50 frames after #1's
+ * animation started, buffered, at its right hand attack cancel's 48, not its R2 cancel's 44; #2
+ * into #1 came 61-62 frames in, later than its cancel's early window, 54: see
+ * data/in-game-tests.md)
+ */
+function pressedWithL2(attack: AttackData): AttackData {
+  const stepTimes = attack.stepTimes?.map((step) =>
+    step.rightHandAttack != null && !step.cutShort
+      ? { ...step, cycle: step.rightHandAttack }
+      : step,
+  );
+  const cycleTimes = stepTimes?.every((step) => step.cycle != null)
+    ? stepTimes.map((step) => step.cycle!)
+    : undefined;
+  return { ...attack, stepTimes, cycleTimes };
+}
 
 /**
  * Chain skills whose chains are versions of the skill rather than attacks, labeled without "chain":
@@ -1045,15 +1071,19 @@ function getSkillAttack(
     skill = ash;
   }
 
-  const movesetAttack = movesetSkills.get(skill);
+  const movesetSkill = movesetSkills.get(skill);
+  const weaponAttack = movesetSkill && (twoHanding || !movesetSkill.twoHandedOnly);
+  if (weaponAttack && countedFollowUp?.startsWith("Charged")) {
+    return { unavailableReason: `Can't charge ${skill} two handed` };
+  }
   const weaponChain =
-    movesetAttack &&
-    getAttackData(movesets, weapon, movesetAttack, twoHanding, chainWeight, sumChains);
+    weaponAttack &&
+    getAttackData(movesets, weapon, movesetSkill.attack, twoHanding, chainWeight, sumChains);
   if (weaponChain) {
     return {
       skill,
       attack: {
-        ...weaponChain,
+        ...pressedWithL2(weaponChain),
         stepLabels: weaponChain.steps.map((_, i) => (i ? `#${i + 1}` : `${skill} #1`)),
       },
     };

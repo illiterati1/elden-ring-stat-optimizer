@@ -19,7 +19,21 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   ended (tested), so uncharged it would be 12 frames later, about 143: its vortex lasts 0.2s
   (Bullet 200002150).
 
+- Torch Attack one handed, with a Torch +0 in the left hand (L2): its own animations (a617 40010/
+  40011, then 40040/40041; build_ash_data.py), not the R2s it does two handed (tested). Tapped,
+  each step 77 with 11.5 stance and 13 stamina, hits 39 and 37 frames after their presses, the
+  chain repeating every 79 + 61 frames. Charged, 138 with 34.5 stance and 20 stamina, hits 66 and
+  62, every 108 + 90. (A right hand torch's one handed L2 punches with the empty left hand:
+  a42_035000, 5 damage.)
+
 ## Discrepancies to look into
+
+- Torch +0 two handed, Torch Attack (its R2 chain on L2; log 2026-11-28 16-00-34). #2 into #1's
+  charged animation took 61-62 frames from #2's animation, buffered both times; calculated 56, at
+  its right hand attack cancel's early window (54 in a21_032515), or 60 at the cancel itself (58).
+  #1 into #2 matched the cancel itself (48, no early window), so an L2 press may not use the early
+  windows. Check another R2 chain pressed with L2 (a two handed shield's Shield Strike, an R1
+  chain) or a two handed R2 chain mashing R2, to see if R2 uses that early window.
 
 - Occult Iron Greatsword +25 (3021225) with The Poison Flower Blooms Twice, one handed, on the
   training dummy (log 2026-11-28 15-43-41). Damage, stance, rot, stamina and timing match in four

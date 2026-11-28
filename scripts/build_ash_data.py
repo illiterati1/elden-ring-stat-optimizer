@@ -868,6 +868,38 @@ EXTRA_SHEET_ROWS = [
     {**_STATUS_ONLY, "Unique Skill Weapon": "Deadly Poison Perfume Bottle", "Name": "Deadly Poison Spray - Cloud", "AtkId": "6151305"},
 ]
 
+
+def _weapon_hit_row(name, atk_id, motion_value, stance, physical_type):
+    """A sheet row for a weapon hit the sheet leaves out, from its AtkParam_Pc row's values"""
+    return {
+        **{field: str(motion_value) for field in ["Phys MV", "Magic MV", "Fire MV", "Ltng MV", "Holy MV"]},
+        **{field: "0" for field in ["AtkPhys", "AtkMag", "AtkFire", "AtkLtng", "AtkHoly", "AtkSuperArmor"]},
+        "Status MV": "100",
+        "Weapon Buff MV": "100",
+        "Poise Dmg MV": str(stance),
+        "PhysAtkAttribute": physical_type,
+        "isAddBaseAtk": "FALSE",
+        "isDisableBothHandsAtkBonus": "FALSE",
+        "overwriteAttackElementCorrectId": "-1",
+        "Unique Skill Weapon": "",
+        "Name": name,
+        "AtkId": atk_id,
+    }
+
+
+# Torches' Torch Attack (SwordArtsParam 117), which only the left hand can use (isGrayoutRightHand
+# and isGrayoutBothHand): a chain of two torch swings, a617's 40010 (charged) and 40011 (tapped),
+# then 40040 and 40041, AtkParam_Pc 300000430-433 (judges 3430-3433, the general rows), which the
+# sheet leaves out: 150 charged and 120 tapped, with 600 and 200 stance, the second step's with the
+# weapon's second physical type (252). Untested in game (a left hand torch); see useAshes.ts
+# movesetSkills for its two handed L2
+EXTRA_SHEET_ROWS += [
+    _weapon_hit_row("Torch Attack #1", "300000431", 120, 200, "253"),
+    _weapon_hit_row("Torch Attack #2", "300000433", 120, 200, "252"),
+    _weapon_hit_row("Torch Attack Charged #1", "300000430", 150, 600, "253"),
+    _weapon_hit_row("Torch Attack Charged #2", "300000432", 150, 600, "252"),
+]
+
 STANCE_ONLY_ROWS = {
     "300214905",
     "303401300",
@@ -1268,6 +1300,7 @@ CHARGED_LEVELS = ["Uncharged", "Charged"]
 # Meteoric Ore Greatsword +10, White Light Charge's swing 736, then its projectile 1713.
 MAIN_CHAINS = {
     "Carian Sovereignty": ("Uncharged", None),
+    "Torch Attack": ("Uncharged", None),
     "Double Slash": ("", None),
     "Earthshaker": ("", ["R2"]),
     "Flame Skewer": ("", ["R2"]),
@@ -1967,6 +2000,10 @@ ANIMATION_SEQUENCES = {
     # 40001 (whose hit it shares, so matching by hits would pick 40001): er-logger, 2026-11-26, a
     # Magic Dagger +25, twice: 35 stamina at its frame 71-72, its hit (1890, 30 stance) at 72-73
     ("Carian Sovereignty", "Uncharged #2"): [(40020, 0)],
+    # Torch Attack's second step is 40040 and 40041, whose hits are the same as the first's 40010
+    # and 40011 (so matching by hits would pick those)
+    ("Torch Attack", "Uncharged #2"): [(40041, 0)],
+    ("Torch Attack", "Charged #2"): [(40040, 0)],
     # Charge Forth tapped: its charge (40000), then its early release (40001) 52 frames in, before
     # the charge's first window (er-logger, 2026-11-26, a Gargoyle's Halberd, twice: the stamina and
     # hit at 40001's frame 13-15 and 37-39, its windows' 14 and 38)
@@ -3142,6 +3179,7 @@ def main():
     with open(os.path.join(project_dir, "public", "regulation-vanilla-v1.17.js"), encoding="utf-8") as f:
         app_weapons = {weapon["weaponName"] for weapon in json.load(f)["weapons"]}
     weapon_skills = {}
+    built_in_skill_ids = {}
     for name, row in weapons.items():
         if name not in app_weapons:
             continue
@@ -3150,6 +3188,9 @@ def main():
         if not skill:
             continue
         skill = SKILL_SHEET_NAMES.get(skill, skill)
+        # (a built-in skill's that isn't an Ash of War, for its general version's timing, e.g. Torch
+        # Attack's)
+        built_in_skill_ids.setdefault(skill, skill_id)
         weapon_skills[name] = {
             "skill": skill,
             "canChange": row["gemMountType"] == "2",
@@ -3908,7 +3949,7 @@ def main():
             skill_id = (
                 own_skill
                 if row and weapon_skills.get(key, {}).get("skill") == name
-                else ash_skill_ids.get(name, own_skill)
+                else ash_skill_ids.get(name, own_skill or built_in_skill_ids.get(name))
             )
             if skill_id not in skill_animation_types:
                 continue

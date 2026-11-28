@@ -2766,7 +2766,8 @@ describe("Ashes of War", () => {
     return "skill" in result ? result.skill : result.unavailableReason;
   };
   /**
-   * @returns a skill's attack on a weapon +25 with 99 in every stat, one handed, with the weapon's own
+   * @returns a skill's attack on a weapon +25 with 99 in every stat, one handed (or as the last
+   * argument says), with the weapon's own
    * passive as the app applies it (e.g. Freyja's Greatsword's ×1.1 for Flame of the Redmanes), and
    * its hits on the NG+1 training dummy as logged with er-logger: defense 144.4 and 254846 HP, and,
    * once its negations were set in the mod on 2026-11-26 (`negations` false before), slash -10,
@@ -2778,9 +2779,10 @@ describe("Ashes of War", () => {
     ash: string,
     negations = true,
     buffs: readonly Buff[] = [],
+    { twoHanding = false, upgradeLevel = 25 } = {},
   ) => {
     const weapon = getWeapon(weaponName);
-    const result = getAshAttack(ashes, movesets, weapon, ash, false);
+    const result = getAshAttack(ashes, movesets, weapon, ash, twoHanding);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const passive = (
       JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
@@ -2796,8 +2798,8 @@ describe("Ashes of War", () => {
       : {};
     const build = optimizeBuild({
       weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
+      regularUpgradeLevel: upgradeLevel,
+      twoHanding,
       startLevel: 9,
       currentLevel: 9,
       attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
@@ -14507,14 +14509,74 @@ describe("Ashes of War", () => {
     ]);
   });
 
-  it("uses torches' R2s for Torch Attack", () => {
-    // Torches' built-in skill (the Sentry's Torch's fixed one) is their R2 (seen in game)
-    expect(getAshChoices(ashes).map(({ value }) => value)).toContain("Torch Attack");
+  it("matches Torch Attack two handed in game", () => {
+    // Torches' built-in skill (the Sentry's Torch's fixed one). Two handed, L2 does the torch's two
+    // handed R2 chain (useAshes.ts movesetSkills). Tested in game with er-logger (log 2026-11-28
+    // 16-00-34) on a Torch +0 two handed, 99 in every stat, on the NG+1 dummy, three chains: each step
+    // 91 with 12.65 stance and 16 stamina, #1's stamina 19-20 frames into its animation and its hit
+    // 20-21 (20 here), #2's 24 and 24-25 (24). L2 held 82 frames still released it tapped. #1's
+    // animation started 17 frames into its charged one (18 here), #2's 11 (12). With L2 buffered, #2's
+    // charged animation started 49-50 frames after #1's (50 here, at #1's right hand attack cancel;
+    // its R2 cancel would give 46), and #1's again 61-62 after #2's (56 here, at its right hand attack
+    // cancel's early window, 54; the cancel itself, 58, would give 60)
+    const { attack, build } = onNg1Dummy(
+      "Torch",
+      withFollowUp("Torch Attack", "Uncharged chain"),
+      true,
+      [],
+      { twoHanding: true, upgradeLevel: 0 },
+    );
+    const steps = attack.stepTimes!;
+    expect({
+      hits: build.attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
+      stamina: attack.stamina,
+      leads: steps.map((step) => frames(step.lead)),
+      hitFrames: steps.map((step) => step.hits.map((time) => frames(time - step.lead))),
+      // From each step's animation to the next step's charged animation (its press's 2 frames later)
+      cycles: steps.map((step) => frames(step.cycle! + 2 / 60 - step.lead)),
+    }).toEqual({
+      hits: [[[91, 12.65]], [[91, 12.65]]],
+      stamina: [16, 16],
+      leads: [20, 14],
+      hitFrames: [[20], [24]],
+      cycles: [50, 56],
+    });
+    expect(
+      getAshAttack(
+        ashes,
+        movesets,
+        getWeapon("Torch"),
+        withFollowUp("Torch Attack", "Charged chain"),
+        true,
+      ),
+    ).toEqual({ unavailableReason: "Can't charge Torch Attack two handed" });
+  });
+
+  it("uses Torch Attack's own animations one handed", () => {
+    // Only the left hand can use it (SwordArtsParam 117), with its own animations and hits
+    // (build_ash_data.py): 120 tapped, 150 charged. Untested in game
+    expect(getAshChoices(ashes).map(({ value }) => value)).toContain(
+      withFollowUp("Torch Attack", "Uncharged chain"),
+    );
     for (const name of ["Torch", "Sentry's Torch"]) {
       const weapon = getWeapon(name);
-      const result = getAshAttack(ashes, movesets, weapon, "Torch Attack", false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      expect(result.attack.steps).toEqual(getAttackData(movesets, weapon, "R2", false, 0.5)!.steps);
+      for (const [chain, motionValue] of [
+        ["Uncharged chain", 120],
+        ["Charged chain", 150],
+      ] as const) {
+        const result = getAshAttack(
+          ashes,
+          movesets,
+          weapon,
+          withFollowUp("Torch Attack", chain),
+          false,
+        );
+        if (!("attack" in result)) throw new Error(result.unavailableReason);
+        expect(result.attack.steps.map((step) => step.map((hit) => hit.motionValue))).toEqual([
+          [motionValue],
+          [motionValue],
+        ]);
+      }
     }
     expect(getAshAttack(ashes, movesets, getWeapon("Longsword"), "Torch Attack", false)).toEqual({
       unavailableReason: "Can't take Torch Attack",
