@@ -3194,8 +3194,8 @@ describe("Ashes of War", () => {
   it("matches Flame Skewer on a Flame Art Greatsword in game", () => {
     // On a Flame Art Greatsword +25 on the NG+1 dummy (log 2026-11-26 18-00-31): #1 1507 with 24
     // stance for 45 stamina, its hit 54-55 frames after L2 (four casts); its R2 follow-up 798 with
-    // 15 for 22. The follow-up started 70 frames after L2 when buffered, but its cycle here is 118,
-    // as if it waited for L2's cancel. #2's hit lands 40-41 frames into its animation (42 from its
+    // 15 for 22. The follow-up started 70 frames after L2 when buffered (68 here, at #1's R2 cancel
+    // rather than its L2 cancel at 118). #2's hit lands 40-41 frames into its animation (42 from its
     // press here: its flame's third window, HIT_TIME_FITS). An R1 (26030000) about 3 seconds after it
     // did 923, with the skill's 95 fire weapon buff still on. On a Flame Art Godskin Stitcher +25 (log
     // 2026-11-28 13-30-06, twice): #1 1232 with 22 stance 54-55 frames after L2 (44 stamina at 52-53),
@@ -3206,6 +3206,7 @@ describe("Ashes of War", () => {
       steps: [[[1507, 24, {}]], [[798, 15, {}]]],
       stamina: [45, 22],
       hits: [[54], [42]],
+      cycles: [68, 90],
     });
     expect(
       ng1DummySteps("Flame Art Godskin Stitcher", withFollowUp("Flame Skewer", " chain")),
@@ -3253,8 +3254,8 @@ describe("Ashes of War", () => {
     // On a Flame Art Black Steel Greathammer +25 on the NG+1 dummy (log 2026-11-26 18-12-49, two
     // casts): the flame 791 with 10 stance for 10 stamina, 39 frames into the animation (40 from the
     // press here), then the R2 1929 with 21 for 12, 37 into its animation (38 here). The R2
-    // buffered started 64 frames after L2, but its cycle here is 82, as if it waited for L2's
-    // cancel; L2 buffered in the R2 started the next cast 84 after it (84 here)
+    // buffered started 64 frames after L2 (62 here, at the flame's R2 cancel rather than its L2
+    // cancel at 82); L2 buffered in the R2 started the next cast 84 after it (84 here)
     const { cycles, ...strike } = ng1DummySteps(
       "Flame Art Black Steel Greathammer",
       withFollowUp("Flaming Strike", " chain"),
@@ -3264,7 +3265,7 @@ describe("Ashes of War", () => {
       stamina: [10, 12],
       hits: [[40], [38]],
     });
-    expect(cycles![1]).toBe(84);
+    expect(cycles).toEqual([62, 84]);
   });
 
   it("matches Blood Tax, Bloody Slash, and Carian skills in game", () => {

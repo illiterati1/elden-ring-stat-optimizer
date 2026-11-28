@@ -85,7 +85,14 @@ interface SkillHits {
   /** A bow's skill's main attack with ammunition that fires it differently, by its name */
   ammo?: Record<string, AshHit[]>;
   /** A follow-up's note is shown with its results, e.g. that it can hit more than counted */
-  followUps: { label: string; hands?: "1h" | "2h"; hits: AshHit[]; note?: string }[];
+  followUps: {
+    label: string;
+    hands?: "1h" | "2h";
+    hits: AshHit[];
+    note?: string;
+    /** The button a chain's step is done with, if not its label's, e.g. Flame Skewer's #2 (R2) */
+    button?: "R1" | "R2";
+  }[];
   /** True if this version puts its own weapon buff on the weapon, e.g. the Dragon Halberd's */
   weaponBuff?: boolean;
   /** For a buff that changes the weapon's own attacks, casting it again (see AttackData upkeep) */
@@ -1190,7 +1197,7 @@ function getSkillAttack(
               label,
               next: stanceR2Skills.has(skill)
                 ? ("R2" as const)
-                : getFollowUpButton(chainSteps[i + 1]?.label ?? ""),
+                : chainSteps[i + 1]?.button ?? getFollowUpButton(chainSteps[i + 1]?.label ?? ""),
               // (one that goes back to its first step with its button, after the stance once)
               ...(getStanceRepeat(skill, chainSteps[0]!.label) && {
                 repeat: getStanceRepeat(skill, chainSteps[0]!.label),

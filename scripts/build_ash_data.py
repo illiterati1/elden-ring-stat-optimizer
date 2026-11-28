@@ -3593,8 +3593,16 @@ def main():
                     return f"#{steps.index(label) + 2}" if label in steps else None
                 return label if re.fullmatch(r"#\d+", label) else None
 
+            # A listed follow-up keeps the button it's done with (e.g. Flame Skewer's #2 is its R2), so
+            # the step before goes on to it at that button's cancel
             hits["followUps"] = [{"label": f"{chain} #1".strip(), "hits": hits["main"]}] + [
-                {**f, "label": f"{chain} {step_label(f['label'])}".strip()} if step_label(f["label"]) else f
+                {
+                    **f,
+                    "label": f"{chain} {step_label(f['label'])}".strip(),
+                    **({"button": f["label"][:2]} if steps is not None and f["label"][:2] in ("R1", "R2") else {}),
+                }
+                if step_label(f["label"])
+                else f
                 for f in hits["followUps"]
             ]
             repeats, repeated_kind = (
