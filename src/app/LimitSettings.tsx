@@ -223,17 +223,19 @@ function LimitSettings({
         </Tooltip>
         <Unit>% potential</Unit>
       </Box>
-      <FormControlLabel
-        label="Always meet requirements"
-        sx={{ mt: 1 }}
-        control={
-          <Checkbox
-            size="small"
-            checked={meetRequirements}
-            onChange={(evt) => onChange({ meetRequirements: evt.currentTarget.checked })}
-          />
-        }
-      />
+      <Tooltip title="Other limits are ignored until requirements are met" placement="bottom-start">
+        <FormControlLabel
+          label="Always meet requirements"
+          sx={{ mt: 1 }}
+          control={
+            <Checkbox
+              size="small"
+              checked={meetRequirements}
+              onChange={(evt) => onChange({ meetRequirements: evt.currentTarget.checked })}
+            />
+          }
+        />
+      </Tooltip>
       <FormControlLabel
         label="Fast mode: only calculate the level where leveling stops"
         control={
