@@ -7773,6 +7773,39 @@ describe("Ashes of War", () => {
     });
   });
 
+  it("matches Wall of Sparks on a Chilling Perfume Bottle in game", () => {
+    // On a Chilling Perfume Bottle +25, one handed, 99 in every stat on the NG+1 dummy, no buffs
+    // (log 2026-11-28 16-51-36, frames by wall clock): explosions of 249 with 1.2 stance and 30
+    // frost (2 to 4 a cast), sparks of 8 with 11 frost; frostbite (×1.2) made later ones 299 and
+    // 10. Tapped, it costs 20 stamina, its release (40001) starts 38 frames into its start (36
+    // here), the first explosion lands 137 frames after L2 (twice; 135 once when re-used), and a
+    // mashed roll started 100 frames into the release, 139 from the press (136 here); charged, it
+    // costs 30 and its explosions are the same (only the first wall's reach the dummy), the first
+    // landing 171 to 173 frames after L2 (174 here), and it's used again 214 frames after the last
+    // cast's animation started
+    const tapped = loggedOnNg1Dummy(
+      "Chilling Perfume Bottle",
+      withFollowUp("Wall of Sparks", "Uncharged"),
+    );
+    expect(tapped).toMatchObject({
+      hits: [[[249, 1.2]]],
+      stamina: [20],
+      hitFrames: [[137]],
+      rolls: [136],
+    });
+    expect(tapped.steps[0][0].status[AttackPowerType.FROST]).toBe(30);
+    const charged = loggedOnNg1Dummy(
+      "Chilling Perfume Bottle",
+      withFollowUp("Wall of Sparks", "Charged"),
+    );
+    expect(charged).toMatchObject({
+      hits: tapped.hits,
+      stamina: [30],
+      hitFrames: [[174]],
+      cycles: [214],
+    });
+  });
+
   it("matches Waves of Darkness in game", () => {
     // One chain entry. Tested in game on Great Stars +25 with 99 in every stat on the training dummy:
     // 822, 352, then the waves' three rings 590 each (2944), then the R2 953
