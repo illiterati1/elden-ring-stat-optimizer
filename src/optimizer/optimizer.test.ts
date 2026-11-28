@@ -3176,6 +3176,29 @@ describe("Ashes of War", () => {
       hits: [[174, 178], [74]],
       cycles: [204, 132],
     });
+    // Charged on a Magic Parrying Dagger +25 with the Spellblade set (×1.02 each piece for magic
+    // skills; log 2026-11-28 15-21-28): 1840 with 37 stance and the slash wave 1029 with 11, for 60
+    // stamina, the hits 174 and 178 after L2. The pieces add up to ×1.08 (1704 × 1.08 = 1840)
+    // rather than multiplying to ×1.0824 (1844), as Ansbach's do (mergeArmorEffects)
+    const spellblade = (
+      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
+        .buffs as Buff[]
+    ).filter((buff) => buff.kind === "armor" && buff.name.startsWith("Spellblade's"));
+    expect(spellblade).toHaveLength(4);
+    const { attack, build } = onNg1Dummy(
+      "Magic Parrying Dagger",
+      withFollowUp("Carian Sovereignty", "Charged chain"),
+      true,
+      spellblade,
+    );
+    expect(build.attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance])).toEqual([
+      [1840, 37],
+      [1029, 11],
+    ]);
+    expect(attack.stamina![0]).toBe(60);
+    expect((attack.stepTimes![0].hitTimes ?? attack.stepTimes![0].hits).map(frames)).toEqual([
+      174, 178,
+    ]);
   });
 
   it("matches Carian Greatsword on a Magic Dagger in game", () => {

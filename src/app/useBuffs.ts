@@ -156,7 +156,9 @@ export function hasStackTiers(buff: Buff) {
  * Ansbach's set (×1.05 head, ×1.03 each other piece, for dynastic skills) gives Blood Blade and
  * Dynast's Finesse ×1.14, not ×1.148, but the four Rakshasa pieces (×1.02 each, for every attack)
  * give Dynast's Finesse, Beast's Roar and others ×1.0824 (er-logger 2026-11-28 15-07-00: 1688
- * without armor, 1827 with Rakshasa's, 1925 with Ansbach's). The game data can't tell whether that's
+ * without armor, 1827 with Rakshasa's, 1925 with Ansbach's). The Spellblade set (×1.02 each, for
+ * magic skills) adds up too: Carian Sovereignty ×1.08 (er-logger 2026-11-28 15-21-28: 1840, not
+ * 1844, from 1704). The game data can't tell whether that's
  * from the categories or from their fields (Ansbach's are SpEffectParam *AttackRate, Rakshasa's
  * atkEnemyDmgCorrectRate_*): no other armor has a bonus for every attack in more than one piece.
  */
