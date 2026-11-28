@@ -2766,20 +2766,28 @@ describe("Ashes of War", () => {
     return "skill" in result ? result.skill : result.unavailableReason;
   };
   /**
-   * @returns a skill's attack on a weapon +25 with 99 in every stat, one handed, and its hits on the
-   * NG+1 training dummy (defense 144.4; negations: slash -10, strike -20, pierce -30, magic -5, fire
-   * -15, lightning -25, holy -35; 254846 HP), as logged with er-logger
+   * @returns a skill's attack on a weapon +25 with 99 in every stat, one handed, with the weapon's own
+   * passive as the app applies it (e.g. Freyja's Greatsword's ×1.1 for Flame of the Redmanes), and
+   * its hits on the NG+1 training dummy as logged with er-logger: defense 144.4 and 254846 HP, and,
+   * once its negations were set in the mod on 2026-11-26 (`negations` false before), slash -10,
+   * strike -20, pierce -30, magic -5, fire -15, lightning -25, holy -35
    */
-  const onNg1Dummy = (weaponName: string, ash: string) => {
+  const onNg1Dummy = (weaponName: string, ash: string, negations = true) => {
     const weapon = getWeapon(weaponName);
     const result = getAshAttack(ashes, movesets, weapon, ash, false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const negation: Partial<Record<AttackPowerType, number>> = {
-      [AttackPowerType.MAGIC]: -5,
-      [AttackPowerType.FIRE]: -15,
-      [AttackPowerType.LIGHTNING]: -25,
-      [AttackPowerType.HOLY]: -35,
-    };
+    const passive = (
+      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
+        .buffs as Buff[]
+    ).find((buff) => buff.kind === "offhand" && buff.name === weapon.weaponName);
+    const negation: Partial<Record<AttackPowerType, number>> = negations
+      ? {
+          [AttackPowerType.MAGIC]: -5,
+          [AttackPowerType.FIRE]: -15,
+          [AttackPowerType.LIGHTNING]: -25,
+          [AttackPowerType.HOLY]: -35,
+        }
+      : {};
     const build = optimizeBuild({
       weapon,
       regularUpgradeLevel: 25,
@@ -2795,9 +2803,12 @@ describe("Ashes of War", () => {
           { defense: 144.4, negation: negation[damageType] ?? 0 },
         ]),
       ),
-      physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
+      physicalNegation: negations
+        ? { standard: 0, slash: -10, strike: -20, pierce: -30 }
+        : { standard: 0, slash: 0, strike: 0, pierce: 0 },
       limits: { ...noLimits, maxLevels: 0 },
       attack: result.attack,
+      buffs: passive?.effects ?? [],
       enemyHp: 254846,
     });
     return { attack: result.attack, build };
@@ -2837,6 +2848,18 @@ describe("Ashes of War", () => {
       earliest: attack.stepTimes!.map(
         (step) => step.earliest && { ...step.earliest, time: frames(step.earliest.time)! },
       ),
+    };
+  };
+  /** As loggedOnNg1Dummy, with the build's final value, and before 2026-11-26 without negations */
+  const loggedSkill = (weaponName: string, ash: string, negations = true) => {
+    const { attack, build } = onNg1Dummy(weaponName, ash, negations);
+    return {
+      steps: build.attackSteps!,
+      finalValue: build.finalValue,
+      hits: build.attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
+      hitTimes: attack.stepTimes!.map((step) => (step.hitTimes ?? step.hits).map(frames)),
+      cycles: attack.cycleTimes!.map(frames),
+      stamina: attack.stamina,
     };
   };
 
@@ -5120,6 +5143,72 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches Ice Spear on a Cold Clayman's Harpoon in game", () => {
+    // On a Cold Clayman's Harpoon +25 on the NG+1 dummy (log 2026-11-27 18-32-53): the startup spin
+    // 401 with 10 stance and 105 frost 32 frames after L2, the spear 1377 with 25 stance and 160
+    // frost at 76; stamina 5 at the spin, then 11 at the spear. A second cast's spin missed and its
+    // spear hit at 90, then the dummy's frostbite (25514)
+    const ice = loggedSkill("Clayman's Cold Harpoon", "Ice Spear");
+    expect(ice.hits).toEqual([
+      [
+        [401, 10],
+        [1377, 25],
+      ],
+    ]);
+    expect(ice.steps[0].map((hit) => hit.status[AttackPowerType.FROST])).toEqual([105, 160]);
+    expect(ice.hitTimes).toEqual([[32, 76]]);
+    expect(ice.stamina).toEqual([16]);
+  });
+
+  it("matches Loretta's Slash on a Magic Clayman's Harpoon in game", () => {
+    // On a Magic Clayman's Harpoon +25 on the NG+1 dummy (log 2026-11-27 18-49-27, two casts): 358
+    // with 12.5 stance 46 and 45 frames after L2 (44 here), and 1046 with 10 stance at 99 and 98
+    // (98 here); stamina 17 at the first, then 22 at the second. L2 mashed in it started the next
+    // cast 164 frames after the first press (162 here)
+    const loretta = loggedSkill("Clayman's Magic Harpoon", "Loretta's Slash");
+    expect(loretta).toMatchObject({
+      hits: [
+        [
+          [358, 12.5],
+          [1046, 10],
+        ],
+      ],
+      hitTimes: [[44, 98]],
+      cycles: [162],
+      stamina: [39],
+    });
+  });
+
+  it("matches Phantom Slash on a Quality Guardian's Swordspear in game", () => {
+    // On a Quality Guardian's Swordspear +25 on the NG+1 dummy (log 2026-11-27 18-58-14, five casts
+    // with L2 mashed): #1 976 with 8 stance (the phantom) and 917 with 7.5, #2 1005 with 8 and 955
+    // with 7.75; stamina 5 at the start and 10 at the slash, each step. #1's phantom 69-70 frames
+    // after L2 (68 here) and its slash 108 (106 here; the first cast's frames lagged); #2's phantom
+    // 56-57 frames into its animation (57 here). #2's slash landed 89 frames in, not the calculated
+    // 86 (in data/in-game-tests.md). #2 started 128 frames after #1's press (126 here), and #1 again
+    // 145-146 after #2's (146 here)
+    const phantom = loggedSkill(
+      "Guardian's Quality Swordspear",
+      withFollowUp("Phantom Slash", " chain"),
+    );
+    expect(phantom).toMatchObject({
+      hits: [
+        [
+          [976, 8],
+          [917, 7.5],
+        ],
+        [
+          [1005, 8],
+          [955, 7.75],
+        ],
+      ],
+      cycles: [126, 146],
+      stamina: [15, 15],
+    });
+    expect(phantom.hitTimes[0]).toEqual([68, 106]);
+    expect(phantom.hitTimes[1][0]).toBe(59);
+  });
+
   it("matches Piercing Throw in game", () => {
     // Tested in game on a Blood Smithscript Dagger +25 with 99 in every stat on the training dummy:
     // one hit of 571, 3 stance, and 50 blood loss
@@ -5144,6 +5233,19 @@ describe("Ashes of War", () => {
     });
     expect(attackSteps).toMatchObject([[{ damage: 571, stance: 3 }]]);
     expect(attackSteps![0][0].status[AttackPowerType.BLEED]).toBeCloseTo(50.2, 1);
+  });
+
+  it("matches Piercing Throw on a Keen Smithscript Dagger in game", () => {
+    // On a Keen Smithscript Dagger +25 on the NG+1 dummy (log 2026-11-27 19-05-44, three casts with
+    // L2 mashed or held): 770 with 3 stance, 1-3 frames after the window opening 72 frames into the
+    // animation (74 after L2 here, approximate as the dagger flies); 20 stamina at 72. Each recast's
+    // animation started 98 frames after the last's (98 here)
+    expect(loggedSkill("Keen Smithscript Dagger", "Piercing Throw")).toMatchObject({
+      hits: [[[770, 3]]],
+      hitTimes: [[74]],
+      cycles: [98],
+      stamina: [20],
+    });
   });
 
   it("matches Prayerful Strike in game", () => {
@@ -5234,6 +5336,28 @@ describe("Ashes of War", () => {
     });
     expect(attackSteps![0].map((hit) => hit.damage)).toEqual([727, 4, 4, 4, 198, 570]);
     expect(finalValue).toBe(2299);
+  });
+
+  it("matches Prelate's Charge on a Flame Art Great Mace in game", () => {
+    // On a Flame Art Great Mace +25 on the NG+1 dummy, tapped (log 2026-11-27 19-34-36, L2 held 7
+    // frames): the initial attack 1055 with 7 stance 74 frames after L2, charge ticks of 5 (0.35
+    // stance) from 96, the ground fire 248 (1 stance) five times about 60 frames apart, and the final
+    // attack 864 with 7 stance; stamina 31, 4, 4, 4, then 31 at the final attack. But the finish
+    // started later than calculated (in data/in-game-tests.md), so its hit times aren't pinned here
+    const prelate = loggedSkill("Flame Art Great Mace", "Prelate's Charge");
+    expect(prelate.hits).toEqual([
+      [
+        [1055, 7],
+        [5, 0.35],
+        [5, 0.35],
+        [5, 0.35],
+        [248, 1],
+        [864, 7],
+      ],
+    ]);
+    expect(prelate.finalValue).toBe(1055 + 3 * 5 + 5 * 248 + 864);
+    expect(prelate.hitTimes[0].slice(0, 2)).toEqual([74, 96]);
+    expect(prelate.stamina).toEqual([74]);
   });
 
   it("matches Carian Retaliation in game", () => {
@@ -5331,6 +5455,20 @@ describe("Ashes of War", () => {
       heavy.attack.stepTimes!.map((step) => step.hitTimes!.map((time) => Math.round(time! * 60))),
     ).toEqual([[92], [34, 70]]);
     expect(heavy.attack.stamina).toEqual([37, 50]);
+  });
+
+  it("matches Lion's Claw on a Heavy Great Katana in game", () => {
+    // On a Heavy Great Katana +25 on the NG+1 dummy (log 2026-11-27 18-47-21, two casts): 1700 with
+    // 33 stance and 55 blood loss 87 frames after L2 (87 here), 45 stamina at its window (84.6). L2
+    // mashed in it started the next cast 144 frames after the first press (145 here)
+    const claw = loggedSkill("Heavy Great Katana", "Lion's Claw");
+    expect(claw).toMatchObject({
+      hits: [[[1700, 33]]],
+      hitTimes: [[87]],
+      cycles: [145],
+      stamina: [45],
+    });
+    expect(claw.steps[0][0].status[AttackPowerType.BLEED]).toBeCloseTo(55, 0);
   });
 
   it("matches Scattershot Throw in game", () => {
@@ -5759,6 +5897,30 @@ describe("Ashes of War", () => {
       attack,
     }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance]));
     expect(steps).toEqual([[[1473, 33]]]);
+  });
+
+  it("matches Impaling Thrust on katanas in game", () => {
+    // On the NG+1 dummy (log 2026-11-27 18-34-58, two casts each, L2 mashed): a Keen Great Katana +25
+    // plays 601040200, 1708 with 33 stance and 55 blood loss 53-54 frames after L2 (53 here), 40
+    // stamina at 51.4; the recast 110 frames after the first press (109 here). A Keen Uchigatana +25
+    // plays 601040000, 1399 with 30 stance and 45 blood loss at 47-48 (47 here), 40 stamina at 45.3;
+    // the recast at 104 (103 here)
+    const greatKatana = loggedSkill("Keen Great Katana", "Impaling Thrust");
+    expect(greatKatana).toMatchObject({
+      hits: [[[1708, 33]]],
+      hitTimes: [[53]],
+      cycles: [109],
+      stamina: [40],
+    });
+    expect(greatKatana.steps[0][0].status[AttackPowerType.BLEED]).toBeCloseTo(55, 0);
+    const uchigatana = loggedSkill("Keen Uchigatana", "Impaling Thrust");
+    expect(uchigatana).toMatchObject({
+      hits: [[[1399, 30]]],
+      hitTimes: [[47]],
+      cycles: [103],
+      stamina: [40],
+    });
+    expect(uchigatana.steps[0][0].status[AttackPowerType.BLEED]).toBeCloseTo(45, 0);
   });
 
   it("lists each version of a weapon's fixed skill", () => {
@@ -10434,6 +10596,94 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches the Double Slash chain on four weapons in game", () => {
+    // On the NG+1 dummy (logs 2026-11-26 17-37-47, 17-45-25 and 17-47-10), the chain #1, #2, #3,
+    // then #1 again, each with L2 pressed as soon as it could be. Damage, stance and stamina match
+    // on all four, and each step's animation started 0-1 frames before the calculated cycle after
+    // the last's. On a Quality Gargoyle's Halberd +25 every hit landed within 1 frame of the
+    // calculated time. The others had a hit or two land 2-3 frames late (in data/in-game-tests.md):
+    // the Twinned Knight Swords' #1 second hit, the Uchigatana's #1 second and #2 third, the
+    // Beastman's Cleaver's #2 first
+    const doubleSlash = withFollowUp("Double Slash", " chain");
+    const halberd = loggedSkill("Gargoyle's Quality Halberd", doubleSlash);
+    expect(halberd).toMatchObject({
+      hits: [
+        [
+          [643, 3.75],
+          [754, 5],
+        ],
+        [
+          [575, 3.75],
+          [592, 3.75],
+          [838, 5],
+        ],
+        [[1074, 10]],
+      ],
+      // In game 47 and 65; 50, 72 and 95; 45 (from the animation's start + 2)
+      hitTimes: [[46, 66], [50, 72, 94], [44]],
+      // In game 77, 115 and 101 from animation to animation
+      cycles: [78, 116, 102],
+      stamina: [30, 45, 21],
+    });
+    // Twinned Knight Swords: in game 78, 116 and 102 apart, 14 + 14, 14 × 3 and 20 stamina
+    expect(loggedSkill("Quality Twinned Knight Swords", doubleSlash)).toMatchObject({
+      hits: [
+        [
+          [535, 3.75],
+          [630, 5],
+        ],
+        [
+          [477, 3.75],
+          [491, 3.75],
+          [704, 5],
+        ],
+        [[920, 10]],
+      ],
+      cycles: [78, 116, 102],
+      stamina: [28, 42, 20],
+    });
+    // Uchigatana: 33 or 45 blood loss a hit; in game 71, 76 and 94 apart
+    const uchigatana = loggedSkill("Quality Uchigatana", doubleSlash);
+    expect(uchigatana).toMatchObject({
+      hits: [
+        [
+          [587, 3.75],
+          [691, 5],
+        ],
+        [
+          [523, 3.75],
+          [539, 3.75],
+          [772, 5],
+        ],
+        [[1010, 10]],
+      ],
+      cycles: [72, 76, 94],
+      stamina: [28, 42, 20],
+    });
+    expect(
+      uchigatana.steps.map((step) =>
+        step.map((hit) => Math.floor(hit.status[AttackPowerType.BLEED]!)),
+      ),
+    ).toEqual([[33, 45], [33, 33, 45], [45]]);
+    // Beastman's Cleaver: 4.12-4.13 stance in game (4.125); 88, 110 and 121 apart
+    expect(loggedSkill("Beastman's Quality Cleaver", doubleSlash)).toMatchObject({
+      hits: [
+        [
+          [748, 4.125],
+          [875, 5.5],
+        ],
+        [
+          [669, 4.125],
+          [688, 4.125],
+          [971, 5.5],
+        ],
+        [[1236, 11]],
+      ],
+      cycles: [88, 110, 122],
+      stamina: [34, 51, 25],
+    });
+  });
+
   it("matches Witching Hour Slash in game", () => {
     // The Sword of Night's skill, uncharged and charged. Tested in game at +10 with 99 in every stat
     // on the training dummy (damage, stance, and blood loss), and with the Godfrey Icon, which only
@@ -10947,6 +11197,43 @@ describe("Ashes of War", () => {
       [160, 0, 70],
       [507, 0, 110],
     ]);
+  });
+
+  it("matches Hoarfrost Stomp in game", () => {
+    // On a Cold Great Katana +25 on the NG+1 dummy (log 2026-11-27 18-30-14): the ice spikes 166
+    // with 70 frost 45-49 frames into the animation in three casts (47 here, approximate as they
+    // travel), and the shatter 541 with 110 frost 106-108 in (108 here); 30 stamina at 42. With L2
+    // mashed, each recast's animation started 108-111 frames after the last's (110 here). Once the
+    // dummy was frostbitten (25514), 200 and 650 (its 20% more damage taken). A fourth cast, from
+    // idle, hit 70 and 129 frames in: not explained (the dummy further away?)
+    const cold = loggedSkill("Cold Great Katana", "Hoarfrost Stomp");
+    expect(cold).toMatchObject({
+      hits: [
+        [
+          [166, 0],
+          [541, 0],
+        ],
+      ],
+      hitTimes: [[49, 110]],
+      cycles: [110],
+      stamina: [30],
+    });
+    expect(cold.steps[0].map((hit) => hit.status[AttackPowerType.FROST])).toEqual([70, 110]);
+    // On a Keen Clayman's Harpoon +25 on the NG+1 dummy before its negations were set (logs
+    // 2026-11-25 23-47-08 and 23-50-21): 175 and 559 with 70 and 110 frost, the spikes 45-49 and the
+    // shatter 106-108 frames into the animation, 34 stamina; each recast 108-111 after the last
+    const keen = loggedSkill("Clayman's Keen Harpoon", "Hoarfrost Stomp", false);
+    expect(keen).toMatchObject({
+      hits: [
+        [
+          [175, 0],
+          [559, 0],
+        ],
+      ],
+      hitTimes: [[49, 110]],
+      cycles: [110],
+      stamina: [34],
+    });
   });
 
   it("matches the Ripple Crescent Halberd's Spinning Slash in game", () => {
@@ -13411,6 +13698,19 @@ describe("Ashes of War", () => {
       step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
     );
     expect(steps).toEqual([[[988, 10]]]);
+  });
+
+  it("matches Flame of the Redmanes on a Heavy Freyja's Greatsword in game", () => {
+    // On a Heavy Freyja's Greatsword +25 on the NG+1 dummy (log 2026-11-26 18-10-24, two casts): 1328
+    // with 10 stance 62 frames after L2 and 62 into the recast's animation (62 here, approximate),
+    // 21 stamina at 59-60 (its window opens at 60). L2 mashed in it started the next cast 101 frames
+    // after the first press (100 here)
+    expect(loggedSkill("Freyja's Heavy Greatsword", "Flame of the Redmanes")).toMatchObject({
+      hits: [[[1328, 10]]],
+      hitTimes: [[62]],
+      cycles: [100],
+      stamina: [21],
+    });
   });
 
   it("matches Sleep Evermore in game", () => {
