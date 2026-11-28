@@ -7515,8 +7515,25 @@ describe("Ashes of War", () => {
         attack: result.attack,
         buffs,
       }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance]));
-    expect(build()).toEqual([[[554, 5]]]);
-    expect(build(charm)).toEqual([[[621, 5]]]);
+    // Its first cast, then its recast (the same bolt)
+    expect(build()).toEqual([[[554, 5]], [[554, 5]]]);
+    expect(build(charm)).toEqual([[[621, 5]], [[621, 5]]]);
+  });
+
+  it("matches Thunderbolt's recast in game", () => {
+    // On a Lightning Iron Greatsword +25, one handed, on the NG+1 dummy (log 2026-11-28 15-52-52, L2
+    // mashed: a cast and three recasts, then a cast alone): each bolt 771 with 5 stance, 10 stamina
+    // at its window. Mashing L2 recasts it as 40010 (ANIMATION_SEQUENCES), again and again: 40010
+    // starts 116 frames after the first cast's press (L2 pressed at 113, buffered), then 85-86 after
+    // the last recast started; the bolt 75-77 frames after the first cast's animation starts (74
+    // here: it falls from the sky), 77-79 from the press (76 here), and 44 after the recast's (42
+    // here; 46 from its press, 44 here). Rolled out 80 frames into a recast's animation, at its roll
+    // cancel
+    const thunderbolt = loggedSkill("Lightning Iron Greatsword", "Thunderbolt");
+    expect(thunderbolt.hits).toEqual([[[771, 5]], [[771, 5]]]);
+    expect(thunderbolt.stamina).toEqual([10, 10]);
+    expect(thunderbolt.hitTimes).toEqual([[76], [44]]);
+    expect(thunderbolt.cycles).toEqual([116, 86]);
   });
 
   it("matches Troll's Roar in game", () => {

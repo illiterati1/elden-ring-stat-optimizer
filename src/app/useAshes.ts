@@ -388,6 +388,7 @@ const chainRepeatSteps: Partial<Record<string, number>> = {
   "Sacred Ring of Light": 2,
   "Storm Blade": 2,
   "Surge of Faith": 2,
+  Thunderbolt: 2,
 };
 
 /**
@@ -531,6 +532,7 @@ const chainSkills: ReadonlySet<string> = new Set([
   "Sword Dance",
   "The Queen's Black Flame",
   "Tremendous Phalanx",
+  "Thunderbolt",
   "Thunderstorm",
   "Troll's Roar",
   "Waterfowl Dance",

@@ -1330,6 +1330,10 @@ MAIN_CHAINS = {
     # tested in game on an Occult Uchigatana +25 with 99 in every stat: 302 the slash and 540 the
     # wave each cast)
     "Blood Blade": ("", None),
+    # Its first cast, then its recast (#2, the same bolt: CHAIN_REPEATS), which chains into itself
+    # (ANIMATION_SEQUENCES; tested in game on a Lightning Iron Greatsword +25 with 99 in every stat on
+    # the NG+1 training dummy: 771 and 5 stance each bolt)
+    "Thunderbolt": ("", None),
 }
 
 # Skills whose main attack's hits of a kind are a version of their own, by label: the Greatsword of
@@ -1363,8 +1367,9 @@ MERGED_FOLLOW_UPS = {
 # Chains that repeat the main attack, by how many steps, e.g. throwing again, or (count, kind) to
 # repeat only its hits of a kind: the Cranial Vessel Candlestand's Surge of Faith repeats its
 # explosion but not its slam (its animations: 40000 slams then explodes, 40010 explodes again).
-# Tested in game at +10 with 99 in every stat: the slam 13, the explosion 1647
-CHAIN_REPEATS = {"Surge of Faith": (2, "Explosion")}
+# Tested in game at +10 with 99 in every stat: the slam 13, the explosion 1647. Thunderbolt's recast
+# (40010) calls down the same bolt as its first cast (40000), sooner
+CHAIN_REPEATS = {"Surge of Faith": (2, "Explosion"), "Thunderbolt": 2}
 
 # Chains whose every step has the first step's hits of a kind, which the sheet lists once, and how
 # many of them later steps have (None for as many as the first): each of Storm Blade's slashes fires
@@ -1982,6 +1987,12 @@ ANIMATION_SEQUENCES = {
     # 34 and 38 frames in, the slash and wave 32 and 34-35 into 40010, 36-37 and 39 into 40020)
     ("Blood Blade", "#2"): [(40010, 0)],
     ("Blood Blade", "#3"): [(40020, 0)],
+    # Thunderbolt's recast is 40010, again and again, with 40000's bolt (er-logger, 2026-11-28
+    # 15-52-52, a Lightning Iron Greatsword +25, L2 mashed: 40010 starts 116 frames into 40000, then
+    # 85-86 into 40010, each one's L2 cancel (114 and 84) plus the press's 2; 10 stamina at 74 and 42
+    # frames in, its windows, the bolt at 75-77 and 44; rolled out 80 frames into 40010, its roll
+    # cancel's 78 plus 2)
+    ("Thunderbolt", "#2"): [(40010, 0)],
 }
 # Projectile hits' times measured in game, where the animations only say when the projectile is
 # created (by skill and part, each hit's from the animation's start, or None to use the animation's):
