@@ -3050,6 +3050,194 @@ describe("Ashes of War", () => {
     expect(greased.attackStatus![AttackPowerType.BLEED]).toBe(145);
   });
 
+  /**
+   * A skill on a weapon +25, one handed, with 99 in every stat: its attack, and its hits' damage,
+   * stance and status on the NG+1 training dummy (defense 144.4, and its negations: standard 0,
+   * slash -10, strike -20, pierce -30, magic -5, fire -15, lightning -25, holy -35)
+   */
+  const onNg1Dummy = (weaponName: string, skill: string) => {
+    const weapon = getWeapon(weaponName);
+    const result = getAshAttack(ashes, movesets, weapon, skill, false);
+    if (!("attack" in result)) throw new Error(result.unavailableReason);
+    const steps = optimizeBuild({
+      weapon,
+      regularUpgradeLevel: 25,
+      twoHanding: false,
+      startLevel: 9,
+      currentLevel: 9,
+      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+      bonusAttributes: noBonus,
+      objective: "totalAttack",
+      defenses: {
+        [AttackPowerType.PHYSICAL]: { defense: 144.4, negation: 0 },
+        [AttackPowerType.MAGIC]: { defense: 144.4, negation: -5 },
+        [AttackPowerType.FIRE]: { defense: 144.4, negation: -15 },
+        [AttackPowerType.LIGHTNING]: { defense: 144.4, negation: -25 },
+        [AttackPowerType.HOLY]: { defense: 144.4, negation: -35 },
+      },
+      physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
+      limits: { ...noLimits, maxLevels: 0 },
+      attack: result.attack,
+    }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance, hit.status]));
+    const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
+    const { stepTimes, cycleTimes, stamina } = result.attack;
+    return {
+      steps,
+      stamina,
+      // Frames from each step's press
+      hits: stepTimes!.map((step) => (step.hitTimes ?? step.hits).map(frames)),
+      cycles: cycleTimes?.map(frames),
+    };
+  };
+
+  it("matches Bloody Slash on a Heavy Dagger in game", () => {
+    // On a Heavy Dagger +25 on the NG+1 dummy (log 2026-11-26 16-40-50, three casts): 1656 with 6
+    // stance and 60 blood loss, 20 stamina, the hit 62-63 frames after L2; L2 buffered in it started
+    // the next cast 137 frames after the last press (138 here)
+    expect(onNg1Dummy("Heavy Dagger", "Bloody Slash")).toEqual({
+      steps: [[[1656, 6, { [AttackPowerType.BLEED]: 60 }]]],
+      stamina: [20],
+      hits: [[62]],
+      cycles: [138],
+    });
+  });
+
+  it("matches Carian Grandeur on a Magic Dagger in game", () => {
+    // On a Magic Dagger +25 on the NG+1 dummy (log 2026-11-26 16-43-34): Level 1 1320 with 20
+    // stance for 30 stamina, Level 2 1890 with 30 for 40, Level 3 2400 with 45 for 60. Each hit lands
+    // at the calculated frame of its animation: Level 1's 30 (four casts), Level 2's 30 (32 from its
+    // animation's press here), Level 3's 159, 161 by wall clock (161). But tapped, Level 1's
+    // animation (666040001) started 56 frames after the press, its hit 86, not 59 and 89 (in
+    // data/in-game-tests.md)
+    const level = (n: number) =>
+      onNg1Dummy("Magic Dagger", withFollowUp("Carian Grandeur", `Level ${n}`));
+    expect(
+      [1, 2, 3].map(level).map(({ steps, stamina, hits }) => ({ steps, stamina, hits })),
+    ).toEqual([
+      { steps: [[[1320, 20, {}]]], stamina: [30], hits: [[89]] },
+      { steps: [[[1890, 30, {}]]], stamina: [40], hits: [[32]] },
+      { steps: [[[2400, 45, {}]]], stamina: [60], hits: [[163]] },
+    ]);
+  });
+
+  it("matches Carian Sovereignty on a Magic Dagger in game", () => {
+    // On a Magic Dagger +25 on the NG+1 dummy (log 2026-11-26 16-47-01): uncharged 1890 with 30
+    // stance for 45 stamina, then its follow-up (885040020) 1890 with 30 for 35; charged 1704 with
+    // 37 and the slash wave 953 with 11 for 60, then its follow-up 2400 with 45 for 45. Charged, the
+    // hits land 174 and 178 frames after L2, the follow-up's 72 into its animation (74 from its
+    // press), and the follow-up started 203 frames after L2 (twice), the next cast 131 after it (204
+    // and 132 here). Uncharged, the follow-up's hit lands 72-73 into its animation, and the next
+    // cast started 131 after it (132). But tapped, the uncharged animation (885040001) started 71
+    // frames after the press, not 74 (in data/in-game-tests.md): its hit 106 (108 here, 35 into its
+    // animation, 34 here), the follow-up 132 after L2 (134)
+    const chain = (name: string) =>
+      onNg1Dummy("Magic Dagger", withFollowUp("Carian Sovereignty", `${name} chain`));
+    expect(chain("Uncharged")).toEqual({
+      steps: [[[1890, 30, {}]], [[1890, 30, {}]]],
+      stamina: [45, 35],
+      hits: [[108], [74]],
+      cycles: [134, 132],
+    });
+    expect(chain("Charged")).toEqual({
+      steps: [
+        [
+          [1704, 37, {}],
+          [953, 11, {}],
+        ],
+        [[2400, 45, {}]],
+      ],
+      stamina: [60, 45],
+      hits: [[174, 178], [74]],
+      cycles: [204, 132],
+    });
+  });
+
+  it("matches Carian Greatsword on a Magic Dagger in game", () => {
+    // On a Magic Dagger +25 on the NG+1 dummy (log 2026-11-26 16-57-16): uncharged 1320 with 20
+    // stance for 30 stamina, its hit 93-96 frames after L2 (three taps; 95 here); charged 2040 with
+    // 35 for 50, its hit 171-172 frames into the animation (two casts; 173 from the press, 171 into
+    // it, here)
+    const version = (name: string) =>
+      onNg1Dummy("Magic Dagger", withFollowUp("Carian Greatsword", name));
+    expect(version("Uncharged")).toMatchObject({
+      steps: [[[1320, 20, {}]]],
+      stamina: [30],
+      hits: [[95]],
+    });
+    expect(version("Charged")).toMatchObject({
+      steps: [[[2040, 35, {}]]],
+      stamina: [50],
+      hits: [[173]],
+    });
+  });
+
+  it("matches Flame Skewer on a Flame Art Greatsword in game", () => {
+    // On a Flame Art Greatsword +25 on the NG+1 dummy (log 2026-11-26 18-00-31): #1 1507 with 24
+    // stance for 45 stamina, its hit 54-55 frames after L2 (four casts); its R2 follow-up 798 with
+    // 15 for 22. The follow-up started 70 frames after L2 when buffered, but its cycle here is 118,
+    // as if it waited for L2's cancel. #2's hit lands 40-41 frames into its animation, not 36 (in
+    // data/in-game-tests.md). An R1 (26030000) about 3 seconds after it did 923, with the skill's 95
+    // fire weapon buff still on
+    expect(
+      onNg1Dummy("Flame Art Greatsword", withFollowUp("Flame Skewer", " chain")),
+    ).toMatchObject({
+      steps: [[[1507, 24, {}]], [[798, 15, {}]]],
+      stamina: [45, 22],
+      hits: [[54], [38]],
+    });
+  });
+
+  it("matches Flame Spear on a Flame Art Greatsword in game", () => {
+    // On a Flame Art Greatsword +25 on the NG+1 dummy (log 2026-11-26 18-07-21): uncharged (tapped,
+    // two casts) the thrust 801 with 13.5 stance and the spear 633 with 6, for 34 stamina, 58 and 66
+    // frames after L2 (57 and 65 for the second, buffered), and the next cast 123 after the first
+    // (124 here); charged the thrust 1281 with 32.4 and the spear 843 with 6, for 52, 102 frames into
+    // the animation (twice) and 108-110 (100 and 108 here, 102 and 110 from the press), and the next
+    // cast 168 after it (170)
+    const version = (name: string) =>
+      onNg1Dummy("Flame Art Greatsword", withFollowUp("Flame Spear", name));
+    expect(version("Uncharged")).toEqual({
+      steps: [
+        [
+          [801, 13.5, {}],
+          [633, 6, {}],
+        ],
+      ],
+      stamina: [34],
+      hits: [[58, 66]],
+      cycles: [124],
+    });
+    expect(version("Charged")).toEqual({
+      steps: [
+        [
+          [1281, 32.4, {}],
+          [843, 6, {}],
+        ],
+      ],
+      stamina: [52],
+      hits: [[102, 110]],
+      cycles: [170],
+    });
+  });
+
+  it("matches Flaming Strike on a Flame Art Black Steel Greathammer in game", () => {
+    // On a Flame Art Black Steel Greathammer +25 on the NG+1 dummy (log 2026-11-26 18-12-49, two
+    // casts): the flame 791 with 10 stance for 10 stamina, 39 frames into the animation (40 from the
+    // press here), then the R2 1929 with 21 for 12, 37 into its animation (38 here). The R2
+    // buffered started 64 frames after L2, but its cycle here is 82, as if it waited for L2's
+    // cancel; L2 buffered in the R2 started the next cast 84 after it (84 here)
+    const { cycles, ...strike } = onNg1Dummy(
+      "Flame Art Black Steel Greathammer",
+      withFollowUp("Flaming Strike", " chain"),
+    );
+    expect(strike).toEqual({
+      steps: [[[791, 10, {}]], [[1929, 21, {}]]],
+      stamina: [10, 12],
+      hits: [[40], [38]],
+    });
+    expect(cycles![1]).toBe(84);
+  });
+
   it("matches Blood Tax, Bloody Slash, and Carian skills in game", () => {
     // Tested in game on a Longsword +25 with 99 in every stat on the training dummy
     const weapon = getWeapon("Longsword");
