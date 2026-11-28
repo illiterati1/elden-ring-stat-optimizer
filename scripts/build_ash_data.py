@@ -1326,6 +1326,10 @@ MAIN_CHAINS = {
     # animations (ANIMATION_SEQUENCES; tested in game on the Sacred Scythe +25 with 99 in every stat: 406 the
     # swing and 911 the ring each cast)
     "Sacred Ring of Light": ("", None),
+    # Its first cast, then its recasts (#2 and #3, the same hits), likewise (ANIMATION_SEQUENCES;
+    # tested in game on an Occult Uchigatana +25 with 99 in every stat: 302 the slash and 540 the
+    # wave each cast)
+    "Blood Blade": ("", None),
 }
 
 # Skills whose main attack's hits of a kind are a version of their own, by label: the Greatsword of
@@ -1969,6 +1973,12 @@ ANIMATION_SEQUENCES = {
     # each one's L2 cancel; 10 stamina at each ring's window, 76, 48, and 60 frames in)
     ("Sacred Ring of Light", "#2"): [(40010, 0)],
     ("Sacred Ring of Light", "#3"): [(40020, 0)],
+    # Blood Blade's recasts are likewise 40010 and 40020, back and forth, each with 40000's slash and
+    # wave (er-logger, 2026-11-28 14-51-54, an Occult Uchigatana +25, L2 mashed: 40010 starts 76
+    # frames into 40000, 40020 42 into 40010, 40010 46 into 40020, each one's L2 cancel; 10 stamina at
+    # 34 and 38 frames in, the slash and wave 32 and 34-35 into 40010, 36-37 and 39 into 40020)
+    ("Blood Blade", "#2"): [(40010, 0)],
+    ("Blood Blade", "#3"): [(40020, 0)],
 }
 # Projectile hits' times measured in game, where the animations only say when the projectile is
 # created (by skill and part, each hit's from the animation's start, or None to use the animation's):
@@ -3693,8 +3703,8 @@ def main():
                         hit.append({})
                     hit[4]["categories"] = [*hit[4].get("categories", []), STANCE_ATTACK_CATEGORY]
 
-    # Recasts and versions that repeat the main attack or an earlier follow-up are left out, e.g. Blood
-    # Blade's #2 and #3 (chain casting it) and Double Slash's "Slow" ones. Follow-ups naming an attack
+    # Recasts and versions that repeat the main attack or an earlier follow-up are left out, e.g.
+    # Double Slash's "Slow" ones. Follow-ups naming an attack
     # (R2, Charged, ...) are kept even if they repeat one, e.g. War Cry's R2 chain steps, and so are
     # chain steps, e.g. Magma Shower's #2. Skills recast the same way only count one cast (Scattershot
     # Throw, the Fallingstar Beast Jaw's Gravity Bolt).

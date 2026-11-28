@@ -4961,25 +4961,41 @@ describe("Ashes of War", () => {
       // Vow (cast from a Sacred Dagger +25 in the left hand), the Shard and Rakshasa: the slash 382
       // with 2.75 stance and 221 blood loss, the wave 749 with 5 and 143; after the first cast's
       // hemorrhage, 458 and 899 (presumably Lord of Blood's Exultation, ×1.2). 10 stamina; the slash 69 and
-      // the wave 71 frames after L2 (68 and 70 here). The wave's damage matches, but the slash's 382 is
-      // its damage with standard physical: the calculator takes the weapon's slash (×1.1 on the
-      // dummy), 419 (not asserted)
+      // the wave 71 frames after L2 (68 and 70 here). Those match only with the dummy's physical
+      // negations at 0 (the slash's 382 would be 419 with its slash's ×1.1), so that session's dummy
+      // evidently didn't have them yet: retested with no talismans or armor (log 2026-11-28
+      // 14-51-54, nine casts, L2 mashed), the slash did 302 and the wave 540 each cast, as calculated
+      // with them. The recasts are 40010 and 40020, back and forth (ANIMATION_SEQUENCES), each
+      // starting 76, 42 and 46 frames after the last one started, at its L2 cancel; 10 stamina each;
+      // the slash and wave 32 and 34-35 frames into 40010 (30 and 34 here), 36-37 and 39 into 40020
+      // (36 and 38 here). Its hemorrhages did 38326
       const attack = skill("Occult Uchigatana", "Blood Blade");
       expect({
+        repeatFrom: attack.repeatFrom,
         stamina: attack.stamina,
-        hits: attack.stepTimes!.map((step) => step.hitTimes!.map(frames)),
-      }).toEqual({ stamina: [10], hits: [[68, 70]] });
-      const setup = buffs("Golden Vow", "Shard of Alexander");
-      expect(
-        build("Occult Uchigatana", "Blood Blade", setup).map((step) =>
-          step.map((hit) => [hit.stance, hit.status[AttackPowerType.BLEED]]),
-        ),
-      ).toEqual([
-        [
-          [2.75, expect.closeTo(221.9, 1)],
-          [5, expect.closeTo(143.2, 1)],
+        hits: attack.stepTimes!.map((step) => (step.hitTimes ?? step.hits).map(frames)),
+        cycles: attack.cycleTimes!.map(frames),
+      }).toEqual({
+        repeatFrom: 1,
+        stamina: [10, 10, 10],
+        hits: [
+          [68, 70],
+          [32, 36],
+          [38, 40],
         ],
-      ]);
+        cycles: [76, 42, 46],
+      });
+      expect(
+        build("Occult Uchigatana", "Blood Blade").map((step) =>
+          step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
+        ),
+      ).toEqual(
+        Array(3).fill([
+          [302, 2.75, expect.closeTo(221.9, 1)],
+          [540, 5, expect.closeTo(143.2, 1)],
+        ]),
+      );
+      const setup = buffs("Golden Vow", "Shard of Alexander");
       const damage = (buffEffects: BuffEffect[]) =>
         build("Occult Uchigatana", "Blood Blade", buffEffects, noPhysicalNegation)[0].map(
           (hit) => hit.damage,
@@ -4993,9 +5009,11 @@ describe("Ashes of War", () => {
       // casts), with Golden Vow (cast from a Sacred Dagger +25 in the left hand), the Shard and
       // Rakshasa: 855, 356, 356 and 1118, with 5.5, 2.2, 2.2 and 5.5 stance; 10, 10, 10 and 15
       // stamina at the hits, which land 53, 76, 86 and 107 frames after L2 (53, 77, 87 and 109 here).
-      // L2 mashed in it started the next cast 141 frames after the last press (141 here). The
-      // damage is with standard physical: the calculator takes the weapon's pierce (×1.3 on the
-      // dummy), 1112, 463, 463 and 1453 (not asserted)
+      // L2 mashed in it started the next cast 141 frames after the last press (141 here). That
+      // damage matches only with the dummy's physical negations at 0 (1112, 463, 463 and 1453 with
+      // its pierce's ×1.3), as for Blood Blade (above): retested with no talismans or armor (log
+      // 2026-11-28 14-51-54, two casts), 801, 333, 333 and 1047, as calculated with them, the hits
+      // 54, 77, 87 and 109 frames after L2, then 53, 76, 86 and 108 (53, 77, 87 and 109 here)
       const weaponName = "Banished Knight's Quality Greatsword";
       const attack = skill(weaponName, "Blood Tax");
       expect({
@@ -5014,6 +5032,9 @@ describe("Ashes of War", () => {
         [356, 2.2],
         [356, 2.2],
         [1118, 5.5],
+      ]);
+      expect(build(weaponName, "Blood Tax")[0].map((hit) => hit.damage)).toEqual([
+        801, 333, 333, 1047,
       ]);
     });
   });

@@ -383,6 +383,7 @@ function withSkillTiming(
  * into the skill again)
  */
 const chainRepeatSteps: Partial<Record<string, number>> = {
+  "Blood Blade": 2,
   "Lightning Ram": 2,
   "Sacred Ring of Light": 2,
   "Storm Blade": 2,
@@ -477,6 +478,7 @@ const chainSkills: ReadonlySet<string> = new Set([
   "Braggart's Roar",
   "Blinkbolt: Long-hafted Axe",
   "Blinkbolt: Twinaxe",
+  "Blood Blade",
   "Bloodblade Dance",
   "Carian Sovereignty",
   "Corpse Piler",
