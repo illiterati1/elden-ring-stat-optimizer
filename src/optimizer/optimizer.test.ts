@@ -2770,9 +2770,15 @@ describe("Ashes of War", () => {
    * passive as the app applies it (e.g. Freyja's Greatsword's ×1.1 for Flame of the Redmanes), and
    * its hits on the NG+1 training dummy as logged with er-logger: defense 144.4 and 254846 HP, and,
    * once its negations were set in the mod on 2026-11-26 (`negations` false before), slash -10,
-   * strike -20, pierce -30, magic -5, fire -15, lightning -25, holy -35
+   * strike -20, pierce -30, magic -5, fire -15, lightning -25, holy -35. Buffs (e.g. armor) are
+   * combined as the app does (getBuffEffects).
    */
-  const onNg1Dummy = (weaponName: string, ash: string, negations = true) => {
+  const onNg1Dummy = (
+    weaponName: string,
+    ash: string,
+    negations = true,
+    buffs: readonly Buff[] = [],
+  ) => {
     const weapon = getWeapon(weaponName);
     const result = getAshAttack(ashes, movesets, weapon, ash, false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
@@ -2808,7 +2814,7 @@ describe("Ashes of War", () => {
         : { standard: 0, slash: 0, strike: 0, pierce: 0 },
       limits: { ...noLimits, maxLevels: 0 },
       attack: result.attack,
-      buffs: passive?.effects ?? [],
+      buffs: [...(passive?.effects ?? []), ...getBuffEffects(buffs, 3)],
       enemyHp: 254846,
     });
     return { attack: result.attack, build };
@@ -4636,15 +4642,14 @@ describe("Ashes of War", () => {
     // 30-31): 2918 for L2 and R1. The R2 (on a frostbitten dummy, ×1.2) did 853 and 689, so 711
     // and 574. 15 stamina for the skill, 10 for the R1 and the R2. The R1's swing lands 57-58
     // frames into its animation, not 54 (see data/in-game-tests.md); the other timings are pinned
-    // on the Magic Claymore above. The four Rakshasa pieces' ×1.02 multiply here (×1.0824), as
-    // predict.ts applies them; getBuffEffects adds armor's up (×1.08), which gives 391, 147, 320;
-    // 654, 320, 64 (2913)
+    // on the Magic Claymore above. The four Rakshasa pieces' ×1.02 multiply (×1.0824; adding them,
+    // ×1.08, would give 391, 147, 320; 654, 320, 64, 2913)
     const weapon = getWeapon("Watchdog's Keen Greatsword");
-    const buffs = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    )
-      .filter((buff) =>
+    const buffs = getBuffEffects(
+      (
+        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
+          .buffs as Buff[]
+      ).filter((buff) =>
         [
           "Shard of Alexander",
           "Magic Scorpion Charm",
@@ -4653,8 +4658,9 @@ describe("Ashes of War", () => {
           "Rakshasa Gauntlets",
           "Rakshasa Greaves",
         ].includes(buff.name),
-      )
-      .flatMap((buff) => buff.effects as BuffEffect[]);
+      ),
+      3,
+    );
     const build = (followUp: string) => {
       const result = getAshAttack(
         ashes,
@@ -4843,11 +4849,12 @@ describe("Ashes of War", () => {
       readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
     ).buffs as Buff[];
     // OFFLINE ONLY's setup in these logs (inferred from the numbers): the Shard of Alexander and four
-    // Rakshasa pieces, the pieces multiplied (×1.0824, as predict.ts does and the game seems to: the
-    // app adds them, ×1.08, 1-2 lower), and Golden Vow (the skill) where it showed
-    const rakshasa = allBuffs
-      .filter((buff) => buff.kind === "armor" && buff.name.startsWith("Rakshasa "))
-      .flatMap((buff) => buff.effects);
+    // Rakshasa pieces, the pieces multiplied (×1.0824; adding them, ×1.08, gives 1-2 lower), and
+    // Golden Vow (the skill) where it showed
+    const rakshasa = getBuffEffects(
+      allBuffs.filter((buff) => buff.kind === "armor" && buff.name.startsWith("Rakshasa ")),
+      3,
+    );
     const named = (...names: string[]) =>
       getBuffEffects(
         allBuffs.filter(
@@ -4939,7 +4946,7 @@ describe("Ashes of War", () => {
 
     it("matches Blinkbolt on a Lightning Dagger in game", () => {
       // On a Lightning Dagger +25, one-handed (log 2026-11-26 00-30-05, five casts): 322 each, the
-      // Shard of Alexander's and Rakshasa's bonuses (with them added, as the app does, 321). Golden
+      // Shard of Alexander's and Rakshasa's bonuses (with Rakshasa's pieces added, 321). Golden
       // Vow, cast from a Sacred Dagger +25 in the left hand (40 FP) 4 seconds before, didn't show
       // (358 with it). 26 stamina at the hit, 41-42 frames after L2 (40 here). L2 buffered in it
       // started the next cast 99 frames after the last press, twice (97 after the last one started).
@@ -9940,6 +9947,40 @@ describe("Ashes of War", () => {
         [647, 11, 104.5],
       ],
     ]);
+    // On the NG+1 dummy (log 2026-11-28 15-07-00), the thrust three times: without armor 1688, with
+    // four Rakshasa pieces 1827 (their ×1.02 multiplied, ×1.0824), with Ansbach's set 1925 (Wise
+    // Man's Mask ×1.05 and the other pieces ×1.03 added up, ×1.14), each with 33 stance and 104
+    // blood loss. The backstep cost 17 stamina and the thrust 29. The thrust hit 81-83 frames after
+    // L2 (R2 pressed 34-38 frames after it, buffered until its animation started 55-56 after L2)
+    const allBuffs = JSON.parse(
+      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
+    ).buffs as Buff[];
+    const armor = (...names: string[]) =>
+      allBuffs.filter((buff) => buff.kind === "armor" && names.includes(buff.name));
+    const loggedThrust = (buffs: Buff[]) => {
+      const [[hit]] = onNg1Dummy("Bloody Helice", "Lion's Claw", true, buffs).build.attackSteps!;
+      return [Math.floor(hit.damage), hit.stance, Math.floor(hit.status[AttackPowerType.BLEED]!)];
+    };
+    const rakshasa = armor(
+      "Rakshasa Helm",
+      "Rakshasa Armor",
+      "Rakshasa Gauntlets",
+      "Rakshasa Greaves",
+    );
+    const ansbach = armor(
+      "Wise Man's Mask",
+      "Ansbach's Attire",
+      "Ansbach's Manchettes",
+      "Ansbach's Boots",
+    );
+    expect([rakshasa.length, ansbach.length]).toEqual([4, 4]);
+    expect(loggedThrust([])).toEqual([1688, 33, 104]);
+    expect(loggedThrust(rakshasa)).toEqual([1827, 33, 104]);
+    expect(loggedThrust(ansbach)).toEqual([1925, 33, 104]);
+    const { attack } = onNg1Dummy("Bloody Helice", "Lion's Claw");
+    expect(attack.stamina![0]).toBe(46);
+    const [first] = attack.stepTimes!;
+    expect(frames(first.hits[0])).toBe(82);
   });
 
   it("matches Thundercloud Form in game", () => {
@@ -16040,7 +16081,7 @@ describe("Ashes of War", () => {
     // at the hit's window. On the Keen Dagger: 674 with the Roar Medallion or the Shard of Alexander,
     // 645 with a Highland Axe +25 in the left hand (its passive), 719 with that and Golden Vow (the
     // skill), 774 with that and frostbite; with four Rakshasa pieces, 698 with the Highland Axe and
-    // 730 with the Roar Medallion (the pieces multiplied, ×1.0824: the app adds them, ×1.08, 696 and
+    // 730 with the Roar Medallion (the pieces multiplied, ×1.0824: adding them, ×1.08, gives 696 and
     // 728). Not asserted: the Highland Axe's passive with a talisman (739-780 in game, 741-783 here)
     // and both talismans (774, 775 here), see data/in-game-tests.md; and the hit, 43-51 frames into
     // the animation as it travels (42 here)
@@ -16057,9 +16098,10 @@ describe("Ashes of War", () => {
         ),
         3,
       );
-    const rakshasa = allBuffs
-      .filter((buff) => buff.kind === "armor" && buff.name.startsWith("Rakshasa "))
-      .flatMap((buff) => buff.effects);
+    const rakshasa = getBuffEffects(
+      allBuffs.filter((buff) => buff.kind === "armor" && buff.name.startsWith("Rakshasa ")),
+      3,
+    );
     const build = (weaponName: string, buffs: BuffEffect[] = []) => {
       const weapon = getWeapon(weaponName);
       const result = getAshAttack(ashes, movesets, weapon, "Beast's Roar", false);

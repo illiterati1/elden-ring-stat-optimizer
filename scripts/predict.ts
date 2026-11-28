@@ -39,18 +39,24 @@ import { allDamageTypes, AttackPowerType, type Attributes } from "../src/calcula
 import type { Weapon } from "../src/calculator/weapon.ts";
 import { decodeRegulationData } from "../src/regulationData.ts";
 import { optimizeBuild, maxSpecialUpgradeLevel } from "../src/optimizer/build.ts";
-import type { AttackData, BuffEffect, StepTimes } from "../src/optimizer/build.ts";
+import type { AttackData, StepTimes } from "../src/optimizer/build.ts";
 import {
   allAttacks,
   getAttackData,
   type AttackName,
   type Movesets,
 } from "../src/app/useMovesets.ts";
-import { getEnemyStats, trainingDummyArea, type Enemy, type EnemyArea } from "../src/app/useEnemies.ts";
+import {
+  getEnemyStats,
+  trainingDummyArea,
+  type Enemy,
+  type EnemyArea,
+} from "../src/app/useEnemies.ts";
 import { getAshAttacks, getAshChoices, parseAshChoice, type Ashes } from "../src/app/useAshes.ts";
 import type { SaveItems } from "../src/app/saveImport.ts";
 import { withAmmo, type AmmoGroup } from "../src/app/useAmmo.ts";
 import { getAmmoOffhandEffects } from "../src/app/weaponRequests.ts";
+import { getBuffEffects, type Buff } from "../src/app/useBuffs.ts";
 
 const root = new URL("../public/", import.meta.url);
 const read = (file: string) => JSON.parse(readFileSync(new URL(file, root), "utf8"));
@@ -98,19 +104,24 @@ const buffNames =
     ?.split(",")
     .map((name) => name.trim()) ?? [];
 const allBuffs = JSON.parse(readFileSync(new URL("../public/buffs.json", import.meta.url), "utf8"))
-  .buffs as { kind: string; name: string; effects: BuffEffect[] }[];
-const buffEffects = buffNames.flatMap((entry) => {
-  // "kind:name" picks one of several buffs with that name, e.g. "skill:Golden Vow" (the Ash of War)
-  // rather than the incantation, which a bare "Golden Vow" picks as it comes first
-  const [kind, name] = entry.includes(":") ? entry.split(":", 2) : [undefined, entry];
-  const buff = allBuffs.find(
-    (candidate) =>
-      candidate.name.toLowerCase() === name.trim().toLowerCase() &&
-      (!kind || candidate.kind === kind.trim().toLowerCase()),
-  );
-  if (!buff) throw new Error(`No buff named ${entry}`);
-  return buff.effects;
-});
+  .buffs as Buff[];
+// Combined as the app does (getBuffEffects: armor's bonuses for the same attacks add up), with
+// successive attack stacks at their most
+const buffEffects = getBuffEffects(
+  buffNames.map((entry) => {
+    // "kind:name" picks one of several buffs with that name, e.g. "skill:Golden Vow" (the Ash of War)
+    // rather than the incantation, which a bare "Golden Vow" picks as it comes first
+    const [kind, name] = entry.includes(":") ? entry.split(":", 2) : [undefined, entry];
+    const buff = allBuffs.find(
+      (candidate) =>
+        candidate.name.toLowerCase() === name.trim().toLowerCase() &&
+        (!kind || candidate.kind === kind.trim().toLowerCase()),
+    );
+    if (!buff) throw new Error(`No buff named ${entry}`);
+    return buff;
+  }),
+  3,
+);
 const stat = Number(option("--stat") ?? 99);
 const twoHanding = flag("--2h");
 const json = flag("--json");
@@ -169,7 +180,7 @@ function getTarget(npcParamId: number | undefined): Target {
       defenses: Object.fromEntries(
         allDamageTypes.map((damageType, i) => [
           damageType,
-          { defense, negation: i === 0 ? 0 : (elemental[i - 1] ?? 0) },
+          { defense, negation: i === 0 ? 0 : elemental[i - 1] ?? 0 },
         ]),
       ) as Target["defenses"],
       physicalNegation: { standard, slash, strike, pierce },
@@ -493,9 +504,7 @@ function format(prediction: Prediction): string {
           hit.ticks != null
             ? `  ×${hit.ticks}${hit.tickInterval ? ` every ${hit.tickInterval}` : ""}`
             : ""
-        }${
-          hit.notCounted ? "  (not counted)" : ""
-        }`,
+        }${hit.notCounted ? "  (not counted)" : ""}`,
       );
     }
   });

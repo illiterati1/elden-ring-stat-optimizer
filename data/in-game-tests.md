@@ -10,14 +10,11 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   R2s, logs 2026-11-27 17-32-52 and 17-48-58). Untested hits whose window opens a frame before it,
   so calculated without it: mounted R1 #2, mounted R2, mounted charged R2. Check one on the dummy.
 
-## Discrepancies to look into
+- Dynastic Sickleplay (Obsidian Lamina +25): #1's stamina, 44 here, its step's 19 (animation
+  40080, the neutral one) and the swing's 27, each at the weapon's 0.97 rate, as Dynast's Finesse's
+  backstep counts (tested). The step's directional animations (40081-40088) aren't checked.
 
-- Four Rakshasa pieces: the game multiplies them (×1.0824), as predict.ts does, but the app's
-  `mergeArmorEffects` (src/app/useBuffs.ts) adds them (×1.08): Beast's Roar on a Keen Dagger 698
-  and 730, Blinkbolt 322, Blood Blade's wave 749, Ghostflame Call 392/321/656/321 in game; the app
-  gives 696, 728, 321, 748 and 391/320/654/320 (logs 2026-11-26 00-30-05, 00-58-31, 01-13-20,
-  2026-11-27 16-58-36). Ansbach's set was tested adding up (Blood Blade ×1.14), so they differ.
-  Tests pass the pieces' effects unmerged.
+## Discrepancies to look into
 
 - Keen Highland Axe +25 (14100225) with Beast's Roar, one handed, on the training dummy, 99 in
   every stat, NG+1 (log 2026-11-26 00-13-18). With the axe's own ×1.1 passive for roars, the

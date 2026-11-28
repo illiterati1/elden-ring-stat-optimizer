@@ -151,14 +151,23 @@ export function hasStackTiers(buff: Buff) {
 }
 
 /**
- * @returns armor effects with the same conditions merged into one, adding their bonuses rather than
- * multiplying them. Tested in game: Ansbach's set (×1.05 head, ×1.03 each other piece, for dynastic
- * skills) gives Blood Blade ×1.14, not ×1.148.
+ * @returns armor effects for some attack categories with the same conditions merged into one, adding
+ * their bonuses rather than multiplying them; the others as they are, multiplying. Tested in game:
+ * Ansbach's set (×1.05 head, ×1.03 each other piece, for dynastic skills) gives Blood Blade and
+ * Dynast's Finesse ×1.14, not ×1.148, but the four Rakshasa pieces (×1.02 each, for every attack)
+ * give Dynast's Finesse, Beast's Roar and others ×1.0824 (er-logger 2026-11-28 15-07-00: 1688
+ * without armor, 1827 with Rakshasa's, 1925 with Ansbach's). The game data can't tell whether that's
+ * from the categories or from their fields (Ansbach's are SpEffectParam *AttackRate, Rakshasa's
+ * atkEnemyDmgCorrectRate_*): no other armor has a bonus for every attack in more than one piece.
  */
 function mergeArmorEffects(effects: BuffEffect[]): BuffEffect[] {
   const groups = new Map<string, BuffEffect[]>();
-  for (const effect of effects) {
+  for (const [i, effect] of effects.entries()) {
     const { attackPowerRates, damageRates, ...conditions } = effect;
+    if (!conditions.categories) {
+      groups.set(String(i), [effect]);
+      continue;
+    }
     const key = JSON.stringify({
       ...conditions,
       attackPowerRates: !!attackPowerRates,

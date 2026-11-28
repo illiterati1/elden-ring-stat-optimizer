@@ -3027,10 +3027,25 @@ def get_skill_timing(
             if animations.get_windows(number, stance + skill_range) is not None:
                 stance += skill_range
             stance_cancels = animations.get_cancels(number, stance)
+            # (and its stamina, before theirs: tested in game, er-logger 2026-11-28 15-07-00, Dynast's
+            # Finesse's backstep costs 17, its 15 at the Bloody Helice's 1.17 rate, then the thrust 29)
+            stance_stamina = get_windows_stamina(
+                behaviors,
+                variation,
+                [
+                    (start, judge, event_type, index)
+                    for start, _, judge, event_type, index, *_ in animations.get_windows(number, stance) or ()
+                ],
+            )
             for first in firsts:
                 button = "R1" if first.startswith("R1") else "R2"
                 cancel = stance_cancels.get(button, stance_cancels.get("rightHandAttack"))
                 if first in by_part and cancel is not None:
+                    if stance_stamina and (name, first) not in STANCE_ONCE:
+                        by_part[first] = {
+                            **by_part[first],
+                            "stamina": stance_stamina + by_part[first].get("stamina", []),
+                        }
                     stance_time = STEP_START_DELAY + animations.to_real_time(number, stance, cancel)
                     by_part[first] = (
                         {**by_part[first], "opening": round(stance_time, 3)}
