@@ -1967,6 +1967,11 @@ HIT_TIME_FITS = {
     # L2, its swing 110; #2's 59 frames after its start, its swing 90 as its animation says)
     ("Phantom Slash", "#1"): [66 / 60, None],
     ("Phantom Slash", "#2"): [57 / 60, None],
+    # Flame Skewer's R2 follow-up's flame is created in 5 windows, 36 to 44 frames into it, reaching
+    # further each time; the dummy is hit by the third, 40-41 frames in (er-logger: a Flame Art
+    # Greatsword +25, log 2026-11-26 18-00-31, and a Flame Art Godskin Stitcher +25, log 2026-11-28
+    # 13-30-06, each twice). Further away it would be later
+    ("Flame Skewer", "#2"): [40 / 60],
     # Radahn's Rain's 16 hits land from 168 to 249 frames after the press (its first and last
     # measured, the rest assumed evenly between them)
     ("Radahn's Rain", ""): [(166 + i * 81 / 15) / 60 for i in range(16)],
@@ -2122,6 +2127,7 @@ MEASURED_HIT_TIMES = {
     ("Spinning Strikes", "R1"): ALL_HITS,
     ("Spinning Strikes", "R2"): ALL_HITS,
     ("Chilling Mist", ""): {1, 2},
+    ("Flame Skewer", "#2"): {0},
     ("Euporia Vortex", "Luster Tier 1"): ALL_HITS,
     ("Euporia Vortex", "Luster Tier 2"): ALL_HITS,
 }

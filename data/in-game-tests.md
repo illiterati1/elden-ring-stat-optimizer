@@ -46,11 +46,6 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   #2's hit lands 52 frames into its animation by wall clock (50 game frames), not the calculated
   44, and its stamina drops at 41-44, as with Earthshaker's #2 (both are anim 662040010).
 
-- Flame Art Greatsword +25 (4000525) with Flame Skewer, one handed, on the training dummy (log
-  2026-11-26 18-00-31). #1 matches (45 stamina at 52, 1507, stance 24, hit 52-53) and #2's damage,
-  stance and stamina match (798, 15, 22 at 36), but #2's hit lands 40-41 frames into its
-  animation, not the calculated 36 (marked approximate). Two casts agree.
-
 - Occult Giant-Crusher +25 (23111225) with Earthshaker, one handed, on the training dummy (log
   2026-11-26 17-52-21). Damage, stance and stamina match both steps (#1's 42 is two drops, 32 then
   10 at about frame 91), and #1's hits land at the calculated frames. #2's hit lands 49-52 frames into its animation, 5-8 after the calculated 44 (three casts); its
@@ -148,7 +143,8 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   R2: the follow-ups are labelled "#2", so `getFollowUpButton` (src/app/useAshes.ts) gives "L2".
   In game the buffered R2 started 70 frames after L2 on Flame Skewer (calculated cycle 118, earliest
   R2 68), 64 on Flaming Strike (82; 62), ~93 on Glintblade Phalanx (120; 92) and ~80 on Glintstone
-  Pebble (90; 78) (logs 2026-11-26 18-00-31, 18-12-49, 18-21-39, 2026-11-27 17-58-00). Other
+  Pebble (90; 78) (logs 2026-11-26 18-00-31, 18-12-49, 18-21-39, 2026-11-27 17-58-00; Flame
+  Skewer again on a Flame Art Godskin Stitcher, 2026-11-28 13-30-06: 70 after L2, twice). Other
   MAIN_CHAINS with an R2 follow-up (Earthshaker, Golden Land) may be the same. Not asserted in tests.
 
 - Skills' hits taking the weapon's physical type where the game used another, on the NG+1 dummy

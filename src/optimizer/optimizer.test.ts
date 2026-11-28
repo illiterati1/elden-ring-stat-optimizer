@@ -3188,15 +3188,24 @@ describe("Ashes of War", () => {
     // On a Flame Art Greatsword +25 on the NG+1 dummy (log 2026-11-26 18-00-31): #1 1507 with 24
     // stance for 45 stamina, its hit 54-55 frames after L2 (four casts); its R2 follow-up 798 with
     // 15 for 22. The follow-up started 70 frames after L2 when buffered, but its cycle here is 118,
-    // as if it waited for L2's cancel. #2's hit lands 40-41 frames into its animation, not 36 (in
-    // data/in-game-tests.md). An R1 (26030000) about 3 seconds after it did 923, with the skill's 95
-    // fire weapon buff still on
+    // as if it waited for L2's cancel. #2's hit lands 40-41 frames into its animation (42 from its
+    // press here: its flame's third window, HIT_TIME_FITS). An R1 (26030000) about 3 seconds after it
+    // did 923, with the skill's 95 fire weapon buff still on. On a Flame Art Godskin Stitcher +25 (log
+    // 2026-11-28 13-30-06, twice): #1 1232 with 22 stance 54-55 frames after L2 (44 stamina at 52-53),
+    // the R2 798 with 15 at 42-43 after its press (22 stamina at 38); the R2 pressed 70 after L2
     expect(
       ng1DummySteps("Flame Art Greatsword", withFollowUp("Flame Skewer", " chain")),
     ).toMatchObject({
       steps: [[[1507, 24, {}]], [[798, 15, {}]]],
       stamina: [45, 22],
-      hits: [[54], [38]],
+      hits: [[54], [42]],
+    });
+    expect(
+      ng1DummySteps("Flame Art Godskin Stitcher", withFollowUp("Flame Skewer", " chain")),
+    ).toMatchObject({
+      steps: [[[1232, 22, {}]], [[798, 15, {}]]],
+      stamina: [44, 22],
+      hits: [[54], [42]],
     });
   });
 
