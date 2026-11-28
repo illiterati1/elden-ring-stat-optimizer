@@ -2766,18 +2766,21 @@ describe("Ashes of War", () => {
     return "skill" in result ? result.skill : result.unavailableReason;
   };
   /**
-   * A skill on a weapon one handed, as logged with er-logger: its hits' damage and stance at +25 with
-   * 99 in every stat on the NG+1 training dummy (defense 144.4 and its negations: slash -10, strike
-   * -20, pierce -30, magic -5, fire -15, lightning -25, holy -35), its stamina, and its timing in
-   * frames from the press (hits, cycles, earliest cancels)
+   * @returns a skill's attack on a weapon +25 with 99 in every stat, one handed, and its hits on the
+   * NG+1 training dummy (defense 144.4; negations: slash -10, strike -20, pierce -30, magic -5, fire
+   * -15, lightning -25, holy -35; 254846 HP), as logged with er-logger
    */
-  const loggedOnNg1Dummy = (weaponName: string, ash: string) => {
+  const onNg1Dummy = (weaponName: string, ash: string) => {
     const weapon = getWeapon(weaponName);
     const result = getAshAttack(ashes, movesets, weapon, ash, false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const { attack } = result;
-    const frames = (seconds: number) => Math.round(seconds * 60);
-    const steps = optimizeBuild({
+    const negation: Partial<Record<AttackPowerType, number>> = {
+      [AttackPowerType.MAGIC]: -5,
+      [AttackPowerType.FIRE]: -15,
+      [AttackPowerType.LIGHTNING]: -25,
+      [AttackPowerType.HOLY]: -35,
+    };
+    const build = optimizeBuild({
       weapon,
       regularUpgradeLevel: 25,
       twoHanding: false,
@@ -2787,15 +2790,42 @@ describe("Ashes of War", () => {
       bonusAttributes: noBonus,
       objective: "totalAttack",
       defenses: Object.fromEntries(
-        allDamageTypes.map((damageType, i) => [
+        allDamageTypes.map((damageType) => [
           damageType,
-          { defense: 144.4, negation: [0, -5, -15, -25, -35][i] },
+          { defense: 144.4, negation: negation[damageType] ?? 0 },
         ]),
       ),
       physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
       limits: { ...noLimits, maxLevels: 0 },
-      attack,
-    }).attackSteps!;
+      attack: result.attack,
+      enemyHp: 254846,
+    });
+    return { attack: result.attack, build };
+  };
+  // Frames at 60 fps
+  const frames = (seconds: number | undefined) =>
+    seconds == null ? undefined : Math.round(seconds * 60);
+
+  /** A skill's hits on the NG+1 dummy as [damage, stance, status], its stamina, and its hits' frames */
+  const ng1DummySteps = (weaponName: string, skill: string) => {
+    const { attack, build } = onNg1Dummy(weaponName, skill);
+    return {
+      steps: build.attackSteps!.map((step) =>
+        step.map((hit) => [hit.damage, hit.stance, hit.status]),
+      ),
+      stamina: attack.stamina,
+      // Frames from each step's press
+      hits: attack.stepTimes!.map((step) => (step.hitTimes ?? step.hits).map(frames)),
+      cycles: attack.cycleTimes?.map(frames),
+    };
+  };
+  /**
+   * A skill's hits on the NG+1 dummy as [damage, stance], its stamina, and its timing in frames from
+   * the press (hits, cycles, earliest cancels)
+   */
+  const loggedOnNg1Dummy = (weaponName: string, ash: string) => {
+    const { attack, build } = onNg1Dummy(weaponName, ash);
+    const steps = build.attackSteps!;
     return {
       steps,
       hits: steps.map((step) => step.map((hit) => [hit.damage, hit.stance])),
@@ -2805,7 +2835,7 @@ describe("Ashes of War", () => {
       ),
       cycles: attack.cycleTimes?.map(frames),
       earliest: attack.stepTimes!.map(
-        (step) => step.earliest && { ...step.earliest, time: frames(step.earliest.time) },
+        (step) => step.earliest && { ...step.earliest, time: frames(step.earliest.time)! },
       ),
     };
   };
@@ -3050,51 +3080,11 @@ describe("Ashes of War", () => {
     expect(greased.attackStatus![AttackPowerType.BLEED]).toBe(145);
   });
 
-  /**
-   * A skill on a weapon +25, one handed, with 99 in every stat: its attack, and its hits' damage,
-   * stance and status on the NG+1 training dummy (defense 144.4, and its negations: standard 0,
-   * slash -10, strike -20, pierce -30, magic -5, fire -15, lightning -25, holy -35)
-   */
-  const onNg1Dummy = (weaponName: string, skill: string) => {
-    const weapon = getWeapon(weaponName);
-    const result = getAshAttack(ashes, movesets, weapon, skill, false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const steps = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: {
-        [AttackPowerType.PHYSICAL]: { defense: 144.4, negation: 0 },
-        [AttackPowerType.MAGIC]: { defense: 144.4, negation: -5 },
-        [AttackPowerType.FIRE]: { defense: 144.4, negation: -15 },
-        [AttackPowerType.LIGHTNING]: { defense: 144.4, negation: -25 },
-        [AttackPowerType.HOLY]: { defense: 144.4, negation: -35 },
-      },
-      physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance, hit.status]));
-    const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
-    const { stepTimes, cycleTimes, stamina } = result.attack;
-    return {
-      steps,
-      stamina,
-      // Frames from each step's press
-      hits: stepTimes!.map((step) => (step.hitTimes ?? step.hits).map(frames)),
-      cycles: cycleTimes?.map(frames),
-    };
-  };
-
   it("matches Bloody Slash on a Heavy Dagger in game", () => {
     // On a Heavy Dagger +25 on the NG+1 dummy (log 2026-11-26 16-40-50, three casts): 1656 with 6
     // stance and 60 blood loss, 20 stamina, the hit 62-63 frames after L2; L2 buffered in it started
     // the next cast 137 frames after the last press (138 here)
-    expect(onNg1Dummy("Heavy Dagger", "Bloody Slash")).toEqual({
+    expect(ng1DummySteps("Heavy Dagger", "Bloody Slash")).toEqual({
       steps: [[[1656, 6, { [AttackPowerType.BLEED]: 60 }]]],
       stamina: [20],
       hits: [[62]],
@@ -3110,7 +3100,7 @@ describe("Ashes of War", () => {
     // animation (666040001) started 56 frames after the press, its hit 86, not 59 and 89 (in
     // data/in-game-tests.md)
     const level = (n: number) =>
-      onNg1Dummy("Magic Dagger", withFollowUp("Carian Grandeur", `Level ${n}`));
+      ng1DummySteps("Magic Dagger", withFollowUp("Carian Grandeur", `Level ${n}`));
     expect(
       [1, 2, 3].map(level).map(({ steps, stamina, hits }) => ({ steps, stamina, hits })),
     ).toEqual([
@@ -3131,7 +3121,7 @@ describe("Ashes of War", () => {
     // frames after the press, not 74 (in data/in-game-tests.md): its hit 106 (108 here, 35 into its
     // animation, 34 here), the follow-up 132 after L2 (134)
     const chain = (name: string) =>
-      onNg1Dummy("Magic Dagger", withFollowUp("Carian Sovereignty", `${name} chain`));
+      ng1DummySteps("Magic Dagger", withFollowUp("Carian Sovereignty", `${name} chain`));
     expect(chain("Uncharged")).toEqual({
       steps: [[[1890, 30, {}]], [[1890, 30, {}]]],
       stamina: [45, 35],
@@ -3158,7 +3148,7 @@ describe("Ashes of War", () => {
     // 35 for 50, its hit 171-172 frames into the animation (two casts; 173 from the press, 171 into
     // it, here)
     const version = (name: string) =>
-      onNg1Dummy("Magic Dagger", withFollowUp("Carian Greatsword", name));
+      ng1DummySteps("Magic Dagger", withFollowUp("Carian Greatsword", name));
     expect(version("Uncharged")).toMatchObject({
       steps: [[[1320, 20, {}]]],
       stamina: [30],
@@ -3179,7 +3169,7 @@ describe("Ashes of War", () => {
     // data/in-game-tests.md). An R1 (26030000) about 3 seconds after it did 923, with the skill's 95
     // fire weapon buff still on
     expect(
-      onNg1Dummy("Flame Art Greatsword", withFollowUp("Flame Skewer", " chain")),
+      ng1DummySteps("Flame Art Greatsword", withFollowUp("Flame Skewer", " chain")),
     ).toMatchObject({
       steps: [[[1507, 24, {}]], [[798, 15, {}]]],
       stamina: [45, 22],
@@ -3195,7 +3185,7 @@ describe("Ashes of War", () => {
     // the animation (twice) and 108-110 (100 and 108 here, 102 and 110 from the press), and the next
     // cast 168 after it (170)
     const version = (name: string) =>
-      onNg1Dummy("Flame Art Greatsword", withFollowUp("Flame Spear", name));
+      ng1DummySteps("Flame Art Greatsword", withFollowUp("Flame Spear", name));
     expect(version("Uncharged")).toEqual({
       steps: [
         [
@@ -3226,7 +3216,7 @@ describe("Ashes of War", () => {
     // press here), then the R2 1929 with 21 for 12, 37 into its animation (38 here). The R2
     // buffered started 64 frames after L2, but its cycle here is 82, as if it waited for L2's
     // cancel; L2 buffered in the R2 started the next cast 84 after it (84 here)
-    const { cycles, ...strike } = onNg1Dummy(
+    const { cycles, ...strike } = ng1DummySteps(
       "Flame Art Black Steel Greathammer",
       withFollowUp("Flaming Strike", " chain"),
     );
@@ -3426,47 +3416,6 @@ describe("Ashes of War", () => {
     expect(level(2).map(({ damage, stance }) => [damage, stance])).toEqual([[1620, 30]]);
     expect(level(3).map(({ damage, stance }) => [damage, stance])).toEqual([[2058, 45]]);
   });
-
-  /**
-   * @returns a skill's attack on a weapon +25 with 99 in every stat, one handed, and its hits on the
-   * NG+1 training dummy (defense 144.4; negations: slash -10, strike -20, pierce -30, magic -5, fire
-   * -15, lightning -25, holy -35; 254846 HP), as logged with er-logger
-   */
-  const onNg1Dummy = (weaponName: string, ash: string) => {
-    const weapon = getWeapon(weaponName);
-    const result = getAshAttack(ashes, movesets, weapon, ash, false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const negation: Partial<Record<AttackPowerType, number>> = {
-      [AttackPowerType.MAGIC]: -5,
-      [AttackPowerType.FIRE]: -15,
-      [AttackPowerType.LIGHTNING]: -25,
-      [AttackPowerType.HOLY]: -35,
-    };
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [
-          damageType,
-          { defense: 144.4, negation: negation[damageType] ?? 0 },
-        ]),
-      ),
-      physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-      enemyHp: 254846,
-    });
-    return { attack: result.attack, build };
-  };
-  // Frames at 60 fps
-  const frames = (seconds: number | undefined) =>
-    seconds == null ? undefined : Math.round(seconds * 60);
 
   it("matches Glintblade Phalanx on a Magic Beastman's Cleaver in game", () => {
     // Magic Beastman's Cleaver +25 on the NG+1 dummy (log 2026-11-26 18-21-39): the 4 glintblades
