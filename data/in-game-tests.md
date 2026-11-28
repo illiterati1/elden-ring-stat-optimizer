@@ -12,11 +12,6 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 
 ## Discrepancies to look into
 
-- Blinkbolt on a Lightning Dagger +25 (log 2026-11-26 00-30-05): Golden Vow, cast 4 s before from
-  the left Sacred Dagger, didn't show in its damage (322; 358 with it), though it did on Blood
-  Blade and Blood Tax; and a buffered L2 started the next cast 99 frames after the press, twice
-  (calculated cycle 94).
-
 - Four Rakshasa pieces: the game multiplies them (×1.0824), as predict.ts does, but the app's
   `mergeArmorEffects` (src/app/useBuffs.ts) adds them (×1.08): Beast's Roar on a Keen Dagger 698
   and 730, Blinkbolt 322, Blood Blade's wave 749, Ghostflame Call 392/321/656/321 in game; the app

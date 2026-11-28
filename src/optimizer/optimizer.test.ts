@@ -4942,18 +4942,29 @@ describe("Ashes of War", () => {
       // Shard of Alexander's and Rakshasa's bonuses (with them added, as the app does, 321). Golden
       // Vow, cast from a Sacred Dagger +25 in the left hand (40 FP) 4 seconds before, didn't show
       // (358 with it). 26 stamina at the hit, 41-42 frames after L2 (40 here). L2 buffered in it
-      // started the next cast 99 frames after the last press, twice, where the calculator gives 94
-      // (not asserted)
+      // started the next cast 99 frames after the last press, twice (97 after the last one started).
+      // Retested with no talismans or armor (log 2026-11-28 15-01-09, four casts),
+      // Golden Vow cast from the Sacred Dagger in the right hand 3.6 seconds before the first: 289
+      // each, as calculated with Golden Vow (the skill, ×1.115; 259 without), so it does apply to
+      // Blinkbolt, and the first log's missing ×1.115 is unexplained (its setup was inferred from
+      // the numbers). 26 stamina at the hit, 38-39 frames into the animation (38 here); L2 mashed
+      // started each recast 93, 94 and 95 frames after the last one started (94 here)
       const attack = skill("Lightning Dagger", "Blinkbolt");
       expect({
         stamina: attack.stamina,
         hits: attack.stepTimes!.map((step) => step.hitTimes!.map(frames)),
-      }).toEqual({ stamina: [26], hits: [[40]] });
+        cycles: attack.cycleTimes!.map(frames),
+      }).toEqual({ stamina: [26], hits: [[40]], cycles: [94] });
       expect(
         build("Lightning Dagger", "Blinkbolt", buffs("Shard of Alexander")).map((step) =>
           step.map((hit) => [hit.damage, hit.stance]),
         ),
       ).toEqual([[[322, 0]]]);
+      expect(
+        build("Lightning Dagger", "Blinkbolt", named("Golden Vow")).map((step) =>
+          step.map((hit) => [hit.damage, hit.stance]),
+        ),
+      ).toEqual([[[289, 0]]]);
     });
 
     it("matches Blood Blade on an Occult Uchigatana in game", () => {
