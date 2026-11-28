@@ -7339,6 +7339,40 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches Sword Dance's greatsword version on a Keen Iron Greatsword in game", () => {
+    // On a Keen Iron Greatsword +25 one handed, 99 in every stat, on the NG+1 dummy (log 2026-11-28
+    // 15-36-28, four chains): #1 888 twice with 7.15 stance, costing 21 then 16 stamina at its hits;
+    // #2 1034 with 8.25, costing 26; 6 FP a step (not modeled). Hits 61 and 85 frames into #1's
+    // animation (84 once; 60 and 84 here) and 37 into #2's (36). With L2 buffered, #2's animation
+    // started 124 frames after #1's, and #1's again 116 after #2's (124 and 116 here). A buffered roll
+    // came 100 frames into #2 (98 here); after #1 the roll was pressed late (130 in), so its earliest
+    // roll (128 here) is untested
+    const { attack, build } = onNg1Dummy(
+      "Keen Iron Greatsword",
+      withFollowUp("Sword Dance", " chain"),
+    );
+    const steps = attack.stepTimes!;
+    expect({
+      hits: build.attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
+      stamina: attack.stamina,
+      hitFrames: steps.map((step) => step.hits.map((time) => frames(time - step.lead))),
+      cycles: attack.cycleTimes!.map(frames),
+      rolls: steps.map((step) => frames(step.roll! - step.lead)),
+    }).toEqual({
+      hits: [
+        [
+          [888, 7.15],
+          [888, 7.15],
+        ],
+        [[1034, 8.25]],
+      ],
+      stamina: [37, 26],
+      hitFrames: [[60, 84], [36]],
+      cycles: [124, 116],
+      rolls: [128, 98],
+    });
+  });
+
   it("matches The Poison Flower Blooms Twice in game", () => {
     // Tested in game on a Longsword +25 with 99 in every stat on the training dummy: the kick 765 with
     // 11 stance and 160 scarlet rot, and the projectile 300 with 9. On a poisoned or rotted target the
