@@ -13,14 +13,12 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 ## Discrepancies to look into
 
 - Skills' hits taking the weapon's physical type where the game used another, on the NG+1 dummy
-  (log 2026-11-26 00-22-12, 00-58-31, 01-06-28): Blind Spot on a Cold Reverse-Bladed Sword +25
-  did 1101, the calculator's value at ×1.2 (strike), not its 1164 as pierce (×1.3); Blood Tax on a
-  Quality Banished Knight's Greatsword +25 855/356/356/1118, exactly standard (calculated as pierce
-  1112/463/463/1453); Blood Blade's slash on an Occult Uchigatana +25 382, standard (calculated
-  as slash 419; its wave is standard in both). Their tests pin the rest. But Blind Spot matched as
-  pierce on a Keen Reverse-Bladed Sword +25 (941) and as slash on a Keen Smithscript Cirque +25
-  (938), no talismans or armor (log 2026-11-28 14-41-37), so the Cold one's gap isn't its type:
-  recheck the Cold Reverse-Bladed Sword with a known setup.
+  (logs 2026-11-26 00-58-31, 01-06-28): Blood Tax on a Quality Banished Knight's Greatsword +25
+  855/356/356/1118, exactly standard (calculated as pierce 1112/463/463/1453); Blood Blade's slash
+  on an Occult Uchigatana +25 382, standard (calculated as slash 419; its wave is standard in
+  both). Their tests pin the rest. Blind Spot on a Cold Reverse-Bladed Sword +25 did 1101 in the
+  same session (00-22-12) but 1164, as calculated, when retested with no talismans or armor
+  (2026-11-28 14-47-07), so that session's setup may explain these too: retest both with none.
 
 - Blinkbolt on a Lightning Dagger +25 (log 2026-11-26 00-30-05): Golden Vow, cast 4 s before from
   the left Sacred Dagger, didn't show in its damage (322; 358 with it), though it did on Blood

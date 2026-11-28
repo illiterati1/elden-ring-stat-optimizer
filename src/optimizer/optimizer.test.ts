@@ -4896,8 +4896,10 @@ describe("Ashes of War", () => {
       // On a Cold Reverse-Bladed Sword +25, one-handed (log 2026-11-26 00-22-12, three casts): 1101
       // with 10 stance and 105 frostbite; 12 stamina at the press, then 30 at the hit, 41 frames after
       // L2 (40 here); L2 buffered in it started the next cast 82 frames after the last press, twice
-      // (80 here). The damage doesn't match: the calculator takes the hit's physical as pierce
-      // (×1.3 on the dummy), 1164, where the game's 1101 is its physical at ×1.2 (not asserted)
+      // (80 here). Retested with no talismans or armor (log 2026-11-28 14-47-07, three casts): 1164
+      // each, as calculated with its physical as pierce, and the next cast 79-80 frames after the
+      // last one started (80 here); the third's frostbite proc did 25514. The first log's 1101 was
+      // presumably another setup
       const attack = skill("Cold Reverse-Bladed Sword", "Blind Spot");
       expect({
         stamina: attack.stamina,
@@ -4906,9 +4908,13 @@ describe("Ashes of War", () => {
       }).toEqual({ stamina: [42], hits: [[40]], cycles: [80] });
       expect(
         build("Cold Reverse-Bladed Sword", "Blind Spot").map((step) =>
-          step.map((hit) => [hit.stance, hit.status[AttackPowerType.FROST]]),
+          step.map((hit) => [
+            Math.floor(hit.damage),
+            hit.stance,
+            hit.status[AttackPowerType.FROST],
+          ]),
         ),
-      ).toEqual([[[10, expect.closeTo(105, 0)]]]);
+      ).toEqual([[[1164, 10, expect.closeTo(105, 0)]]]);
     });
 
     it("matches Blind Spot on a Keen Reverse-Bladed Sword and Smithscript Cirque in game", () => {
@@ -4916,8 +4922,7 @@ describe("Ashes of War", () => {
       // Reverse-Bladed Sword +25, its pierce (the weapon's second type), and 938 on a Keen
       // Smithscript Cirque +25 (slash only), 10 stance each; 12 stamina and 9 FP at the press, then
       // 30 stamina at the hit, 40-41 frames after L2 (40 here). L2 buffered in it started the next
-      // cast 80 frames after the last one started, every time (80 here). So the Cold Reverse-Bladed
-      // Sword's 1101 (above) isn't from Blind Spot's physical type
+      // cast 80 frames after the last one started, every time (80 here)
       for (const [weaponName, damage] of [
         ["Keen Reverse-Bladed Sword", 941],
         ["Keen Smithscript Cirque", 938],
