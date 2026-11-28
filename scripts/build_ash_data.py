@@ -1625,8 +1625,8 @@ TWINBLADE_SKILL_RANGE = 2400
 FLAT_ATTACK_FIELDS = ["atkPhys", "atkMag", "atkFire", "atkThun", "atkDark"]
 # A charged skill's animation plays from the press, with a charging window (this SpEffect); releasing
 # the skill during it switches to its uncharged version, the animation after it, like tapped R2s
-# (check_animations.py's CHARGING_SPEFFECT and CHARGING_LAG): e.g. Swift Slash's 40000 (its window at
-# 10-20 frames) and 40001
+# (check_animations.py's CHARGING_SPEFFECT; but see SKILL_CHARGING_LAG): e.g. Swift Slash's 40000
+# (its window at 10-20 frames) and 40001
 SKILL_CHARGING_SPEFFECT = 100285
 # Leaping skills' hits are in the animation played on landing, after a jump the animations don't
 # time: how long from the press until it starts (measured in game at 60 fps: Golden Slam's slam 128
@@ -1888,6 +1888,20 @@ WEAPON_ATTACK_EXTRA_HITS = {
 JUMP_PLAYED_OFFSET = 40
 # The delay from a press until its animation starts (useMovesets.ts stepStartDelay)
 STEP_START_DELAY = 2 / 60
+# A skill's uncharged version (L2 released during its charged animation's charging window,
+# SKILL_CHARGING_SPEFFECT) starts the frame after the window opens, after the press's delay: a
+# frame sooner than a tapped R2 (CHARGING_LAG). Logged in game, tapped, frames from the charged
+# animation's start to the release's (the window's, of real time): Carian Grandeur's Level 1 55 ×3
+# (54.7), Carian Sovereignty's 70 ×3, 71 ×3 and 72 (70), Carian Greatsword's 62 ×3 (60.9; Magic
+# Dagger +25, logs 2026-11-26 16-43-34, 16-47-01, 16-57-16 and 2026-11-28 13-55-19), Palm Blast's 19 (18,
+# log 2026-11-27 18-56-16), Swift Slash's 20 and 21 (20, 22-28-06), Divine Beast Frost Stomp's 43
+# (42, 2026-11-26 17-24-12) and Flame Spear's 41 ×2 (40, 18-07-21): 0.8 frames after the window
+# on average. Their hits land 2.8 frames after the window and the hit's own on average, which this
+# gives (with the press's 2 frames: the charged animations started 0-4 frames after the press, 1.6
+# on average). But an R2 pressed in a stance lags like a tapped R2: Muleta's R2 #1 (972040071,
+# after its charged 972040070's window at 46) hit 75 frames after the press, 5 after that window
+# and its hit's 24
+SKILL_CHARGING_LAG = STEP_START_DELAY + 1 / 60
 # Skills not timed until they're measured
 UNTIMED_SKILLS = set()
 # Skills whose hits come from no window of theirs, so they can't be matched to an animation: timed
@@ -1996,8 +2010,9 @@ HIT_TIME_FITS = {
     # its slash (36 and 61: 3-4 frames after its window opens, here 32 and 58). Measured in game on a
     # Keen Backhand Blade +25 at the usual test distance (60-61 and 83-84 on a Keen Reverse-Bladed
     # Sword +25, log 2026-11-27 22-28-06); the vacuum flies, so further away it's later
-    # (the uncharged one's from its release, 24 frames after L2)
-    ("Swift Slash", "Uncharged"): [None, 36 / 60],
+    # (the uncharged one's from its release: 38 frames into it twice on the Reverse-Bladed Sword,
+    # the release 22 and 23 after L2)
+    ("Swift Slash", "Uncharged"): [None, 38 / 60],
     ("Swift Slash", "Charged"): [None, 82 / 60],
     ("Wall of Sparks", "Uncharged"): [135 / 60],
     ("Wall of Sparks", "Charged"): [172 / 60],
@@ -2598,7 +2613,7 @@ def get_skill_timing(
         def release_of(anim_id):
             """
             @returns for an uncharged version's animation (the one after its charged one), when it
-            starts in the charged one: its charging window, CHARGING_LAG later (or None)
+            starts in the charged one: its charging window, SKILL_CHARGING_LAG later (or None)
             """
             charged = anim_id - 1
             if (
@@ -2607,7 +2622,7 @@ def get_skill_timing(
             ):
                 return None
             charging = animations.get_effect_start([number], charged, SKILL_CHARGING_SPEFFECT)
-            return None if charging is None else animations.to_real_time(number, charged, charging) + CHARGING_LAG
+            return None if charging is None else animations.to_real_time(number, charged, charging) + SKILL_CHARGING_LAG
 
         def before_release(anim_id, stance=False):
             """
@@ -2826,8 +2841,10 @@ def get_skill_timing(
             else None
         )
         if charging is not None:
+            # (an R2 pressed in a stance, like Muleta's, lags like a tapped R2: see SKILL_CHARGING_LAG)
+            lag = CHARGING_LAG if label.startswith("R2") else SKILL_CHARGING_LAG
             timing = {
-                "start": round(animations.to_real_time(number, charged, charging) + CHARGING_LAG, 3),
+                "start": round(animations.to_real_time(number, charged, charging) + lag, 3),
                 **timing,
             }
         # Its stamina costs: its windows' behaviors' (before the weapon's staminaConsumptionRate,

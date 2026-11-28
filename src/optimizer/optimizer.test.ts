@@ -3119,15 +3119,17 @@ describe("Ashes of War", () => {
     // On a Magic Dagger +25 on the NG+1 dummy (log 2026-11-26 16-43-34): Level 1 1320 with 20
     // stance for 30 stamina, Level 2 1890 with 30 for 40, Level 3 2400 with 45 for 60. Each hit lands
     // at the calculated frame of its animation: Level 1's 30 (four casts), Level 2's 30 (32 from its
-    // animation's press here), Level 3's 159, 161 by wall clock (161). But tapped, Level 1's
-    // animation (666040001) started 56 frames after the press, its hit 86, not 59 and 89 (in
-    // data/in-game-tests.md)
+    // animation's press here), Level 3's 159, 161 by wall clock (161). Tapped, Level 1's animation
+    // (666040001) started 56 frames after the press (twice), its hit 86 (57.7 and 88 here:
+    // SKILL_CHARGING_LAG). Again in log 2026-11-28 13-55-19: held 46 frames, Level 1 started 57
+    // after the press, its hit 87; held 73 (past the charging window), it started on the release
+    // (74) and still did Level 1's 1320; held 97, Level 2's 1890 with 30 stance at its 30
     const level = (n: number) =>
       ng1DummySteps("Magic Dagger", withFollowUp("Carian Grandeur", `Level ${n}`));
     expect(
       [1, 2, 3].map(level).map(({ steps, stamina, hits }) => ({ steps, stamina, hits })),
     ).toEqual([
-      { steps: [[[1320, 20, {}]]], stamina: [30], hits: [[89]] },
+      { steps: [[[1320, 20, {}]]], stamina: [30], hits: [[88]] },
       { steps: [[[1890, 30, {}]]], stamina: [40], hits: [[32]] },
       { steps: [[[2400, 45, {}]]], stamina: [60], hits: [[163]] },
     ]);
@@ -3140,16 +3142,21 @@ describe("Ashes of War", () => {
     // hits land 174 and 178 frames after L2, the follow-up's 72 into its animation (74 from its
     // press), and the follow-up started 203 frames after L2 (twice), the next cast 131 after it (204
     // and 132 here). Uncharged, the follow-up's hit lands 72-73 into its animation, and the next
-    // cast started 131 after it (132). But tapped, the uncharged animation (885040001) started 71
-    // frames after the press, not 74 (in data/in-game-tests.md): its hit 106 (108 here, 35 into its
-    // animation, 34 here), the follow-up 132 after L2 (134)
+    // cast started 131 after it (132). Tapped, the uncharged animation (885040001) started 71
+    // frames after the press (73 here: SKILL_CHARGING_LAG), its hit 106 (107; 35 into its
+    // animation, 34 here), the follow-up 132 after L2 (133). Again in log 2026-11-28 13-55-19, all
+    // the damage, stance and stamina as before: tapped or held up to 61 frames, the uncharged
+    // animation started 70-72 frames after the charged one (five casts), its hit 106-108 after L2;
+    // the follow-up 133 after L2, its hit 73 into it. Charged (twice), the hits 173-174 and 178
+    // after L2; its follow-up (885040010) started 204-206 after L2, its hit 71 into it, and a recast
+    // buffered in it started 128-130 after it (132 here)
     const chain = (name: string) =>
       ng1DummySteps("Magic Dagger", withFollowUp("Carian Sovereignty", `${name} chain`));
     expect(chain("Uncharged")).toEqual({
       steps: [[[1890, 30, {}]], [[1890, 30, {}]]],
       stamina: [45, 35],
-      hits: [[108], [74]],
-      cycles: [134, 132],
+      hits: [[107], [74]],
+      cycles: [133, 132],
     });
     expect(chain("Charged")).toEqual({
       steps: [
@@ -3167,7 +3174,7 @@ describe("Ashes of War", () => {
 
   it("matches Carian Greatsword on a Magic Dagger in game", () => {
     // On a Magic Dagger +25 on the NG+1 dummy (log 2026-11-26 16-57-16): uncharged 1320 with 20
-    // stance for 30 stamina, its hit 93-96 frames after L2 (three taps; 95 here); charged 2040 with
+    // stance for 30 stamina, its hit 93-96 frames after L2 (three taps; 94 here); charged 2040 with
     // 35 for 50, its hit 171-172 frames into the animation (two casts; 173 from the press, 171 into
     // it, here)
     const version = (name: string) =>
@@ -3175,7 +3182,7 @@ describe("Ashes of War", () => {
     expect(version("Uncharged")).toMatchObject({
       steps: [[[1320, 20, {}]]],
       stamina: [30],
-      hits: [[95]],
+      hits: [[94]],
     });
     expect(version("Charged")).toMatchObject({
       steps: [[[2040, 35, {}]]],
@@ -3212,8 +3219,8 @@ describe("Ashes of War", () => {
   it("matches Flame Spear on a Flame Art Greatsword in game", () => {
     // On a Flame Art Greatsword +25 on the NG+1 dummy (log 2026-11-26 18-07-21): uncharged (tapped,
     // two casts) the thrust 801 with 13.5 stance and the spear 633 with 6, for 34 stamina, 58 and 66
-    // frames after L2 (57 and 65 for the second, buffered), and the next cast 123 after the first
-    // (124 here); charged the thrust 1281 with 32.4 and the spear 843 with 6, for 52, 102 frames into
+    // frames after L2 (57 and 65 here; 57 and 65 for the second, buffered), and the next cast 123
+    // after the first (123); charged the thrust 1281 with 32.4 and the spear 843 with 6, for 52, 102 frames into
     // the animation (twice) and 108-110 (100 and 108 here, 102 and 110 from the press), and the next
     // cast 168 after it (170)
     const version = (name: string) =>
@@ -3226,8 +3233,8 @@ describe("Ashes of War", () => {
         ],
       ],
       stamina: [34],
-      hits: [[58, 66]],
-      cycles: [124],
+      hits: [[57, 65]],
+      cycles: [123],
     });
     expect(version("Charged")).toEqual({
       steps: [
@@ -4295,8 +4302,8 @@ describe("Ashes of War", () => {
       [136],
     ]);
     // Palm Blast (log 2026-11-27 18-56-16): uncharged, its release (40001) started 21 frames after
-    // L2 (22 here), 1282 with 20 stance at 54, 45 stamina; a tap buffered in it started the next cast
-    // 105 frames after the last (106 here). Charged, 2682 with 36 stance 141 frames into its
+    // L2 (21 here), 1282 with 20 stance at 54 (53), 45 stamina; a tap buffered in it started the next
+    // cast 105 frames after the last (105). Charged, 2682 with 36 stance 141 frames into its
     // animation (140 here), 55 stamina; a charged cast buffered in it started 190 frames after the
     // last (190)
     const uncharged = loggedOnNg1Dummy(
@@ -4306,8 +4313,8 @@ describe("Ashes of War", () => {
     expect([uncharged.hits, uncharged.stamina, uncharged.hitFrames, uncharged.cycles]).toEqual([
       [[[1282, 20]]],
       [45],
-      [[54]],
-      [106],
+      [[53]],
+      [105],
     ]);
     const charged = loggedOnNg1Dummy("Quality Dryleaf Arts", withFollowUp("Palm Blast", "Charged"));
     expect([charged.hits, charged.stamina, charged.hitFrames, charged.cycles]).toEqual([
@@ -4452,9 +4459,9 @@ describe("Ashes of War", () => {
     // 17-24-12, 17-30-22, 17-32-33 and 17-33-54). Uncharged: the spikes 808 with 5 stance and 70
     // frost, the shatter 114 with 70 frost; 34 stamina. Charged: the spikes 1149 with 10 stance and
     // 70 frost; 34 stamina. But the charged shatter did 217 both times, not 216 as here. The spikes
-    // land 53 frames after L2 point blank uncharged (54 here), later further away (59-102), 87
+    // land 53 frames after L2 point blank uncharged (53 here), later further away (59-102), 87
     // charged (88 here), later further away (94, 109); the shatter 57 and 54 after the uncharged
-    // spikes (111 here: HIT_TIME_FITS), 50 and 56 after the charged ones (137 here). Charged with L2
+    // spikes (110 here: HIT_TIME_FITS), 50 and 56 after the charged ones (137 here). Charged with L2
     // held, the recast's animation started 127 frames after the press (127 here: CANCEL_FITS)
     const weapon = getWeapon("Clayman's Keen Harpoon");
     const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
@@ -4503,7 +4510,7 @@ describe("Ashes of War", () => {
           [114, 0, 70],
         ],
       ],
-      hits: [[54, 111]],
+      hits: [[53, 110]],
       stamina: [34],
     });
     const charged = version("Charged");
@@ -7127,8 +7134,8 @@ describe("Ashes of War", () => {
     expect(total(build("Uncharged", shard))).toBe(1308);
     // Tested in game on a Keen Backhand Blade +25, two-handed, with 99 in every stat on the NG+1
     // training dummy (144.4 defense): uncharged 471 then 657, charged 550 then 919 (both as here).
-    // The slash landed 36 frames after L2 tapped, 61 charged (32 and 58 here: 3-4 frames after its
-    // window opens), and the vacuum 60 and 84 (measured, HIT_TIME_FITS)
+    // The slash landed 36 frames after L2 tapped, 61 charged (31 and 58 here: 3-5 frames after its
+    // window opens), and the vacuum 60 and 84 (61 and 84: measured, HIT_TIME_FITS)
     const keen = getWeapon("Keen Backhand Blade");
     const hitFrames = (followUp: string) => {
       const result = getAshAttack(
@@ -7141,15 +7148,15 @@ describe("Ashes of War", () => {
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return result.attack.stepTimes![0].hitTimes!.map((time) => Math.round(time! * 60));
     };
-    expect(hitFrames("Uncharged")).toEqual([32, 60]);
+    expect(hitFrames("Uncharged")).toEqual([31, 61]);
     expect(hitFrames("Charged")).toEqual([58, 84]);
     // And with er-logger on a Keen Reverse-Bladed Sword +25, one-handed, on the NG+1 dummy (log
     // 2026-11-27 22-28-06): uncharged 452 then 631, charged 528 (15 stance) then 894, 5 stance
     // otherwise, all as here; 30 and 50 stamina. Frames from L2: uncharged, the slash 33-35 and the
-    // vacuum 60-61 (32 and 60 here); charged, the slash 63-64, 6 frames into its window (58 here),
+    // vacuum 60-61 (31 and 61 here); charged, the slash 63-64, 6 frames into its window (58 here),
     // and the vacuum 83-84 (84). One charged slash missed and only its vacuum hit, so the dummy was
     // at the edge of its reach, which may be why it landed later than on the Backhand Blade. B
-    // mashed, a roll 80 frames after L2 uncharged, 112-114 charged (80 and 112 here)
+    // mashed, a roll 80 frames after L2 uncharged, 112-114 charged (79 and 112 here)
     const reverse = getWeapon("Keen Reverse-Bladed Sword");
     expect(build("Uncharged", [], reverse, true)).toEqual([
       [
@@ -7164,7 +7171,7 @@ describe("Ashes of War", () => {
       ],
     ]);
     for (const [followUp, stamina, hits, roll] of [
-      ["Uncharged", 30, [32, 60], 80],
+      ["Uncharged", 30, [31, 61], 79],
       ["Charged", 50, [58, 84], 112],
     ] as const) {
       const result = getAshAttack(
@@ -8013,11 +8020,11 @@ describe("Ashes of War", () => {
     // press, and its projectile 44 later (45 and 46, as it flies)
     expect(times("Short Spear", "Ice Spear").stepTimes![0].hits.map(frames)).toEqual([32, 76]);
     // Flame Spear on a Longsword: its charged version plays from the press, and tapped, it switches to
-    // its uncharged one once the charged one's charging window opens (with tapped R2s' lag): its
-    // hits at 60 and 67 tapped (58 and 66 here), 107 and 112 charged (102 and 110)
+    // its uncharged one the frame after the charged one's charging window opens (SKILL_CHARGING_LAG):
+    // its hits at 60 and 67 tapped (57 and 65 here), 107 and 112 charged (102 and 110)
     const flameSpear = (version: string) =>
       times("Longsword", withFollowUp("Flame Spear", version)).stepTimes![0].hits.map(frames);
-    expect(flameSpear("Uncharged")).toEqual([58, 66]);
+    expect(flameSpear("Uncharged")).toEqual([57, 65]);
     expect(flameSpear("Charged")).toEqual([102, 110]);
     // Each hit's own time, where projectiles hit again: Ordovis's Vortex's charged vortex hits 3 times
     // (measured in game: 148, 164, and 179), approximate
@@ -14422,10 +14429,10 @@ describe("Ashes of War", () => {
     expect(results["Uncharged"][1]).toBe(23.5);
     expect(Math.abs(results["Uncharged"][0]! - 1933)).toBeLessThanOrEqual(7);
     // er-logger 2026-11-22 (+10, NG+1 dummy at 144.4), uncharged, six casts: animation 18-20 frames
-    // after L2; hits 26 to 82 (every 8) and 120 frames into it (each within a frame), 114 each and
-    // 434 and 532, stance 15, 0.75 ×6, 2, 2; 10 stamina at 26 and 10 at 120; rolled out early 94
-    // into it (112-114 after L2, buffered from as early as 76), skipping the last hit, and after the
-    // last hit 178 after L2 (pressed at 170)
+    // after L2 (19 here); hits 26 to 82 (every 8) and 120 frames into it (each within a frame), 114
+    // each and 434 and 532, stance 15, 0.75 ×6, 2, 2; 10 stamina at 26 and 10 at 120; rolled out
+    // early 94 into it (112-114 after L2, 111 here; buffered from as early as 76), skipping the last
+    // hit, and after the last hit 178 after L2 (pressed at 170; 173 here)
     const uncharged = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).find(
       ({ variant }) => variant!.short === "Uncharged",
     )!.ash;
@@ -14433,10 +14440,10 @@ describe("Ashes of War", () => {
     const frames = (seconds: number) => Math.round(seconds * 60);
     const step = uncharged.attack.stepTimes![0];
     expect(step.hitTimes!.map((time) => frames(time!))).toEqual([
-      46, 54, 62, 70, 78, 86, 94, 102, 140,
+      45, 53, 61, 69, 77, 85, 93, 101, 139,
     ]);
-    expect(step.earlyRolls!.map(frames)).toEqual([112]);
-    expect(frames(step.roll!)).toBe(174);
+    expect(step.earlyRolls!.map(frames)).toEqual([111]);
+    expect(frames(step.roll!)).toBe(173);
     expect(uncharged.attack.stamina).toEqual([20]);
     // er-logger 2026-11-22, charged, two casts: animation 2-3 frames after L2; hits in the windows
     // at 92 to 164 (every 8, two hits in the 140 window at 140 and 147), 170 and 204 into it, 145
