@@ -54,8 +54,10 @@ Check the head of the task's output file for the log's path if the summary picks
 
 ## 3. Report
 
-Say what was tested: the weapon, skill and grip from the summary's equipment lines. Then give, per
-attack, the press → animation start, the stamina drop vs the game's animation data (✓/✗), and the
+Say what was tested: the weapon, skill and grip from the summary's equipment lines. The log doesn't
+record talismans or armor: read them from the save (see CLAUDE.local.md), and ask if the damage
+still doesn't fit rather than guess. Then give, for every attack in the log, including the last one,
+the press → animation start, the stamina drop vs the game's animation data (✓/✗), and the
 hits, with damage, stance and buildup. Use frames from each animation's start. Explain the summary's
 ✗s where the log shows why, e.g. ticks from an earlier cast that land during the next attack.
 "No stamina drop" on a log's first actions means the game didn't count the player as in combat yet,
@@ -73,7 +75,7 @@ It prints, per attack (every moveset attack and every version of the skill, or t
 text or `--anim`'s logged animations pick), each step's stamina, lead (frames before its animation
 starts), cycle and cancels from the press, and each hit's damage, stance, buildup and frame, both
 from the press (`@56`) and from the animation's start (`anim 36`). It assumes 99 in every stat,
-NG+1 (the dummy's 144.4) and no buffs: `--ng 0`, `--stat N` (or one stat: `--str N`, `--arc N`, …), `--enemy <NpcParam ID>` (from the log's
+NG+1 (the dummy's 144.4, with its negations for every damage type) and no buffs: `--ng 0`, `--stat N` (or one stat: `--str N`, `--arc N`, …), `--enemy <NpcParam ID>` (from the log's
 `npc <id>@...` rows) for others, `--ash <id>` for an Ash of War, `--json` for JSON. Compare its
 `anim` frames with the summary's `anim+N` (a buffered press starts its animation late). Things to
 check first:

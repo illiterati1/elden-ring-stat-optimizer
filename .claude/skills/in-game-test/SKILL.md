@@ -14,7 +14,16 @@ test, and update the to-do lists.
 from its equipment line and animations what was tested, then follow the workflow below. Get the
 calculator's numbers with `npx vite-node scripts/predict.ts -- <weapon ID> --ash <ID> --anim <IDs>`.
 Pass the save's buffs (see CLAUDE.local.md). predict.ts already includes the dummy's negations; a
-test's `optimizeBuild` call needs them passed in (e.g. pierce -30).
+test's `optimizeBuild` call needs them passed in, for every damage type (see Conventions), not only
+the one the skill seems to do.
+
+**Logs don't record talismans or armor.** Read them from the save (see CLAUDE.local.md), which can
+lag behind what was worn. If the damage still doesn't fit, ask which talismans and armor were worn;
+don't guess setups.
+
+**Check every cast in the log**, including the last one, before reporting: each step's timing,
+cancels and roll-outs, stamina, FP, and each hit's damage, stance and buildup. Don't stop at the first
+mismatch or report from the first cast alone.
 
 ## Where things live
 
@@ -49,8 +58,9 @@ test's `optimizeBuild` call needs them passed in (e.g. pierce -30).
   starts when the charging SpEffect (100285) window opens. Ask which version was tested if unclear.
 - Damage tests: usually +25 (or +10 for somber) with 99 in every stat on the Boss Arena training
   dummy. Older tests used it at NG (123.2 defense, no negation). er-logger logs are at NG+1:
-  defense 144.4. Logs from 2026-11-26 on also have negations: slash -10, strike -20, pierce -30,
-  magic -5, fire -15, lightning -25, holy -35. In `describe("Ashes of War")`, `onNg1Dummy` builds
+  defense 144.4. Logs from 2026-11-26 on also have negations for every damage type: slash -10,
+  strike -20, pierce -30, magic -5, fire -15, lightning -25, holy -35 (standard physical 0). Pass
+  all of them in new tests. In `describe("Ashes of War")`, `onNg1Dummy` builds
   that, and `ng1DummySteps`, `loggedOnNg1Dummy` and `loggedSkill` shape its results. Reuse them; don't
   write another copy.
 - Within 1–2 frames of the game counts as matching; record both numbers rather than fitting.
