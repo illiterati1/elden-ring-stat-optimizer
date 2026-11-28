@@ -7691,6 +7691,28 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches Vacuum Slice on a Quality Watchdog's Greatsword in game", () => {
+    // On a Quality Watchdog's Greatsword +25, one handed, 99 in every stat on the NG+1 dummy, no
+    // buffs (log 2026-11-28 16-45-56): the slash 583 with 9 stance 74 frames after L2, the vacuum
+    // 1111 with 20 stance at 76, 26 stamina at 75. Re-used, its next animation started 146 frames
+    // after the first's (147 here), and hit 1 frame later in it (73 and 75); a roll after the
+    // re-use started 130 frames into its animation (128 here: 130 from the press)
+    const { hits, stamina, hitFrames, cycles, rolls } = loggedOnNg1Dummy(
+      "Watchdog's Quality Greatsword",
+      "Vacuum Slice",
+    );
+    expect(hits).toEqual([
+      [
+        [583, 9],
+        [1111, 20],
+      ],
+    ]);
+    expect(stamina).toEqual([26]);
+    expect(hitFrames).toEqual([[74, 76]]);
+    expect(cycles).toEqual([147]);
+    expect(rolls).toEqual([130]);
+  });
+
   it("matches Wall of Sparks in game", () => {
     // Tested in game on a Firespark Perfume Bottle +25 with 99 in every stat on the training dummy:
     // 245, 490, 735, or 989 in all, explosions of 245 (1 to 4) and the odd spark of 9, so 1 explosion
