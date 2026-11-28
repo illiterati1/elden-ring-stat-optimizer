@@ -144,6 +144,40 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   frames after it, five tries), where the calculator gives 42 for both. The two hits also land 1–2
   frames apart (+45/+47, +45/+46), not together. Jumping R1 matched: 476 + 476, +36 and +37 (calculated 36).
 
+- Skill chains whose follow-up is an R2 time their first step's cycle to its L2 re-use, not the
+  R2: the follow-ups are labelled "#2", so `getFollowUpButton` (src/app/useAshes.ts) gives "L2".
+  In game the buffered R2 started 70 frames after L2 on Flame Skewer (calculated cycle 118, earliest
+  R2 68), 64 on Flaming Strike (82; 62), ~93 on Glintblade Phalanx (120; 92) and ~80 on Glintstone
+  Pebble (90; 78) (logs 2026-11-26 18-00-31, 18-12-49, 18-21-39, 2026-11-27 17-58-00). Other
+  MAIN_CHAINS with an R2 follow-up (Earthshaker, Golden Land) may be the same. Not asserted in tests.
+
+- Skills' hits taking the weapon's physical type where the game used another, on the NG+1 dummy
+  (log 2026-11-26 00-22-12, 00-58-31, 01-06-28): Blind Spot on a Cold Reverse-Bladed Sword +25
+  did 1101, the calculator's value at ×1.2 (strike), not its 1164 as pierce (×1.3); Blood Tax on a
+  Quality Banished Knight's Greatsword +25 855/356/356/1118, exactly standard (calculated as pierce
+  1112/463/463/1453); Blood Blade's slash on an Occult Uchigatana +25 382, standard (calculated
+  as slash 419; its wave is standard in both). Their tests pin the rest.
+
+- Four Rakshasa pieces: the game multiplies them (×1.0824), as predict.ts does, but the app's
+  `mergeArmorEffects` (src/app/useBuffs.ts) adds them (×1.08): Beast's Roar on a Keen Dagger 698
+  and 730, Blinkbolt 322, Blood Blade's wave 749, Ghostflame Call 392/321/656/321 in game; the app
+  gives 696, 728, 321, 748 and 391/320/654/320 (logs 2026-11-26 00-30-05, 00-58-31, 01-13-20,
+  2026-11-27 16-58-36). Ansbach's set was tested adding up (Blood Blade ×1.14), so they differ.
+  Tests pass the pieces' effects unmerged.
+
+- Blinkbolt on a Lightning Dagger +25 (log 2026-11-26 00-30-05): Golden Vow, cast 4 s before from
+  the left Sacred Dagger, didn't show in its damage (322; 358 with it), though it did on Blood
+  Blade and Blood Tax; and a buffered L2 started the next cast 99 frames after the press, twice
+  (calculated cycle 94).
+
+- Small timing gaps found pinning logs, not asserted: Glintstone Pebble's pebble hits 50–52 frames
+  into its animation (calculated ~50; log 2026-11-27 17-58-00); Hoarah Loux's Earthshaker #2
+  starts 149–154 frames into #1 (calculated 155; 18-24-28); Eruption mashed recasts ~231 frames
+  apart, about its animation's end (calculated 178; 2026-11-26 17-56-45); Chilling Mist mashed
+  recasts 145 apart (calculated 149; 17-19-19); Aspects of the Crucible: Wings' first hit 116–118
+  after L2 (calculated 112; 00-07-49). Divine Beast Frost Stomp charged's shatter 217 both casts
+  (calculated 216; 17-33-54).
+
 ## Not modeled
 
 - Charging hits: hits during a charged attack's charge, before its main hit. A Magic Carian
