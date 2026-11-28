@@ -2135,6 +2135,13 @@ HIT_TIME_FITS = {
     # it grows from 0.1 to 1.7 m over its 0.06s spreadTime (er-logger, 2026-11-27 22-05-25, a Quality
     # Banished Knight's Halberd +25, four casts: 49 frames after L2, 47 into the animation)
     ("Storm Assault", ""): [47 / 60],
+    # Devonia's Vortex's charged vortex (Bullet 200002152, 600000844) hits as it's created and 0.3s
+    # later, and its explosion (200002153, 845, its HitBulletID) comes when the vortex ends: it goes
+    # through characters (isPenetrateChr), so after its 0.45s life, 27 frames after its window
+    # (er-logger, 2026-11-28 15-26-21, Devonia's Hammer +10: its hits 207, 219, 237, and 245 frames
+    # into the animation, 204, 218, 236, and 245 here). The uncharged one's (200002150, 0.2s, then
+    # 2151) isn't measured (see data/in-game-tests.md)
+    ("Devonia's Vortex", "Charged"): [None, None, None, 245 / 60],
 }
 # Projectiles' (or AoEs') hit times that are measured, not approximate, by skill and part: each hit's
 # index, or ALL_HITS. Only for hits without a travel time (a projectile that travels stays approximate,
@@ -2158,6 +2165,8 @@ MEASURED_HIT_TIMES = {
     ("Flame Skewer", "#2"): {0},
     ("Euporia Vortex", "Luster Tier 1"): ALL_HITS,
     ("Euporia Vortex", "Luster Tier 2"): ALL_HITS,
+    # Devonia's Vortex's charged vortex and explosion, AoEs on the spot (HIT_TIME_FITS)
+    ("Devonia's Vortex", "Charged"): ALL_HITS,
 }
 # Skills' stamina costs measured in game, by skill and part: each window's (before the weapon's rate).
 # Blind Spot's step (a PCBehavior window, type 4, judge 560) costs 12 in game on a Backhand Blade,

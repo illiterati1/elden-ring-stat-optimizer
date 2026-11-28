@@ -13051,6 +13051,32 @@ describe("Ashes of War", () => {
     expect(Math.abs(results.Uncharged[0] - 2265)).toBeLessThanOrEqual(2);
     expect(results.Uncharged[1]).toBeCloseTo(37.5);
     expect(results.Charged).toEqual([3504, 52.5]);
+
+    // Charged on the NG+1 dummy with the Crucible set (×1.04 each piece for skills; log 2026-11-28
+    // 15-26-21): the swing 711, the vortex 600 twice and its explosion 2292, with 7.5, 7.5, 7.5 and
+    // 30 stance, for 71 stamina; the hits 209, 221, 239 and 247 frames after L2 (206, 220, 238 and
+    // 247 here: the swing lands 3 frames into its window); it rolled 254 frames after L2
+    const crucible = (
+      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
+        .buffs as Buff[]
+    ).filter((buff) => buff.kind === "armor" && buff.name.startsWith("Crucible"));
+    expect(crucible).toHaveLength(4);
+    const { attack, build } = onNg1Dummy(
+      "Devonia's Hammer",
+      withFollowUp("Devonia's Vortex", "Charged"),
+      true,
+      crucible,
+    );
+    expect(build.attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance])).toEqual([
+      [711, 7.5],
+      [600, 7.5],
+      [600, 7.5],
+      [2292, 30],
+    ]);
+    expect(attack.stamina![0]).toBe(71);
+    const [step] = attack.stepTimes!;
+    expect((step.hitTimes ?? step.hits).map(frames)).toEqual([206, 220, 238, 247]);
+    expect(frames(step.roll)).toBe(254);
   });
 
   it("matches Gravity Bolt in game", () => {

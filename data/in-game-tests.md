@@ -14,6 +14,11 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   40080, the neutral one) and the swing's 27, each at the weapon's 0.97 rate, as Dynast's Finesse's
   backstep counts (tested). The step's directional animations (40081-40088) aren't checked.
 
+- Devonia's Vortex uncharged (Devonia's Hammer): its explosion (the 1814 with 22.5 stance here),
+  calculated with its vortex, 131 frames after L2. Charged, the explosion came when the vortex
+  ended (tested), so uncharged it would be 12 frames later, about 143: its vortex lasts 0.2s
+  (Bullet 200002150).
+
 ## Discrepancies to look into
 
 - Keen Highland Axe +25 (14100225) with Beast's Roar, one handed, on the training dummy, 99 in
