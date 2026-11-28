@@ -4821,6 +4821,160 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  describe("blood and blink skills on the NG+1 dummy", () => {
+    const allBuffs = JSON.parse(
+      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
+    ).buffs as Buff[];
+    // OFFLINE ONLY's setup in these logs (inferred from the numbers): the Shard of Alexander and four
+    // Rakshasa pieces, the pieces multiplied (×1.0824, as predict.ts does and the game seems to: the
+    // app adds them, ×1.08, 1-2 lower), and Golden Vow (the skill) where it showed
+    const rakshasa = allBuffs
+      .filter((buff) => buff.kind === "armor" && buff.name.startsWith("Rakshasa "))
+      .flatMap((buff) => buff.effects);
+    const named = (...names: string[]) =>
+      getBuffEffects(
+        allBuffs.filter(
+          (buff) =>
+            names.includes(buff.name) && (buff.name !== "Golden Vow" || buff.kind === "skill"),
+        ),
+        3,
+      );
+    const buffs = (...names: string[]) => [...rakshasa, ...named(...names)];
+    const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
+    const skill = (weaponName: string, ash: string) => {
+      const result = getAshAttack(ashes, movesets, getWeapon(weaponName), ash, false);
+      if (!("attack" in result)) throw new Error(result.unavailableReason);
+      return result.attack;
+    };
+    const build = (
+      weaponName: string,
+      ash: string,
+      buffEffects: BuffEffect[] = [],
+      physicalNegation = { standard: 0, slash: -10, strike: -20, pierce: -30 },
+    ) =>
+      optimizeBuild({
+        weapon: getWeapon(weaponName),
+        regularUpgradeLevel: 25,
+        twoHanding: false,
+        startLevel: 9,
+        currentLevel: 9,
+        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+        bonusAttributes: noBonus,
+        objective: "totalAttack",
+        // The NG+1 dummy's (trainingDummyArea)
+        defenses: Object.fromEntries(
+          allDamageTypes.map((damageType, i) => [
+            damageType,
+            { defense: 144.4, negation: [0, -5, -15, -25, -35][i] },
+          ]),
+        ),
+        physicalNegation,
+        limits: { ...noLimits, maxLevels: 0 },
+        attack: skill(weaponName, ash),
+        buffs: buffEffects,
+      }).attackSteps!;
+    const noPhysicalNegation = { standard: 0, slash: 0, strike: 0, pierce: 0 };
+
+    it("matches Blind Spot on a Cold Reverse-Bladed Sword in game", () => {
+      // On a Cold Reverse-Bladed Sword +25, one-handed (log 2026-11-26 00-22-12, three casts): 1101
+      // with 10 stance and 105 frostbite; 12 stamina at the press, then 30 at the hit, 41 frames after
+      // L2 (40 here); L2 buffered in it started the next cast 82 frames after the last press, twice
+      // (80 here). The damage doesn't match: the calculator takes the hit's physical as pierce
+      // (×1.3 on the dummy), 1164, where the game's 1101 is its physical at ×1.2 (not asserted)
+      const attack = skill("Cold Reverse-Bladed Sword", "Blind Spot");
+      expect({
+        stamina: attack.stamina,
+        hits: attack.stepTimes!.map((step) => step.hitTimes!.map(frames)),
+        cycles: attack.cycleTimes!.map(frames),
+      }).toEqual({ stamina: [42], hits: [[40]], cycles: [80] });
+      expect(
+        build("Cold Reverse-Bladed Sword", "Blind Spot").map((step) =>
+          step.map((hit) => [hit.stance, hit.status[AttackPowerType.FROST]]),
+        ),
+      ).toEqual([[[10, expect.closeTo(105, 0)]]]);
+    });
+
+    it("matches Blinkbolt on a Lightning Dagger in game", () => {
+      // On a Lightning Dagger +25, one-handed (log 2026-11-26 00-30-05, five casts): 322 each, the
+      // Shard of Alexander's and Rakshasa's bonuses (with them added, as the app does, 321). Golden
+      // Vow, cast from a Sacred Dagger +25 in the left hand (40 FP) 4 seconds before, didn't show
+      // (358 with it). 26 stamina at the hit, 41-42 frames after L2 (40 here). L2 buffered in it
+      // started the next cast 99 frames after the last press, twice, where the calculator gives 94
+      // (not asserted)
+      const attack = skill("Lightning Dagger", "Blinkbolt");
+      expect({
+        stamina: attack.stamina,
+        hits: attack.stepTimes!.map((step) => step.hitTimes!.map(frames)),
+      }).toEqual({ stamina: [26], hits: [[40]] });
+      expect(
+        build("Lightning Dagger", "Blinkbolt", buffs("Shard of Alexander")).map((step) =>
+          step.map((hit) => [hit.damage, hit.stance]),
+        ),
+      ).toEqual([[[322, 0]]]);
+    });
+
+    it("matches Blood Blade on an Occult Uchigatana in game", () => {
+      // On an Occult Uchigatana +25, one-handed (log 2026-11-26 00-58-31, three casts), with Golden
+      // Vow (cast from a Sacred Dagger +25 in the left hand), the Shard and Rakshasa: the slash 382
+      // with 2.75 stance and 221 blood loss, the wave 749 with 5 and 143; after the first cast's
+      // hemorrhage, 458 and 899 (presumably Lord of Blood's Exultation, ×1.2). 10 stamina; the slash 69 and
+      // the wave 71 frames after L2 (68 and 70 here). The wave's damage matches, but the slash's 382 is
+      // its damage with standard physical: the calculator takes the weapon's slash (×1.1 on the
+      // dummy), 419 (not asserted)
+      const attack = skill("Occult Uchigatana", "Blood Blade");
+      expect({
+        stamina: attack.stamina,
+        hits: attack.stepTimes!.map((step) => step.hitTimes!.map(frames)),
+      }).toEqual({ stamina: [10], hits: [[68, 70]] });
+      const setup = buffs("Golden Vow", "Shard of Alexander");
+      expect(
+        build("Occult Uchigatana", "Blood Blade", setup).map((step) =>
+          step.map((hit) => [hit.stance, hit.status[AttackPowerType.BLEED]]),
+        ),
+      ).toEqual([
+        [
+          [2.75, expect.closeTo(221.9, 1)],
+          [5, expect.closeTo(143.2, 1)],
+        ],
+      ]);
+      const damage = (buffEffects: BuffEffect[]) =>
+        build("Occult Uchigatana", "Blood Blade", buffEffects, noPhysicalNegation)[0].map(
+          (hit) => hit.damage,
+        );
+      expect(damage(setup)).toEqual([382, 749]);
+      expect(damage([...setup, ...named("Lord of Blood's Exultation")])).toEqual([458, 899]);
+    });
+
+    it("matches Blood Tax on a Quality Banished Knight's Greatsword in game", () => {
+      // On a Quality Banished Knight's Greatsword +25, one-handed (log 2026-11-26 01-06-28, two
+      // casts), with Golden Vow (cast from a Sacred Dagger +25 in the left hand), the Shard and
+      // Rakshasa: 855, 356, 356 and 1118, with 5.5, 2.2, 2.2 and 5.5 stance; 10, 10, 10 and 15
+      // stamina at the hits, which land 53, 76, 86 and 107 frames after L2 (53, 77, 87 and 109 here).
+      // L2 mashed in it started the next cast 141 frames after the last press (141 here). The
+      // damage is with standard physical: the calculator takes the weapon's pierce (×1.3 on the
+      // dummy), 1112, 463, 463 and 1453 (not asserted)
+      const weaponName = "Banished Knight's Quality Greatsword";
+      const attack = skill(weaponName, "Blood Tax");
+      expect({
+        stamina: attack.stamina,
+        hits: attack.stepTimes!.map((step) => step.hitTimes!.map(frames)),
+        cycles: attack.cycleTimes!.map(frames),
+      }).toEqual({ stamina: [45], hits: [[53, 77, 87, 109]], cycles: [141] });
+      const steps = build(
+        weaponName,
+        "Blood Tax",
+        buffs("Golden Vow", "Shard of Alexander"),
+        noPhysicalNegation,
+      );
+      expect(steps[0].map((hit) => [hit.damage, hit.stance])).toEqual([
+        [855, 5.5],
+        [356, 2.2],
+        [356, 2.2],
+        [1118, 5.5],
+      ]);
+    });
+  });
+
   it("matches Rolling Sparks in game", () => {
     // Tested in game on a Firespark Perfume Bottle +25 with 99 in every stat: 461 to 886, a spark 9
     // and the explosion 407, so 6 sparks and 1 explosion at least (2 explosions and 8 sparks at most).
@@ -7987,6 +8141,47 @@ describe("Ashes of War", () => {
     expect(build("Sacred Twinblade")).toEqual([2014, 20]);
   });
 
+  it("matches Aspects of the Crucible: Wings on a Quality Twinned Knight Swords in game", () => {
+    // On a Quality Twinned Knight Swords +25 (a Twinblade), one-handed, on the NG+1 dummy (logs
+    // 2026-11-26 00-07-49 and 00-09-20, three casts): 8 hits of 231, 231, 331, 331, 365, 365, 259 and
+    // 259 (364 here: the calculator's hits a hair under a whole number), 2.5 stance each; 10
+    // stamina a frame before each hit, 80 in all; the hits 116-118, 119-121, 131-132, 135-136,
+    // 147-148, 151-152, 167 and 169-170 frames after L2 (112, 118, 132, 136, 148, 152, 166 and 170
+    // here). The first hit lands 4-6 frames after its window opens (not asserted), and missed once
+    const weapon = getWeapon("Quality Twinned Knight Swords");
+    const result = getAshAttack(ashes, movesets, weapon, "Aspects of the Crucible: Wings", false);
+    if (!("attack" in result)) throw new Error(result.unavailableReason);
+    const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
+    const { stepTimes, stamina } = result.attack;
+    expect(stamina).toEqual([80]);
+    expect(stepTimes![0].hitTimes!.slice(1).map(frames)).toEqual([
+      118, 132, 136, 148, 152, 166, 170,
+    ]);
+    const steps = optimizeBuild({
+      weapon,
+      regularUpgradeLevel: 25,
+      twoHanding: false,
+      startLevel: 9,
+      currentLevel: 9,
+      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+      bonusAttributes: noBonus,
+      objective: "totalAttack",
+      // The NG+1 dummy's (trainingDummyArea)
+      defenses: Object.fromEntries(
+        allDamageTypes.map((damageType, i) => [
+          damageType,
+          { defense: 144.4, negation: [0, -5, -15, -25, -35][i] },
+        ]),
+      ),
+      physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
+      limits: { ...noLimits, maxLevels: 0 },
+      attack: result.attack,
+    }).attackSteps!;
+    expect(steps[0].map((hit) => [hit.damage, hit.stance])).toEqual(
+      [231, 231, 331, 331, 364, 364, 259, 259].map((damage) => [damage, 2.5]),
+    );
+  });
+
   it("matches Storm Blade with the Divine Beast buffs in game", () => {
     // Tested in game on a Longsword +25 with 99 in every stat on the training dummy: Storm Blade's
     // first hit 1091 with the Divine Beast Head (×1.04 in game, fitted: the data says ×1.05), and
@@ -9212,6 +9407,45 @@ describe("Ashes of War", () => {
       [662, 5.1],
       [1432, 18],
     ]);
+  });
+
+  it("matches Wave of Destruction on the NG+1 dummy in game", () => {
+    // On the Ruins Greatsword +10 on the NG+1 dummy (logs 2026-11-26 14-48-38, one-handed, two casts,
+    // and 14-51-07, two-handed, five): the stomp 635 with 5.1 stance (one-handed, one cast; it missed
+    // otherwise) 92 frames after L2 (90 here), the wave 1424 with 18 both ways; 32 stamina 90 frames
+    // after L2. The wave lands 100-112 frames after L2 as it travels (90 here, approximate)
+    const weapon = getWeapon("Ruins Greatsword");
+    for (const twoHanding of [false, true]) {
+      const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", twoHanding);
+      const result = variants[0].ash;
+      if (!result || !("attack" in result)) throw new Error();
+      expect(result.attack.stamina).toEqual([32]);
+      expect(Math.round(result.attack.stepTimes![0].hitTimes![0]! * 60)).toBe(90);
+      const steps = optimizeBuild({
+        weapon,
+        regularUpgradeLevel: 25,
+        twoHanding,
+        startLevel: 9,
+        currentLevel: 9,
+        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+        bonusAttributes: noBonus,
+        objective: "totalAttack",
+        // The NG+1 dummy's (trainingDummyArea)
+        defenses: Object.fromEntries(
+          allDamageTypes.map((damageType, i) => [
+            damageType,
+            { defense: 144.4, negation: [0, -5, -15, -25, -35][i] },
+          ]),
+        ),
+        physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
+        limits: { ...noLimits, maxLevels: 0 },
+        attack: result.attack,
+      }).attackSteps!;
+      expect(steps[0].map((hit) => [hit.damage, hit.stance])).toEqual([
+        [635, 5.1],
+        [1424, 18],
+      ]);
+    }
   });
 
   it("matches Starcaller Cry in game", () => {
@@ -15720,6 +15954,74 @@ describe("Ashes of War", () => {
     expect(build.attackSteps![0][0].physicalType).toBe("standard");
     expect(Math.floor(build.finalValue)).toBe(542);
     expect(build.attackStance).toBe(6);
+  });
+
+  it("matches Beast's Roar on the NG+1 dummy in game", () => {
+    // One-handed, on the NG+1 dummy (logs 2026-11-26 00-13-18 and 14-48-38, 2026-11-27 16-36-45 to
+    // 17-00-33): the shockwave 586 on a Keen Dagger +25, 619 on a Keen Longsword +25 and 681 on a Keen
+    // Highland Axe +25 (its own ×1.1 for roars), 6 stance each; 30 stamina (32 on the Highland Axe)
+    // at the hit's window. On the Keen Dagger: 674 with the Roar Medallion or the Shard of Alexander,
+    // 645 with a Highland Axe +25 in the left hand (its passive), 719 with that and Golden Vow (the
+    // skill), 774 with that and frostbite; with four Rakshasa pieces, 698 with the Highland Axe and
+    // 730 with the Roar Medallion (the pieces multiplied, ×1.0824: the app adds them, ×1.08, 696 and
+    // 728). Not asserted: the Highland Axe's passive with a talisman (739-780 in game, 741-783 here)
+    // and both talismans (774, 775 here), see data/in-game-tests.md; and the hit, 43-51 frames into
+    // the animation as it travels (42 here)
+    const allBuffs = JSON.parse(
+      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
+    ).buffs as Buff[];
+    const named = (...names: string[]) =>
+      getBuffEffects(
+        allBuffs.filter(
+          (buff) =>
+            buff.kind !== "armor" &&
+            names.includes(buff.name) &&
+            (buff.name !== "Golden Vow" || buff.kind === "skill"),
+        ),
+        3,
+      );
+    const rakshasa = allBuffs
+      .filter((buff) => buff.kind === "armor" && buff.name.startsWith("Rakshasa "))
+      .flatMap((buff) => buff.effects);
+    const build = (weaponName: string, buffs: BuffEffect[] = []) => {
+      const weapon = getWeapon(weaponName);
+      const result = getAshAttack(ashes, movesets, weapon, "Beast's Roar", false);
+      if (!("attack" in result)) throw new Error(result.unavailableReason);
+      const [[hit]] = optimizeBuild({
+        weapon,
+        regularUpgradeLevel: 25,
+        twoHanding: false,
+        startLevel: 9,
+        currentLevel: 9,
+        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+        bonusAttributes: noBonus,
+        objective: "totalAttack",
+        // The NG+1 dummy's (trainingDummyArea)
+        defenses: Object.fromEntries(
+          allDamageTypes.map((damageType, i) => [
+            damageType,
+            { defense: 144.4, negation: [0, -5, -15, -25, -35][i] },
+          ]),
+        ),
+        physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
+        limits: { ...noLimits, maxLevels: 0 },
+        attack: result.attack,
+        buffs,
+      }).attackSteps!;
+      return [hit.damage, hit.stance, result.attack.stamina![0]];
+    };
+    expect(build("Keen Dagger")).toEqual([586, 6, 30]);
+    expect(build("Keen Longsword")).toEqual([619, 6, 30]);
+    // The Highland Axe's own passive, as the app applies it
+    expect(build("Keen Highland Axe", named("Highland Axe"))).toEqual([681, 6, 32]);
+    const dagger = (...buffs: BuffEffect[]) => build("Keen Dagger", buffs)[0];
+    expect(dagger(...named("Roar Medallion"))).toBe(674);
+    expect(dagger(...named("Shard of Alexander"))).toBe(674);
+    expect(dagger(...named("Highland Axe"))).toBe(645);
+    expect(dagger(...named("Highland Axe", "Golden Vow"))).toBe(719);
+    expect(dagger(...named("Highland Axe", "Frostbite"))).toBe(774);
+    expect(dagger(...rakshasa, ...named("Highland Axe"))).toBe(698);
+    expect(dagger(...rakshasa, ...named("Roar Medallion"))).toBe(730);
   });
 
   it("treats War Cry's and Barbaric Roar's R2s as chains", () => {
