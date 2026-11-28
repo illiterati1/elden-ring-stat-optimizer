@@ -7345,12 +7345,21 @@ describe("Ashes of War", () => {
     // #2 1034 with 8.25, costing 26; 6 FP a step (not modeled). Hits 61 and 85 frames into #1's
     // animation (84 once; 60 and 84 here) and 37 into #2's (36). With L2 buffered, #2's animation
     // started 124 frames after #1's, and #1's again 116 after #2's (124 and 116 here). A buffered roll
-    // came 100 frames into #2 (98 here); after #1 the roll was pressed late (130 in), so its earliest
-    // roll (128 here) is untested
-    const { attack, build } = onNg1Dummy(
-      "Keen Iron Greatsword",
-      withFollowUp("Sword Dance", " chain"),
-    );
+    // came 100 frames into #2 (98 here). With the Dancer's set (log 15-40-34, two chains): 977 twice,
+    // then 1138 (×1.1 with its four ×1.025), the same stance, stamina and timing; a roll 100 frames
+    // into #2 again, and a buffered one 130 into #1 (128 here)
+    const sword = (buffs: readonly Buff[] = []) =>
+      onNg1Dummy("Keen Iron Greatsword", withFollowUp("Sword Dance", " chain"), true, buffs);
+    const dancers = (
+      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
+        .buffs as Buff[]
+    ).filter((buff) => buff.kind === "armor" && buff.name.startsWith("Dancer's "));
+    expect(dancers).toHaveLength(4);
+    expect(sword(dancers).build.attackSteps!.map((step) => step.map((hit) => hit.damage))).toEqual([
+      [977, 977],
+      [1138],
+    ]);
+    const { attack, build } = sword();
     const steps = attack.stepTimes!;
     expect({
       hits: build.attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
