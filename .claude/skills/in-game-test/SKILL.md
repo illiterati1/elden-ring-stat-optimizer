@@ -48,7 +48,11 @@ test's `optimizeBuild` call needs them passed in (e.g. pierce -30).
 - A charged skill's animation 40000 is the start/charged one, 40001 often its tapped release, which
   starts when the charging SpEffect (100285) window opens. Ask which version was tested if unclear.
 - Damage tests: usually +25 (or +10 for somber) with 99 in every stat on the Boss Arena training
-  dummy (123.2 defense, no negation).
+  dummy. Older tests used it at NG (123.2 defense, no negation). er-logger logs are at NG+1:
+  defense 144.4. Logs from 2026-11-26 on also have negations: slash -10, strike -20, pierce -30,
+  magic -5, fire -15, lightning -25, holy -35. In `describe("Ashes of War")`, `onNg1Dummy` builds
+  that, and `ng1DummySteps`, `loggedOnNg1Dummy` and `loggedSkill` shape its results. Reuse them; don't
+  write another copy.
 - Within 1–2 frames of the game counts as matching; record both numbers rather than fitting.
 
 ## Workflow
