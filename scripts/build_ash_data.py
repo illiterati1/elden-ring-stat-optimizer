@@ -1903,11 +1903,14 @@ BUFFED_R2_BLOCK = 20
 THROW_SKILLS = {"Lifesteal Fist", "Golden Crux"}
 # Skills whose main attack is several animations in a row, each from when it starts after the
 # first's start (measured in game): Prelate's Charge pressed once does its start (40000) and then its
-# finish (40004), without its charging loop (40003, while held): its initial attack 75 frames after
-# the press (60 fps) and its final attack 147 (on a Great Mace), so the finish starts 109 frames into
-# the start (with the step's 2 frames' delay). Held, the finish starts 3 frames after the release
+# finish (40004), without its charging loop (40003, while held). The finish starts when the start
+# ends (its length, 104 frames), whether L2 was released before then or not: er-logger on a Flame
+# Art Great Mace +25, held 7 and 86 frames (2026-11-27 19-34-36, 2026-11-28 13-49-05), the start
+# 1-2 frames after the press, the finish 105-107 and its final attack 143 (36 in, its window's
+# start). Held past the start's end, the loop runs and the finish starts 1 frame after the release
+# (held 137, 139, 208, 269, 303 and 325 frames)
 ANIMATION_SEQUENCES = {
-    "Prelate's Charge": [(40000, 0), (40004, 109 / 60)],
+    "Prelate's Charge": [(40000, 0), (40004, 104 / 60)],
     # Lifesteal Fist: the grab (40000), then once it lands the confirmed grab (40090), 67 frames in
     # (er-logger, 2026-11-23, 6 grabs: 66 or 67, its first hit 68 to 70 frames after the press)
     "Lifesteal Fist": [(40000, 0), (40090, 67 / 60)],

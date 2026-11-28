@@ -5505,8 +5505,10 @@ describe("Ashes of War", () => {
     // On a Flame Art Great Mace +25 on the NG+1 dummy, tapped (log 2026-11-27 19-34-36, L2 held 7
     // frames): the initial attack 1055 with 7 stance 74 frames after L2, charge ticks of 5 (0.35
     // stance) from 96, the ground fire 248 (1 stance) five times about 60 frames apart, and the final
-    // attack 864 with 7 stance; stamina 31, 4, 4, 4, then 31 at the final attack. But the finish
-    // started later than calculated (in data/in-game-tests.md), so its hit times aren't pinned here
+    // attack 864 with 7 stance; stamina 31, 4, 4, 4, then 31 at the final attack. The finish (40004)
+    // started 106 frames after L2, when the start ends, and the same held 86 frames (log 2026-11-28
+    // 13-49-05: 107 by wall clock): its charge hits 107 and ~119, the ground fire first ~122, the
+    // final attack ~143 both times (106, 118, 122, 142 here)
     const prelate = loggedSkill("Flame Art Great Mace", "Prelate's Charge");
     expect(prelate.hits).toEqual([
       [
@@ -5519,7 +5521,7 @@ describe("Ashes of War", () => {
       ],
     ]);
     expect(prelate.finalValue).toBe(1055 + 3 * 5 + 5 * 248 + 864);
-    expect(prelate.hitTimes[0].slice(0, 2)).toEqual([74, 96]);
+    expect(prelate.hitTimes[0]).toEqual([74, 96, 106, 118, 122, 142]);
     expect(prelate.stamina).toEqual([74]);
   });
 
@@ -8034,13 +8036,13 @@ describe("Ashes of War", () => {
     expect(
       times("Club", "Ground Slam").stepTimes![0].hitTimes!.map((time) => frames(time!)),
     ).toEqual([108, 110]);
-    // Prelate's Charge pressed once: its start, then its finish (measured in game on a Great Mace: the
-    // initial attack 75 frames after the press, the final attack 147), its ground fire's first burn
-    // measured (122), and its stamina each window's (30, 4, 4, 4, and 30, times the Great Mace's
-    // 1.06, each rounded down)
+    // Prelate's Charge pressed once: its start, then its finish when the start ends (er-logger on a
+    // Flame Art Great Mace: the initial attack 74 frames after the press, the finish's charge hits
+    // 107 and ~119, the final attack 143), its ground fire's first burn measured (122), and its
+    // stamina each window's (30, 4, 4, 4, and 30, times the Great Mace's 1.06, each rounded down)
     const prelate = times("Great Mace", "Prelate's Charge");
     expect(prelate.stepTimes![0].hitTimes!.map((time) => frames(time!))).toEqual([
-      74, 96, 111, 123, 122, 147,
+      74, 96, 106, 118, 122, 142,
     ]);
     expect(prelate.stamina).toEqual([74]);
     // Black Flame Tornado tapped: its start's swing, then its release's swing and finisher (measured

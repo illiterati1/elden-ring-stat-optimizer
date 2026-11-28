@@ -12,13 +12,6 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 
 ## Discrepancies to look into
 
-- Flame Art Great Mace +25 (12060525) with Prelate's Charge, one handed, tapped, on the training
-  dummy (log 2026-11-27 19-34-36, L2 held 7 frames). Damage and stamina match (1055, ticks of 5,
-  ground fire 248 every ~60, 864; 31, 4, 4, 4, 31), and the initial attack lands at 74, but the
-  finish (40004) starts ~107 frames after the press and its final attack ~143 (by wall clock; the
-  logger's frames lagged), not the calculated 111 and 147 (from an earlier Great Mace test). Tap it
-  with a few hold lengths to see whether the finish's start depends on the release.
-
 - Quality Guardian's Swordspear +25 (18110325) with Phantom Slash, one handed, on the training
   dummy (log 2026-11-27 18-58-14). Damage and stance match (#1 976/8 and 917/7.5, #2 1005/8 and
   955/7.75), stamina too (15: 5 at 1, then 10 at 97 in #1 and 86 in #2), and #1's hits land
