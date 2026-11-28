@@ -4314,6 +4314,49 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches Cragblade on an Occult Giant-Crusher in game", () => {
+    // On an Occult Giant-Crusher +25 with 99 in every stat on the NG+1 dummy (log 2026-11-26
+    // 17-21-25): the slam 1174 with 11.25 stance 41 frames after L2 (40 here) and the rocks 914
+    // with 7.5 at 129 (128 here), 25 stamina at each. L2 mashed, the next cast's animation started
+    // 172 frames after the first's (172 here); it did 1352 and 1073, with the first cast's buff
+    const weapon = getWeapon("Occult Giant-Crusher");
+    const result = getAshAttack(ashes, movesets, weapon, "Cragblade", false);
+    if (!("attack" in result)) throw new Error(result.unavailableReason);
+    const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
+    const { stepTimes, cycleTimes, stamina } = result.attack;
+    expect({
+      hits: stepTimes!.map((step) => step.hitTimes!.map(frames)),
+      cycles: cycleTimes!.map(frames),
+      stamina,
+    }).toEqual({ hits: [[40, 128]], cycles: [172], stamina: [50] });
+    const { attackSteps } = optimizeBuild({
+      weapon,
+      regularUpgradeLevel: 25,
+      twoHanding: false,
+      startLevel: 9,
+      currentLevel: 9,
+      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+      bonusAttributes: noBonus,
+      objective: "totalAttack",
+      defenses: Object.fromEntries(
+        allDamageTypes.map((damageType, i) => [
+          damageType,
+          { defense: 144.4, negation: [0, -5, -15, -25, -35][i] },
+        ]),
+      ),
+      // The dummy's
+      physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
+      limits: { ...noLimits, maxLevels: 0 },
+      attack: result.attack,
+    });
+    expect(attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance]))).toEqual([
+      [
+        [1174, 11.25],
+        [914, 7.5],
+      ],
+    ]);
+  });
+
   it("matches Divine Beast Frost Stomp in game", () => {
     // Tested in game on a Longsword +25 with 99 in every stat on the training dummy, uncharged: the
     // ice spikes 672 and the shatter 96 (768 in total), and 140 frost (70 each)
@@ -4370,6 +4413,70 @@ describe("Ashes of War", () => {
     }).attackSteps!;
     // Charged: 954 and 181
     expect(chargedSteps.flat().map((hit) => hit.damage)).toEqual([954, 181]);
+  });
+
+  it("matches Divine Beast Frost Stomp on a Keen Clayman's Harpoon in game", () => {
+    // On a Keen Clayman's Harpoon +25 with 99 in every stat on the NG+1 dummy (logs 2026-11-26
+    // 17-24-12, 17-30-22, 17-32-33 and 17-33-54). Uncharged: the spikes 808 with 5 stance and 70
+    // frost, the shatter 114 with 70 frost; 34 stamina. Charged: the spikes 1149 with 10 stance and
+    // 70 frost; 34 stamina. But the charged shatter did 217 both times, not 216 as here. The spikes
+    // land 53 frames after L2 point blank uncharged (54 here), later further away (59-102), 87
+    // charged (88 here), later further away (94, 109); the shatter 57 and 54 after the uncharged
+    // spikes (111 here: HIT_TIME_FITS), 50 and 56 after the charged ones (137 here). Charged with L2
+    // held, the recast's animation started 127 frames after the press (127 here: CANCEL_FITS)
+    const weapon = getWeapon("Clayman's Keen Harpoon");
+    const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
+    const version = (followUp: string) => {
+      const result = getAshAttack(
+        ashes,
+        movesets,
+        weapon,
+        withFollowUp("Divine Beast Frost Stomp", followUp),
+        false,
+      );
+      if (!("attack" in result)) throw new Error(result.unavailableReason);
+      const { attackSteps } = optimizeBuild({
+        weapon,
+        regularUpgradeLevel: 25,
+        twoHanding: false,
+        startLevel: 9,
+        currentLevel: 9,
+        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+        bonusAttributes: noBonus,
+        objective: "totalAttack",
+        defenses: Object.fromEntries(
+          allDamageTypes.map((damageType, i) => [
+            damageType,
+            { defense: 144.4, negation: [0, -5, -15, -25, -35][i] },
+          ]),
+        ),
+        // The dummy's
+        physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
+        limits: { ...noLimits, maxLevels: 0 },
+        attack: result.attack,
+      });
+      return {
+        damage: attackSteps!.map((step) =>
+          step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.FROST]]),
+        ),
+        hits: result.attack.stepTimes!.map((step) => step.hitTimes!.map(frames)),
+        cycles: result.attack.cycleTimes!.map(frames),
+        stamina: result.attack.stamina,
+      };
+    };
+    expect(version("Uncharged")).toMatchObject({
+      damage: [
+        [
+          [808, 5, 70],
+          [114, 0, 70],
+        ],
+      ],
+      hits: [[54, 111]],
+      stamina: [34],
+    });
+    const charged = version("Charged");
+    expect(charged.damage[0][0]).toEqual([1149, 10, 70]);
+    expect(charged).toMatchObject({ hits: [[88, 137]], cycles: [127], stamina: [34] });
   });
 
   it("matches Ghostflame Call in game", () => {
@@ -4480,6 +4587,97 @@ describe("Ashes of War", () => {
     });
   });
 
+  it("matches Ghostflame Call on a Keen Watchdog's Greatsword with buffs in game", () => {
+    // On a Keen Watchdog's Greatsword +25 with 99 in every stat on the NG+1 dummy, before its
+    // negations were set (no negation), with the Shard of Alexander, Magic Scorpion Charm and four
+    // Rakshasa pieces (logs 2026-11-26 01-13-20 and 01-18-40): the swing 392 with 6 stance, the
+    // flare's ticks 147 with 20 frost each (every 24-25 frames), its explosion 321 with 4; the R1's
+    // swing 656 with 6, its explosion 321 with 5, its ground fire 64 with 20 frost ten times (every
+    // 30-31): 2918 for L2 and R1. The R2 (on a frostbitten dummy, ×1.2) did 853 and 689, so 711
+    // and 574. 15 stamina for the skill, 10 for the R1 and the R2. The R1's swing lands 57-58
+    // frames into its animation, not 54 (see data/in-game-tests.md); the other timings are pinned
+    // on the Magic Claymore above. The four Rakshasa pieces' ×1.02 multiply here (×1.0824), as
+    // predict.ts applies them; getBuffEffects adds armor's up (×1.08), which gives 391, 147, 320;
+    // 654, 320, 64 (2913)
+    const weapon = getWeapon("Watchdog's Keen Greatsword");
+    const buffs = (
+      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
+        .buffs as Buff[]
+    )
+      .filter((buff) =>
+        [
+          "Shard of Alexander",
+          "Magic Scorpion Charm",
+          "Rakshasa Helm",
+          "Rakshasa Armor",
+          "Rakshasa Gauntlets",
+          "Rakshasa Greaves",
+        ].includes(buff.name),
+      )
+      .flatMap((buff) => buff.effects as BuffEffect[]);
+    const build = (followUp: string) => {
+      const result = getAshAttack(
+        ashes,
+        movesets,
+        weapon,
+        withFollowUp("Ghostflame Call", followUp),
+        false,
+        0.5,
+        true,
+      );
+      if (!("attack" in result)) throw new Error(result.unavailableReason);
+      const { attackSteps, finalValue } = optimizeBuild({
+        weapon,
+        regularUpgradeLevel: 25,
+        twoHanding: false,
+        startLevel: 9,
+        currentLevel: 9,
+        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+        bonusAttributes: noBonus,
+        objective: "totalAttack",
+        defenses: Object.fromEntries(
+          allDamageTypes.map((damageType) => [damageType, { defense: 144.4, negation: 0 }]),
+        ),
+        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+        limits: { ...noLimits, maxLevels: 0 },
+        attack: result.attack,
+        buffs,
+      });
+      return {
+        damage: attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
+        finalValue,
+        stamina: result.attack.stamina,
+      };
+    };
+    const skillDamage = [
+      [392, 6],
+      [147, 0],
+      [321, 4],
+    ];
+    expect(build("R1")).toEqual({
+      damage: [
+        skillDamage,
+        [
+          [656, 6],
+          [321, 5],
+          [64, 0],
+        ],
+      ],
+      finalValue: 2918,
+      stamina: [15, 10],
+    });
+    expect(build("R2")).toMatchObject({
+      damage: [
+        skillDamage,
+        [
+          [711, 6],
+          [574, 11],
+        ],
+      ],
+      stamina: [15, 10],
+    });
+  });
+
   it("builds up Chilling Mist's frost from the hit, the mist, and its cloud", () => {
     // The weapon hit gets the skill's frost weapon buff (60, like a grease), the mist burst applies
     // 60, and the lingering cloud 120 each tick (every 0.7s for 4s)
@@ -4505,6 +4703,49 @@ describe("Ashes of War", () => {
     expect(attackSteps![0].map((hit) => hit.status[AttackPowerType.FROST])).toEqual([60, 60, 120]);
     // The attack's total counts every tick of the cloud: 60 + 60 + 5 × 120
     expect(attackStatus![AttackPowerType.FROST]).toBe(720);
+  });
+
+  it("matches Chilling Mist on a Magic Giant-Crusher in game", () => {
+    // On a Magic Giant-Crusher +25 with 99 in every stat on the NG+1 dummy (logs 2026-11-26 17-14-48
+    // and 17-19-19): the hit 1743 with 15 stance and 60 frost 69 frames after L2 (71 here), the
+    // mist's burst 60 frost at 71 (72 here), the cloud 120 frost at 113 (115 here) and 42 later
+    // (every 42 here), where the dummy was frostbitten; 38 stamina at 70-71
+    const weapon = getWeapon("Magic Giant-Crusher");
+    const result = getAshAttack(ashes, movesets, weapon, "Chilling Mist", false);
+    if (!("attack" in result)) throw new Error(result.unavailableReason);
+    const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
+    expect({
+      hits: result.attack.stepTimes!.map((step) => step.hitTimes!.map(frames)),
+      stamina: result.attack.stamina,
+    }).toEqual({ hits: [[71, 72, 115]], stamina: [38] });
+    const { attackSteps } = optimizeBuild({
+      weapon,
+      regularUpgradeLevel: 25,
+      twoHanding: false,
+      startLevel: 9,
+      currentLevel: 9,
+      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+      bonusAttributes: noBonus,
+      objective: "totalAttack",
+      defenses: Object.fromEntries(
+        allDamageTypes.map((damageType, i) => [
+          damageType,
+          { defense: 144.4, negation: [0, -5, -15, -25, -35][i] },
+        ]),
+      ),
+      // The dummy's
+      physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
+      limits: { ...noLimits, maxLevels: 0 },
+      attack: result.attack,
+    });
+    expect(
+      attackSteps![0].map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.FROST]]),
+    ).toEqual([
+      [1743, 15, 60],
+      [0, 0, 60],
+      [0, 0, 120],
+    ]);
+    expect(frames(attackSteps![0][2].tickInterval)).toBe(42);
   });
 
   it("scales Bloody Slash's and Blood Blade's blood loss with the weapon", () => {
@@ -4592,6 +4833,47 @@ describe("Ashes of War", () => {
     expect(damage.reduce((sum, hit) => sum + hit, 0)).toBe(461);
     // The result notes that only one explosion is counted
     expect(attackNote).toMatch(/single explosion/);
+  });
+
+  it("matches Rolling Sparks on a Chilling Perfume Bottle in game", () => {
+    // On a Chilling Perfume Bottle +25 with 99 in every stat on the NG+1 dummy (log 2026-11-27
+    // 19-54-19, three casts): sparks 8 with 5 frost each (5 to 8 of them a cast), the explosion 409
+    // with 3.2 stance and 54 frost (twice in two casts), 96-112 frames after L2 (103 here); 10
+    // stamina 33-34 frames after L2 and 10 more 52 later (20 here)
+    const weapon = getWeapon("Chilling Perfume Bottle");
+    const result = getAshAttack(ashes, movesets, weapon, "Rolling Sparks", false);
+    if (!("attack" in result)) throw new Error(result.unavailableReason);
+    const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
+    expect(frames(result.attack.stepTimes![0].hitTimes!.at(-1))).toBe(103);
+    expect(result.attack.stamina).toEqual([20]);
+    const { attackSteps } = optimizeBuild({
+      weapon,
+      regularUpgradeLevel: 25,
+      twoHanding: false,
+      startLevel: 9,
+      currentLevel: 9,
+      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+      bonusAttributes: noBonus,
+      objective: "totalAttack",
+      defenses: Object.fromEntries(
+        allDamageTypes.map((damageType, i) => [
+          damageType,
+          { defense: 144.4, negation: [0, -5, -15, -25, -35][i] },
+        ]),
+      ),
+      // The dummy's
+      physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
+      limits: { ...noLimits, maxLevels: 0 },
+      attack: result.attack,
+    });
+    // Buildup rounded down, as the game shows it
+    expect(
+      attackSteps![0].map((hit) => [
+        hit.damage,
+        hit.stance,
+        Math.floor(hit.status[AttackPowerType.FROST]!),
+      ]),
+    ).toEqual([...Array(6).fill([8, 0, 5]), [409, 3.2, 54]]);
   });
 
   it("matches Repeating Thrust in game", () => {
@@ -4682,6 +4964,83 @@ describe("Ashes of War", () => {
         attack: fang.attack,
       }).attackSteps,
     ).toMatchObject([[{ damage: 1454, stance: 33 }]]);
+  });
+
+  it("matches Overhead Stance and Piercing Fang on a Keen Great Katana in game", () => {
+    // On a Keen Great Katana +25 with 99 in every stat on the NG+1 dummy (logs 2026-11-27 18-51-18
+    // and 18-54-00): the stance R1 1136 with 11 stance and 55 blood loss 25-27 frames after the R1
+    // (26 here), 20 stamina; back in the stance 82 and 84 frames after it (84 here). The R2 619,
+    // 708 and 761 with 5.5, 5.5 and 11 stance and 38, 41 and 46 blood loss, 20 stamina at its
+    // first hit (60 in all); back in the stance 145-146 frames after it (146 here). Its hits land
+    // 36, 60 and 100-101 frames into its animation, where the second is 56 here (see
+    // data/in-game-tests.md); the first and last 34 and 100 here. Piercing Fang (log 2026-11-27
+    // 19-03-32): 1937 with 33 stance and 55 blood loss 64 frames after L2 (64 here), 30 stamina; a
+    // buffered L2 started the next cast's animation 118 frames after the first's (120 here)
+    const weapon = getWeapon("Keen Great Katana");
+    const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
+    const build = (ash: string) => {
+      const result = getAshAttack(ashes, movesets, weapon, ash, false);
+      if (!("attack" in result)) throw new Error(result.unavailableReason);
+      const { attackSteps } = optimizeBuild({
+        weapon,
+        regularUpgradeLevel: 25,
+        twoHanding: false,
+        startLevel: 9,
+        currentLevel: 9,
+        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+        bonusAttributes: noBonus,
+        objective: "totalAttack",
+        defenses: Object.fromEntries(
+          allDamageTypes.map((damageType, i) => [
+            damageType,
+            { defense: 144.4, negation: [0, -5, -15, -25, -35][i] },
+          ]),
+        ),
+        // The dummy's
+        physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
+        limits: { ...noLimits, maxLevels: 0 },
+        attack: result.attack,
+      });
+      return {
+        // Buildup rounded down, as the game shows it
+        damage: attackSteps!.map((step) =>
+          step.map((hit) => [
+            hit.damage,
+            hit.stance,
+            Math.floor(hit.status[AttackPowerType.BLEED]!),
+          ]),
+        ),
+        hits: result.attack.stepTimes!.map((step) => step.hitTimes!.map(frames)),
+        cycles: result.attack.cycleTimes!.map(frames),
+        stamina: result.attack.stamina,
+      };
+    };
+    expect(build(withFollowUp("Overhead Stance", "R1"))).toEqual({
+      damage: [[[1136, 11, 55]]],
+      hits: [[26]],
+      cycles: [84],
+      stamina: [20],
+    });
+    const r2 = build(withFollowUp("Overhead Stance", "R2"));
+    expect(r2).toEqual({
+      damage: [
+        [
+          [619, 5.5, 38],
+          [708, 5.5, 41],
+          [761, 11, 46],
+        ],
+      ],
+      hits: [r2.hits[0]],
+      cycles: [146],
+      stamina: [60],
+    });
+    expect([r2.hits[0][0], r2.hits[0][2]]).toEqual([36, 102]);
+    expect(build("Piercing Fang")).toEqual({
+      damage: [[[1937, 33, 55]]],
+      hits: [[64]],
+      cycles: [120],
+      stamina: [30],
+    });
   });
 
   it("matches Ice Spear, Loretta's Slash, and Phantom Slash in game", () => {
