@@ -15054,8 +15054,9 @@ describe("Ashes of War", () => {
     // frames after its press (73, 77, 85, 117, 123, 131, 139, 145, 151, 155 and 213 here: the 2nd,
     // 5th and 7th hit 2-3 frames into their windows, again on the recast), recast 242 frames apart
     // re-pressing R2 after letting go (239 here, held through the cancel), rolled out 239 frames in
-    // (237 here). Released early, it thrusts until its third thrust (84 frames in), then does the
-    // R2's release at 94-95: not offered here
+    // (237 here). Released early (held 62 and 72 frames), its first three thrusts the same (74/75,
+    // 78/79 and 86/87 frames after the press), then the R2's release 94 frames in, its 649 and 649
+    // 123-124 after the press (122 here), 24 stamina in all (EARLY_RELEASES)
     const r2 = loggedOnNg1Dummy(
       "Ornamental Straight Sword",
       withFollowUp("Golden Tempering", "R2"),
@@ -15082,6 +15083,23 @@ describe("Ashes of War", () => {
       hitFrames: [[73, 77, 85, 117, 123, 131, 139, 145, 151, 155, 213, 213]],
       cycles: [239],
       rolls: [239],
+    });
+    const halfCharged = loggedOnNg1Dummy(
+      "Ornamental Straight Sword",
+      withFollowUp("Golden Tempering", "Half-charged R2"),
+    );
+    expect(halfCharged).toMatchObject({
+      hits: [
+        [
+          [238, 3],
+          [238, 3],
+          [238, 3],
+          [649, 5],
+          [649, 5],
+        ],
+      ],
+      stamina: [24],
+      hitFrames: [[73, 77, 85, 122, 122]],
     });
   });
 

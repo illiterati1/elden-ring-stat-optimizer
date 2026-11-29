@@ -1397,6 +1397,15 @@ CHARGED_COPIES = {"Wall of Sparks"}
 # by the same second R2 as its R2 (tested in game)
 COPIED_STEPS = {"Muleta": {"Charged R2 #2": "R2 #2"}}
 
+# Charged attacks released early, as another follow-up, by label: (the charged follow-up, how many of
+# its first hits are done, the follow-up done after them, when that starts after the charged one's
+# start). The Ornamental Straight Sword's Golden Tempering charged R2 released before its fourth
+# thrust finishes its first three, then does the R2's release (30605) 94 frames in, after its
+# JumpTable 110 window (TAE 2.133-2.2, 89-93 frames in): er-logger 2026-11-28 19-25-31, held 62 and
+# 72 frames, 238 with 3 stance and 2 stamina a thrust, then the R2's 649 and 649, 30605 94 frames in
+# both times, its hits 123-124 frames after the press
+EARLY_RELEASES = {"Golden Tempering": {"Half-charged R2": ("Charged R2", 3, "R2", 94 / 60)}}
+
 # Follow-ups that are one attack in game, merged by label (for each of the second ones' hands), and
 # the rest left out: the Dark Moon Greatsword's Moonlight Greatsword R2s are a swing and its
 # projectile (tested in game: R2 1282, charged R2 1834 with the Godfrey Icon), as R2 and charged R2
@@ -3067,6 +3076,8 @@ def get_skill_timing(
             follow_up.get("hands"),
         )
         for follow_up in hits["followUps"]
+        # (an early release is timed from its parts', below)
+        if follow_up["label"] not in EARLY_RELEASES.get(name, {})
     ]
     ranges = sorted({range_of(anim_id) for anim_id in animation_hits}) or [0]
     # Follow-ups that are the weapon's R2s with the skill's buff (none of the skill's animations'
@@ -3109,6 +3120,26 @@ def get_skill_timing(
             timing = timing or moveset_timings.get(key)
             if timing:
                 by_part[key] = timing
+        # An early release (EARLY_RELEASES): the charged follow-up's first hits, then the other's
+        # hits and cancels from when it starts
+        for label, (charged, count, then, delay) in EARLY_RELEASES.get(name, {}).items():
+            first, second = by_part.get(charged), by_part.get(then)
+            if not first or not second:
+                continue
+            first_times = first.get("hitTimes", first["hits"])[:count]
+            second_times = [
+                round(delay + time, 3) for time in second.get("hitTimes", second["hits"]) if time is not None
+            ]
+            by_part[label] = {
+                "hits": sorted({*first_times, *second_times}),
+                "hitTimes": [*first_times, *second_times],
+                "stamina": [*first["stamina"][:count], *second["stamina"]],
+                **{
+                    cancel: round(delay + time, 3)
+                    for cancel, time in second.items()
+                    if cancel not in ("start", "hits", "hitTimes", "stamina")
+                },
+            }
         # A stance's first attacks start after the stance (STANCE_OPENINGS), the range's own if it has
         # one (e.g. Stamp's 40200 for colossal weapons)
         if name in STANCE_OPENINGS:
@@ -3720,6 +3751,18 @@ def main():
             by_label = {f["label"]: f for f in hits["followUps"]}
             for label, source in copies.items():
                 hits["followUps"].append({**copy.deepcopy(by_label[source]), "label": label})
+
+    for name, releases in EARLY_RELEASES.items():
+        versions = [skills[name]["generic"], *skills[name]["classes"].values(), *skills[name]["unique"].values()]
+        for hits in filter(None, versions):
+            by_label = {f["label"]: f for f in hits["followUps"]}
+            for label, (charged, count, then, _) in releases.items():
+                released = {
+                    "label": label,
+                    "hits": copy.deepcopy([*by_label[charged]["hits"][:count], *by_label[then]["hits"]]),
+                }
+                # (before the fully charged one)
+                hits["followUps"].insert(hits["followUps"].index(by_label[charged]), released)
 
     for name, (kind, label) in KIND_VERSIONS.items():
         versions = [skills[name]["generic"], *skills[name]["classes"].values(), *skills[name]["unique"].values()]
