@@ -39,6 +39,10 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 
 ## Discrepancies to look into
 
+- Establish Order's roll cancels (Golden Order Greatsword +10; log 2026-11-28 20-50-57; a822 40000
+  and 40010, both sped up): rolled out 123 frames into #1 and 150 into #2, not mashed, though their
+  roll cancels (124 and 151 at real speed, 126 and 153 with the press's 2) say later. Its other
+  timings match. To settle: mash B from about 110 frames into #1 and 140 into #2.
 - Darkness and Light (Sword of Darkness and Sword of Light +10; logs 2026-11-28 19-55-04 and
   19-55-51; a903 and a902 40000, the same cancels): mashed, both recast 260 frames after the last
   cast, though their L2 cancel (flag 104 from 147 at 30 fps, with its early window) says 271, and

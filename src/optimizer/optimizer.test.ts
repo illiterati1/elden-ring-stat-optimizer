@@ -8304,7 +8304,7 @@ describe("Ashes of War", () => {
         .map((hit) => hit.motionValue),
     ).toEqual([150]);
     // Golden Crux: #1's spikes 84 frames after L2 (87 in game), then its end, whose L2 cancel goes on
-    // to #2 (its hit 184, as in game), then #1 again (372; 368)
+    // to #2 (its hit 181; 184 in footage, 180 with er-logger), then #1 again (365; 368 in footage)
     const crux = getAshAttack(
       ashes,
       movesets,
@@ -8317,9 +8317,9 @@ describe("Ashes of War", () => {
     const cruxCycle = crux.attack.cycleTimes!;
     expect([
       Math.round(cruxFirst.hits[0] * 60),
-      Math.round((cruxCycle[0] + cruxSecond.hits[0]) * 60),
+      Math.round((cruxCycle[0] + cruxSecond.hitTimes![0]!) * 60),
       Math.round((cruxCycle[0] + cruxCycle[1] + cruxFirst.hits[0]) * 60),
-    ]).toEqual([84, 184, 372]);
+    ]).toEqual([84, 181, 365]);
     // Phantom Slash's phantom slashes 68 frames after L2 (66 and 70 in game), then its swing at 106
     // (110 in game)
     const phantom = getAshAttack(
@@ -9491,6 +9491,61 @@ describe("Ashes of War", () => {
     });
     expect(build.finalValue).toBe(1003);
     expect(build.attackStatus![AttackPowerType.FROST]).toBeCloseTo(80, 0);
+  });
+
+  it("matches Ruinous Ghostflame and its R2s on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 20-54-05, +10, one handed, five casts): the swing
+    // 993 with 6.6 stance and 80 frost 50-52 frames after L2 (50 here), 11 stamina; recast 100
+    // frames after its animation started (100 here), R2 out of it 75-76 frames in (76 here), rolled
+    // out 82 in, mashed (82). The R2s with its buff: R2 #1 1040 with 13.2 stance and 80 frost, 27
+    // stamina, 41-42 frames after its press (41 here); after Frostbite (25514, a tenth of the dummy's
+    // HP plus 30) ×1.2, R2 #1 and #2 1248 each, #2 57 frames after its press (55 here), its animation
+    // 65 and 67 frames after #1's (67 here; 63 after #1's release each time)
+    const ghostflame = loggedOnNg1Dummy("Helphen's Steeple", "Lion's Claw");
+    expect(ghostflame).toMatchObject({
+      hits: [[[993, 6.6]]],
+      hitFrames: [[50]],
+      stamina: [11],
+      cycles: [100],
+      rolls: [82],
+      earliest: [{ attack: "R2", time: 76 }],
+    });
+    expect(ghostflame.steps[0][0].status).toEqual({ [AttackPowerType.FROST]: 80 });
+    const buffList = JSON.parse(
+      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
+    ).buffs as Buff[];
+    const r2s = (names: string[]) => {
+      const { attack, build } = onNg1Dummy(
+        "Helphen's Steeple",
+        (weapon) => getAttackData(movesets, weapon, "R2", false, 0.5)!,
+        true,
+        // The skill's buff, for this weapon only, as the app passes it (getBuffSelection)
+        buffList
+          .filter((buff) => names.includes(buff.name))
+          .map((buff) =>
+            buff.weapons ? { ...buff, effects: buff.weapons["Helphen's Steeple"] } : buff,
+          ),
+      );
+      return {
+        hits: build.attackSteps!.map((step) =>
+          step.map((hit) => [hit.damage, hit.stance, hit.status]),
+        ),
+        stamina: attack.stamina,
+        frames: attack.stepTimes!.map((step) => step.hits.map(frames)),
+        cycles: attack.cycleTimes!.map(frames),
+      };
+    };
+    const frost = { [AttackPowerType.FROST]: 80 };
+    expect(r2s(["Ruinous Ghostflame"])).toEqual({
+      hits: [[[1040, 13.2, frost]], [[1040, 13.2, frost]]],
+      stamina: [27, 27],
+      frames: [[41], [55]],
+      cycles: [67, 97],
+    });
+    expect(r2s(["Ruinous Ghostflame", "Frostbite"]).hits).toEqual([
+      [[1248, 13.2, frost]],
+      [[1248, 13.2, frost]],
+    ]);
   });
 
   it("matches Shriek of Milos in game", () => {
@@ -15749,6 +15804,35 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches Solitary Moon Slash on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 20-52-21, +10, one handed, six casts): #1's swing
+    // 310 with 5.5 stance and wave 993 with 11 (logged together, 1303, twice) 70-72 frames after L2
+    // (68 and 70 here), 34 stamina; the R2 follow-up 82 frames after #1's animation started, pressed
+    // early (82 here), 17 stamina then 29 (46), 1299 with 27.5 70-71 frames after R2 (66 here: its
+    // window's start, the swing reaching the dummy 4-5 frames in); L2 again 142 frames into #2
+    // (142). Rolled out 102 frames into #1 and 104 into #2, the latter mashed (102 and 104 here)
+    const slash = loggedOnNg1Dummy("Greatsword of Solitude", "Lion's Claw");
+    expect(slash).toMatchObject({
+      hits: [
+        [
+          [310, 5.5],
+          [993, 11],
+        ],
+        [
+          [0, 5.5],
+          [1299, 27.5],
+        ],
+      ],
+      hitFrames: [
+        [68, 70],
+        [16, 66],
+      ],
+      stamina: [34, 46],
+      cycles: [82, 142],
+      rolls: [102, 104],
+    });
+  });
+
   it("matches Alabaster Lords' Pull in game", () => {
     // Its fixed skill hits with the thrust and one of its rings (the outer one). Tested in game on a
     // +10 with 99 in every stat on the training dummy: 1726 with 25.5 stance.
@@ -16025,6 +16109,29 @@ describe("Ashes of War", () => {
         ],
       ],
     ]);
+  });
+
+  it("matches Establish Order on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 20-50-57, +10, one handed, three casts): #1's
+    // explosion 1317 with 19.25 stance 87 frames after L2 (87 here: it grows to 4 m over 0.06 s,
+    // HIT_TIME_FITS), 31 stamina; #2 100 frames after #1's animation started with L2 pressed early
+    // (100 here), its swing 619 with 8.25 and wave 1979 with 9.9, 64-66 and 95-96 frames after its
+    // press (65, 96 here), 13 and 17 stamina. Rolled out 123 frames into #1 and 150 into #2, not
+    // mashed (126 and 153 here: the game's at least 3 frames earlier, in-game-tests.md)
+    const order = loggedOnNg1Dummy("Golden Order Greatsword", "Lion's Claw");
+    expect(order).toMatchObject({
+      hits: [
+        [[1317, 19.25]],
+        [
+          [619, 8.25],
+          [1979, 9.9],
+        ],
+      ],
+      hitFrames: [[87], [65, 96]],
+      stamina: [31, 30],
+      cycles: [100, 177],
+      rolls: [126, 153],
+    });
   });
 
   it("matches Needle Piercer in game", () => {
@@ -16683,6 +16790,23 @@ describe("Ashes of War", () => {
     const [grab] = versions["NPC"].stepTimes!;
     expect(grab.hitTimes!.map((time) => Math.round(time! * 60))).toEqual([190]);
     expect(Math.round(grab.cycle! * 60)).toBe(446);
+  });
+
+  it("matches Golden Crux on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 20-51-31, +10, one handed, three casts): #1 1456
+    // with 16.5 stance 86 frames after L2 (84 here, its window's start), 38 stamina; its end 89
+    // frames into its animation, L2 pressed or not; #2 104-105 frames after #1's animation started
+    // with L2 pressed early (105 here), 1798 with 16.5, 76-77 frames after its press (76: its spikes
+    // grow to 4.5 m over 0.06 s, HIT_TIME_FITS), 19 stamina. #1 again 174 frames into #2 (176 here);
+    // rolled out of #1's end 143 frames into #1 (143)
+    const crux = loggedOnNg1Dummy("Greatsword of Damnation", "Lion's Claw");
+    expect(crux).toMatchObject({
+      hits: [[[1456, 16.5]], [[1798, 16.5]]],
+      hitFrames: [[84], [76]],
+      stamina: [38, 19],
+      cycles: [105, 176],
+      rolls: [143, 102],
+    });
   });
 
   it("matches Savage Claws in game", () => {

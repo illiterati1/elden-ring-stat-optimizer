@@ -2018,9 +2018,12 @@ ANIMATION_SEQUENCES = {
     # spit's L2 cancel 164 frames in)
     "Flame Spit": [(40000, 0), (40004, 112 / 60)],
     # The Greatsword of Damnation's Golden Crux's #1: its spikes (40000), then its end (40004), whose
-    # L2 cancel goes on to #2, 96 frames in (measured in game: #1's hit 87 frames after L2, #2's 184,
-    # the next #1's 368)
-    ("Golden Crux", "#1"): [(40000, 0), (40004, 96 / 60)],
+    # L2 cancel goes on to #2, 89 frames in, whether L2 was pressed or not (er-logger, a +10, log
+    # 2026-11-28 20-51-31, three casts: 40004 89 frames into 40000 each time, #2's 40010 15-16 into
+    # 40004 with L2 pressed early, 104-105 into 40000; rolled out 54 into 40004). 40000 itself is 164
+    # frames long with no cancels; its TAE event 67 (100670) from 88 frames in may be what ends it.
+    # Footage had measured 96 (#1's hit 87 frames after L2, #2's 184, the next #1's 368)
+    ("Golden Crux", "#1"): [(40000, 0), (40004, 89 / 60)],
     # Its NPC grab: the thrust (40000), then once it lands the throw (40090), whose critical hit is
     # 1.733 s in, 84 frames in (er-logger, 2026-11-25, 3 grabs on Gideon Ofnir, by wall clock: 40090
     # 84 to 85 frames into 40000, 2-3 after the thrust's window opens; its hit 103 to 104 frames into
@@ -2102,6 +2105,13 @@ HIT_TIME_FITS = {
     # Greatsword +25, log 2026-11-26 18-00-31, and a Flame Art Godskin Stitcher +25, log 2026-11-28
     # 13-30-06, each twice). Further away it would be later
     ("Flame Skewer", "#2"): [40 / 60],
+    # Establish Order's #1 explosion (bullet 2005) and Golden Crux's #2 spikes (200002540) don't
+    # travel, but grow from 0.1 m to 4 and 4.5 m in 0.06 s (spreadTime), reaching the dummy a few
+    # frames after they're created: 85 frames into #1's animation (its window 80; er-logger, a
+    # Golden Order Greatsword +10, log 2026-11-28 20-50-57, three casts) and 74-75 into #2's (its
+    # window 70; a Greatsword of Damnation +10, log 2026-11-28 20-51-31, two casts)
+    ("Establish Order", "#1"): [85 / 60],
+    ("Golden Crux", "#2"): [74 / 60],
     # Radahn's Rain's 16 hits land from 168 to 249 frames after the press (its first and last
     # measured, the rest assumed evenly between them)
     ("Radahn's Rain", ""): [(166 + i * 81 / 15) / 60 for i in range(16)],
@@ -2300,6 +2310,10 @@ MEASURED_HIT_TIMES = {
     ("Euporia Vortex", "Luster Tier 2"): ALL_HITS,
     # Devonia's Vortex's charged vortex and explosion, AoEs on the spot (HIT_TIME_FITS)
     ("Devonia's Vortex", "Charged"): ALL_HITS,
+    # Establish Order's #1 explosion and Golden Crux's #2 spikes, AoEs that grow to 4 and 4.5 m in
+    # 0.06 s (HIT_TIME_FITS)
+    ("Establish Order", "#1"): {0},
+    ("Golden Crux", "#2"): {0},
 }
 # Skills' stamina costs measured in game, by skill and part: each window's (before the weapon's rate).
 # Blind Spot's step (a PCBehavior window, type 4, judge 560) costs 12 in game on a Backhand Blade,
