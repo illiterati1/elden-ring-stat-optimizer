@@ -9,9 +9,16 @@ The user tests the calculator's predictions in game and reports raw numbers. You
 with what the calculator says, find why any differ, fix the data or code, lock the result into a
 test, and update the to-do lists.
 
-**Invoked with no argument:** check the newest er-logger log. Run
-`node tools/er-logger/summarize.mjs` (it picks the newest CSV in `tools/er-logger/logs/`), work out
-from its equipment line and animations what was tested, then follow the workflow below. Get the
+**Invoked with no argument (or about logs):** check every er-logger log newer than the last one
+checked, not just the newest. Memory `er-logger-log-coverage` names the last log checked; list
+`tools/er-logger/logs/` and take every CSV after it (by name, which sorts by time). Summarize each
+with `node tools/er-logger/summarize.mjs "<log>"` (with no argument it does only the newest).
+Don't skip a log that summarizes to nothing: read its CSV, since a log can still hold a test.
+Lines starting with `//` are notes you added (e.g. which buffs or debuffs were on). The summarizer
+prints them as `note:` lines; take them into account. The summarizer shows only each attack's first
+stamina drop and leaves out status-only hits (e.g. clouds), so read the CSV for those. Work out from
+each log's equipment lines and animations what was tested, then follow the workflow below for each.
+When done, update `er-logger-log-coverage` with the newest log checked and the commits. Get the
 calculator's numbers with `npx vite-node scripts/predict.ts -- <weapon ID> --ash <ID> --anim <IDs>`.
 predict.ts already includes the dummy's negations; a test's `optimizeBuild` call needs them passed
 in, for every damage type (see Conventions), not only the one the skill seems to do.
