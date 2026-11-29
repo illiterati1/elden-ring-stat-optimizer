@@ -10055,6 +10055,58 @@ describe("Ashes of War", () => {
     expect(results[0].note).toMatch(/at random/);
   });
 
+  it("matches Lightspeed Slash on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-08-23, +10, one handed, by wall clock). Tapped
+    // twice: its release (40001) 15 frames into its start, L2 released at 9 (17 here from the
+    // press), and 17 when held to 16; 32 FP, 56 stamina, the swing 805 with 15 stance 46 frames into
+    // the release (44 here), then its light beams, 191 with 1 stance five times and 47 once or
+    // twice; recast 157 frames into the start, L2 mashed (157 here), and rolled out 127 into the
+    // release (126 here). Charged, held: 32 FP, 72 stamina, the swing 1139 with 27 104-105 frames in
+    // (104 here), then beams of 217 with 1 stance, five and four times, and one 62; recast 201-202
+    // frames in, L2 held (200 here), and rolled out 188 into it (188). The logger's frame count fell
+    // well behind the wall clock in these, by up to 45 frames
+    const logged = (version: number) => {
+      const { attack, build } = onNg1Dummy("Greatsword of Radahn (Light)", (weapon) => {
+        const { ash } = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false)[version];
+        if (!ash || !("attack" in ash)) throw new Error();
+        return ash.attack;
+      });
+      const [step] = attack.stepTimes!;
+      return {
+        hits: build.attackSteps![0].map((hit) => [hit.damage, hit.stance]),
+        stamina: attack.stamina,
+        lead: frames(step.lead),
+        hitFrames: (step.hitTimes ?? step.hits).map((time, i) => frames(time ?? step.hits[i])),
+        cycles: attack.cycleTimes!.map(frames),
+        roll: frames(step.roll),
+      };
+    };
+    expect(logged(0)).toEqual({
+      hits: [
+        [805, 15],
+        [191, 1],
+        [47, 0],
+      ],
+      stamina: [56],
+      lead: 17,
+      hitFrames: [61, 69, 69],
+      cycles: [157],
+      roll: 143,
+    });
+    expect(logged(1)).toEqual({
+      hits: [
+        [1139, 27],
+        [217, 1],
+        [62, 0],
+      ],
+      stamina: [72],
+      lead: 2,
+      hitFrames: [104, 112, 112],
+      cycles: [200],
+      roll: 188,
+    });
+  });
+
   it("matches Promised Consort in game", () => {
     // The Greatsword of Radahn (Lord)'s skill, one chain: three steps, the first two with the same hits.
     // Its stamina, seen in game: 42, 42, then 48 (#3's two slash windows at once both charged, having
