@@ -11234,6 +11234,41 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches Magma Guillotine on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-29-27, +10, one handed, five casts): #1's slash
+    // 1725 with 16.5 stance 82 frames into its animation (84 after L2 here), 44 stamina at 81, 20
+    // FP; its lava 210 five times, 115, 176, 236, 296 and 356 frames in by wall clock (117 to 358
+    // here: HIT_TIME_FITS), with no stance. #2 109 frames into #1 with L2 pressed early (110 here),
+    // 695 with 33 and 1835 with 5.5, 63 and 99 frames into it by wall clock (61 and 92 by the
+    // logger's count; 64 and 100 here), 17 and 13 stamina, 10 FP; #1 again 213 frames into #2 by
+    // wall clock (200 by count; 214 here). Rolled out of #1 152 and 154 frames in and #2 177 by
+    // wall clock (151, 144 and 165 by count), mashed (153 and 178 here)
+    const guillotine = loggedOnNg1Dummy("Magma Wyrm's Scalesword", "Lion's Claw");
+    expect(guillotine).toMatchObject({
+      hits: [
+        [
+          [1725, 16.5],
+          [210, 0],
+          [210, 0],
+          [210, 0],
+          [210, 0],
+          [210, 0],
+        ],
+        [
+          [695, 33],
+          [1835, 5.5],
+        ],
+      ],
+      hitFrames: [
+        [84, 117, 178, 238, 298, 358],
+        [64, 100],
+      ],
+      stamina: [44, 30],
+      cycles: [110, 214],
+      rolls: [153, 178],
+    });
+  });
+
   it("matches Cursed-Blood Slice in game", () => {
     // Morgott's Cursed Sword's skill, one chain: its slash, then its follow-up. Tested in game at +10
     // with 99 in every stat on the training dummy (damage, stance, and blood loss; #1's slash lands
@@ -11272,6 +11307,33 @@ describe("Ashes of War", () => {
       ],
       [[851, 13.2, expect.closeTo(101.64, 4)]],
     ]);
+  });
+
+  it("matches Cursed-Blood Slice on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-30-22, +10, one handed, six casts of #1, four of
+    // #2): #1's slash 907 with 10.12 stance and 101 blood loss 68-69 frames into its animation (70
+    // after L2 here), 14 stamina at 66-68, 20 FP; its explosion 253 with 8 and 64, 106 frames in
+    // (107 here), but only when #1 ran that long (in-game-tests.md). #2 (its own animation, 40010:
+    // ANIMATION_SEQUENCES) 83-85 frames into #1 with L2 pressed early (84 here), 907 with 13.2 and
+    // 101 at 52 (52 here), 14 stamina at 49-50, 20 FP; #1 again 107-109 frames into #2 (110 here).
+    // Rolled out of #1 100 frames in and #2 84, B pressed early (102 and 86 here)
+    const slice = loggedOnNg1Dummy("Morgott's Cursed Sword", "Lion's Claw");
+    expect(slice).toMatchObject({
+      hits: [
+        [
+          [907, 10.12],
+          [253, 8],
+        ],
+        [[907, 13.2]],
+      ],
+      hitFrames: [[70, 107], [52]],
+      stamina: [14, 14],
+      cycles: [84, 110],
+      rolls: [102, 86],
+    });
+    expect(slice.steps.map((step) => step.map((hit) => hit.status[AttackPowerType.BLEED]))).toEqual(
+      [[expect.closeTo(101.64, 4), expect.closeTo(64.68, 4)], [expect.closeTo(101.64, 4)]],
+    );
   });
 
   it("matches Onyx Lords' Repulsion in game", () => {
@@ -11377,6 +11439,49 @@ describe("Ashes of War", () => {
     expect(build.attackSteps![0].map((hit) => hit.stance)).toEqual([5.5, 7.5, 7.5, 7.5, 7.5, 7.5]);
   });
 
+  it("matches Zamor Ice Storm on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-32-02, +10, one handed, four casts): the swing 405
+    // with 5.5 stance and 65 frost 49-50 frames into its animation (50 after L2 here), 8 stamina at
+    // 49; the storm 340 with 7.5 and 145 frost, 15 stamina and 15 FP at 91, then 4 more hits of 340
+    // with 7.5: 95, 112, 137, 162 and 187 frames in by wall clock, within a frame each cast (97 to 189
+    // here: HIT_TIME_FITS), the last two after a roll or recast too. Its third hit's frost gave
+    // Frostbite (25514, a tenth of the dummy's HP plus 30), and after it, ×1.2: 409 for the storm,
+    // 486 for the next swing. Recast 174 frames into the cast by wall clock (172 by the logger's
+    // count), L2 pressed early (176 here); rolled out 142 frames in twice, mashed (142 here)
+    const storm = loggedOnNg1Dummy("Zamor Curved Sword", "Lion's Claw");
+    expect(storm).toMatchObject({
+      hits: [
+        [
+          [405, 5.5],
+          [340, 7.5],
+          [340, 7.5],
+          [340, 7.5],
+          [340, 7.5],
+          [340, 7.5],
+        ],
+      ],
+      hitFrames: [[50, 97, 114, 139, 164, 189]],
+      stamina: [23],
+      cycles: [176],
+      rolls: [142],
+    });
+    expect(storm.steps[0].map((hit) => hit.status[AttackPowerType.FROST])).toEqual([
+      65, 145, 145, 145, 145, 145,
+    ]);
+    const frostbite = onNg1Dummy(
+      "Zamor Curved Sword",
+      "Lion's Claw",
+      true,
+      (
+        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
+          .buffs as Buff[]
+      ).filter((buff) => buff.name === "Frostbite"),
+    );
+    expect(frostbite.build.attackSteps![0].map((hit) => hit.damage)).toEqual([
+      486, 409, 409, 409, 409, 409,
+    ]);
+  });
+
   it("matches Deadly Dance in game", () => {
     // Curseblade's Cirque's skill, one chain: its dance, then its follow-up. Tested in game at +25 with
     // 99 in every stat on the training dummy (damage, stance, and blood loss)
@@ -11465,6 +11570,30 @@ describe("Ashes of War", () => {
     expect(build.attackStatus![AttackPowerType.FROST]).toBe(150);
     expect(build.attackSteps![0].map((hit) => hit.stance)).toEqual([2, 15, 5]);
     expect(build.attackSteps![0].map((hit) => Math.floor(hit.damage))).toEqual([167, 1359, 266]);
+  });
+
+  it("matches Ice Lightning Sword on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-34-23, +10, one handed, two casts): the stomp's
+    // lightning 193 with 2 stance 38 frames into its animation (39 after L2 here), 10 stamina and 25
+    // FP at 37-38; the slash 1494 with 15 and 150 frost at 81 (82 here), 15 stamina at 80; the bolt
+    // 262 with 5 at 108 (110 here, 108 into the animation: HIT_TIME_FITS). Recast 143 frames into
+    // the first cast, L2 pressed early (144 here); rolled out 134 frames into the recast, B pressed
+    // at 127 and released at 133 (132 here)
+    const sword = loggedOnNg1Dummy("Dragonscale Blade", "Lion's Claw");
+    expect(sword).toMatchObject({
+      hits: [
+        [
+          [193, 2],
+          [1494, 15],
+          [262, 5],
+        ],
+      ],
+      hitFrames: [[39, 82, 110]],
+      stamina: [25],
+      cycles: [144],
+      rolls: [132],
+    });
+    expect(sword.steps[0][1].status[AttackPowerType.FROST]).toBe(150);
   });
 
   it("matches Waterfowl Dance and the Meteoric Ore Blade's Gravitas in game", () => {
@@ -11556,6 +11685,47 @@ describe("Ashes of War", () => {
       rolls: [125],
     });
     expect(gravitas.steps[0][0].status[AttackPowerType.BLEED]).toBe(50);
+  });
+
+  it("matches Waterfowl Dance on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-34-50, +10, one handed, five casts of #1, three
+    // of #2, two of #3), 25 blood loss a hit: #1's flurries 395 with 3.5 stance three times and 505
+    // with 4.25, 93, 115, 127 and 143 frames into its animation (94, 116, 128 and 144 after L2 here:
+    // HIT_TIME_FITS), 14 stamina at each (its leap none: get_windows_stamina), 12 FP; #2 162 frames
+    // into #1 with L2 pressed early (162 here), 620 with 5 and 1004 with 7.5 at 47 and 61 (48 and
+    // 62), 14 stamina each, 9 FP; #3 70 frames into #2 (70), 468 with 4 twice, 853 with 6.5 and 620
+    // with 5 at 69, 92-93, 111-113 and 153-155 (70, 94, 114 and 156), 14, 14 and 18 stamina, 9 FP;
+    // #1 again 203 frames into #3 (204). Rolled out of #1 212 frames in, #2 98 and #3 194 (212, 98
+    // and 194 here)
+    const waterfowl = loggedOnNg1Dummy("Hand of Malenia", "Lion's Claw");
+    expect(waterfowl).toMatchObject({
+      hits: [
+        [
+          [395, 3.5],
+          [395, 3.5],
+          [395, 3.5],
+          [505, 4.25],
+        ],
+        [
+          [620, 5],
+          [1004, 7.5],
+        ],
+        [
+          [468, 4],
+          [468, 4],
+          [853, 6.5],
+          [620, 5],
+        ],
+      ],
+      hitFrames: [
+        [94, 116, 128, 144],
+        [48, 62],
+        [70, 94, 114, 156],
+      ],
+      stamina: [56, 28, 46],
+      cycles: [162, 70, 204],
+      rolls: [212, 98, 194],
+    });
   });
 
   it("matches Transient Moonlight in game", () => {

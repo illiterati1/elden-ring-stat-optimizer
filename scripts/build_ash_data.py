@@ -70,7 +70,7 @@ from build_moveset_data import (  # noqa: E402
 )
 from extract_fmg import read_fmg  # noqa: E402
 from game_attacks import get_motion_values  # noqa: E402
-from check_animations import ATTACK_EVENT, CHARGING_LAG, CHARGING_SPEFFECT  # noqa: E402
+from check_animations import ATTACK_EVENT, CHARGING_LAG, CHARGING_SPEFFECT, PC_BEHAVIOR_EVENT  # noqa: E402
 
 # EquipParamGem canMountWep_* flags, by weapon type (EquipParamWeapon wepType). SpearLarge and
 # Sorcery aren't used.
@@ -2091,6 +2091,11 @@ ANIMATION_SEQUENCES = {
     # 66 plus 2)
     ("Reduvia Blood Blade", "#2"): [(40010, 0)],
     ("Reduvia Blood Blade", "#3"): [(40020, 0)],
+    # Cursed-Blood Slice's follow-up is 40010, whose slash is 40000's (so matching by hits picked
+    # 40000): er-logger, 2026-11-28 21-30-22, Morgott's Cursed Sword +10, four times: 14 stamina at
+    # its frame 49-50, its slash at 52, 83-85 frames into 40000; 40000 again 107-109 into 40010 (its
+    # L2 cancel's 108), rolled out 84 in (its roll cancel's 84)
+    ("Cursed-Blood Slice", "#2"): [(40010, 0)],
 }
 # Projectile hits' times measured in game, where the animations only say when the projectile is
 # created (by skill and part, each hit's from the animation's start, or None to use the animation's):
@@ -2103,6 +2108,27 @@ HIT_TIME_FITS = {
     ("Waves of Darkness", "#1"): [None, None, 116 / 60, 165 / 60, 248 / 60],
     # Its ground fire first burns the dummy 122 frames after the press (then every second)
     ("Prelate's Charge", ""): [None, None, None, None, 120 / 60, None],
+    # Magma Guillotine #1's lava: Bullet 2862 (created 106 frames in) flies its 1 m at 7 m/s, then
+    # spreads into 6 pools (2863), which live 5 s and can hit again every 1 s
+    # (dmgHitRecordLifeTime): 5 hits, 115, 176, 236, 296 and 356 frames into the animation by wall
+    # clock (er-logger, 2026-11-28 21-29-27, Magma Wyrm's Scalesword +10, three casts; the frame
+    # count lagged), not two at once at 106
+    ("Magma Guillotine", "#1"): [None, 115 / 60, 176 / 60, 236 / 60, 296 / 60, 356 / 60],
+    # Zamor Ice Storm's storm: Bullet 3055 (created 90 frames in) grows to 3 m in 0.06 s and hits
+    # once, then after its 0.1 s and 3056's 0.2 s, 3057 (3 m, 1.5 s, hitting again every 0.4 s)
+    # hits 4 times, every 25 frames: 95, 112, 137, 162 and 187 frames into the animation by wall
+    # clock (er-logger, 2026-11-28 21-32-02, Zamor Curved Sword +10, four casts, within a frame), not
+    # two at once at 90
+    ("Zamor Ice Storm", ""): [None, 95 / 60, 112 / 60, 137 / 60, 162 / 60, 187 / 60],
+    # Ice Lightning Sword's bolt: Bullet 2730 (created 98 frames in) flies 0.1 s, then 2731 its 10 m
+    # at 200 m/s, then the bolt (2732) strikes, 108 frames into the animation (er-logger, 2026-11-28
+    # 21-34-23, Dragonscale Blade +10, two casts)
+    ("Ice Lightning Sword", ""): [None, None, 108 / 60],
+    # Waterfowl Dance #1's second and third flurries are its 1.9 s and 2.1 s windows (300900206 and
+    # 207), not the 1.6 s one: each flurry's window is followed by one of 300900200 with the same 70
+    # motion value, which doesn't hit the dummy again (er-logger, 2026-11-28 21-34-50, the Hand of
+    # Malenia +10, five casts: 93, 115, 127 and 143 frames into the animation)
+    ("Waterfowl Dance", "#1"): [None, 114 / 60, 126 / 60, None],
     # Phantom Slash's phantom slashes before its swing (measured in game: #1's 66 and 70 frames after
     # L2, its swing 110; #2's 59 frames after its start, its swing 90 as its animation says)
     ("Phantom Slash", "#1"): [66 / 60, None],
@@ -2339,6 +2365,9 @@ MEASURED_HIT_TIMES = {
 # a roll's, not its behavior's (a jumping attack's landing, also a type 4 PCBehavior window, costs
 # nothing: the Backhand Blade's jumping R2 costs its attack behavior's 22, see check_animations.py)
 STAMINA_FITS = {("Blind Spot", ""): [12, 30]}
+# A PCBehavior window's type (where an attack window's AttackIndex is) for a landing, e.g. a jumping
+# attack's (judge 550), whose behavior's stamina isn't taken (get_windows_stamina)
+PC_BEHAVIOR_LANDING_TYPE = 4
 # Projectile hits with fitted times that the animations can't tie to a projectile (status-only hits),
 # so approximate all the same: Fires of Slumber's fire and its ground fire's ticks
 PROJECTILE_HIT_TIMES = {("Fires of Slumber", "")}
@@ -2383,10 +2412,16 @@ def get_windows_stamina(behaviors, variation, windows):
     Starscourge Greatsword's Starcaller Cry #2 costs 30, its two 15 windows' at the same time, with
     indices 0 and 1, and the Greatsword of Radahn (Lord)'s Promised Consort #3 48, its 18 and two
     15s). Kept separate, as each is rounded down after the weapon's rate (see check_animations.py's
-    charged_stamina).
+    charged_stamina). A landing's PCBehavior window (type 4, as for a jumping attack's landing,
+    check_animations.py) costs nothing: the Hand of Malenia's Waterfowl Dance's (judge 550, whose
+    behavior costs 17) costs nothing in game, its flurries' 13s (14 at its rate) each (er-logger, a
+    +10, log 2026-11-28 21-34-50, five casts). (Blind Spot's step, also type 4, costs a roll's 12,
+    STAMINA_FITS.)
     """
     costs = {}
     for i, (start, judge, event_type, index) in enumerate(windows):
+        if event_type == PC_BEHAVIOR_EVENT and index == PC_BEHAVIOR_LANDING_TYPE:
+            continue
         stamina = int((get_window_behavior(behaviors, variation, judge) or {}).get("stamina") or 0)
         key = (start, index) if event_type == ATTACK_EVENT else i
         costs[key] = stamina if event_type == ATTACK_EVENT else max(costs.get(key, 0), stamina)

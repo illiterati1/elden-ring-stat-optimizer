@@ -82,6 +82,12 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   needle flies 30 m/s for 0.3s (Bullet 200003276), so range may matter. To settle: cast point
   blank and at 3-5 m, and count. Its roll (106 frames in here) is untested: the log's came on B's
   release at 123, so mash B from about 100.
+- Cursed-Blood Slice #1's explosion (Morgott's Cursed Sword +10; log 2026-11-28 21-30-22; a827
+  40000): 253 with 8 stance 106 frames into #1, but only in the two casts that ran that long. Cut
+  short by #2 (83-85 frames in, four times) or a roll (100), it never landed, though its bullets
+  (2135, 0.5 s, then the explosion 2136; both isUseSharedHitList) are made with the slash, 68-74
+  frames in. The calculator counts it in #1 even when #2 follows, 253 too much for the chain. To
+  settle: roll out at about 104 and 110 frames in, and see whether it lands.
 
 - Rellana's Cameo's start (logs 2026-11-28 17-15-47, Wing Stance on a Quality Milady +25, and
   20-56-25, Muleta on Leontiel's Greatsword +10): stance attacks get ×1.45 only out of the stance's
