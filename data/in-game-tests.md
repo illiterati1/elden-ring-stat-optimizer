@@ -39,6 +39,8 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 
 ## Discrepancies to look into
 
+- Sentry's Torch and Lamenting Visage are both just labeled 'Skill' when fixed skills are selected
+
 - Corpse Piler's blood loss (Rivers of Blood +10; logs 2026-11-28 21-37-34 and 21-38-29): its
   slashes with status motion value 85 did 118 and 124 on the NG+1 dummy, a point less than the
   calculated 119.57 and 125.33, every time. They fit flooring the weapon's share (67.74) and the
