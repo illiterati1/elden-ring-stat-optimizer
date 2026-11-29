@@ -48,6 +48,14 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   cancel (flag 4 from 83 at 30 fps, its early window from 79) says 158, 160 with the press's 2. Its
   shriek (stance and stamina at 86) is on time. The calculator doesn't chain the shriek into its R2s
   yet, so nothing uses it. To settle: R2 mashed out of it a few more times, and a roll (146 here).
+- Moonlight Greatsword's R2s (Dark Moon Greatsword +10; log 2026-11-28 21-01-21; a129 030600-615):
+  R2 #2 92 frames into R2 #1 and a roll 94, mashed, where the calculator says 98 for both. R2 #1's
+  release came 20-21 frames into its start, as its charging window opens (20 at its 1.2 speed), not
+  the 22 that CHARGING_LAG gives; and R2 and roll came 72-73 frames into the release, before its R2
+  flag (116) and roll cancel at 74, where other skills' come 2 frames after. The charged R2s' cancels
+  were 3 frames early too: 121 and 141 frames in, 124 and 144 here. The hits are on time. To settle:
+  tapped R2s with R2 released before its charging window (R2 #2's release, 31 here, was held up),
+  and rolls out of R2 #2 (103 here) and charged R2 #1 (118) with stamina to spare.
 - Darkness and Light (Sword of Darkness and Sword of Light +10; logs 2026-11-28 19-55-04 and
   19-55-51; a903 and a902 40000, the same cancels): mashed, both recast 260 frames after the last
   cast, though their L2 cancel (flag 104 from 147 at 30 fps, with its early window) says 271, and

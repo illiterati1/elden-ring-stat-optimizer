@@ -15608,6 +15608,84 @@ describe("Ashes of War", () => {
     expect(build(icon)["Charged R2 chain"]).toEqual([chargedWithIcon, chargedWithIcon]);
   });
 
+  it("matches Moonlight Greatsword's R2s on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-01-21, +10, one handed). The skill: 32 FP 65
+    // frames into its animation, no stamina; R2 out of it 121 frames in, mashed (its right hand
+    // attack cancel 119 at its speed, 121 with the press's 2). Its R2s, R2 mashed: R2 #1's swing and
+    // wave together, 1317 with 22.7 stance (340 + 977, 7.7 + 15 here) and 155 frost (90 + 66 here:
+    // the game drops the wave's fraction, 65.99), 32 stamina, its release 20-21 frames into its start
+    // (24 here from the press: its charging window opens at 20), the hits 58 frames into its start,
+    // 38 into the release (60 and 62 here). R2 #2 92 frames into R2 #1 (98 here: in-game-tests.md),
+    // its release 33 frames in (31 here; R2 was held over its charging window), 1317 again 71
+    // frames in (67 and 69), whose frost gave Frostbite (25514, a tenth of the dummy's HP plus 30);
+    // R2 #1 120 frames into R2 #2 (119), 1581 with Frostbite ×1.2; rolled out 94 frames into it,
+    // mashed (98 here). Charged R2 #1 with Frostbite, 560 and 1486 with 32.8 stance (8.8 + 24),
+    // 81-82 frames in (82 and 84 here), 44 stamina; charged R2 #2 121 frames in (124 here), 2046,
+    // 81 frames in (82, 84), 44 stamina; charged R2 #1 141 frames into it (144), 2046. Its roll at
+    // 166 was held up by stamina (none left)
+    const frostbite = (
+      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
+        .buffs as Buff[]
+    ).filter((buff) => buff.name === "Frostbite");
+    const chain = (name: string, buffs: Buff[] = []) => {
+      const { attack, build } = onNg1Dummy(
+        "Dark Moon Greatsword",
+        withFollowUp("Moonlight Greatsword", name),
+        true,
+        buffs,
+      );
+      return {
+        hits: build.attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
+        frost: build.attackSteps!.map((step) =>
+          step.map((hit) => Math.floor(hit.status[AttackPowerType.FROST]!)),
+        ),
+        stamina: attack.stamina,
+        leads: attack.stepTimes!.map((step) => frames(step.lead)),
+        frames: attack.stepTimes!.map((step) => step.hits.map(frames)),
+        cycles: attack.cycleTimes!.map(frames),
+        rolls: attack.stepTimes!.map((step) => frames(step.roll)),
+      };
+    };
+    const r2 = [
+      [340, 7.7],
+      [977, 15],
+    ];
+    expect(chain("R2 chain")).toEqual({
+      hits: [r2, r2],
+      frost: [
+        [90, 65],
+        [90, 65],
+      ],
+      stamina: [32, 32],
+      leads: [24, 31],
+      frames: [
+        [60, 62],
+        [67, 69],
+      ],
+      cycles: [98, 119],
+      rolls: [98, 103],
+    });
+    const r2Frostbite = [
+      [408, 7.7],
+      [1173, 15],
+    ];
+    expect(chain("R2 chain", frostbite).hits).toEqual([r2Frostbite, r2Frostbite]);
+    const charged = [
+      [560, 8.8],
+      [1486, 24],
+    ];
+    expect(chain("Charged R2 chain", frostbite)).toMatchObject({
+      hits: [charged, charged],
+      stamina: [44, 44],
+      leads: [2, 2],
+      frames: [
+        [82, 84],
+        [82, 84],
+      ],
+      cycles: [124, 144],
+    });
+  });
+
   it("matches Muleta in game", () => {
     // Leontiel's Greatsword's fixed skill: the R1, and R2 and charged R2 chains, each followed by the
     // same second R2. Tested in game on a +10 with 99 in every stat on the training dummy.
