@@ -65,13 +65,15 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 - Death Flare (Eclipse Shotel +10; log 2026-11-28 21-21-31): its flare did 1298 on the NG+1 dummy
   twice, a point more than the calculated 1297 (its stance and timing match).
 
-- Corpse Piler's blood loss (Rivers of Blood +10; logs 2026-11-28 21-37-34 and 21-38-29): its
-  slashes with status motion value 85 did 118 and 124 on the NG+1 dummy, a point less than the
-  calculated 119.57 and 125.33, every time. They fit flooring the weapon's share (67.74) and the
-  slash's own effect's (51.83 and 57.58, with the weapon's 1.594 Arcane correction) separately;
-  the 62 ones (49.41 + 27.57) are 76 either way. To settle: another skill whose hits add their own
-  scaled effect to a scaling weapon's status, e.g. Bloody Slash on a Blood weapon, and see whether
-  it floors each part.
+- Status buildup rounding: each hit's buildup is now rounded down, the weapon's share and the
+  hit's own scaled effect each on their own (er-logger: Corpse Piler's 118 and 124, Blood Blade's
+  221 on an Occult Uchigatana, Shriek of Milos's 41 and 46; the game's meters are whole numbers).
+  Older readings from before er-logger said one more for Blood weapons at 99 Arcane: 118 blood
+  loss where it's now 117 (117.67 a hit: Bloody Longsword's Repeating
+  Thrust, Square Off, Storm Assault, Storm Blade, Sword Dance; Blood Backhand Blade's Swift Slash;
+  Blood Brass Shield's Shield Bash; Blood Milady's Wing Stance R2), 112 for the Blood Sword Lance's
+  111.9 (now 111), 59 for 58.8 (58), and Reduvia's slash 209 (208: 99.5 + 109.45). To settle: one
+  hit of a Bloody Longsword +25's Square Off or R1 with er-logger (117 or 118).
 - The Queen's Black Flame's cancels (Godslayer's Greatsword +10; log 2026-11-28 21-06-44): 2 frames
   early, as other sped-up skills' (a770, its 40000 at about 1.32 speed): #2 158 frames into #1 (160
   here), #1 162 into #2 (163), rolls 184 into #1 (186) and 158-160 into #2 (162). Its black flame

@@ -1142,10 +1142,15 @@ function getHitStatus(
   const power = hit.statusAttackPower ?? attackPower;
   // The game multiplies in 32-bit floats by the rate as a fraction, then rounds down: 40% of 45 is
   // 45 × 0.39999998 = 17.999998, so 17 (tested in game: a Beast Claw +25's powerstance L1 #2 builds
-  // up 17 blood loss a hit, and Savage Claws' 60% 26, not 27)
+  // up 17 blood loss a hit, and Savage Claws' 60% 26, not 27). The hit's own effects' buildup is
+  // rounded down apart from it (getHitStatusOf): Corpse Piler's slashes with status motion value
+  // 85 on a Rivers of Blood +10 with 99 Arcane build up 118 and 124 blood loss (67.74 the weapon's,
+  // 51.83 and 57.58 the slashes' effects with its Arcane correction), not 119 and 125 (er-logger
+  // 2026-11-28 21-37-34 and 21-38-29, every hit)
   const rate = Math.fround(hit.statusMotionValue * Math.fround(0.01));
   for (const statusType of allStatusTypes) {
-    const buildup = Math.fround((power[statusType] ?? 0) * rate) + (hitStatus[statusType] ?? 0);
+    const buildup =
+      Math.floor(Math.fround((power[statusType] ?? 0) * rate)) + (hitStatus[statusType] ?? 0);
     if (buildup) status[statusType] = buildup;
   }
   return status;
@@ -2009,9 +2014,10 @@ export function optimizeBuild(
     return (hit: AttackDataHit) =>
       addStatus(hit.status ?? {}, [
         Object.fromEntries(
+          // Rounded down on its own, apart from the weapon's (getHitStatus)
           Object.entries(hit.scaledStatus ?? {}).map(([type, buildup]) => [
             type,
-            buildup * (statusCorrection[+type as AttackPowerType] ?? 1),
+            Math.floor(buildup * (statusCorrection[+type as AttackPowerType] ?? 1)),
           ]),
         ),
         ...buffs

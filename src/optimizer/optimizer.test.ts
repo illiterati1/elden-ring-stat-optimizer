@@ -1043,7 +1043,8 @@ describe("bows", () => {
   });
 
   it("fires three bolts from the Spread Crossbow", () => {
-    // Tested in game: about 140 scarlet rot when all three Black-Key Bolts connect (3 × 60 × 80%)
+    // Tested in game: about 140 scarlet rot when all three Black-Key Bolts connect (3 × 60 × 80%:
+    // 47 each, as 0.8 in 32-bit floats makes 47.999998, rounded down)
     const weapon = withAmmo(
       getWeapon("Spread Crossbow"),
       ammo.find((group) => group.names.includes("Black-Key Bolt"))!,
@@ -1061,7 +1062,7 @@ describe("bows", () => {
       attack: getAttackData(movesets, weapon, "Standard Shot", true, 0.5),
     });
     expect(result.attackSteps![0]).toHaveLength(3);
-    expect(result.attackStatus![AttackPowerType.SCARLET_ROT]).toBeCloseTo(144);
+    expect(result.attackStatus![AttackPowerType.SCARLET_ROT]).toBe(141);
     // Bolts are pierce, whatever the crossbow's own type
     expect(result.attackSteps![0][0].physicalType).toBe("pierce");
   });
@@ -1317,7 +1318,8 @@ describe("attacks", () => {
     };
     const chain = optimizeBuild({ ...request, attack });
     expect(chain.attackStatus![AttackPowerType.BLEED]).toBeCloseTo(
-      (2 / 3) * bleed * 0.5 + (1 / 3) * bleed * 2,
+      // (each hit's rounded down: 22.5 is 22)
+      (2 / 3) * Math.floor(bleed * 0.5) + (1 / 3) * bleed * 2,
     );
   });
 
@@ -4973,10 +4975,7 @@ describe("Ashes of War", () => {
       limits: { ...noLimits, maxLevels: 0 },
       attack: bloodBlade.attack,
     }).attackSteps!;
-    expect(bloodBladeSteps[0].map((hit) => hit.status[AttackPowerType.BLEED])).toEqual([
-      expect.closeTo(196.6, 1),
-      expect.closeTo(86.1, 1),
-    ]);
+    expect(bloodBladeSteps[0].map((hit) => hit.status[AttackPowerType.BLEED])).toEqual([195, 86]);
   });
 
   describe("blood and blink skills on the NG+1 dummy", () => {
@@ -5144,8 +5143,8 @@ describe("Ashes of War", () => {
         ),
       ).toEqual(
         Array(3).fill([
-          [302, 2.75, expect.closeTo(221.9, 1)],
-          [540, 5, expect.closeTo(143.2, 1)],
+          [302, 2.75, 221],
+          [540, 5, 143],
         ]),
       );
       const setup = buffs("Golden Vow", "Shard of Alexander");
@@ -5298,10 +5297,10 @@ describe("Ashes of War", () => {
     expect(
       attackSteps![0].map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
     ).toEqual([
-      [534, 10, expect.closeTo(117.7, 1)],
-      [266, 2, expect.closeTo(58.8, 1)],
-      [266, 2, expect.closeTo(58.8, 1)],
-      [640, 5, expect.closeTo(117.7, 1)],
+      [534, 10, 117],
+      [266, 2, 58],
+      [266, 2, 58],
+      [640, 5, 117],
     ]);
   });
 
@@ -5603,7 +5602,7 @@ describe("Ashes of War", () => {
       attack: result.attack,
     });
     expect(attackSteps).toMatchObject([[{ damage: 571, stance: 3 }]]);
-    expect(attackSteps![0][0].status[AttackPowerType.BLEED]).toBeCloseTo(50.2, 1);
+    expect(attackSteps![0][0].status[AttackPowerType.BLEED]).toBe(50);
   });
 
   it("matches Piercing Throw on a Keen Smithscript Dagger in game", () => {
@@ -5884,7 +5883,7 @@ describe("Ashes of War", () => {
       build("Blood Smithscript Dagger", 123.2).steps.map((step) =>
         step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
       ),
-    ).toEqual([[0, 0, 0, 0].map(() => [240, 2.4, expect.closeTo(35.2, 1)])]);
+    ).toEqual([[0, 0, 0, 0].map(() => [240, 2.4, 35])]);
     const keen = build("Keen Smithscript Dagger", 144.4, -30);
     expect(keen.steps.map((step) => step.map((hit) => [hit.damage, hit.stance]))).toEqual([
       [0, 0, 0, 0].map(() => [324, 2.4]),
@@ -5921,7 +5920,7 @@ describe("Ashes of War", () => {
       attackSteps!.map((step) =>
         step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
       ),
-    ).toEqual([[[456, 6.875, expect.closeTo(117.7, 1)]]]);
+    ).toEqual([[[456, 6.875, 117]]]);
   });
 
   it("matches Shield Crash in game", () => {
@@ -5959,11 +5958,11 @@ describe("Ashes of War", () => {
     expect(
       attackSteps![0].map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
     ).toEqual([
-      [192, 4.125, expect.closeTo(11.8, 1)],
-      [192, 4.125, expect.closeTo(11.8, 1)],
-      [192, 4.125, expect.closeTo(11.8, 1)],
-      [192, 4.125, expect.closeTo(117.7, 1)],
-      [362, 6.875, expect.closeTo(117.7, 1)],
+      [192, 4.125, 11],
+      [192, 4.125, 11],
+      [192, 4.125, 11],
+      [192, 4.125, 117],
+      [362, 6.875, 117],
     ]);
   });
 
@@ -6065,14 +6064,14 @@ describe("Ashes of War", () => {
         attack: result.attack,
       }).attackSteps!;
     };
-    const small = [144, 3.85, expect.closeTo(111.9, 1)];
+    const small = [144, 3.85, 111];
     expect(
       build("Blood Sword Lance", 123.2).map((step) =>
         step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
       ),
     ).toEqual([
-      [small, small, small, small, [693, 5.5, expect.closeTo(111.9, 1)]],
-      [small, small, small, [761, 13.2, expect.closeTo(111.9, 1)]],
+      [small, small, small, small, [693, 5.5, 111]],
+      [small, small, small, [761, 13.2, 111]],
     ]);
     expect(
       build("Heavy Greatsword", 144.4).map((step) =>
@@ -6157,10 +6156,10 @@ describe("Ashes of War", () => {
       ],
     ]);
     expect(build("Bloody Longsword")).toEqual([
-      [[607, 14.5, { [AttackPowerType.BLEED]: expect.closeTo(76.5, 1) }]],
+      [[607, 14.5, { [AttackPowerType.BLEED]: 76 }]],
       [
-        [314, 4.5, { [AttackPowerType.BLEED]: expect.closeTo(58.8, 1) }],
-        [640, 14.5, { [AttackPowerType.BLEED]: expect.closeTo(82.4, 1) }],
+        [314, 4.5, { [AttackPowerType.BLEED]: 58 }],
+        [640, 14.5, { [AttackPowerType.BLEED]: 82 }],
       ],
     ]);
     const dragonHalberd = build("Dragon Halberd");
@@ -6480,7 +6479,7 @@ describe("Ashes of War", () => {
       attack: steps.attack,
     });
     expect(frostSteps!.flat().map((hit) => hit.status[AttackPowerType.FROST] ?? 0)).toEqual([
-      45.5, 35, 49, 0,
+      45, 35, 49, 0,
     ]);
     expect(damage(25, 15, 10, true)).toEqual([[416], [247, 436, 317]]);
   });
@@ -6664,11 +6663,7 @@ describe("Ashes of War", () => {
       [312, 246, 246, 246, 246, 246, 312].map((damage) => [damage, 2, {}]),
     ]);
     expect(build("Staff of the Guilty")).toEqual([
-      [74, 51, 51, 51, 51, 51, 74].map((damage) => [
-        damage,
-        1.2,
-        { [AttackPowerType.BLEED]: 22.5 },
-      ]),
+      [74, 51, 51, 51, 51, 51, 74].map((damage) => [damage, 1.2, { [AttackPowerType.BLEED]: 22 }]),
     ]);
   });
 
@@ -6740,7 +6735,7 @@ describe("Ashes of War", () => {
         step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
       );
     };
-    const bleed = expect.closeTo(117.7, 1);
+    const bleed = 117;
     expect(build("R1")).toEqual([[[1149, 30, bleed]]]);
     expect(build("R2")).toEqual([[[1379, 40, bleed]]]);
     expect(build("R2", cameo)).toEqual([[[2000, 40, bleed]]]);
@@ -6944,7 +6939,7 @@ describe("Ashes of War", () => {
     ).toEqual([
       [
         [231, 5, undefined],
-        [1139, 20, expect.closeTo(117.7, 1)],
+        [1139, 20, 117],
       ],
     ]);
     const talisman = (
@@ -7010,7 +7005,7 @@ describe("Ashes of War", () => {
       }).attackSteps!.map((step) =>
         step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
       );
-    const bleed = expect.closeTo(117.7, 1);
+    const bleed = 117;
     expect(build()).toEqual([
       [
         [314, 3.25, bleed],
@@ -7211,7 +7206,7 @@ describe("Ashes of War", () => {
     ]);
     // On a Bloody Longsword, the first hit's 88 blood loss (75% status motion value)
     expect(build("Bloody Longsword", "")[0][0][2]).toEqual({
-      [AttackPowerType.BLEED]: expect.closeTo(88.3, 1),
+      [AttackPowerType.BLEED]: 88,
     });
     // The whirlwinds alone on a Forked Hatchet: 266, 273, and 284, then 288 and 296, then 191 twice,
     // 5 stance each
@@ -7315,7 +7310,7 @@ describe("Ashes of War", () => {
     );
     const total = (steps: ReturnType<typeof build>) =>
       steps.flat().reduce((sum, [damage]) => sum + (damage as number), 0);
-    const bleed = expect.closeTo(117.7, 1);
+    const bleed = 117;
     expect(build("Uncharged")).toEqual([
       [
         [518, 5, bleed],
@@ -7440,10 +7435,10 @@ describe("Ashes of War", () => {
       ),
     ).toEqual([
       [
-        [673, 6, expect.closeTo(88.3, 1)],
-        [673, 6, expect.closeTo(117.7, 1)],
+        [673, 6, 88],
+        [673, 6, 117],
       ],
-      [[861, 7.5, expect.closeTo(117.7, 1)]],
+      [[861, 7.5, 117]],
     ]);
     expect(build(shard).attackSteps!.map((step) => step.map((hit) => hit.damage))).toEqual([
       [774, 774],
@@ -9147,7 +9142,7 @@ describe("Ashes of War", () => {
         step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
       );
     };
-    const bleed = expect.closeTo(94.1, 1);
+    const bleed = 94;
     expect(build("R1")).toEqual([
       [
         [472, 5.5, bleed],
@@ -9155,7 +9150,7 @@ describe("Ashes of War", () => {
         [501, 8.25, bleed],
       ],
     ]);
-    expect(build("R2")).toEqual([[[1558, 30.25, expect.closeTo(117.7, 1)]]]);
+    expect(build("R2")).toEqual([[[1558, 30.25, 117]]]);
 
     // Retested on a Quality Milady +25, one handed, on the NG+1 dummy (log 2026-11-28 17-15-47): the
     // R1 458, 465 and 486 with 5.5, 2.75 and 8.25 stance and 6 stamina at each of its windows,
@@ -9637,7 +9632,7 @@ describe("Ashes of War", () => {
     ]);
     expect(
       hits("R2 chain").map((step) => step.map((hit) => hit.status[AttackPowerType.BLEED])),
-    ).toEqual([[41.25, 41.25, 41.25], [82.5]]);
+    ).toEqual([[41, 41, 41], [82]]);
   });
 
   it("matches Shriek of Milos's R2s on the NG+1 dummy in game", () => {
@@ -9645,8 +9640,8 @@ describe("Ashes of War", () => {
     // no damage, 21 stamina and 30 FP 86 frames into its animation, as its data says (the app
     // doesn't count it); R2 out of it 154 frames in, mashed (its right hand attack cancel's early
     // window says 158: in-game-tests.md). Then with its buff and debuff, R2 mashed: R2 #1 541, 541
-    // and 590 with 5.5, 5.5 and 8.25 stance and 41 blood loss each (41.25 here: the game drops the
-    // fraction), 9, 9 and 17 stamina, its release 33 frames into its start (26 here: R2 was held
+    // and 590 with 5.5, 5.5 and 8.25 stance and 41 blood loss each (41.25, rounded down, as the game
+    // does), 9, 9 and 17 stamina, its release 33 frames into its start (26 here: R2 was held
     // over its charging window), the hits 57, 88 and 139 frames into the release (52, 86 and 136
     // here, the windows' starts); R2 #2 188 frames after R2 #1's release (186 here, plus the 2
     // before its animation), its release 37 frames in (36; R2 held again), 1155 with 11 and 82, 38
@@ -9679,11 +9674,11 @@ describe("Ashes of War", () => {
     expect(chain("R2 chain")).toEqual({
       hits: [
         [
-          [541, 5.5, 41.25],
-          [541, 5.5, 41.25],
-          [590, 8.25, 41.25],
+          [541, 5.5, 41],
+          [541, 5.5, 41],
+          [590, 8.25, 41],
         ],
-        [[1155, 11, 82.5]],
+        [[1155, 11, 82]],
       ],
       stamina: [35, 38],
       leads: [28, 38],
@@ -9693,9 +9688,9 @@ describe("Ashes of War", () => {
     expect(chain("Charged R2 chain")).toEqual({
       hits: [
         [
-          [659, 9.35, expect.closeTo(46.75, 4)],
-          [659, 9.35, expect.closeTo(46.75, 4)],
-          [699, 13.2, expect.closeTo(46.75, 4)],
+          [659, 9.35, 46],
+          [659, 9.35, 46],
+          [699, 13.2, 46],
         ],
         [[1669, 33, 110]],
       ],
@@ -10909,10 +10904,10 @@ describe("Ashes of War", () => {
         step.map((hit) => [Math.floor(hit.damage), hit.stance, hit.status[AttackPowerType.BLEED]]),
       ),
     ).toEqual([
-      [[1299, 33, 104.5]],
+      [[1299, 33, 104]],
       [
-        [607, 11, 104.5],
-        [647, 11, 104.5],
+        [607, 11, 104],
+        [647, 11, 104],
       ],
     ]);
     // On the NG+1 dummy (log 2026-11-28 15-07-00), the thrust three times: without armor 1688, with
@@ -11905,10 +11900,10 @@ describe("Ashes of War", () => {
     ).toEqual([
       // (blood loss in 32-bit floats, as the game computes it)
       [
-        [851, 10.12, expect.closeTo(101.64, 4)],
-        [226, 8, expect.closeTo(64.68, 4)],
+        [851, 10.12, 101],
+        [226, 8, 64],
       ],
-      [[851, 13.2, expect.closeTo(101.64, 4)]],
+      [[851, 13.2, 101]],
     ]);
   });
 
@@ -11935,7 +11930,7 @@ describe("Ashes of War", () => {
       rolls: [102, 86],
     });
     expect(slice.steps.map((step) => step.map((hit) => hit.status[AttackPowerType.BLEED]))).toEqual(
-      [[expect.closeTo(101.64, 4), expect.closeTo(64.68, 4)], [expect.closeTo(101.64, 4)]],
+      [[101, 64], [101]],
     );
   });
 
@@ -12110,7 +12105,7 @@ describe("Ashes of War", () => {
       attack: result.attack,
     });
     expect(result.attack.stepLabels).toEqual(["Deadly Dance #1", "#2"]);
-    const dance = [421, 4, 11.25];
+    const dance = [421, 4, 11];
     expect(
       build.attackSteps!.map((step) =>
         step.map((hit) => [Math.floor(hit.damage), hit.stance, hit.status[AttackPowerType.BLEED]]),
@@ -12142,7 +12137,7 @@ describe("Ashes of War", () => {
       rolls: [152, 116],
     });
     expect(dance.steps[0].map((hit) => hit.status[AttackPowerType.BLEED])).toEqual([
-      11.25, 11.25, 11.25, 11.25,
+      11, 11, 11, 11,
     ]);
   });
 
@@ -12479,10 +12474,10 @@ describe("Ashes of War", () => {
       [502, 517, 648],
       [1015],
     ]);
-    expect(steps[0][0].status[AttackPowerType.BLEED]).toBeCloseTo(77, 0);
+    expect(steps[0][0].status[AttackPowerType.BLEED]).toBe(76);
     expect(
       steps.flat().reduce((sum, hit) => sum + (hit.status[AttackPowerType.BLEED] ?? 0), 0),
-    ).toBeCloseTo(595, 0);
+    ).toBe(588);
   });
 
   it("matches Corpse Piler on the NG+1 dummy in game", () => {
@@ -12512,12 +12507,12 @@ describe("Ashes of War", () => {
       cycles: [72, 76, 94],
       rolls: [78, 86, 80],
     });
-    // 118 and 124 in game, a point less: as if the game floors the weapon's blood loss (its status
-    // motion value's share, 67.74) and the slash's own effect's (51.83 and 57.58) separately; the
-    // first slash's 49.41 + 27.57 floors to 76 either way (in-game-tests.md)
+    // The weapon's blood loss (its status motion value's share, 67.74) and the slash's own effect's
+    // (51.83 and 57.58) are each rounded down: 118 and 124, not 119 and 125 (the first slash's
+    // 49.41 + 27.57 is 76 either way). 588 for the chain
     expect(
       chain.steps.map((step) => step.map((hit) => Math.floor(hit.status[AttackPowerType.BLEED]!))),
-    ).toEqual([[76, 119], [76, 76, 119], [125]]);
+    ).toEqual([[76, 118], [76, 76, 118], [124]]);
   });
 
   it("matches Onze's Line of Stars in game", () => {
@@ -12640,12 +12635,12 @@ describe("Ashes of War", () => {
       ),
     ).toEqual([
       [
-        [500, 3.75, 49.5],
+        [500, 3.75, 49],
         [588, 5, 66],
       ],
       [
-        [446, 3.75, 49.5],
-        [460, 3.75, 49.5],
+        [446, 3.75, 49],
+        [460, 3.75, 49],
         [656, 5, 66],
       ],
       [[849, 10, 66]],
@@ -13339,16 +13334,16 @@ describe("Ashes of War", () => {
       attack: result.attack,
     }).attackSteps!;
     expect(steps[0].reduce((sum, hit) => sum + Math.floor(hit.damage), 0)).toBe(1949);
-    // (355.7 since its first slash's own blood loss gets its byPoint rate, 50, not its 30 twice:
-    // OWN_STATUS_MOTION_ROWS, from the NG+1 retest below)
-    expect(
-      steps[0].reduce((sum, hit) => sum + (hit.status[AttackPowerType.BLEED] ?? 0), 0),
-    ).toBeCloseTo(355.7, 0);
+    // (352 since its first slash's own blood loss gets its byPoint rate, 50, not its 30 twice:
+    // OWN_STATUS_MOTION_ROWS, from the NG+1 retest below; each hit's rounded down)
+    expect(steps[0].reduce((sum, hit) => sum + (hit.status[AttackPowerType.BLEED] ?? 0), 0)).toBe(
+      352,
+    );
     // And the follow-up, right in game too
     expect(steps[1].map((hit) => Math.floor(hit.damage))).toEqual([376, 632]);
-    expect(
-      steps[1].reduce((sum, hit) => sum + (hit.status[AttackPowerType.BLEED] ?? 0), 0),
-    ).toBeCloseTo(127.05, 1);
+    expect(steps[1].reduce((sum, hit) => sum + (hit.status[AttackPowerType.BLEED] ?? 0), 0)).toBe(
+      126,
+    );
   });
 
   it("matches Bloodblade Dance on the NG+1 dummy in game", () => {
@@ -13361,7 +13356,7 @@ describe("Ashes of War", () => {
     // its animation (28 and 38 here), 28 stamina (13 and 15), 6 FP. Rolled out 102-104 frames into #2
     // (104 here) and 167 into #1 (168). The first slash's 37 is the weapon's 84.7 × its 30% (25) and
     // its own 6402's 55 × 30% × its byPoint 50% × the 1.54 correction (12), each effect's fraction
-    // dropped (38.1 here: OWN_STATUS_MOTION_ROWS). #2's first slash built up none 54-55 frames after a
+    // dropped (37 and 63 here too: OWN_STATUS_MOTION_ROWS, each rounded down in getHitStatus). #2's first slash built up none 54-55 frames after a
     // blood loss proc (twice), and once #1's first slash missed
     const dance = loggedOnNg1Dummy("Eleonora's Poleblade", "Lion's Claw");
     expect(dance).toMatchObject({
@@ -13388,10 +13383,7 @@ describe("Ashes of War", () => {
       rolls: [168, 104],
     });
     expect(dance.steps.map((step) => step.map((hit) => hit.status[AttackPowerType.BLEED]))).toEqual(
-      [
-        [expect.closeTo(38.1, 1), ...Array(5).fill(expect.closeTo(63.5, 1))],
-        Array(2).fill(expect.closeTo(63.5, 1)),
-      ],
+      [[37, ...Array(5).fill(63)], Array(2).fill(63)],
     );
   });
 
@@ -14231,12 +14223,7 @@ describe("Ashes of War", () => {
       [69, 2.6],
       [270, 6.5],
     ]);
-    expect(hits.map((hit) => hit.status[AttackPowerType.BLEED])).toEqual([
-      expect.closeTo(141.05, 1),
-      expect.closeTo(70.53, 1),
-      expect.closeTo(70.53, 1),
-      expect.closeTo(141.05, 1),
-    ]);
+    expect(hits.map((hit) => hit.status[AttackPowerType.BLEED])).toEqual([141, 70, 70, 141]);
   });
 
   it("matches Familial Rancor in game", () => {
@@ -15521,11 +15508,7 @@ describe("Ashes of War", () => {
       limits: { ...noLimits, maxLevels: 0 },
       attack: result.attack,
     }).attackSteps!.map((step) => step[0].status[AttackPowerType.BLEED]);
-    expect(bleed).toEqual([
-      expect.closeTo(37.8, 1),
-      expect.closeTo(47.3, 1),
-      expect.closeTo(56.8, 1),
-    ]);
+    expect(bleed).toEqual([37, 47, 56]);
     // Its weapon buff, 30 fire for 20 seconds, which the game's scripts apply
     const buff = (
       JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
@@ -16523,8 +16506,8 @@ describe("Ashes of War", () => {
       [
         undefined,
         Array(3).fill([
-          [208, 1.65, expect.closeTo(209, 0)],
-          [683, 3, expect.closeTo(179.1, 1)],
+          [208, 1.65, 208],
+          [683, 3, 179],
         ]),
       ],
     ]);
@@ -18293,7 +18276,7 @@ describe("Ashes of War", () => {
       [
         undefined,
         [
-          [[647, 14.5, 32.5]],
+          [[647, 14.5, 32]],
           [
             [319, 4.5, 25],
             [683, 14.5, 35],
