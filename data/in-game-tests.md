@@ -141,10 +141,13 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   20382204). Wing Stance's attacks 13 frames into the hold got it (its window 2-10); Muleta's R2
   19 frames into it didn't (its window 10-18), ones 41-69 in did. The calculator starts them 3
   frames after the window (holdWait in build_ash_data.py): Wing Stance's R1 and R2 57 frames after
-  L2, Muleta's 73. To settle the exact frame: press R2 0-5 frames after the window (Muleta's hold
-  20-24 frames in). Untested for the other stance skills, from their animations: Unsheathe,
-  Transient Moonlight and Overhead Stance 55 frames after L2, Square Off and Night-and-Flame Stance
-  59, Moon-and-Fire Stance 65.
+  L2, Muleta's 73. Transient Moonlight's (Moonveil +10, log 21-36-31; its window 48-56 frames
+  into the stance, which ends at 50) agree but don't narrow it: attacks 18-19 frames into its hold
+  (70-74 after L2) got it, ones 19-39 into the stance didn't; the calculator says 55. To settle the
+  exact frame: press R2 0-5 frames after the window (Muleta's hold 20-24 frames in, Transient
+  Moonlight's 0-5). Untested for the other stance skills, from their animations: Unsheathe and
+  Overhead Stance 55 frames after L2, Square Off and Night-and-Flame Stance 59, Moon-and-Fire
+  Stance 65.
 - Rellana's Cameo's 10s (log 2026-11-28 20-56-25): its 20382204 works only while the attack's own
   20382206 is on (invocationConditionsStateChange1 502), which Muleta's R1, R2s (both steps) and
   charged R2 apply. It lasted through a chained R2/charged R2 chain for 10s (a hit 511 frames after

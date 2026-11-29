@@ -12381,10 +12381,11 @@ describe("Ashes of War", () => {
     ]);
   });
 
-  it("matches Transient Moonlight on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-36-31, +10, one handed). Out of a fresh stance
-    // (778040050), the R1 or R2 started 18-21 frames after it, pressed 9-38 in (not modeled: the
-    // stance's lead is the press's delay only, as for Unsheathe). The R1 (060): its slash and wave
+  it("matches Transient Moonlight on the NG+1 dummy in game, with Rellana's Cameo", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-36-31, +10, one handed, with Rellana's
+    // Cameo). Without the Cameo's bonus, out of the stance (778040050) before its hold: the R1 or R2
+    // started 18-21 frames after it, pressed 9-38 in (not modeled: the stance's lead is the press's
+    // delay only, as for Unsheathe). The R1 (060): its slash and wave
     // together 1335 with 27.5 stance (235 + 1100, 22.5 + 5 here) and 50 blood loss, 26-27 frames
     // into it (26 here), 32 stamina, 15 FP; with L2 held, back in the stance 100 frames into it
     // (102 from the press here); rolls 64 into it twice (64). The R2 (070): the slash 277 with 22.5
@@ -12419,6 +12420,30 @@ describe("Ashes of War", () => {
       hitFrames: [[32, 34]],
       cycles: [116],
     });
+    // With the Cameo, ×1.45 for attacks out of the stance's hold (051), which started 51-52 frames
+    // into the stance (52-53 after L2): R1s 18-19 frames into it (70-74 after L2 or the stance's
+    // start) 1937, an R2 402 and 1767, twice. Attacks 19-39 frames into the stance, before the hold,
+    // didn't get it (the numbers above), even 4s after one that did (the R2 that went back through
+    // the stance). The hold's 20382201 is in the stance from 48 frames, which ends at 50, so the
+    // calculator starts its attacks 55 frames after L2 (3 frames after the hold starts)
+    const cameo = (
+      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
+        .buffs as Buff[]
+    ).filter((buff) => buff.name === "Rellana's Cameo");
+    const withCameo = (version: string) => {
+      const { build } = onNg1Dummy(
+        "Moonveil",
+        withFollowUp("Transient Moonlight", version),
+        true,
+        cameo,
+      );
+      return {
+        damage: build.attackSteps!.map((step) => step.map((hit) => Math.floor(hit.damage))),
+        start: frames(build.attackStepTimes![0].lead),
+      };
+    };
+    expect(withCameo("R1")).toEqual({ damage: [[341, 1596]], start: 55 });
+    expect(withCameo("R2")).toEqual({ damage: [[402, 1767]], start: 55 });
   });
 
   it("matches Corpse Piler in game", () => {
