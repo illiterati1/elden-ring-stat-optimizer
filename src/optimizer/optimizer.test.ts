@@ -11168,6 +11168,31 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches Magma Shower on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-24-38, +10, one handed, five #1s and three
+    // #2s): #1's slash 656 with 14.5 stance 36-39 frames into its animation (36 here, 38 from the
+    // press), 15 stamina at its window; its pool's 4 hits of 129 57-58, 82-83, 106-108 and 131-133
+    // frames in (58, 83, 107 and 132 here: HIT_TIME_FITS, its magma falls before the pool forms).
+    // #2 48 frames into #1, L2 mashed (48 here): its slashes 362 with 4.5 and 833 with 14.5, 17 and
+    // 45 frames in (16 and 44 here), 10 and 15 stamina at their windows; its two pools' 8 hits of
+    // 129 from 46-48 and 74-76 frames in, then about every 25 (47 to 150 here). #1 again 91 frames
+    // into #2 (92 here). Rolled out 69-70 frames into #1 and 82 into #2, mashed (70 and 82 here)
+    const lava = [129, 0];
+    expect(loggedOnNg1Dummy("Magma Blade", "Lion's Claw")).toMatchObject({
+      hits: [
+        [[656, 14.5], lava, lava, lava, lava],
+        [[362, 4.5], [833, 14.5], lava, lava, lava, lava, lava, lava, lava, lava],
+      ],
+      hitFrames: [
+        [38, 60, 85, 109, 134],
+        [18, 46, 49, 74, 77, 98, 102, 123, 126, 152],
+      ],
+      stamina: [15, 25],
+      cycles: [48, 92],
+      rolls: [70, 82],
+    });
+  });
+
   it("matches Flowing Form in game", () => {
     // The Nox Flowing Sword's skill. Tested in game at +25 with 99 in every stat on the training dummy
     // (damage and stance)

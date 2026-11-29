@@ -2346,6 +2346,13 @@ HIT_TIME_FITS = {
     # later: 91 frames into the animation, 51 after the slash (er-logger, 2026-11-28 21-23-36, a
     # Horned Warrior's Sword +10, three casts, one from further away, its slash missing)
     ("Horn Calling", ""): [None, 91 / 60],
+    # The Magma Blade's Magma Shower's magma (Bullet 2980, 5 to 20 m/s, falling) leaves a pool (2981,
+    # 1.5s, a hit every 0.4s) where it lands: #1's first hits the dummy 57-58 frames into its
+    # animation, 25 after its window (32), then 82-83, 106-108 and 131-133; #2's two windows' (14 and
+    # 44) 46-48 and 74-76, then about every 25 (er-logger, 2026-11-28 21-24-38, a Magma Blade +10,
+    # five #1s and three #2s, all 4 and 8 hits landing). It falls, so further away it's later
+    ("Magma Shower", "#1"): [None, 58 / 60, 83 / 60, 107 / 60, 132 / 60],
+    ("Magma Shower", "#2"): [None, None] + [time / 60 for time in (47, 72, 75, 96, 100, 121, 124, 150)],
 }
 # Projectiles' (or AoEs') hit times that are measured, not approximate, by skill and part: each hit's
 # index, or ALL_HITS. Only for hits without a travel time (a projectile that travels stays approximate,
