@@ -11477,6 +11477,30 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches the Meteoric Ore Blade's Gravitas on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-35-53, +10, one handed, three casts): the
+    // swing 786 with 5 stance and 50 blood loss 40-42 frames into the animation (40 here), the 3
+    // projectiles together 765 with 20 (255 each, the last one's 20 here) 83-84 in (83), 31 stamina,
+    // 13 FP (as the projectiles land); recast 159 frames into the last cast (159); rolls 124-125
+    // into it (125 from the press here)
+    const gravitas = loggedOnNg1Dummy("Meteoric Ore Blade", "Lion's Claw");
+    expect(gravitas).toMatchObject({
+      hits: [
+        [
+          [786, 5],
+          [255, 0],
+          [255, 0],
+          [255, 20],
+        ],
+      ],
+      stamina: [31],
+      hitFrames: [[42, 85, 85, 85]],
+      cycles: [159],
+      rolls: [125],
+    });
+    expect(gravitas.steps[0][0].status[AttackPowerType.BLEED]).toBe(50);
+  });
+
   it("matches Transient Moonlight in game", () => {
     // Moonveil's skill, its R1 and R2 versions: the slash and its projectile. Tested in game at +10
     // with 99 in every stat on the training dummy (damage, stance, and blood loss)
@@ -11525,6 +11549,46 @@ describe("Ashes of War", () => {
         ],
       ],
     ]);
+  });
+
+  it("matches Transient Moonlight on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-36-31, +10, one handed). Out of a fresh stance
+    // (778040050), the R1 or R2 started 18-21 frames after it, pressed 9-38 in (not modeled: the
+    // stance's lead is the press's delay only, as for Unsheathe). The R1 (060): its slash and wave
+    // together 1335 with 27.5 stance (235 + 1100, 22.5 + 5 here) and 50 blood loss, 26-27 frames
+    // into it (26 here), 32 stamina, 15 FP; with L2 held, back in the stance 100 frames into it
+    // (102 from the press here); rolls 64 into it twice (64). The R2 (070): the slash 277 with 22.5
+    // and 50 31 frames in (30 here), the wave 1218 with 7.5 33 in (32), 32 stamina, 20 FP; back in
+    // the stance 114 frames in, twice (116 from the press). Out of the R1, the weapon's R1 (630 with
+    // 5, 12 stamina; the R1 chain's #1 630) came 83 frames in, not mashed (60 here); out of the R2,
+    // its R2 (29030500, then 29030505) 90 frames in, 905 with 10 and 21 stamina (the R2's 905)
+    const logged = (version: string) =>
+      loggedOnNg1Dummy("Moonveil", withFollowUp("Transient Moonlight", version));
+    const r1 = logged("R1");
+    expect(r1).toMatchObject({
+      hits: [
+        [
+          [235, 22.5],
+          [1100, 5],
+        ],
+      ],
+      stamina: [32],
+      hitFrames: [[28, 28]],
+      cycles: [102],
+      rolls: [64],
+    });
+    expect(r1.steps[0].map((hit) => hit.status[AttackPowerType.BLEED])).toEqual([50, undefined]);
+    expect(logged("R2")).toMatchObject({
+      hits: [
+        [
+          [277, 22.5],
+          [1218, 7.5],
+        ],
+      ],
+      stamina: [32],
+      hitFrames: [[32, 34]],
+      cycles: [116],
+    });
   });
 
   it("matches Corpse Piler in game", () => {
