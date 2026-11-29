@@ -187,10 +187,20 @@ STANCE_ATTACK_CATEGORY = 1000
 # (040051) at its end, which applies the Cameo's 20382201, whose 20382202 gives the ×1.45 (20382203,
 # then 20382204 for 10s from the attack) every 0.1s. Tested in game (er-logger 2026-11-28 17-15-47,
 # Wing Stance on a Quality Milady +25 with the Cameo): attacks 35-36 frames into 40050 didn't get
-# it; ones 13 or more frames into 40051 (which started 44 frames into 40050, 45 after L2) did. So a
-# stance's first attacks wait until 20382201's start in the hold (holdWait), when the Cameo is on
+# it; ones 13 or more frames into 40051 (which started 44 frames into 40050, 45 after L2) did.
+# 20382201's window (Wing Stance's 2-10 frames into 40051) has to end first: 20382202 replaces it
+# then (replaceSpEffectId), and fires 20382203 (0.2s), which 20382204 replaces. Muleta's (10-18
+# into 972040051) was too soon for an R2 whose charge animation (972040070, which ends the hold)
+# started 19 into it, 72 frames after L2 (er-logger 2026-11-28 20-56-25, Leontiel's Greatsword +10
+# with the Cameo: 1353, as without it), but not for ones 41, 43 and 68 into the hold (×1.45). So a
+# stance's first attacks' animations wait until 3 frames after 20382201's window ends (holdWait),
+# when the Cameo is on. The bonus (20382204, invocationConditionsStateChange1 502) only works while
+# the attacks' own 20382206 (stateInfo 502, from their frame 0) is on: in the same log it lasted
+# through Muleta's chained R2s, its R2 #2 (40010) and an R1 out of it, for up to 10s from the
+# attack, but an R1 that went back through the hold for 2 frames (L2 held) didn't get it
 STANCE_HOLD_ANIMATIONS = (40050, 40051)
 STANCE_HOLD_SPEFFECT = 20382201
+STANCE_HOLD_BONUS_DELAY = 3 / 60
 
 # Physical types relative to the weapon (AtkParam atkAttribute 253 and 252)
 WEAPON_TYPE = 4
@@ -3249,9 +3259,16 @@ def get_skill_timing(
                 stance, hold = stance + skill_range, hold + skill_range
             length = animations.get_length(number, stance)
             in_stance = animations.get_effect_start([number], stance, STANCE_HOLD_SPEFFECT)
-            in_hold = animations.get_effect_start([number], hold, STANCE_HOLD_SPEFFECT)
+            in_hold = animations.get_effect_end([number], hold, STANCE_HOLD_SPEFFECT)
             ready = (
-                animations.to_real_time(number, stance, in_stance)
+                animations.to_real_time(
+                    number,
+                    stance,
+                    min(
+                        animations.get_effect_end([number], stance, STANCE_HOLD_SPEFFECT),
+                        length if length is not None else float("inf"),
+                    ),
+                )
                 if in_stance is not None and (length is None or in_stance < length)
                 else animations.to_real_time(number, stance, length)
                 + animations.to_real_time(number, hold, in_hold)
@@ -3259,13 +3276,19 @@ def get_skill_timing(
                 else None
             )
             if ready is not None:
-                ready += STEP_START_DELAY
+                ready += STEP_START_DELAY + STANCE_HOLD_BONUS_DELAY
                 for first in STANCE_OPENINGS[name][1] if name in STANCE_OPENINGS else list(by_part):
                     part = by_part.get(first)
                     if not part or "loop" in part:
                         continue
-                    # (from the press, after a chain's stance opening if it has one)
-                    start = part.get("opening", 0) + part.get("start", STEP_START_DELAY)
+                    # When its first animation starts (which ends the hold), from L2: after a
+                    # chain's stance opening if it has one, not after a tapped R2's charging (whose
+                    # charge animation already ends it: Muleta's R2 #1, 40070 then 40071)
+                    start = (
+                        part["opening"] + STEP_START_DELAY
+                        if "opening" in part
+                        else part.get("start", STEP_START_DELAY)
+                    )
                     if ready - start > 0.5 / 60:
                         by_part[first] = {**part, "holdWait": round(ready - start, 3)}
         # Only ranges with their own timings

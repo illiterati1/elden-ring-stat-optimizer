@@ -255,6 +255,8 @@ class Animations:
         self.cancel_windows = {}
         # Each critical hit (CRITICAL_EVENT), by file and animation: (start, judge ID)
         self.critical_hits = {}
+        # When the first window of each SpEffect an animation applies ends, by file and animation
+        self.effect_ends = {}
 
     def get_file(self, number):
         if number not in self.files:
@@ -286,11 +288,15 @@ class Animations:
                 }
                 # When each SpEffect an animation applies starts
                 effects = {}
+                effect_ends = self.effect_ends.setdefault(number, {})
                 for anim_id, events in animations.items():
                     effects[anim_id] = {}
+                    effect_ends[anim_id] = {}
                     for start, end, event_type, params in sorted(events):
                         if event_type in (ADD_SPEFFECT_EVENT, ADD_SPEFFECT_MULTIPLAYER_EVENT):
-                            effects[anim_id].setdefault(struct.unpack_from("<i", data, params)[0], start)
+                            effect_id = struct.unpack_from("<i", data, params)[0]
+                            effects[anim_id].setdefault(effect_id, start)
+                            effect_ends[anim_id].setdefault(effect_id, end)
                 cancels = {}
                 for anim_id, events in animations.items():
                     # Windows that let a flag start early, by flag: (start, end)
@@ -488,6 +494,24 @@ class Animations:
                 return effects[anim_id][effect_id]
             if anim_id in imports and depth < 4:
                 return self.get_effect_start([imports[anim_id][0]], imports[anim_id][1], effect_id, depth + 1)
+            return None
+        return None
+
+    def get_effect_end(self, numbers, anim_id, effect_id, depth=0):
+        """
+        @param numbers the files to look in, the first with the animation overriding the others'
+        @returns when the window of get_effect_start's SpEffect ends, following imports, or None
+        """
+        for number in numbers:
+            file = self.get_file(number)
+            if not file or anim_id not in file[0]:
+                continue
+            imports = file[1]
+            ends = self.effect_ends[number][anim_id]
+            if effect_id in ends:
+                return ends[effect_id]
+            if anim_id in imports and depth < 4:
+                return self.get_effect_end([imports[anim_id][0]], imports[anim_id][1], effect_id, depth + 1)
             return None
         return None
 

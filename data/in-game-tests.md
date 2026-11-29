@@ -73,17 +73,27 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   blank and at 3-5 m, and count. Its roll (106 frames in here) is untested: the log's came on B's
   release at 123, so mash B from about 100.
 
-- Rellana's Cameo's start (log 2026-11-28 17-15-47, Wing Stance on a Quality Milady +25): stance
-  attacks got ×1.45 only out of the stance's hold (a879 40051, from 44 frames into 40050), 13 frames
-  into it at the earliest; out of 40050 at 35-36 frames they didn't. The hold applies 20382205 at 0
-  and 20382201 at 2, whose 20382202 fires the ×1.45 (20382203, then 20382204 for 10s) every 0.1s.
-  With the Cameo, the calculator now starts stance attacks once 20382201 is applied (holdWait in
-  build_ash_data.py): Wing Stance's R1 and R2 46 frames after L2 (not 34 and 36). To settle: press
-  R1 or R2 0-12 frames into 40051. Untested for the other stance skills, from their animations
-  (20382201 in 40050 if it gets that far, else in 40051): Unsheathe, Transient Moonlight and
-  Overhead Stance 50 frames after L2, Square Off, Night-and-Flame Stance and Moon-and-Fire Stance
-  54, Muleta 62. Also untested: whether the 10s bonus (no attack category in its SpEffect) helps a
-  plain R1 after a stance attack; the calculator gives it to stance attacks only.
+- Rellana's Cameo's start (logs 2026-11-28 17-15-47, Wing Stance on a Quality Milady +25, and
+  20-56-25, Muleta on Leontiel's Greatsword +10): stance attacks get ×1.45 only out of the stance's
+  hold (40051), once its 20382201 window is over (20382202 replaces it, firing 20382203 then
+  20382204). Wing Stance's attacks 13 frames into the hold got it (its window 2-10); Muleta's R2
+  19 frames into it didn't (its window 10-18), ones 41-69 in did. The calculator starts them 3
+  frames after the window (holdWait in build_ash_data.py): Wing Stance's R1 and R2 57 frames after
+  L2, Muleta's 73. To settle the exact frame: press R2 0-5 frames after the window (Muleta's hold
+  20-24 frames in). Untested for the other stance skills, from their animations: Unsheathe,
+  Transient Moonlight and Overhead Stance 55 frames after L2, Square Off and Night-and-Flame Stance
+  59, Moon-and-Fire Stance 65.
+- Rellana's Cameo's 10s (log 2026-11-28 20-56-25): its 20382204 works only while the attack's own
+  20382206 is on (invocationConditionsStateChange1 502), which Muleta's R1, R2s (both steps) and
+  charged R2 apply. It lasted through a chained R2/charged R2 chain for 10s (a hit 511 frames after
+  the attack got it, one 707 after didn't), but the calculator gives it to every step of a chain
+  that doesn't go back through the stance (Muleta's, Wing Stance's R1), however long. An R1 recast
+  through the hold for 2 frames (L2 held) lost it. Untested: whether a plain R1 (no 20382206) gets it.
+- Muleta's R1 recast with L2 held (log 2026-11-28 20-56-25, Leontiel's Greatsword +10): the R1
+  (972040060) goes straight into the hold (972040051) at its L2 cancel, 84-85 frames in, and the
+  next R1 starts 2 frames later: 86-87 frames a cast. The calculator recasts it through the
+  stance's start (972040050, R1 at 18): 104. To settle: recast with L2 tapped (not held) at the
+  R1's L2 cancel, to see whether it goes through 050; then fit the held version (CANCEL_FITS).
 
 - Idus Sword with Wing Stance (R1) shown 'does no damage'
 

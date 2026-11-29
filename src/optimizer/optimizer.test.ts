@@ -9201,9 +9201,10 @@ describe("Ashes of War", () => {
       ).build.attackSteps!.map((step) => step.map((hit) => hit.damage));
     expect(withCameo("R1")).toEqual([[665, 675, 705]]);
     expect(withCameo("R2")).toEqual([[2963]]);
-    // So with it, the R1 and R2 wait for it (holdWait): they start 46 frames after L2, when the hold
-    // applies 20382201 (its frame 2), not 34 and 36; the R1 pressed at 44, the R2 hitting 90 frames
-    // after L2 and repeating every 142 (the R1's recasts, from the R1, aren't slower)
+    // So with it, the R1 and R2 wait for it (holdWait): they start 57 frames after L2, 3 after the
+    // hold's 20382201 window ends (its frames 2-10; Muleta's R2 1 frame after its window didn't get
+    // the bonus), not 34 and 36; the R1 pressed at 55, the R2 hitting 101 frames after L2 and
+    // repeating every 153 (the R1's recasts, from the R1, aren't slower)
     const timedWithCameo = (followUp: string) => {
       const { attackStepTimes, attackDps } = onNg1Dummy(
         "Quality Milady",
@@ -9219,13 +9220,13 @@ describe("Ashes of War", () => {
       };
     };
     expect(timedWithCameo("R1")).toEqual({
-      opening: 44,
+      opening: 55,
       hits: [36, 52, 72],
       cycle: 104,
       dps: Math.round(((665 + 675 + 705) * 60) / 104),
     });
-    expect(timedWithCameo("R2")).toMatchObject({ hits: [90], cycle: 142 });
-    expect(timedWithCameo("R2").dps).toBe(Math.round((2963 * 60) / 142));
+    expect(timedWithCameo("R2")).toMatchObject({ hits: [101], cycle: 153 });
+    expect(timedWithCameo("R2").dps).toBe(Math.round((2963 * 60) / 153));
     // (without it, as before)
     expect(
       frames(
@@ -15738,6 +15739,69 @@ describe("Ashes of War", () => {
       "Charged R2 chain": [[[1979, 44]], [[1511, 12.1]]],
       R1: [[[1007, 8.25]]],
     });
+  });
+
+  it("matches Muleta on the NG+1 dummy in game, with Rellana's Cameo", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 20-56-25, +10, one handed, five casts, with
+    // Rellana's Cameo). The stance (972040050) goes on to its hold (051, or 052 once: the same
+    // SpEffects and cancels) 51-52 frames in. Without the Cameo's bonus: the R1 (060) 1007 with 8.25
+    // stance 58 frames after L2 (58 here; 39-40 into 060), 28 stamina, 10 FP; R2 #1 (070, then its
+    // tapped 071 47 frames in, or 51 with R2 held longer) 1353 with 12.1 72-74 frames after 070
+    // started (72 here), R2 #2 (010) 1511 with 12.1 52-53 into it (52), 30 stamina and 13 FP each;
+    // 010 59-60 frames after 071 started (60 here: 108 after R2 #1's press), R2 #1 again 112 into 010
+    // (112); the charged R2 #1 1979 with 44, 40 stamina, 136-137 into 070 (136), R2 #2 173-174
+    // into it (174); an R1 out of R2 #2 107 into it (108). The R1's recast with L2 held went straight
+    // into the hold, 84-85 frames into 060, its R1 2 frames later: 86-87 a cast (104 here, through
+    // the stance's start: in-game-tests.md).
+    // With the Cameo, ×1.45 for attacks out of the hold once its 20382201 window (10-18 frames into
+    // it) is over: an R2 whose 070 started 19 frames into 051 (72 after L2) did 1353 and 1511, but
+    // ones 41 and 69 into the hold (94 and 122 after L2) 1962 / 2870 and 2192 each, and an R1 43 in
+    // 1460. The bonus lasted through the chained R2s and an R1 out of R2 #2, 10s from the attack (an
+    // R2 #2 hitting 511 frames after it got it, a charged R2 #1 hitting 707 after did 1979), but the
+    // R1's recast through the hold (2 frames) did 1007
+    const logged = (version: string) =>
+      loggedOnNg1Dummy("Leontiel's Greatsword", withFollowUp("Muleta", version));
+    expect(logged("R1")).toMatchObject({
+      hits: [[[1007, 8.25]]],
+      stamina: [28],
+      hitFrames: [[58]],
+      cycles: [104],
+    });
+    expect(logged("R2 chain")).toMatchObject({
+      hits: [[[1353, 12.1]], [[1511, 12.1]]],
+      stamina: [30, 30],
+      hitFrames: [[74], [54]],
+      cycles: [108, 112],
+      earliest: [{ attack: "R2" }, { attack: "R1", time: 108 }],
+    });
+    expect(logged("Charged R2 chain")).toMatchObject({
+      hits: [[[1979, 44]], [[1511, 12.1]]],
+      stamina: [40, 30],
+      hitFrames: [[138], [54]],
+      cycles: [174, 112],
+    });
+    const cameo = (
+      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
+        .buffs as Buff[]
+    ).filter((buff) => buff.name === "Rellana's Cameo");
+    const withCameo = (version: string) => {
+      const { build } = onNg1Dummy(
+        "Leontiel's Greatsword",
+        withFollowUp("Muleta", version),
+        true,
+        cameo,
+      );
+      const [first] = build.attackStepTimes!;
+      return {
+        damage: build.attackSteps!.map((step) => step.map((hit) => hit.damage)),
+        // When its first animation starts, from L2: 3 frames after 20382201's window
+        start: frames(first.opening != null ? first.opening + 2 / 60 : first.lead),
+      };
+    };
+    expect(withCameo("R1")).toEqual({ damage: [[1460]], start: 73 });
+    // (R2 #1 waits for it too, though its tapped 071 started after it: its 070 ends the hold)
+    expect(withCameo("R2 chain")).toEqual({ damage: [[1962], [2192]], start: 73 });
+    expect(withCameo("Charged R2 chain")).toEqual({ damage: [[2870], [2192]], start: 73 });
   });
 
   it("matches Taker's Flames in game", () => {
