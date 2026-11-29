@@ -39,6 +39,14 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 
 ## Discrepancies to look into
 
+- Corpse Piler's blood loss (Rivers of Blood +10; logs 2026-11-28 21-37-34 and 21-38-29): its
+  slashes with status motion value 85 did 118 and 124 on the NG+1 dummy, a point less than the
+  calculated 119.57 and 125.33, every time. They fit flooring the weapon's share (67.74) and the
+  slash's own effect's (51.83 and 57.58, with the weapon's 1.594 Arcane correction) separately;
+  the 62 ones (49.41 + 27.57) are 76 either way. To settle: another skill whose hits add their own
+  scaled effect to a scaling weapon's status, e.g. Bloody Slash on a Blood weapon, and see whether
+  it floors each part.
+
 - Establish Order's roll cancels (Golden Order Greatsword +10; log 2026-11-28 20-50-57; a822 40000
   and 40010, both sped up): rolled out 123 frames into #1 and 150 into #2, not mashed, though their
   roll cancels (124 and 151 at real speed, 126 and 153 with the press's 2) say later. Its other

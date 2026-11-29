@@ -11630,6 +11630,41 @@ describe("Ashes of War", () => {
     ).toBeCloseTo(595, 0);
   });
 
+  it("matches Corpse Piler on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (logs 2026-11-28 21-37-34 and 21-38-29, +10, one handed, the
+    // chain four times, L2 mashed): #1 599 and 624 with 4 stance each and 76 and 118 blood loss, 39
+    // and 53 frames into its animation (38 and 52 here), 14 stamina each, 17 FP; #2 71-72 into #1
+    // (72), 533, 549 and 698 with 4 each and 76, 76 and 118, 23-25, 40-41 and 58-59 into it (24, 40
+    // and 58), 14 stamina each, 9 FP; #3 76 into #2 (76), 1094 with 10 and 124, 42-43 into it (42),
+    // 21 stamina (with 9 left too), 9 FP; #1 again 94 into #3 (94). Rolls 78 into #1 (78), 85 into
+    // #2 (86) and 80 into #3 (80)
+    const chain = loggedOnNg1Dummy("Rivers of Blood", "Lion's Claw");
+    expect(chain).toMatchObject({
+      hits: [
+        [
+          [599, 4],
+          [624, 4],
+        ],
+        [
+          [533, 4],
+          [549, 4],
+          [698, 4],
+        ],
+        [[1094, 10]],
+      ],
+      stamina: [28, 42, 21],
+      hitFrames: [[40, 54], [26, 42, 60], [44]],
+      cycles: [72, 76, 94],
+      rolls: [78, 86, 80],
+    });
+    // 118 and 124 in game, a point less: as if the game floors the weapon's blood loss (its status
+    // motion value's share, 67.74) and the slash's own effect's (51.83 and 57.58) separately; the
+    // first slash's 49.41 + 27.57 floors to 76 either way (in-game-tests.md)
+    expect(
+      chain.steps.map((step) => step.map((hit) => Math.floor(hit.status[AttackPowerType.BLEED]!))),
+    ).toEqual([[76, 119], [76, 76, 119], [125]]);
+  });
+
   it("matches Onze's Line of Stars in game", () => {
     // The Star-Lined Sword's skill, one chain of its three steps. Tested in game at +25 with 99 in
     // every stat on the training dummy (damage, stance, and blood loss)
