@@ -1207,7 +1207,7 @@ SKILL_NOTES = {
     "Spearcall Ritual": "Counts one of its spears: about 14 fall at random, and how many hit depends on the target",
     "Erdtree Slam": "Counts its slam close up: further away, only its weaker shockwave hits",
     "Spinning Wheel": "Counts its opening (its downswing, 5 spins, and its first loop's 8 hits) and one pass of its loop (8 hits); per second, only its loop, a pass a second for as long as the skill is held",
-    "Unending Dance": "Counts its opening slash and one cycle of its 12 looping slashes, which keep cycling while the skill is held and can stop early",
+    "Unending Dance": "Counts its opening slash and one pass of its loop (12 slashes); per second, only its loop, a pass every 4.2 seconds while the skill is held (let go, a pass can stop early)",
     "I Command Thee, Kneel!": "Counts its shockwaves: point blank, its axe hits instead and it does less",
     "Destined Death": "Counts its swings' Destined Death after the projectiles lower the enemy's max HP: it can do a little more if they hit later",
 }
@@ -1782,6 +1782,12 @@ CANCEL_FITS = {
     # frames in instead, both its spins landing, and the roll starts at that end's roll cancel (42),
     # 127 and 129 frames after L2
     ("Spinning Strikes", ""): {"roll": (128 - 2) / 60},
+    # Unending Dance's opening (909040050) has no roll window either: assumed its loop's first, at
+    # the loop's start (909040051, 0 to 6 frames in), 45 frames after L2 (LOOP_FITS; not tested).
+    # Rolled out of in game (er-logger, log 2026-11-28 21-20-23): 5 and 30 frames into its ends
+    # (909040053 and 909040054, roll windows from 0), and at the end of a pass with B pressed 233
+    # frames in, the loop's last roll window (250 to 252)
+    ("Unending Dance", ""): {"roll": (45 - 2) / 60},
     # Storm Assault (622040300) has two roll windows (ChrActionFlag 26), from 70 and 84 (30 fps; the
     # second with an early window from 82), but only the second works in game: B mashed through it
     # (Quality Banished Knight's Halberd +25, log 2026-11-27 22-05-25), released 135 and 148 frames
@@ -1889,6 +1895,22 @@ LOOP_FITS = {
         "opening": 73 / 60,
         "openingStamina": [10, 10],
         "stamina": [10, 10, 10, 10],
+    },
+    # The Dancing Blade of Ranah's Unending Dance, held (er-logger, a +10, log 2026-11-28 21-20-23,
+    # five casts, one of three passes): its opening slash (909040050) hits 34-35 frames after L2 for
+    # 8 stamina, then its loop (909040051) starts 44-45 after L2, a pass every 252 frames (its
+    # length), its 12 slashes landing 35, 42, 90, 99, 112, 121, 153, 163, 211 (two at once), 241 and
+    # 247 frames in, 0-4 after their windows open, each window's stamina when it opens. Let go, the
+    # pass goes on to its end at 68 (909040053) or 128 frames in (909040054), or at its own end. Was
+    # one step of all 13 hits every 231 frames (its windows' average gap, 12 times)
+    ("Unending Dance", ""): {
+        "openingHits": [(35 - 2) / 60],
+        "loopFrom": 1,
+        "hits": [frame / 60 for frame in [35, 42, 90, 99, 112, 121, 153, 163, 211, 211, 241, 247]],
+        "loop": 252 / 60,
+        "opening": 45 / 60,
+        "openingStamina": [8],
+        "stamina": [6, 6, 4, 4, 4, 4, 6, 6, 3, 3, 6, 6],
     },
 }
 # Hits of a loop with an opening (LOOP_FITS openingHits), in order, by the stance motion value of the
@@ -2034,6 +2056,11 @@ ANIMATION_SEQUENCES = {
     # in (measured in game: tapped, its hit 122 frames after the press, the next 278 after it, the
     # spit's L2 cancel 164 frames in)
     "Flame Spit": [(40000, 0), (40004, 112 / 60)],
+    # The Eclipse Shotel's Death Flare: its stance (40000), then L2 again for its flare (40010), 48
+    # frames in at the earliest (er-logger, a +10, log 2026-11-28 21-21-31, L2 mashed, twice: 48, its
+    # L2 cancel's 46.4 at real speed with the press's 2). The flare's L2 cancel goes back to the
+    # stance (123 frames into the flare), not straight to another flare
+    "Death Flare": [(40000, 0), (40010, 48 / 60)],
     # The Greatsword of Damnation's Golden Crux's #1: its spikes (40000), then its end (40004), whose
     # L2 cancel goes on to #2, 89 frames in, whether L2 was pressed or not (er-logger, a +10, log
     # 2026-11-28 20-51-31, three casts: 40004 89 frames into 40000 each time, #2's 40010 15-16 into
@@ -2898,7 +2925,9 @@ def get_skill_timing(
             """
             @returns an uncharged version's hits in its charged animation before it's released (e.g.
             Kowtower's Resentment's first swing, Thundercloud Form's first lightning), each (time from
-            the release, signature or stance, projectile)
+            the release, signature or stance, projectile). The release is from the press, so a hit's
+            time in the charged animation takes the press's delay too (Thundercloud Form's first
+            lightning 64 frames after a tapped L2, as charged; er-logger, log 2026-11-28 21-18-55)
             """
             release = release_of(anim_id)
             if release is None or status_only:
@@ -2907,7 +2936,7 @@ def get_skill_timing(
             return [
                 (round(when - release, 3), signature, bullet)
                 for start, signature, bullet in (stance_hits if stance else window_hits)[charged]
-                if (when := animations.to_real_time(number, charged, start)) < release
+                if (when := animations.to_real_time(number, charged, start) + STEP_START_DELAY) < release
             ]
 
         best = None
@@ -3147,7 +3176,7 @@ def get_skill_timing(
                 [
                     (start, judge, event_type, index)
                     for start, _, judge, event_type, index, *_ in animations.get_windows(number, anim_id - 1) or []
-                    if animations.to_real_time(number, anim_id - 1, start) < release
+                    if animations.to_real_time(number, anim_id - 1, start) + STEP_START_DELAY < release
                 ],
             )
         stamina = STAMINA_FITS.get((name, label), stamina)
@@ -3824,11 +3853,14 @@ def main():
         versions = [skills[name]["generic"], *skills[name]["classes"].values(), *skills[name]["unique"].values()]
         for hits in filter(None, versions):
             by_label = {f["label"]: f["hits"] for f in hits["followUps"]}
+            # (#2 is an R2, which #1 goes on to at its R2 cancel: er-logger, the Falx's Revenger's
+            # Blade, log 2026-11-28 21-22-14, its R2 32 frames into the uncharged release, 77 after
+            # L2, and the Glintstone Kris's dart's R2 82 after L2, log 2026-11-28 17-20-55)
             hits["followUps"] = [
                 {"label": f"{plain_label} #1".strip(), "hits": hits["main"]},
-                {"label": f"{plain_label} #2".strip(), "hits": by_label[shared]},
+                {"label": f"{plain_label} #2".strip(), "hits": by_label[shared], "button": "R2"},
                 {"label": f"{charged_label} #1", "hits": by_label[charged]},
-                {"label": f"{charged_label} #2", "hits": copy.deepcopy(by_label[shared])},
+                {"label": f"{charged_label} #2", "hits": copy.deepcopy(by_label[shared]), "button": "R2"},
             ]
             hits["main"] = []
 

@@ -45,10 +45,25 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   out of the cast a few times, then a roll out of the R2.
 - Rancor Slash's spirits on the Spirit Glaive: their times are the Spirit Sword's (62 and 79
   frames into #1, 67-74 into #2; HIT_TIME_FITS), though the Glaive's windows are 2-4 frames later.
+- Unending Dance's roll out of its opening (Dancing Blade of Ranah +10): the opening (a909 40050)
+  has no roll window, so it's assumed to be its loop's first (40051, from its start), 45 frames
+  after L2 here. Rolls out of its ends (40053, 40054) and a pass's end are tested (log 2026-11-28
+  21-20-23). To settle: hold L2 and mash B from the press.
 
 ## Discrepancies to look into
 
 - Sentry's Torch and Lamenting Visage are both just labeled 'Skill' when fixed skills are selected
+
+- Uncharged releases' cancels 2 frames late in game: in a tapped skill's release, cancels came 2
+  frames after the calculator's, which counts them from the release's start without the 2 frames
+  it adds for a step's own animation. Thundercloud Form's release (a826 40001; log 2026-11-28
+  21-18-55): L2 again 114 frames in by wall clock, rolled out 106 (112 and 104 here). Revenger's
+  Blade's (a910 40001; 21-22-14): L2 again 44, rolled out 52, R2 follow-up 32 (42, 50, 30 here).
+  Fixing it moves every uncharged version's cancels and cycles. To settle: one more skill's tapped
+  release, its L2 and roll mashed, e.g. Glintstone Dart's (its R2 82 after L2 in game, 81 here).
+
+- Death Flare (Eclipse Shotel +10; log 2026-11-28 21-21-31): its flare did 1298 on the NG+1 dummy
+  twice, a point more than the calculated 1297 (its stance and timing match).
 
 - Corpse Piler's blood loss (Rivers of Blood +10; logs 2026-11-28 21-37-34 and 21-38-29): its
   slashes with status motion value 85 did 118 and 124 on the NG+1 dummy, a point less than the

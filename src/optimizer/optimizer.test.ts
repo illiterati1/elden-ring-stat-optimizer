@@ -9287,7 +9287,8 @@ describe("Ashes of War", () => {
     // charged, 1235 with 5.5 and 20 stamina, 115-116 frames into 40000; the R2 836 with 30 and 24
     // stamina, 43-45 frames after its press, 82 after the dart's L2 at the earliest, the next dart 99
     // after the R2 started (all within a frame or two here); rolled out 97 frames into the dart and
-    // 86 into the R2 (97 and 84 here)
+    // 86 into the R2 (97 and 84 here). The chain goes on to the R2 at its R2 cancel (81 here), not
+    // at the dart's L2 cancel (107)
     const uncharged = loggedOnNg1Dummy(
       "Glintstone Kris",
       withFollowUp("Glintstone Dart", "Uncharged chain"),
@@ -9300,7 +9301,7 @@ describe("Ashes of War", () => {
       hits: [[[1004, 3]], [[836, 30]]],
       stamina: [12, 24],
       hitFrames: [[69], [44]],
-      cycles: [107, 100],
+      cycles: [81, 100],
       rolls: [97, 86],
     });
     expect(uncharged.earliest[0]).toMatchObject({ attack: "R2", time: 81 });
@@ -11020,6 +11021,39 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches Thundercloud Form on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-18-55, +10, one handed; by wall clock where the
+    // log's frame count fell behind). Tapped, four times: its first lightning 136 with 2 stance 64
+    // frames after L2 (64 here; was 62, before_release), 5 stamina (none the first time), its
+    // release (826040001) 66 frames into the start (68 after L2 here), then its bolt 1935 with 11
+    // 17-19 frames into it (14 here, its window's start: it lands 3-5 frames in, charged too), 33
+    // stamina and 28 FP; L2 again 114 frames into the release, mashed (180 after L2 here, 112 into
+    // it), and rolled out 106 into it (104 here). Held, four times: 6 lightning, each 136 with 2 and
+    // 5 stamina, 62, 77, 92, 107, 125 and 141 frames into it (64-143 after L2 here), then the bolt
+    // 2607 with 33 163-164 frames in (161 after L2 here), 33 stamina and 28 FP; rolled out 232 frames
+    // after L2 (233)
+    const form = (version: string) =>
+      loggedOnNg1Dummy("Dragon King's Cragblade", withFollowUp("Thundercloud Form", version));
+    expect(form("Uncharged")).toMatchObject({
+      hits: [
+        [
+          [136, 2],
+          [1935, 11],
+        ],
+      ],
+      hitFrames: [[64, 82]],
+      stamina: [38],
+      cycles: [180],
+      rolls: [172],
+    });
+    expect(form("Charged")).toMatchObject({
+      hits: [[...Array(6).fill([136, 2]), [2607, 33]]],
+      hitFrames: [[64, 78, 93, 109, 127, 143, 161]],
+      stamina: [63],
+      rolls: [233],
+    });
+  });
+
   it("matches Unending Dance in game", () => {
     // The Dancing Blade of Ranah's skill: its opening slash, then 12 looping slashes. Tested in game
     // at +25 with 99 in every stat on the training dummy: right, varying with how long it's held
@@ -11045,11 +11079,46 @@ describe("Ashes of War", () => {
       limits: { ...noLimits, maxLevels: 0 },
       attack: result.attack,
     });
-    expect(build.attackSteps![0].map((hit) => Math.floor(hit.damage))).toEqual([
-      526, 319, 409, 319, 319, 319, 319, 526, 585, 409, 297, 585, 319,
+    // (its opening, then a pass of its loop)
+    expect(build.attackSteps!.map((step) => step.map((hit) => Math.floor(hit.damage)))).toEqual([
+      [526],
+      [319, 409, 319, 319, 319, 319, 526, 585, 409, 297, 585, 319],
     ]);
     expect(build.finalValue).toBe(5251);
     expect(result.attack.note).toMatch(/while the skill is held/);
+  });
+
+  it("matches Unending Dance on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-20-23, +10, one handed, held, five casts): its
+    // opening slash 556 with 6 stance 34-35 frames after L2 (35 here), 8 stamina, then its loop
+    // 44-45 after L2 (45), a pass every 252 frames (its animation's length; was 231 here, the average
+    // gap of its windows), its slashes 336 / 1.5, 431 / 2, 336 / 1.5, 336 / 2, 336 / 1.5, 336 / 2, 556
+    // / 3, 620 / 3.5, 744 / 4.5 (two at once: 431 and 313), 620 / 3.5 and 336 / 1.5 at 35, 42, 90,
+    // 99, 112, 121, 153, 163, 211, 241 and 247 frames into it (0-4 after their windows open, LOOP_FITS),
+    // 58 stamina a pass, each window's as it opens
+    const dance = loggedOnNg1Dummy("Dancing Blade of Ranah", "Lion's Claw");
+    expect(dance).toMatchObject({
+      hits: [
+        [[556, 6]],
+        [
+          [336, 1.5],
+          [431, 2],
+          [336, 1.5],
+          [336, 2],
+          [336, 1.5],
+          [336, 2],
+          [556, 3],
+          [620, 3.5],
+          [431, 2],
+          [313, 2.5],
+          [620, 3.5],
+          [336, 1.5],
+        ],
+      ],
+      hitFrames: [[35], [35, 42, 90, 99, 112, 121, 153, 163, 211, 211, 241, 247]],
+      stamina: [8, 58],
+      cycles: [45, 252],
+    });
   });
 
   it("matches Death Flare in game", () => {
@@ -11081,6 +11150,24 @@ describe("Ashes of War", () => {
     expect(build.attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance])).toEqual([
       [1153, 30],
     ]);
+  });
+
+  it("matches Death Flare on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-21-31, +10, one handed, three casts): its stance
+    // (16 FP, 43 frames in), then L2 again for its flare 48 frames in, mashed, twice
+    // (ANIMATION_SEQUENCES: it was timed as the flare alone), 1298 with 30 stance (1297 here) 59-60
+    // frames into the flare, 108 after the first L2 (108 here), 28 stamina and 16 FP; L2 again goes
+    // back to the stance 123 frames into the flare (172 after the stance's L2 here, 48 + 122 + 2).
+    // Rolled out 111 frames into the flare, B mashed (160 after the stance's L2 here: 48 + 110 + 2),
+    // and 83 into the stance; an R2 out of the stance 134 frames in
+    const flare = loggedOnNg1Dummy("Eclipse Shotel", "Lion's Claw");
+    expect(flare).toMatchObject({
+      hits: [[[1297, 30]]],
+      hitFrames: [[108]],
+      stamina: [28],
+      cycles: [172],
+      rolls: [160],
+    });
   });
 
   it("matches Revenger's Blade in game", () => {
@@ -11119,6 +11206,51 @@ describe("Ashes of War", () => {
       ["Revenger's Blade", [1370, 10, 110], [2684, 24.5, 385]],
       ["Revenger's Blade (Charged)", [1327, 15, 110], [2684, 24.5, 385]],
     ]);
+  });
+
+  it("matches Revenger's Blade on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-22-14, +10, one handed). Tapped, six times: its
+    // release (910040001) 45 frames into its start (47 after L2 here), its two slashes together, 1462
+    // with 10 stance and 110 blood loss (731, 5 and 55 each here), 63-64 frames after L2 (63), 14
+    // stamina (15 FP); L2 again 44 frames into the release, mashed (42 here), rolled out 52 into it,
+    // mashed (50). Held, twice: 1427 with 15 and 110 (929 and 498 here) 106 frames after L2 (106), 22
+    // stamina. Its R2 follow-up 32 frames into the release (79 after L2), R2 mashed (30 into it here,
+    // 77 after L2: was at the L2 cancel, 89, before the follow-up's button was R2): 5 hits of 234
+    // with 3.5 and 55, 36, 50, 64-65, 81 and 96 frames in, then 859 twice at once with 3.5 and 55
+    // each, 145-146 in (36-144 after its press here), 2 stamina each and 22 for the last two (and 10
+    // FP); rolled out 172 frames into it, mashed (172). Blood loss doesn't build up for a while after
+    // it procs (38326): the R2's first hit's after one
+    const blade = (version: string) =>
+      loggedOnNg1Dummy("Falx", withFollowUp("Revenger's Blade", version));
+    const r2 = {
+      hits: [...Array(5).fill([234, 3.5]), [859, 3.5], [859, 3.5]],
+      hitFrames: [36, 50, 64, 82, 96, 144, 144],
+    };
+    expect(blade(" chain")).toMatchObject({
+      hits: [
+        [
+          [731, 5],
+          [731, 5],
+        ],
+        r2.hits,
+      ],
+      hitFrames: [[63, 63], r2.hitFrames],
+      stamina: [14, 32],
+      cycles: [77, 192],
+      rolls: [97, 172],
+    });
+    expect(blade("Charged chain")).toMatchObject({
+      hits: [
+        [
+          [929, 5],
+          [498, 10],
+        ],
+        r2.hits,
+      ],
+      hitFrames: [[106, 106], r2.hitFrames],
+      stamina: [22, 32],
+      cycles: [120, 192],
+    });
   });
 
   it("matches Horn Calling in game", () => {
