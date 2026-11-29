@@ -9670,6 +9670,24 @@ describe("Ashes of War", () => {
     expect(build.attackSteps!.map((step) => step.map((hit) => hit.stance))).toEqual([[12], [24]]);
   });
 
+  it("matches White Light Charge on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-04-42, +10, one handed, five casts of #1, two of
+    // #2): #1's swing 903 with 12 stance 58-59 frames into its animation (60 here from the press),
+    // 15 stamina and 10 FP; #2 78 frames into #1 with L2 pressed early (78), 80 when pressed late;
+    // L2 104 frames into #1 did nothing, as its first L2 window (76-98) had closed. #2's explosion
+    // 2167 with 24, 33 frames into its animation both times (35 here: it grows to 1.5 m over 0.06 s,
+    // HIT_TIME_FITS), 21 stamina and 25 FP; #1 again 109 frames into #2 (110). Rolled out of #1 88
+    // and 90 frames in, on B's release (88), and of #2 76-77 in, mashed (78)
+    const charge = loggedOnNg1Dummy("Ancient Meteoric Ore Greatsword", "Lion's Claw");
+    expect(charge).toMatchObject({
+      hits: [[[903, 12]], [[2167, 24]]],
+      hitFrames: [[60], [35]],
+      stamina: [15, 21],
+      cycles: [78, 110],
+      rolls: [88, 78],
+    });
+  });
+
   it("matches The Queen's Black Flame in game", () => {
     // The Godslayer's Greatsword's skill, one chain. Tested in game at +10 with 99 in every stat on
     // the training dummy (74212 HP): the first swing 606, the second 3634 with its black flame (21

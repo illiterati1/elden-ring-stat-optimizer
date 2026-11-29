@@ -2113,6 +2113,10 @@ HIT_TIME_FITS = {
     # window 70; a Greatsword of Damnation +10, log 2026-11-28 20-51-31, two casts)
     ("Establish Order", "#1"): [85 / 60],
     ("Golden Crux", "#2"): [74 / 60],
+    # White Light Charge's #2 explosion (Bullet 200002190) likewise doesn't travel, but grows from
+    # 0.1 to 1.5 m in 0.06 s: it hits the dummy 33 frames into #2's animation, 5 after its window
+    # (er-logger, an Ancient Meteoric Ore Greatsword +10, log 2026-11-28 21-04-42, two casts)
+    ("White Light Charge", "#2"): [33 / 60],
     # Radahn's Rain's 16 hits land from 168 to 249 frames after the press (its first and last
     # measured, the rest assumed evenly between them)
     ("Radahn's Rain", ""): [(166 + i * 81 / 15) / 60 for i in range(16)],
@@ -2315,6 +2319,8 @@ MEASURED_HIT_TIMES = {
     # 0.06 s (HIT_TIME_FITS)
     ("Establish Order", "#1"): {0},
     ("Golden Crux", "#2"): {0},
+    # White Light Charge's #2 explosion, an AoE that grows to 1.5 m in 0.06 s (HIT_TIME_FITS)
+    ("White Light Charge", "#2"): {0},
 }
 # Skills' stamina costs measured in game, by skill and part: each window's (before the weapon's rate).
 # Blind Spot's step (a PCBehavior window, type 4, judge 560) costs 12 in game on a Backhand Blade,
