@@ -15753,6 +15753,25 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches Alabaster Lords' Pull on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 20-46-45, two casts, +10, one handed): the thrust
+    // 864 with 5.5 stance 68 frames after L2 (67 here) and the ring 1070 with 20 stance at 116 (115
+    // here), 27 stamina then 6 with the ring's 15 FP; held L2 changed nothing. An R2 pressed 133
+    // frames after L2 came out at 165 and did 933 with 13.75 stance (9 stamina); a roll mashed from
+    // 113 came out at 155
+    const pull = loggedOnNg1Dummy("Alabaster Lord's Sword", "Lion's Claw");
+    expect(pull.hits).toEqual([
+      [
+        [864, 5.5],
+        [1070, 20],
+      ],
+    ]);
+    expect(pull.hitFrames).toEqual([[67, 115]]);
+    expect(pull.stamina).toEqual([33]);
+    expect(pull.rolls).toEqual([155]);
+    expect(pull.earliest[0]?.time).toBe(165);
+  });
+
   it("matches Ghostflame Ignition in game", () => {
     // The Death's Poker's fixed skill, without a follow-up. Tested in game on a +10 with 99 in every
     // stat on the training dummy: 1504 (4 ticks of 209 and the explosion 668), 15.5 stance (the thrust
