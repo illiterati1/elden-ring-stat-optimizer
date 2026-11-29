@@ -12974,6 +12974,112 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches Euporia Vortex and its luster tiers on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-44-52, +10, one handed). The plain skill: 468
+    // with 1.25 stance five times, 88, 101, 115, 128 and 142-144 frames into its animation (86, 100,
+    // 114, 128 and 142 here), 10 stamina at each, 50 in all, 28 FP. Luster Tier 1, after four R1s:
+    // its 14 hits as calculated, in 13 drops (a swing's 62 and a beam's 279 together, 341), 83-143
+    // frames in by wall clock (82-142 here), 10 stamina at each swing, 50, 28 FP. Luster Tier 2: its
+    // 38 hits as calculated, in 34 drops (four pairs together: 598 and 383 three times), 88-250 by wall
+    // clock (86-248 here), 10 stamina at each swing, 109 (110 here; the last 9), 28 FP. Its R1s, as
+    // calculated: 729, 739, 748 and 757 (5 stance), R1 #5 951 (10) with Luster Tier 1, then R1 #1 and
+    // #2 854 and 864 with Tier 1, and #3 907 with Tier 2, 14 stamina each; R1 #1 88 frames into R1 #5
+    // (88 here). (The luster came after 4 R1s, Tier 2 after 3 more)
+    const drops = (version: string) => {
+      const logged = loggedOnNg1Dummy("Euporia", withFollowUp("Euporia Vortex", version));
+      const merged: number[][] = [];
+      logged.hits[0].forEach(([damage, stance], i) => {
+        const last = merged.at(-1);
+        if (i > 0 && logged.hitFrames[0][i] === logged.hitFrames[0][i - 1]) {
+          last![0] += damage;
+          last![1] += stance;
+        } else merged.push([damage, stance]);
+      });
+      return { drops: merged, stamina: logged.stamina, hitFrames: logged.hitFrames[0] };
+    };
+    expect(drops("")).toEqual({
+      drops: Array(5).fill([468, 1.25]),
+      stamina: [50],
+      hitFrames: [88, 102, 116, 130, 144],
+    });
+    const tier1 = drops("Luster Tier 1");
+    expect(tier1.drops).toEqual([
+      [388, 2.5],
+      [176, 1.25],
+      [388, 0],
+      [279, 2.5],
+      [341, 1.25],
+      [279, 2.5],
+      [279, 0],
+      [62, 1.25],
+      [279, 2.5],
+      [279, 0],
+      [62, 1.25],
+      [314, 5],
+      [62, 1.25],
+    ]);
+    expect(tier1.stamina).toEqual([50]);
+    expect([tier1.hitFrames[0], tier1.hitFrames.at(-1)]).toEqual([84, 144]);
+    const tier2 = drops("Luster Tier 2");
+    // Its beams 242 (3.25 stance every other one), its swings 141 (1.25)
+    const beams = (n: number, stanceFirst: boolean) =>
+      Array.from({ length: n }, (_, i) => [242, (i % 2 === 0) === stanceFirst ? 3.25 : 0]);
+    expect(tier2.drops).toEqual([
+      [598, 4.5],
+      [382, 0],
+      [242, 3.25],
+      [141, 1.25],
+      ...beams(2, false),
+      [141, 1.25],
+      ...beams(2, false),
+      [383, 1.25],
+      ...beams(2, true),
+      [141, 1.25],
+      ...beams(2, true),
+      [141, 1.25],
+      ...beams(2, true),
+      [383, 4.5],
+      ...beams(2, false),
+      [141, 1.25],
+      ...beams(2, false),
+      [141, 1.25],
+      ...beams(2, false),
+      [383, 1.25],
+      ...beams(2, true),
+      [141, 1.25],
+      ...beams(2, true),
+      [288, 5],
+    ]);
+    expect(tier2.stamina).toEqual([110]);
+    expect([tier2.hitFrames[0], tier2.hitFrames.at(-1)]).toEqual([88, 250]);
+
+    const allBuffs = JSON.parse(
+      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
+    ).buffs as Buff[];
+    const r1s = (name?: string) => {
+      const { attack, build } = onNg1Dummy(
+        "Euporia",
+        (weapon) => getAttackData(movesets, weapon, "R1", false, 0.5)!,
+        true,
+        allBuffs
+          .filter((buff) => buff.name === name)
+          .map((buff) => ({ ...buff, effects: buff.weapons!.Euporia })),
+      );
+      return {
+        hits: build.attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
+        stamina: attack.stamina,
+        cycles: attack.cycleTimes!.map(frames),
+      };
+    };
+    expect(r1s()).toMatchObject({
+      hits: [[[729, 5]], [[739, 5]], [[748, 5]], [[757, 5]], [[823, 10]]],
+      stamina: Array(5).fill(14),
+    });
+    expect(r1s("Luster Tier 1").hits.map((step) => step[0][0])).toEqual([854, 864, 873, 883, 951]);
+    expect(r1s("Luster Tier 2").hits[2]).toEqual([[907, 5]]);
+    expect(r1s().cycles!.at(-1)).toBe(88);
+  });
+
   it("matches Bloodblade Dance in game", () => {
     // Eleonora's Poleblade's skill, one chain: its dance (its second slash doesn't land), then its
     // follow-up. Its slashes' own blood loss effect also gets their status motion value, like Corpse
@@ -13122,6 +13228,27 @@ describe("Ashes of War", () => {
         [845, 11.5],
       ],
     ]);
+  });
+
+  it("matches the Gargoyle's Black Blades' Spinning Slash on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-45-51, +10, one handed, four #1s and two #2s, L2
+    // mashed): #1 705 with 14.5 stance 37 frames into its animation, 38-39 after L2 (38 here), 20
+    // stamina and 6 FP at 36; #2 50 frames into #1 (50 here), 331 with 4.5 and 747 with 14.5, 17 and
+    // 45 frames in (16 and 44 here), 10 then 20 stamina and 12 FP; #1 again 106 frames into #2 (106).
+    // Rolled out 70 frames into #1 and 98 into #2, mashed (70 and 98 here)
+    expect(loggedOnNg1Dummy("Gargoyle's Black Blades", "Lion's Claw")).toMatchObject({
+      hits: [
+        [[705, 14.5]],
+        [
+          [331, 4.5],
+          [747, 14.5],
+        ],
+      ],
+      hitFrames: [[38], [18, 46]],
+      stamina: [20, 30],
+      cycles: [50, 106],
+      rolls: [70, 98],
+    });
   });
 
   it("matches Blinkbolt: Twinaxe in game", () => {
