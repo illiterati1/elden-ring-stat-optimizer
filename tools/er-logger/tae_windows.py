@@ -11,6 +11,14 @@ An animation given as ID:weapon (the weapon's EquipParamWeapon ID as the logger 
 and upgrade level) also gets "stamina": each window's behavior's stamina cost, after the weapon's
 staminaConsumptionRate and rounded down, as the stat calculator counts it (0 for a window whose
 behavior costs none, e.g. Cursed-Blood Slice's judge 3900 push before its slash).
+
+With --full (anywhere in the arguments), each animation also gets, in the same 60 fps frames:
+"judges" (each window's behavior judge), "cancels" (when each cancel first opens: R1, R2, roll, L2,
+quickL2, ...), "cancelWindows" (every window of each), "speeds" ([start, end, speed at start, at
+end] in animation frames at 30 fps) and "effects" (each SpEffect its TAE applies: [start, end]),
+e.g. 100285 for a charged skill's charging window.
+
+    python3 -I tae_windows.py --full 820040000 820040001
 """
 import csv
 import json
@@ -59,8 +67,23 @@ def stamina_costs(weapon_id, windows):
     return costs
 
 
+def get_effects(number, anim):
+    """@returns each SpEffect an animation's TAE applies, following imports, as {id: (start, end)}"""
+    file = animations.get_file(number)
+    ids = set(file[3].get(anim, {})) if file else set()
+    imported = file[1].get(anim) if file else None
+    if not ids and imported:
+        imported_file = animations.get_file(imported[0])
+        ids = set(imported_file[3].get(imported[1], {})) if imported_file else set()
+    return {
+        effect: (animations.get_effect_start([number], anim, effect), animations.get_effect_end([number], anim, effect))
+        for effect in sorted(ids)
+    }
+
+
+full_output = "--full" in sys.argv
 out = {}
-for arg in sys.argv[1:]:
+for arg in (arg for arg in sys.argv[1:] if arg != "--full"):
     anim_arg, _, weapon_arg = arg.partition(":")
     full = int(anim_arg)
     file, anim = divmod(full, 1000000)
@@ -78,4 +101,30 @@ for arg in sys.argv[1:]:
     }
     if weapon_arg:
         out[arg]["stamina"] = stamina_costs(int(weapon_arg), windows)
-print(json.dumps(out))
+    if full_output:
+        out[arg].update(
+            {
+                "judges": [judge for _, _, judge, *_ in windows],
+                "cancels": {name: real(time) for name, time in animations.get_cancels(number, anim).items()},
+                "cancelWindows": {
+                    name: [[real(start), real(end)] for start, end in spans]
+                    for name, spans in animations.get_cancel_windows(number, anim).items()
+                },
+                "speeds": [
+                    [round(start * 30, 1), round(end * 30, 1), round(speed_start, 3), round(speed_end, 3)]
+                    for start, end, speed_start, speed_end in animations.get_speeds(number, anim)
+                ],
+                "effects": {
+                    effect: [real(start) if start is not None else None, real(end) if end is not None else None]
+                    for effect, (start, end) in get_effects(number, anim).items()
+                },
+            }
+        )
+if full_output:
+    # One field a line, each compact
+    for arg, fields in out.items():
+        print(f"{arg}:" if fields else f"{arg}: not found")
+        for key, value in (fields or {}).items():
+            print(f"  {key}: {json.dumps(value)}")
+else:
+    print(json.dumps(out))

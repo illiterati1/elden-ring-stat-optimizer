@@ -40,6 +40,11 @@ weapon in use: the right hand's, or the left's when two-handing it; logs without
 any window's start); mismatches are marked ✗. Equipment changes are named from the calculator's
 `public/saveItems.json`.
 
+For the whole log, `node timeline.mjs <log.csv> [from] [to]` prints every event a line per frame,
+with how far into the current animation it is by the logger's frame count and by the wall clock.
+`python3 -I tae_windows.py --full <anim IDs>` prints an animation's hit windows, judges, cancels,
+speed changes and SpEffect windows in the same frames.
+
 Equipment lines give each weapon's and Ash's logged ID in brackets. To compare with the
 calculator, run `scripts/predict.ts` with that ID (from the repo root):
 `npx vite-node scripts/predict.ts -- 67520010 --2h [--attack <text>] [--anim <ids>] [--enemy <NpcParam ID>]`

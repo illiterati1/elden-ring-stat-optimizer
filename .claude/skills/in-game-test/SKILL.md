@@ -53,6 +53,25 @@ mismatch or report from the first cast alone.
 - Memory: game data paths and how to dump animations (`game-data-paths`), the training dummy's stats
   (`training-dummy-npc`), and `todo-index` for all other to-do lists.
 
+## Tools
+
+Use these instead of writing your own dumps:
+
+- `node tools/er-logger/timeline.mjs "<log>" [from] [to]` — every event of a log, a line per frame,
+  with frames into the current animation by the logger's count and by wall clock (`~`; the count
+  falls behind on long animations). For what summarize.mjs leaves out: later stamina drops,
+  status-only hits, recasts that keep the animation ID.
+- `python3 -I tools/er-logger/tae_windows.py --full <anim IDs>` — an animation's hit windows,
+  judges, cancels (first and every window), speed changes and SpEffect windows (100285: charging),
+  in 60 fps frames from its start with speed changes applied, so they compare with the log's
+  "frames into the animation" directly. IDs as the log has them (e.g. 820040000).
+- `python3 -I scripts/bullet_chain.py <behavior ID | bullet:ID | atk:ID>` — the behavior → bullet
+  chain with each bullet's speed, life, radius, spread, delays, re-hit time and attack, following
+  `HitBulletID` and `intervalCreateBulletId`. A skill window's behavior is 600000000 + the weapon's
+  behaviorVariationId × 1000 + judge % 1000.
+- `python3 -I scripts/diff_ashes.py [rev] [--skills]` — what a rebuild changed in
+  `public/ashes.json`, by path (against HEAD by default).
+
 ## Conventions
 
 - Timings are frames at 60 fps from the press. The calculator adds a 2-frame delay before a step's
@@ -78,24 +97,24 @@ mismatch or report from the first cast alone.
    `stepTimes`, `hitTimes`, `cycleTimes`, `stamina`) and running
    `npx vitest run src/optimizer/optimizer.test.ts -t "<name>"`.
 2. **If they differ, find why** from the game data rather than fitting blindly: the skill's
-   animation file (600 + `swordArtsTypeNew`), its windows, cancels and charging start (see memory
-   `game-data-paths`), and the generated `public/ashes.json` entry. Check you're timing the right
+   animation file (600 + `swordArtsTypeNew`), its windows, cancels and charging start
+   (`tae_windows.py --full`), and the generated `public/ashes.json` entry. Check you're timing the right
    animation/version. Ask the user only for what the data can't tell you (e.g. was that a second
    press?) — and say what you found first.
    **Explain odd results, don't just fit them.** When the game disagrees with the data in a way that
    looks strange (a row that never hits, a hit that lands late, a version that does the same as
-   another), trace why: follow the behavior → bullet chain (`HitBulletID`, `intervalCreateBulletId`),
-   diff the bullets' fields (speed, life, radius, numShoot), check the animation's other windows. E.g.
+   another), trace why: follow the behavior → bullet chain (`bullet_chain.py`), compare the bullets' fields (speed, life, radius, numShoot), check the animation's other windows. E.g.
    Wall of Sparks charged's 165 explosions "never hit" because their wall flies ~4.9 m, past the
    dummy. If you can't find the reason, say so in the override's comment, and add a row to
    `data/in-game-tests.md` for anything that would settle it.
 3. **Fix** in the build script (a cited override, or a real rule if it generalizes), rebuild with
-   `python3 -I scripts/build_ash_data.py "<Game>"`, and check the diff of `public/ashes.json` only
-   touches what you meant.
+   `python3 -I scripts/build_ash_data.py "<Game>"`, and check with `scripts/diff_ashes.py` that
+   the rebuild only touches what you meant.
 4. **Lock it in:** add the in-game numbers to the test's comment and assert the calculator's values.
 5. **Update lists:** remove the row from `data/in-game-tests.md`; add rows for anything new left
    untested (e.g. the other version of a split skill); update `known-issues.md` if affected.
-6. **Verify:** `npx vitest run`, `npx prettier --check` on changed files.
+6. **Verify:** `npx vitest run src test --exclude ".claude/**"` (worktrees under `.claude/` hold
+   copies of the tests), `npx prettier --check` on changed files.
 7. **Commit** straight to main (allowed), message like "Record <Skill>'s timing as tested", with
    the in-game numbers vs. calculated in the body.
 
