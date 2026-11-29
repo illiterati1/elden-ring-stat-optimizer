@@ -11758,6 +11758,36 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches the Serpentbone Blade's Double Slash on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-39-05, +25, one handed, the chain twice, L2
+    // mashed): #1 529 and 624 with 3.75 and 5 stance and 49 and 66 poison, 39 and 53 frames into
+    // its animation (38 and 52 here); #2 72 frames into #1 (72), 471, 485 and 698 with 3.75, 3.75
+    // and 5 and 49, 49 and 66 poison, 25, 41 and 59 into it (24, 40 and 58); #3 76 into #2 (76),
+    // 920 with 10, 42-43 into it (42); #1 again 94 into #3 (94). Stamina 14 a hit, 20 for #3; FP 6,
+    // 3 and 3. The poison's ticks did 370 a second (not modeled here)
+    const chain = loggedOnNg1Dummy("Serpentbone Blade", "Lion's Claw");
+    expect(chain).toMatchObject({
+      hits: [
+        [
+          [529, 3.75],
+          [624, 5],
+        ],
+        [
+          [471, 3.75],
+          [485, 3.75],
+          [698, 5],
+        ],
+        [[920, 10]],
+      ],
+      stamina: [28, 42, 20],
+      hitFrames: [[40, 54], [26, 42, 60], [44]],
+      cycles: [72, 76, 94],
+    });
+    expect(
+      chain.steps.map((step) => step.map((hit) => Math.floor(hit.status[AttackPowerType.POISON]!))),
+    ).toEqual([[49, 66], [49, 49, 66], [66]]);
+  });
+
   it("matches the Double Slash chain on four weapons in game", () => {
     // On the NG+1 dummy (logs 2026-11-26 17-37-47, 17-45-25 and 17-47-10), the chain #1, #2, #3,
     // then #1 again, each with L2 pressed as soon as it could be. Damage, stance and stamina match
