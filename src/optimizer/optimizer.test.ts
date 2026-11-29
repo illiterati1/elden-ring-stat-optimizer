@@ -11222,6 +11222,20 @@ describe("Ashes of War", () => {
     ).toEqual([[[1196, 22]]]);
   });
 
+  it("matches Flowing Form on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-25-16, a Nox Flowing Sword +10, one handed, two
+    // casts): 1316 with 22 stance 68 frames into the animation (68 here, 70 from the press), 27
+    // stamina a frame before it (its window at 68); recast 133 frames into it, L2 mashed (134
+    // here), and rolled out 103 frames into the recast, mashed (104 here)
+    expect(loggedOnNg1Dummy("Nox Flowing Sword", "Lion's Claw")).toMatchObject({
+      hits: [[[1316, 22]]],
+      hitFrames: [[70]],
+      stamina: [27],
+      cycles: [134],
+      rolls: [104],
+    });
+  });
+
   it("matches Rancor Slash in game", () => {
     // The Spirit Sword's and Spirit Glaive's skill, one chain: its 2 slashes and 2 spirit projectiles,
     // then its follow-up and 3 more. Every hit gets the skill's 20 magic buff. Tested in game on the
@@ -11440,6 +11454,24 @@ describe("Ashes of War", () => {
     ).toEqual([[[1658, 22, 55]], [[1785, 22, 55]]]);
   });
 
+  it("matches Bloodhound's Finesse on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-27-45, +10, one handed, three #1s and two
+    // #2s): #1's slash 1823 with 22 stance and 55 bleed 48-49 frames into its animation (46 here,
+    // its window's start, 48 from the press), 32 stamina at its window; #2 (R2) 108 frames into #1,
+    // pressed early (108 here), 1964 with 22 stance and 55 bleed 54 frames in (50 here, 52 from the
+    // press), 32 stamina at its window; #1 again 120 frames into #2 (120 here). Rolled out 120
+    // frames into #1 and 102 into #2, mashed (120 and 102 here)
+    const finesse = loggedOnNg1Dummy("Bloodhound's Fang", "Lion's Claw");
+    expect(finesse).toMatchObject({
+      hits: [[[1823, 22]], [[1964, 22]]],
+      hitFrames: [[48], [52]],
+      stamina: [32, 32],
+      cycles: [108, 120],
+      rolls: [120, 102],
+    });
+    expect(finesse.steps.map((step) => step[0].status[AttackPowerType.BLEED])).toEqual([55, 55]);
+  });
+
   it("matches Horn Calling: Storm in game", () => {
     // The Horned Warrior's Greatsword's skill, one chain of three steps. Each slash fires a wind
     // projectile, but only the first hits, and only point blank, so it's left out. Tested in
@@ -11472,6 +11504,43 @@ describe("Ashes of War", () => {
     );
     expect(steps).toEqual([1919 - 131, 3741 - 1919, 5597 - 3741]);
     expect(build.attackNote).toBeUndefined();
+  });
+
+  it("matches Horn Calling: Storm on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-28-22, +10, one handed, four chains; the
+    // logger's frame count fell behind, so by game time and wall clock, up to 4 apart): each hit 1%
+    // more than the last (motion values 99 to 104), 897 with 13.2 stance, 906, then #2's 915 and
+    // 924 (923 here), #3's 932 and 941, each 5.5 stance after the first; 13 stamina a slash, #3's
+    // second 20, at their windows (56 and 94 frames into #1, 58 and 86 into #2 and #3), the
+    // slashes landing 4-9 frames later (#1's first 65, 56 here: recorded, not fitted). #2 125-127
+    // frames into #1, L2 mashed (124 here), #3 108-110 into #2 (108), #1 again 142-146 into #3
+    // (144). Rolled out 145-147 frames into #1, 141-146 into #3 and 133-136 into #2, mashed (144,
+    // 144 and 134 here). #1's winds (118 with 2.75 stance as they're made) hit 0 to 2 times a
+    // chain, #2's and #3's never, so none count
+    expect(loggedOnNg1Dummy("Horned Warrior's Greatsword", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [897, 13.2],
+          [906, 5.5],
+        ],
+        [
+          [915, 5.5],
+          [923, 5.5],
+        ],
+        [
+          [932, 5.5],
+          [941, 5.5],
+        ],
+      ],
+      hitFrames: [
+        [58, 96],
+        [60, 88],
+        [60, 88],
+      ],
+      stamina: [26, 26, 33],
+      cycles: [124, 108, 144],
+      rolls: [144, 134, 144],
+    });
   });
 
   it("matches Magma Guillotine in game", () => {

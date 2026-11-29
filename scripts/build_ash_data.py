@@ -781,7 +781,8 @@ FIXED_FLAT_ROWS = {"300000682", "300000683"}
 # hits of 192, 4841 with #2's 650 and 1665). The Horned Warrior's Greatsword's Horn Calling: Storm's slashes each fire a wind projectile, but
 # only the first one hits, and only point blank, so none are counted (tested in game at +25
 # with 99 in every stat on the training dummy: 1919 for #1, its slashes and one 131, 3741 with #2's
-# slashes, 5597 with #3's). The Wing of Astel's Nebula fires 11 projectiles (Bullet 2770, 10 at once, and 2771), each exploding
+# slashes, 5597 with #3's; retested with er-logger, 2026-11-28 21-28-22, a +10 on the NG+1 dummy:
+# 0 to 2 of #1's 2 winds hit, 118 each as they're made, never #2's or #3's). The Wing of Astel's Nebula fires 11 projectiles (Bullet 2770, 10 at once, and 2771), each exploding
 # into 300707902: 4 hit a human-sized enemy (tested in game: 703 and 13 stance each, at +25 with 99 in
 # every stat), more a bigger one (noted). The Spirit Sword's and Spirit Glaive's Rancor Slash fires 2 spirits with its slashes (700000033,
 # 700000043; see CHAIN_SHARED_KINDS). The Magma Blade's Magma Shower's magma pool (303400507: Bullet 2981, isEndlessHit) hits 4 times
