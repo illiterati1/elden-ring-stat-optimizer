@@ -11316,6 +11316,35 @@ describe("Ashes of War", () => {
     expect(result.attack.stamina).toEqual([39]);
   });
 
+  it("matches Onyx Lords' Repulsion on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy with its negations (log 2026-11-28 21-31-08, +10, one handed, three
+    // casts): the swing 775 with 5.5 stance 79 frames into its animation (774 here, the off-by-one of
+    // hits mixing damage types; 80 after L2), 30 stamina at 78; the ring 1436 with 20 at 132 (134
+    // here), 9 stamina and 27 FP with it (39 stamina in all). Recast 196 frames into the first cast,
+    // L2 mashed (198 here); rolled out early 126 frames into the recast, before its ring, B pressed
+    // once 119 frames in and released at 125 (its early roll window is 120-125; 122 here), and the
+    // FP wasn't spent.
+    // Rolled out 176 frames into the third cast, mashed (178 here)
+    const repulsion = loggedOnNg1Dummy("Onyx Lord's Greatsword", "Lion's Claw");
+    expect(repulsion).toMatchObject({
+      hits: [
+        [
+          [774, 5.5],
+          [1436, 20],
+        ],
+      ],
+      hitFrames: [[80, 134]],
+      stamina: [39],
+      cycles: [198],
+      rolls: [178],
+    });
+    expect(
+      onNg1Dummy("Onyx Lord's Greatsword", "Lion's Claw").attack.stepTimes![0].earlyRolls!.map(
+        frames,
+      ),
+    ).toEqual([122]);
+  });
+
   it("matches Zamor Ice Storm in game", () => {
     // The Zamor Curved Sword's skill: its swing and 5 projectile hits (one, and one that hits 4 times),
     // without its lingering frost. Tested in game at +25 with 99 in every stat on the training dummy:
@@ -11379,6 +11408,34 @@ describe("Ashes of War", () => {
         step.map((hit) => [Math.floor(hit.damage), hit.stance, hit.status[AttackPowerType.BLEED]]),
       ),
     ).toEqual([[dance, dance, dance, dance], [[927, 20, undefined]]]);
+  });
+
+  it("matches Deadly Dance on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-33-21, +10, one handed, four casts of #1, three
+    // of #2): #1's dances 444 with 4 stance and 11 blood loss each, 67, 75, 81 and 89 frames into its
+    // animation (68, 76, 82 and 90 after L2 here), 11 stamina at each (the first cast's first not
+    // seen, at full stamina), 15 FP; #2 116 frames into #1 with L2 pressed early (116 here), 1107
+    // with 20 at 37 (38 here), 11 stamina, 8 FP; #1 again 70 frames into #2 (70). Rolled out of #2
+    // 116 frames in and #1 152, B pressed early (116 and 152 here)
+    const dance = loggedOnNg1Dummy("Curseblade's Cirque", "Lion's Claw");
+    expect(dance).toMatchObject({
+      hits: [
+        [
+          [444, 4],
+          [444, 4],
+          [444, 4],
+          [444, 4],
+        ],
+        [[1107, 20]],
+      ],
+      hitFrames: [[68, 76, 82, 90], [38]],
+      stamina: [44, 11],
+      cycles: [116, 70],
+      rolls: [152, 116],
+    });
+    expect(dance.steps[0].map((hit) => hit.status[AttackPowerType.BLEED])).toEqual([
+      11.25, 11.25, 11.25, 11.25,
+    ]);
   });
 
   it("matches Ice Lightning Sword in game", () => {
