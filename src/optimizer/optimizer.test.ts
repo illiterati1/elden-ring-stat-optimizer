@@ -15166,6 +15166,21 @@ describe("Ashes of War", () => {
     expect(chargedStep.earlyRolls!.map(frames)).toEqual([180]);
     expect(frames(chargedStep.roll!)).toBe(244);
     expect(charged.attack.stamina).toEqual([24]);
+
+    // Retested on the NG+1 dummy with its negations (log 2026-11-28 19-34-52), five uncharged casts
+    // and two charged, all as here: uncharged 145 with 15 stance, 125 with 0.75 ×6, 472 and 579 with
+    // 2 each; charged 184 with 15, 159 with 1.5 ×9, 621 with 2 and 621 with 5. The hits and stamina
+    // were timed as before; rolled out after the last hit 174 after L2 (B pressed at 151) and 245
+    // after the charged L2 (173 and 244 here), and an uncharged or charged cast buffered in the
+    // uncharged one started 160 frames into its release (158 here). The release (40001) started 17
+    // frames into 40000 when tapped, or 0-2 frames after L2 was let go while the charging SpEffect
+    // (100285, 16 to 52 frames in) lasts: held 50 and 52, 52 frames after L2, still uncharged
+    const ng1 = (version: string) =>
+      loggedOnNg1Dummy("Regalia of Eochaid", withFollowUp("Eochaid's Dancing Blade", version)).hits;
+    expect(ng1("Uncharged")).toEqual([
+      [[145, 15], ...Array(6).fill([125, 0.75]), [472, 2], [579, 2]],
+    ]);
+    expect(ng1("Charged")).toEqual([[[184, 15], ...Array(9).fill([159, 1.5]), [621, 2], [621, 5]]]);
   });
 
   it("matches the Carian Knight's Sword's skill in game", () => {

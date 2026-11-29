@@ -66,7 +66,9 @@ starts.forEach((s, i) => {
   const t = tae[s.key], paying = t && t.stamina ? t.windows.filter((w, j) => t.stamina[j] > 0) : [];
   if (!paying.length) return;
   const end = i + 1 < starts.length ? starts[i + 1].frame : Infinity;
-  const drops = ev.filter(e => e.who === 'player' && e.field === 'stamina' && +e.note < 0 && e.frame >= s.frame && e.frame < end);
+  // A drop a frame or two before the next animation is that one's (a roll's is logged a frame before
+  // its animation: a 12 one after Eochaid's Dancing Blade charged, 2026-11-28 19-34-52, its cost)
+  const drops = ev.filter(e => e.who === 'player' && e.field === 'stamina' && +e.note < 0 && e.frame >= s.frame && e.frame < end - 2);
   // The cost to match is the first cast's own drop, or the TAE's when it paid none (before the game
   // counts the player as in combat), so a recast's drop isn't taken for the first cast's
   const lastPaying = paying.at(-1)[0] + 2;
