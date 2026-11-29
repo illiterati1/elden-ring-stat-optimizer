@@ -15045,6 +15045,44 @@ describe("Ashes of War", () => {
     expect(results["Charged R2"]).toEqual([3282, 50]);
     expect(results["R2"][1]).toBe(10);
     expect(Math.abs(results["R2"][0]! - 1048)).toBeLessThanOrEqual(2);
+
+    // Retested on a +10, one handed, on the NG+1 dummy (log 2026-11-28 19-25-31): the R2 649 and 649
+    // with 5 stance each and 18 stamina at its window, 42 frames after its press (43 here), R2 again
+    // 53 frames into its release (52 here), rolled out 53 frames in (52 here); charged, 238 with 3
+    // stance for each of the 10 thrusts and 800 with 10 for each final hit, 2 stamina at each thrust
+    // and 18 at the finals (38 in all), 74, 79, 86, 118, 126, 132, 141, 146, 152, 156 and 214-215
+    // frames after its press (73, 77, 85, 117, 123, 131, 139, 145, 151, 155 and 213 here: the 2nd,
+    // 5th and 7th hit 2-3 frames into their windows, again on the recast), recast 242 frames apart
+    // re-pressing R2 after letting go (239 here, held through the cancel), rolled out 239 frames in
+    // (237 here). Released early, it thrusts until its third thrust (84 frames in), then does the
+    // R2's release at 94-95: not offered here
+    const r2 = loggedOnNg1Dummy(
+      "Ornamental Straight Sword",
+      withFollowUp("Golden Tempering", "R2"),
+    );
+    expect(r2).toMatchObject({
+      hits: [
+        [
+          [649, 5],
+          [649, 5],
+        ],
+      ],
+      stamina: [18],
+      hitFrames: [[43, 43]],
+      cycles: [69],
+      rolls: [69],
+    });
+    const charged = loggedOnNg1Dummy(
+      "Ornamental Straight Sword",
+      withFollowUp("Golden Tempering", "Charged R2"),
+    );
+    expect(charged).toMatchObject({
+      hits: [[...Array(10).fill([238, 3]), [800, 10], [800, 10]]],
+      stamina: [38],
+      hitFrames: [[73, 77, 85, 117, 123, 131, 139, 145, 151, 155, 213, 213]],
+      cycles: [239],
+      rolls: [239],
+    });
   });
 
   it("matches Eochaid's Dancing Blade in game", () => {
