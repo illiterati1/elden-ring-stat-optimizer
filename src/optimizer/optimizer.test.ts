@@ -10295,6 +10295,28 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches Tremendous Phalanx on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-12-34, +10, one handed, three casts, by wall
+    // clock): 16 FP and no stamina 66 frames into the animation; its 3 swords 335 with 8 stance each,
+    // one 195 frames in and two together (670) at 196, as fitted (HIT_TIME_FITS: they hover, then
+    // fire on their own), the same after a roll out of it 100 frames in (102 here), when one missed.
+    // An L2 recast 120 frames in (its L2 cancel's 118 plus the press's 2) made new swords in place of
+    // the first's, 198-199 into the recast. The R2 follow-up wasn't tested again (in-game-tests.md)
+    expect(loggedOnNg1Dummy("Moonrithyll's Knight Sword", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [335, 8],
+          [335, 8],
+          [335, 8],
+        ],
+        [[1710, 15]],
+      ],
+      stamina: [0, 30],
+      hitFrames: [[197, 198, 198], [42]],
+      rolls: [102, 90],
+    });
+  });
+
   it("matches Wolf's Assault in game", () => {
     // The Royal Greatsword's skill. Tested in game at +10 with 99 in every stat on the training dummy
     // (damage, stance, and frost)

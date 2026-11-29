@@ -2266,6 +2266,15 @@ HIT_TIME_FITS = {
     # they fired much later (f982, 433 frames into the cast). Measured with er-logger on a Magic
     # Beastman's Cleaver +25 on the training dummy (2026-11-26 18-21-39): 235 and stance 5 each
     ("Glintblade Phalanx", "#1"): [191 / 60, 191 / 60, 193 / 60, 193 / 60],
+    # Tremendous Phalanx's 3 swords (Bullet 200002810, made 66 frames into the cast) likewise hover
+    # over the player, but fire on their own, not at the next attack: 129-130 frames after they're
+    # made, one 195 and two 196 frames into the cast, the same after a roll out of it at 100 (two of
+    # them hit) or an L2 recast at 120 (whose swords replace the first's, 198-199 into the recast).
+    # Their bullet's autoSearchNPCThinkID (1000100) differs from Glintblade Phalanx's (1000102), so
+    # their AI script presumably fires them differently. Measured with er-logger on Moonrithyll's
+    # Knight Sword +10 on the NG+1 dummy (2026-11-28 21-12-34, three casts, by wall clock); with the
+    # R2 follow-up (92 frames in, its hit at 132), whether they fire at it isn't known
+    ("Tremendous Phalanx", "#1"): [195 / 60, 196 / 60, 196 / 60],
     # Carian Retaliation's 3 swords, made by a parry (its window 8-20 frames into the animation),
     # hit two at once 122 frames into the animation and the third at 125. Measured with er-logger
     # on a Magic Sun Realm Shield +25 (2026-11-27 14-55-41, one parry, NpcParam 41301030: 182 and

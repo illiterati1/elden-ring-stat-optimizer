@@ -37,6 +37,13 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   hits over 5-10 casts at point blank. Its roll (190 frames after the press here) is untested: mash
   B from about 160 frames in.
 
+- Tremendous Phalanx's R2 follow-up (Moonrithyll's Knight Sword +10; a967 40010): 1710 with 15
+  stance on the NG+1 dummy here, 30 stamina, R2 92 frames into the cast and its hit 42 after its
+  press. Left alone, the cast's swords hit 195-196 frames in (tested, log 2026-11-28 21-12-34), after
+  the R2's hit: whether they fire at the R2 instead, as Glintblade Phalanx's do, isn't known. The
+  cast's roll came 100 frames in (102 here); the R2's (90 here) is untested. To settle: R2 mashed
+  out of the cast a few times, then a roll out of the R2.
+
 ## Discrepancies to look into
 
 - Sentry's Torch and Lamenting Visage are both just labeled 'Skill' when fixed skills are selected
