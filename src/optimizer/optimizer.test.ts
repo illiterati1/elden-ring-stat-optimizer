@@ -10150,6 +10150,43 @@ describe("Ashes of War", () => {
     );
   });
 
+  it("matches Promised Consort on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-08-58, +10, one handed, by wall clock: the
+    // logger's frame count fell behind it by up to 17 frames). #1 (40000): 20 FP, 617 with 12
+    // stance 70-73 frames into it (72 here), 638 with 3 at 111-114 (110), 21 stamina each; #2
+    // 143 frames into #1, L2 mashed (142). #2 is its own animation, 40010 (ANIMATION_SEQUENCES): 10
+    // FP, the same hits sooner, 53-55 and 79 frames in (54 and 80 here), 21 stamina each; #3 104
+    // frames into it (102). #3: 10 FP, 380 with 9 at 32 (32), 417 with 3 at 89-90 (92), its wave
+    // 889 with 10 at 112-113 (106 here, approximate: it travels), 18 then 30 stamina; #1 again 162
+    // into it (162). Rolled out 143 frames into #1 (142), 110 into #2 (108), and 137 into #3 (136).
+    // Its small beams didn't hit
+    expect(loggedOnNg1Dummy("Greatsword of Radahn (Lord)", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [617, 12],
+          [638, 3],
+        ],
+        [
+          [617, 12],
+          [638, 3],
+        ],
+        [
+          [380, 9],
+          [417, 3],
+          [889, 10],
+        ],
+      ],
+      stamina: [42, 42, 48],
+      hitFrames: [
+        [74, 112],
+        [56, 82],
+        [34, 94, 108],
+      ],
+      cycles: [142, 102, 162],
+      rolls: [142, 108, 136],
+    });
+  });
+
   it("matches Maliketh's Black Blade's Destined Death in game", () => {
     // Its swings and projectiles each apply Destined Death (21 ticks), and the projectiles lower the
     // enemy's max HP to 90%, which most of the swings' ticks are of. Tested in game at +10 with 99 in

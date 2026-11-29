@@ -2096,6 +2096,11 @@ ANIMATION_SEQUENCES = {
     # its frame 49-50, its slash at 52, 83-85 frames into 40000; 40000 again 107-109 into 40010 (its
     # L2 cancel's 108), rolled out 84 in (its roll cancel's 84)
     ("Cursed-Blood Slice", "#2"): [(40010, 0)],
+    # Promised Consort's #2 is 40010, with #1's (40000's) hits sooner: its windows at 54 and 80
+    # frames in, its L2 cancel at 100 (er-logger, 2026-11-28 21-08-58, the Greatsword of Radahn
+    # (Lord) +10, L2 pressed again after each step, by wall clock: 40010 143 frames into 40000, its
+    # hits and 21 stamina each 53-55 and 79 frames in, 40020 104 frames into it)
+    ("Promised Consort", "#2"): [(40010, 0)],
 }
 # Projectile hits' times measured in game, where the animations only say when the projectile is
 # created (by skill and part, each hit's from the animation's start, or None to use the animation's):
