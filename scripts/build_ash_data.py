@@ -183,6 +183,14 @@ STANCE_SKILLS = {
     "Moon-and-Fire Stance",
 }
 STANCE_ATTACK_CATEGORY = 1000
+# The Cameo's bonus only starts in the stance's hold: the stance (040050) goes on to its hold
+# (040051) at its end, which applies the Cameo's 20382201, whose 20382202 gives the ×1.45 (20382203,
+# then 20382204 for 10s from the attack) every 0.1s. Tested in game (er-logger 2026-11-28 17-15-47,
+# Wing Stance on a Quality Milady +25 with the Cameo): attacks 35-36 frames into 40050 didn't get
+# it; ones 13 or more frames into 40051 (which started 44 frames into 40050, 45 after L2) did. So a
+# stance's first attacks wait until 20382201's start in the hold (holdWait), when the Cameo is on
+STANCE_HOLD_ANIMATIONS = (40050, 40051)
+STANCE_HOLD_SPEFFECT = 20382201
 
 # Physical types relative to the weapon (AtkParam atkAttribute 253 and 252)
 WEAPON_TYPE = 4
@@ -3138,6 +3146,32 @@ def get_skill_timing(
                             ),
                         }
                     )
+        # With Rellana's Cameo, the stance's first attacks wait for its bonus (STANCE_HOLD_SPEFFECT)
+        if name in STANCE_SKILLS:
+            stance, hold = STANCE_HOLD_ANIMATIONS
+            if animations.get_windows(number, stance + skill_range) is not None:
+                stance, hold = stance + skill_range, hold + skill_range
+            length = animations.get_length(number, stance)
+            in_stance = animations.get_effect_start([number], stance, STANCE_HOLD_SPEFFECT)
+            in_hold = animations.get_effect_start([number], hold, STANCE_HOLD_SPEFFECT)
+            ready = (
+                animations.to_real_time(number, stance, in_stance)
+                if in_stance is not None and (length is None or in_stance < length)
+                else animations.to_real_time(number, stance, length)
+                + animations.to_real_time(number, hold, in_hold)
+                if length is not None and in_hold is not None
+                else None
+            )
+            if ready is not None:
+                ready += STEP_START_DELAY
+                for first in STANCE_OPENINGS[name][1] if name in STANCE_OPENINGS else list(by_part):
+                    part = by_part.get(first)
+                    if not part or "loop" in part:
+                        continue
+                    # (from the press, after a chain's stance opening if it has one)
+                    start = part.get("opening", 0) + part.get("start", STEP_START_DELAY)
+                    if ready - start > 0.5 / 60:
+                        by_part[first] = {**part, "holdWait": round(ready - start, 3)}
         # Only ranges with their own timings
         if by_part and (skill_range == 0 or by_part != result.get("0")):
             result[str(skill_range)] = by_part

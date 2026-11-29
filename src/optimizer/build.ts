@@ -696,6 +696,34 @@ export interface StepTimes {
   recast?: number;
   /** The last step of a chain cut short, which doesn't start again: its cycle is when it's over */
   cutShort?: true;
+  /**
+   * For a stance's attack, how much later it can start with a buff that only starts in the
+   * stance's hold (Rellana's Cameo): from its earliest press out of the stance until the hold's
+   * bonus is on. For a chain that doesn't go back through the stance, its opening's
+   */
+  holdWait?: number;
+}
+
+/** @returns a step's times, all later by some time (e.g. after a skill's cast) */
+export function shiftStepTimes(step: StepTimes, by: number): StepTimes {
+  const later = (time: number | undefined) => (time != null ? time + by : undefined);
+  return {
+    ...step,
+    lead: step.lead + by,
+    hits: step.hits.map((time) => time + by),
+    ...(step.hitTimes && { hitTimes: step.hitTimes.map(later) }),
+    ...(step.earliest && { earliest: { ...step.earliest, time: step.earliest.time + by } }),
+    ...(step.rightHandAttack != null && { rightHandAttack: step.rightHandAttack + by }),
+    ...(step.quickL2 != null && { quickL2: step.quickL2 + by }),
+    ...(step.L2 != null && { L2: step.L2 + by }),
+    ...(step.roll != null && { roll: step.roll + by }),
+    ...(step.earlyRolls && { earlyRolls: step.earlyRolls.map((time) => time + by) }),
+    ...(step.block != null && { block: step.block + by }),
+    ...(step.move != null && { move: step.move + by }),
+    ...(step.jump != null && { jump: step.jump + by }),
+    ...(step.cycle != null && { cycle: step.cycle + by }),
+    ...(step.recast != null && { recast: step.recast + by }),
+  };
 }
 
 export interface AttackData {
@@ -1157,6 +1185,34 @@ export function getUpkeepAtDex(upkeep: SkillUpkeep, dex: number): SkillUpkeep {
   const [low, high] = castDex;
   const speed = Math.min(1, Math.max(0, (dex - low) / (high - low)));
   return { ...rest, cast: upkeep.cast + (fastCast - upkeep.cast) * speed };
+}
+
+/** The made-up attack subcategory of stance attacks (build_ash_data.py STANCE_ATTACK_CATEGORY) */
+const STANCE_ATTACK_CATEGORY = 1000;
+
+/**
+ * @returns the attack timed with a buff for stance attacks only (Rellana's Cameo), whose bonus only
+ * starts in the stance's hold: each stance attack waits for it (StepTimes holdWait)
+ */
+function withStanceHold(attack: AttackData, buffs: readonly BuffEffect[]): AttackData {
+  if (
+    !attack.stepTimes?.some((step) => step.holdWait) ||
+    !buffs.some((effect) => effect.categories?.includes(STANCE_ATTACK_CATEGORY))
+  ) {
+    return attack;
+  }
+  const stepTimes = attack.stepTimes.map((step) =>
+    !step.holdWait
+      ? step
+      : step.opening != null
+      ? { ...step, opening: step.opening + step.holdWait }
+      : shiftStepTimes(step, step.holdWait),
+  );
+  return {
+    ...attack,
+    stepTimes,
+    ...(attack.cycleTimes && { cycleTimes: stepTimes.map((step) => step.cycle!) }),
+  };
 }
 
 /**
@@ -1916,13 +1972,14 @@ export function optimizeBuild(
       attributes: getEffectiveAttributes(finalAttributes, bonusAttributes),
       upgradeLevel: options.upgradeLevel,
     }).attackPower;
+  const heldAttack = attack && withStanceHold(attack, buffs);
   const castAttack =
-    attack?.buffUpkeep?.fastCast != null
+    heldAttack?.buffUpkeep?.fastCast != null
       ? {
-          ...attack,
-          buffUpkeep: getUpkeepAtDex(attack.buffUpkeep, castingAttributes.dex),
+          ...heldAttack,
+          buffUpkeep: getUpkeepAtDex(heldAttack.buffUpkeep, castingAttributes.dex),
         }
-      : attack;
+      : heldAttack;
   const resultAttack =
     castAttack && offhandWeapon
       ? {

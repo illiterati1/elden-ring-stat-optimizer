@@ -20,9 +20,10 @@
 - **Human enemies' defenses:** NPC invaders and other human enemies (183 of them) have defenses 1–2
   higher than the datamining spreadsheet's, at every NG+ level. Which is right is untested.
 - **Fia's Champion (Staff):** its HP is 833, but 1,216 in the datamining spreadsheet.
-- **Rellana's Cameo:** its 1.45× starts only once a stance skill's hold begins, about 45 frames
-  after L2 (tested with Wing Stance), but it's applied to stance attacks pressed at their earliest,
-  before that, so their damage per second with it is too high.
+- **Rellana's Cameo:** its 1.45× starts once a stance skill's hold begins, about 45 frames after
+  L2 for Wing Stance (tested), so with it stance attacks wait until then. Each other stance skill's
+  start is from its animations, untested. Its bonus lasts 10 s after the stance attack, and whether
+  that helps other attacks, which are counted without it, is untested.
 - **Stance-broken enemies:** hits on a stance-broken enemy do 1.2× damage, which isn't included.
 - **Unaware enemies:** hits on an enemy that hasn't noticed you do 1.2× damage, which isn't
   included.

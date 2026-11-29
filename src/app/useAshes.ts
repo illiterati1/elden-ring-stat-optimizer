@@ -6,6 +6,7 @@ import {
   type AttackData,
   type AttackDataHit,
   type HpDamage,
+  shiftStepTimes,
   type SkillUpkeep,
   type StepTimes,
 } from "../optimizer/build.ts";
@@ -167,6 +168,8 @@ interface SkillPartTiming {
   loopFrom?: number;
   /** For a loop with hits before its first pass, its opening's stamina costs, if measured */
   openingStamina?: number[];
+  /** For a stance's attack, how much later it starts with Rellana's Cameo (StepTimes holdWait) */
+  holdWait?: number;
 }
 
 /**
@@ -335,6 +338,7 @@ function getSkillStepTimes(
                 ? { cycle: lead + timing.noStack, recast: next.time }
                 : { cycle: next.time })),
           ...(i === 0 && timing.opening != null && { opening: timing.opening }),
+          ...(timing.holdWait && { holdWait: timing.holdWait }),
         },
       ];
     },
@@ -566,28 +570,6 @@ const chainBuffs: Partial<
 };
 
 const chainSuffix = " chain";
-
-/** @returns a step's times, all later by some time (e.g. after a skill's cast) */
-function shiftStepTimes(step: StepTimes, by: number): StepTimes {
-  const later = (time: number | undefined) => (time != null ? time + by : undefined);
-  return {
-    ...step,
-    lead: step.lead + by,
-    hits: step.hits.map((time) => time + by),
-    ...(step.hitTimes && { hitTimes: step.hitTimes.map(later) }),
-    ...(step.earliest && { earliest: { ...step.earliest, time: step.earliest.time + by } }),
-    ...(step.rightHandAttack != null && { rightHandAttack: step.rightHandAttack + by }),
-    ...(step.quickL2 != null && { quickL2: step.quickL2 + by }),
-    ...(step.L2 != null && { L2: step.L2 + by }),
-    ...(step.roll != null && { roll: step.roll + by }),
-    ...(step.earlyRolls && { earlyRolls: step.earlyRolls.map((time) => time + by) }),
-    ...(step.block != null && { block: step.block + by }),
-    ...(step.move != null && { move: step.move + by }),
-    ...(step.jump != null && { jump: step.jump + by }),
-    ...(step.cycle != null && { cycle: step.cycle + by }),
-    ...(step.recast != null && { recast: step.recast + by }),
-  };
-}
 
 /**
  * Skills whose buff changes some of the weapon's own attacks, e.g. the Serpent Flail's Flare, O
