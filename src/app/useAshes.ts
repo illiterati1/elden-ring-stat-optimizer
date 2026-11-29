@@ -394,6 +394,7 @@ const chainRepeatSteps: Partial<Record<string, number>> = {
   "Storm Blade": 2,
   "Surge of Faith": 2,
   Thunderbolt: 2,
+  "Weed Cutter": 2,
 };
 
 /**
@@ -544,6 +545,7 @@ const chainSkills: ReadonlySet<string> = new Set([
   "Troll's Roar",
   "Waterfowl Dance",
   "Waves of Darkness",
+  "Weed Cutter",
   "White Light Charge",
   "Bloodboon Ritual",
   "Bloodfiends' Bloodboon",

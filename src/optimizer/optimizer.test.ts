@@ -12723,6 +12723,30 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches Weed Cutter on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-42-09, +10, one handed, L2 mashed). Recast, it's
+    // 40010 and 40020, back and forth (as Blood Blade): #1 (40000), #2 (40010) 113 frames into it (114
+    // here), #3 (40020) 99 into #2 (100), #2 again 89 into #3 (90). Each cast's slashes 822 and 902
+    // with 5.5 stance and 55 blood loss each (one set off blood loss, 38326), 13 stamina at each one's
+    // window and 8 FP: #1's 61 and 92 frames after L2 (60 and 90 here), #2's 35 and 69 frames into
+    // its animation (34 and 66 here: the second reaches the dummy 3 frames into its window), #3's 33
+    // and 64 (32 and 62). Rolled out 111 frames into #2, mashed (112 here)
+    expect(loggedOnNg1Dummy("Rakshasa's Great Katana", "Lion's Claw")).toMatchObject({
+      hits: Array(3).fill([
+        [822, 5.5],
+        [902, 5.5],
+      ]),
+      hitFrames: [
+        [60, 90],
+        [36, 68],
+        [34, 64],
+      ],
+      stamina: [26, 26, 26],
+      cycles: [114, 100, 90],
+      rolls: [128, 112, 116],
+    });
+  });
+
   it("matches Euporia Vortex in game", () => {
     // Euporia's skill and its separate Luster Tier 1 and 2 versions, whose first three hits get the
     // luster buff (95 and 120 holy) before the luster runs out. Tested in game on the training dummy,

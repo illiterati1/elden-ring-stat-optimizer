@@ -1393,6 +1393,11 @@ MAIN_CHAINS = {
     # Reduvia +25 with 99 in every stat on the NG+1 training dummy: 221 the slash and 662 the wave each
     # cast)
     "Reduvia Blood Blade": ("", None),
+    # The Rakshasa's Great Katana's skill: its first cast, then its recasts (#2 and #3, the same two
+    # slashes), back and forth as Blood Blade's (ANIMATION_SEQUENCES; tested in game
+    # on a +10 with 99 in every stat on the NG+1 training dummy: 822 and 902 with 5.5 stance each
+    # cast)
+    "Weed Cutter": ("", None),
 }
 
 # Skills whose main attack's hits of a kind are a version of their own, by label: the Greatsword of
@@ -2102,6 +2107,14 @@ ANIMATION_SEQUENCES = {
     # (Lord) +10, L2 pressed again after each step, by wall clock: 40010 143 frames into 40000, its
     # hits and 21 stamina each 53-55 and 79 frames in, 40020 104 frames into it)
     ("Promised Consort", "#2"): [(40010, 0)],
+    # Weed Cutter's recasts are 40010 and 40020, back and forth, as Blood Blade's (er-logger,
+    # 2026-11-28 21-42-09, the Rakshasa's Great Katana +10, L2 mashed: 40010 starts 113 frames into
+    # 40000, 40020 99 into 40010, 40010 89 into 40020, each one's L2 cancel (112, 98 and 88 at their
+    # speeds) plus the press's 2, about; 13 stamina at each slash's window, 58 and 87 frames into
+    # 40000, 34 and 65 into 40010, 32 and 61 into 40020, the slashes 59 and 90, 35 and 69, 33 and 64;
+    # rolled out 111 frames into 40010, its roll cancel's 110 plus 2)
+    ("Weed Cutter", "#2"): [(40010, 0)],
+    ("Weed Cutter", "#3"): [(40020, 0)],
 }
 # Projectile hits' times measured in game, where the animations only say when the projectile is
 # created (by skill and part, each hit's from the animation's start, or None to use the animation's):
