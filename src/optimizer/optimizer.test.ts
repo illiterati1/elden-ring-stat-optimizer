@@ -9638,6 +9638,72 @@ describe("Ashes of War", () => {
     ).toEqual([[41.25, 41.25, 41.25], [82.5]]);
   });
 
+  it("matches Shriek of Milos's R2s on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-02-19, +10, one handed). The shriek: 16 stance,
+    // no damage, 21 stamina and 30 FP 86 frames into its animation, as its data says (the app
+    // doesn't count it); R2 out of it 154 frames in, mashed (its right hand attack cancel's early
+    // window says 158: in-game-tests.md). Then with its buff and debuff, R2 mashed: R2 #1 541, 541
+    // and 590 with 5.5, 5.5 and 8.25 stance and 41 blood loss each (41.25 here: the game drops the
+    // fraction), 9, 9 and 17 stamina, its release 33 frames into its start (26 here: R2 was held
+    // over its charging window), the hits 57, 88 and 139 frames into the release (52, 86 and 136
+    // here, the windows' starts); R2 #2 188 frames after R2 #1's release (186 here, plus the 2
+    // before its animation), its release 37 frames in (36; R2 held again), 1155 with 11 and 82, 38
+    // stamina, 48 frames into the release (46); charged R2 #1 110 frames after that (108 + 2).
+    // Charged R2 #1 659, 659 and 699 with 9.35, 9.35 and 13.2 and 46 (46.75), the third's
+    // hemorrhage 38326 (15% of the dummy's HP plus 100), 11, 11 and 19 stamina, 102, 133 and 189
+    // frames into its animation (100, 132 and 188 here from the press); charged R2 #2 230 frames
+    // in (230), 1669 with 33 and 110, 44 stamina, 105 frames in (106)
+    const debuff = (
+      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
+        .buffs as Buff[]
+    ).filter((buff) => buff.kind === "debuff" && buff.name === "Shriek of Milos");
+    const chain = (name: string) => {
+      const { attack, build } = onNg1Dummy(
+        "Sword of Milos",
+        withFollowUp("Shriek of Milos", name),
+        true,
+        debuff,
+      );
+      return {
+        hits: build.attackSteps!.map((step) =>
+          step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
+        ),
+        stamina: attack.stamina,
+        leads: attack.stepTimes!.map((step) => frames(step.lead)),
+        frames: attack.stepTimes!.map((step) => step.hits.map(frames)),
+        cycles: attack.cycleTimes!.map(frames),
+      };
+    };
+    expect(chain("R2 chain")).toEqual({
+      hits: [
+        [
+          [541, 5.5, 41.25],
+          [541, 5.5, 41.25],
+          [590, 8.25, 41.25],
+        ],
+        [[1155, 11, 82.5]],
+      ],
+      stamina: [35, 38],
+      leads: [28, 38],
+      frames: [[80, 114, 164], [84]],
+      cycles: [214, 146],
+    });
+    expect(chain("Charged R2 chain")).toEqual({
+      hits: [
+        [
+          [659, 9.35, expect.closeTo(46.75, 4)],
+          [659, 9.35, expect.closeTo(46.75, 4)],
+          [699, 13.2, expect.closeTo(46.75, 4)],
+        ],
+        [[1669, 33, 110]],
+      ],
+      stamina: [41, 44],
+      leads: [2, 2],
+      frames: [[100, 132, 188], [106]],
+      cycles: [230, 174],
+    });
+  });
+
   it("matches White Light Charge in game", () => {
     // The Ancient Meteoric Ore Greatsword's skill, one chain: the swing, then the projectile. Tested
     // in game at +10 with 99 in every stat on the training dummy (damage and stance)

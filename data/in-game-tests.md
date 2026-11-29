@@ -43,6 +43,11 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   and 40010, both sped up): rolled out 123 frames into #1 and 150 into #2, not mashed, though their
   roll cancels (124 and 151 at real speed, 126 and 153 with the press's 2) say later. Its other
   timings match. To settle: mash B from about 110 frames into #1 and 140 into #2.
+- Shriek of Milos's R2 out of the shriek (Sword of Milos +10; log 2026-11-28 21-02-19; a815 40000,
+  no speed changes): mashed, R2 #1's animation started 154 frames in, though its right hand attack
+  cancel (flag 4 from 83 at 30 fps, its early window from 79) says 158, 160 with the press's 2. Its
+  shriek (stance and stamina at 86) is on time. The calculator doesn't chain the shriek into its R2s
+  yet, so nothing uses it. To settle: R2 mashed out of it a few more times, and a roll (146 here).
 - Darkness and Light (Sword of Darkness and Sword of Light +10; logs 2026-11-28 19-55-04 and
   19-55-51; a903 and a902 40000, the same cancels): mashed, both recast 260 frames after the last
   cast, though their L2 cancel (flag 104 from 147 at 30 fps, with its early window) says 271, and
