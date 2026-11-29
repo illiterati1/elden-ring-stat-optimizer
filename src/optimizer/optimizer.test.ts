@@ -10294,6 +10294,37 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches Wolf's Assault on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-13-25, the Royal Greatsword +10, one handed,
+    // three casts, by wall clock): 20 FP and 32 stamina 87 frames into the animation; the slam 1488
+    // with 10.2 stance and 100 frost at 87 (87 here), the explosion 1464 with 10.2 and 60 frost at
+    // 153 (154); recast 232 frames in, L2 mashed (232), and rolled out 199 frames in, twice, B
+    // mashed (200). The third cast's slam gave Frostbite (25514, a tenth of the dummy's HP plus 30),
+    // and its explosion did 1757 with it (×1.2)
+    const frostbite = (
+      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
+        .buffs as Buff[]
+    ).filter((buff) => buff.name === "Frostbite");
+    const assault = loggedOnNg1Dummy("Royal Greatsword", "Lion's Claw");
+    expect(assault).toMatchObject({
+      hits: [
+        [
+          [1488, 10.2],
+          [1464, 10.2],
+        ],
+      ],
+      stamina: [32],
+      hitFrames: [[89, 156]],
+      cycles: [232],
+      rolls: [200],
+    });
+    expect(assault.steps[0].map((hit) => hit.status[AttackPowerType.FROST])).toEqual([100, 60]);
+    expect(
+      onNg1Dummy("Royal Greatsword", "Lion's Claw", true, frostbite).build.attackSteps![0][1]
+        .damage,
+    ).toBe(1757);
+  });
+
   it("matches Wave of Destruction in game", () => {
     // The Ruins Greatsword's skill. Tested in game at +10 with 99 in every stat on the training dummy
     // (damage and stance)
