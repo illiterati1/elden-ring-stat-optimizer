@@ -66,6 +66,12 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   frames early, as other sped-up skills' (a770, its 40000 at about 1.32 speed): #2 158 frames into
   #1 (160 here), #1 162 into #2 (163), rolls 184 into #1 (186) and 158-160 into #2 (162). Not
   modeled yet; the only other category 20 burn is Corpse Wax Cutter's 860, one hit a cast.
+- Nebula's explosions (Wing of Astel +10; log 2026-11-28 21-26-46; a773 40000): 2 or 3 hit a cast
+  at the usual distance (eight casts), never the 4 counted (the NG test's count), 718 with 13
+  stance each, and late: 118-125, 143-156 and 153-183 frames into the animation, where its bullets
+  (2770, ten at 8 m/s for 0.2s, then 2771 for 0.5s, then the explosion 2772, growing over 0.15s)
+  say about 104-121 (62, 80, 98 and 116 here, from its window). Its stamina, cycle and roll match.
+  To settle: count the hits over more casts, point blank and a few steps away.
 - Rancor Slash #2's spirits (Spirit Sword +10; log 2026-11-28 21-25-55): only 1 or 2 of its 3 hit
   the dummy (four #2s), 67-74 frames into #2; the calculator counts 3 (the NG test also saw one
   miss). To settle: #2s point blank and a step further away.

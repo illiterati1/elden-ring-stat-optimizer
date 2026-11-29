@@ -11424,6 +11424,23 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches Nebula on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-26-46, a Wing of Astel +10, one handed, eleven
+    // casts, the first three from further away, missing): 27 stamina 62 frames into the animation
+    // (62 here, 64 from the press: its window); its explosions 718 with 13 stance each, but only 2
+    // or 3 a cast (4 here), and late: 118-125, 143-156 and 153-183 frames in (62, 80, 98 and 116
+    // here; in-game-tests.md). Recast 111-113 frames after the last, L2 mashed (112 here), and
+    // rolled out 101 frames in, mashed (100 here)
+    const explosion = [718, 13];
+    expect(loggedOnNg1Dummy("Wing of Astel", "Lion's Claw")).toMatchObject({
+      hits: [[explosion, explosion, explosion, explosion]],
+      hitFrames: [[64, 82, 100, 118]],
+      stamina: [27],
+      cycles: [112],
+      rolls: [100],
+    });
+  });
+
   it("matches Bloodhound's Finesse in game", () => {
     // The Bloodhound's Fang's skill, one chain: its slash, then its R2. Tested in game at +10 with 99
     // in every stat on the training dummy
