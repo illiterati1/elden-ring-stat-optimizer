@@ -385,6 +385,7 @@ function withSkillTiming(
 const chainRepeatSteps: Partial<Record<string, number>> = {
   "Blood Blade": 2,
   "Lightning Ram": 2,
+  "Reduvia Blood Blade": 2,
   "Sacred Ring of Light": 2,
   "Storm Blade": 2,
   "Surge of Faith": 2,
@@ -511,6 +512,7 @@ const chainSkills: ReadonlySet<string> = new Set([
   "Raging Beast",
   "Rancor Slash",
   "Red Bear Hunt",
+  "Reduvia Blood Blade",
   "Sacred Ring of Light",
   "Regal Roar",
   "Revenger's Blade",

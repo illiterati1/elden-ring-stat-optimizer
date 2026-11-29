@@ -9047,6 +9047,31 @@ describe("Ashes of War", () => {
       ],
     ]);
     expect(build("R2")).toEqual([[[1558, 30.25, expect.closeTo(117.7, 1)]]]);
+
+    // Retested on a Quality Milady +25, one handed, on the NG+1 dummy (log 2026-11-28 17-15-47): the
+    // R1 458, 465 and 486 with 5.5, 2.75 and 8.25 stance and 6 stamina at each of its windows,
+    // 37, 53 and 75 frames after its press (36, 52 and 72 here: 2, 2 and 4 frames into the windows),
+    // recast 103-104 frames apart; the R2 2043 with 30.25 stance, 29 stamina at its window, the hit
+    // 48-50 frames into its animation (44 here, its 16-frame window's start), again from the stance
+    // 131 frames later (its L2 cancel back to the stance at 96, then the stance's R2 at 35)
+    const r1Logged = loggedOnNg1Dummy("Quality Milady", withFollowUp("Wing Stance", "R1"));
+    expect(r1Logged).toMatchObject({
+      hits: [
+        [
+          [458, 5.5],
+          [465, 2.75],
+          [486, 8.25],
+        ],
+      ],
+      stamina: [18],
+      hitFrames: [[36, 52, 72]],
+      cycles: [104],
+    });
+    expect(loggedOnNg1Dummy("Quality Milady", withFollowUp("Wing Stance", "R2"))).toMatchObject({
+      hits: [[[2043, 30.25]]],
+      stamina: [29],
+      cycles: [132],
+    });
   });
 
   it("matches Glintstone Dart in game", () => {
@@ -9094,6 +9119,34 @@ describe("Ashes of War", () => {
       ["Uncharged chain", [[[959, 3]], [[746, 30]]]],
       ["Charged chain", [[[1352, 5.5]], [[746, 30]]]],
     ]);
+
+    // Retested on the NG+1 dummy (log 2026-11-28 17-20-55): the dart 1004 with 3 stance and 12
+    // stamina, 69 frames after L2 (its release, 40001, 28 frames in), recast 107-108 frames apart;
+    // charged, 1235 with 5.5 and 20 stamina, 115-116 frames into 40000; the R2 836 with 30 and 24
+    // stamina, 43-45 frames after its press, 82 after the dart's L2 at the earliest, the next dart 99
+    // after the R2 started (all within a frame or two here); rolled out 97 frames into the dart and
+    // 86 into the R2 (97 and 84 here)
+    const uncharged = loggedOnNg1Dummy(
+      "Glintstone Kris",
+      withFollowUp("Glintstone Dart", "Uncharged chain"),
+    );
+    const charged = loggedOnNg1Dummy(
+      "Glintstone Kris",
+      withFollowUp("Glintstone Dart", "Charged chain"),
+    );
+    expect(uncharged).toMatchObject({
+      hits: [[[1004, 3]], [[836, 30]]],
+      stamina: [12, 24],
+      hitFrames: [[69], [44]],
+      cycles: [107, 100],
+      rolls: [97, 86],
+    });
+    expect(uncharged.earliest[0]).toMatchObject({ attack: "R2", time: 81 });
+    expect(charged).toMatchObject({
+      hits: [[[1235, 5.5]], [[836, 30]]],
+      stamina: [20, 24],
+      hitFrames: [[116], [44]],
+    });
   });
 
   it("matches Blade of Gold in game", () => {
@@ -9119,6 +9172,15 @@ describe("Ashes of War", () => {
       attack: result.attack,
     });
     expect(attackSteps).toMatchObject([[{ damage: 1226, stance: 10 }]]);
+
+    // Retested on the NG+1 dummy (log 2026-11-28 17-22-30): 1656 with 10 stance and 37 stamina, the
+    // hit 103-104 frames into its animation (102 here), recast 176 frames later (178 here)
+    expect(loggedOnNg1Dummy("Blade of Calling", "Lion's Claw")).toMatchObject({
+      hits: [[[1656, 10]]],
+      stamina: [37],
+      hitFrames: [[104]],
+      cycles: [178],
+    });
   });
 
   it("matches Repeating Thrust on the Scorpion's Stinger in game", () => {
@@ -9155,6 +9217,25 @@ describe("Ashes of War", () => {
         [320, 2.4, 50],
       ],
     ]);
+
+    // Retested on the NG+1 dummy (log 2026-11-28 17-24-48): 398, 263, 263 and 398 with the same
+    // stance and scarlet rot, 42, 65-66, 76-77 and 95-96 frames into its animation (40, 64, 74 and
+    // 96 here), 5, 5, 5 and 11 stamina at its windows (the first cast's first cost none), recast
+    // 129 frames later; rolled out 129 frames in (128 here)
+    expect(loggedOnNg1Dummy("Scorpion's Stinger", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [398, 6],
+          [263, 1.2],
+          [263, 1.2],
+          [398, 2.4],
+        ],
+      ],
+      stamina: [26],
+      hitFrames: [[42, 66, 76, 98]],
+      cycles: [130],
+      rolls: [130],
+    });
   });
 
   it("matches Blade of Death in game", () => {
@@ -9195,6 +9276,23 @@ describe("Ashes of War", () => {
     expect(plain.attackSteps![0][0].damage).toBe(1056);
     expect(plain.hpDamage).toEqual({ label: "Destined Death", damage: 51 * 34 });
     expect(build(charm).finalValue).toBe(2916);
+
+    // Retested on the NG+1 dummy (254846 HP, log 2026-11-28 17-23-05): the projectile 1425 with 10
+    // stance and 39 stamina, 103-104 frames into its animation (102 here), then 51 ticks of 107
+    // each cast, every 6 frames (a recast's overlapping the last one's), recast 176-178 frames
+    // later; rolled out 156 frames in (154 here)
+    const logged = loggedOnNg1Dummy("Black Knife", "Lion's Claw");
+    expect(logged).toMatchObject({
+      hits: [[[1425, 10]]],
+      stamina: [39],
+      hitFrames: [[104]],
+      cycles: [178],
+      rolls: [156],
+    });
+    expect(onNg1Dummy("Black Knife", "Lion's Claw").build.hpDamage).toEqual({
+      label: "Destined Death",
+      damage: 51 * 107,
+    });
   });
 
   it("matches Corpse Wax Cutter in game", () => {
@@ -14786,17 +14884,37 @@ describe("Ashes of War", () => {
         ];
       },
     );
+    // Each cast (the first, then its recasts, #2 and #3) the same
     expect(results).toEqual([
       [
         undefined,
-        [
-          [
-            [208, 1.65, expect.closeTo(209, 0)],
-            [683, 3, expect.closeTo(179.1, 1)],
-          ],
-        ],
+        Array(3).fill([
+          [208, 1.65, expect.closeTo(209, 0)],
+          [683, 3, expect.closeTo(179.1, 1)],
+        ]),
       ],
     ]);
+
+    // Retested on the NG+1 dummy (log 2026-11-28 17-23-46, L2 pressed again after each cast): the
+    // slash 221 with 1.65 stance and 208 blood loss and the wave 662 with 3 each cast, 22 stamina.
+    // Recast, it's 40010 and 40020, back and forth (as Blood Blade), starting 60, 42 and 46 frames
+    // after the last one started; the slash and wave 51 and 53 frames into 40000 (48 and 52 here),
+    // 31-32 and 35 into 40010 (30 and 34), 37 and 39 into 40020 (36 and 38); rolled out 68 frames
+    // into 40010 (66 here)
+    expect(loggedOnNg1Dummy("Reduvia", "Lion's Claw")).toMatchObject({
+      hits: Array(3).fill([
+        [221, 1.65],
+        [662, 3],
+      ]),
+      stamina: [22, 22, 22],
+      hitFrames: [
+        [50, 54],
+        [32, 36],
+        [38, 40],
+      ],
+      cycles: [60, 42, 46],
+      rolls: [84, 68, 70],
+    });
   });
 
   it("matches Night-and-Flame Stance in game", () => {

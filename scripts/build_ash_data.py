@@ -1367,6 +1367,11 @@ MAIN_CHAINS = {
     # (ANIMATION_SEQUENCES; tested in game on a Lightning Iron Greatsword +25 with 99 in every stat on
     # the NG+1 training dummy: 771 and 5 stance each bolt)
     "Thunderbolt": ("", None),
+    # The Reduvia's skill: its first cast, then its recasts (#2 and #3, the same slash and wave),
+    # back and forth as Blood Blade's (ANIMATION_SEQUENCES; tested in game on a
+    # Reduvia +25 with 99 in every stat on the NG+1 training dummy: 221 the slash and 662 the wave each
+    # cast)
+    "Reduvia Blood Blade": ("", None),
 }
 
 # Skills whose main attack's hits of a kind are a version of their own, by label: the Greatsword of
@@ -2030,6 +2035,14 @@ ANIMATION_SEQUENCES = {
     # frames in, its windows, the bolt at 75-77 and 44; rolled out 80 frames into 40010, its roll
     # cancel's 78 plus 2)
     ("Thunderbolt", "#2"): [(40010, 0)],
+    # Reduvia Blood Blade's recasts are 40010 and 40020, back and forth, as Blood Blade's (er-logger,
+    # 2026-11-28 17-23-46, a Reduvia +25, L2 pressed again after each cast: 40010 starts 60 frames
+    # into 40000, 40020 42 into 40010, 40010 46 into 40020, each one's L2 cancel (58, 40 and 44) plus
+    # the press's 2; 22 stamina at 52, 34 and 38 frames in, the slash and wave 51 and 53 into 40000,
+    # 31-32 and 35 into 40010, 37 and 39 into 40020; rolled out 68 frames into 40010, its roll cancel's
+    # 66 plus 2)
+    ("Reduvia Blood Blade", "#2"): [(40010, 0)],
+    ("Reduvia Blood Blade", "#3"): [(40020, 0)],
 }
 # Projectile hits' times measured in game, where the animations only say when the projectile is
 # created (by skill and part, each hit's from the animation's start, or None to use the animation's):

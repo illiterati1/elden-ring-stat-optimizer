@@ -162,7 +162,9 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   apart, about its animation's end (calculated 178; 2026-11-26 17-56-45); Chilling Mist mashed
   recasts 145 apart (calculated 149; 17-19-19); Aspects of the Crucible: Wings' first hit 116–118
   after L2 (calculated 112; 00-07-49). Divine Beast Frost Stomp charged's shatter 217 both casts
-  (calculated 216; 17-33-54).
+  (calculated 216; 17-33-54). Wing Stance's R2 (879040070) hits 48–50 frames into its animation, 4–6
+  into its 16-frame window (calculated 44, the window's start), and its R1's third hit 74 (72;
+  2026-11-28 17-15-47); Repeating Thrust's third hit 76–77 frames in (74; 2026-11-28 17-24-48).
 
 ## Not modeled
 
