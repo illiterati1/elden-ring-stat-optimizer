@@ -26,6 +26,11 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   62, every 108 + 90. (A right hand torch's one handed L2 punches with the empty left hand:
   a42_035000, 5 damage.)
 
+- Golden Tempering's half-charged R2 (Ornamental Straight Sword, released before its fourth
+  thrust; hits and stamina tested): its cancels are the R2's from its release, 94 frames in, so R2
+  again 148 frames after the press and a roll 148. Also untested: whether a release before the
+  first thrust (once its tapped R2 window, JumpTable 7, has closed) still waits until 94.
+
 ## Discrepancies to look into
 
 - Rellana's Cameo's start (log 2026-11-28 17-15-47, Wing Stance on a Quality Milady +25): stance
