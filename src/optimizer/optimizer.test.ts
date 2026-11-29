@@ -10359,7 +10359,11 @@ describe("Ashes of War", () => {
     // On the Ruins Greatsword +10 on the NG+1 dummy (logs 2026-11-26 14-48-38, one-handed, two casts,
     // and 14-51-07, two-handed, five): the stomp 635 with 5.1 stance (one-handed, one cast; it missed
     // otherwise) 92 frames after L2 (90 here), the wave 1424 with 18 both ways; 32 stamina 90 frames
-    // after L2. The wave lands 100-112 frames after L2 as it travels (90 here, approximate)
+    // after L2. The wave lands 100-112 frames after L2 as it travels (90 here, approximate).
+    // Again in log 2026-11-28 21-14-13 (one-handed, three casts, L2 mashed, by wall clock): 635 and
+    // 1424 each time, 87-89 and 96 frames into the animation; 25 FP and 32 stamina 87 frames in (the
+    // first cast's stamina wasn't logged); recast 174 and 172 frames in (174 here), rolled out 155
+    // frames in, B mashed (156)
     const weapon = getWeapon("Ruins Greatsword");
     for (const twoHanding of [false, true]) {
       const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", twoHanding);
@@ -10367,6 +10371,8 @@ describe("Ashes of War", () => {
       if (!result || !("attack" in result)) throw new Error();
       expect(result.attack.stamina).toEqual([32]);
       expect(Math.round(result.attack.stepTimes![0].hitTimes![0]! * 60)).toBe(90);
+      expect(result.attack.cycleTimes!.map(frames)).toEqual([174]);
+      expect(frames(result.attack.stepTimes![0].roll)).toBe(156);
       const steps = optimizeBuild({
         weapon,
         regularUpgradeLevel: 25,
