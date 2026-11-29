@@ -39,6 +39,8 @@
   Flame Tornado fully charged), ticks landing together are assumed to line up, which can make
   them a little higher than in game (2% on a 7,813 HP Omenkiller). Burns from different steps of a
   chain (e.g. Black Flame Blade's R1s) aren't added up together, which can make them a little lower.
+  The Queen's Black Flame's #2 instead restarts #1's burn in game, cutting it short, so that chain's
+  black flame comes out about 12% too high (5 of its 42 ticks).
 - **Damage breakdown:** the breakdown tooltip on a result can differ slightly from its total,
   since the total rounds each hit down and the breakdown rounds each damage type. Its attack
   power column is also confusing: it shows the weapon's attack power, while the damage column is

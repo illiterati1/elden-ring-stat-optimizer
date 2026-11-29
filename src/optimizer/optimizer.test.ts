@@ -9797,6 +9797,37 @@ describe("Ashes of War", () => {
     expect(frames(step.roll!)).toBe(186);
   });
 
+  it("matches The Queen's Black Flame on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-06-44, +10, one handed, five chains, by wall
+    // clock): #1's first swing 597 with 6 stance 33-38 frames into its animation (34 here), 5
+    // stamina; its black flame swing 2128 with 18 at 138-139 (136), 20 stamina and 15 FP; #2 158
+    // frames into #1, L2 mashed or held (160 here), 2232 with 24 at 76-78 (76), 25 stamina and 15
+    // FP; #1 again 162 frames into #2 (163). Rolled out 184 frames into #1 (186) and 160 into #2,
+    // twice (162). Its black flame ticks 255 (0.1% of the dummy's 254846 HP, plus 1) every 6
+    // frames, 21 ticks after #1 alone, as here; but #2's restarts #1's burn rather than adding to
+    // it: 16 + 21 ticks in game for #1 then #2, where the calculator counts 21 + 21 (in-game-tests.md).
+    // Both apply SpEffect 855, spCategory 20; Destined Death's 6850 and Black Flame Tornado's 835,
+    // which do add up when they overlap, are category 10
+    const blackFlame = loggedOnNg1Dummy("Godslayer's Greatsword", "Lion's Claw");
+    expect(blackFlame).toMatchObject({
+      hits: [
+        [
+          [597, 6],
+          [2128, 18],
+        ],
+        [[2232, 24]],
+      ],
+      stamina: [25, 25],
+      hitFrames: [[36, 138], [78]],
+      cycles: [160, 163],
+      rolls: [186, 162],
+    });
+    expect(blackFlame.steps.map((step) => step.map((hit) => hit.hpDamage?.damage))).toEqual([
+      [undefined, 21 * 255],
+      [21 * 255],
+    ]);
+  });
+
   it("matches Lifesteal Fist in game", () => {
     // Its confirmed grab's 3 + 2 hits (motion values 62 and 91) scale with AttackElementCorrectParam
     // 52000's Influence*CorrectRate (the lower of 0.7 × each of Str's and Dex's multipliers if either

@@ -48,6 +48,15 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   the 62 ones (49.41 + 27.57) are 76 either way. To settle: another skill whose hits add their own
   scaled effect to a scaling weapon's status, e.g. Bloody Slash on a Blood weapon, and see whether
   it floors each part.
+- The Queen's Black Flame's black flame (Godslayer's Greatsword +10; log 2026-11-28 21-06-44): #2's
+  burn restarts #1's instead of adding to it, so #1 then #2 ticked 16 + 21 times (255 each on the
+  NG+1 dummy), where the calculator counts 21 + 21 (5355 each): 1275 too much a chain. Both apply
+  SpEffect 855 (spCategory 20); the 835 and 6850 burns that do add up (Black Flame Tornado,
+  Destined Death) are category 10, so category 20 may be "replace". The calculator would need
+  burns across a chain's steps (getStepHpDamages works within a step). Its cancels are also 2
+  frames early, as other sped-up skills' (a770, its 40000 at about 1.32 speed): #2 158 frames into
+  #1 (160 here), #1 162 into #2 (163), rolls 184 into #1 (186) and 158-160 into #2 (162). Not
+  modeled yet; the only other category 20 burn is Corpse Wax Cutter's 860, one hit a cast.
 
 - Establish Order's roll cancels (Golden Order Greatsword +10; log 2026-11-28 20-50-57; a822 40000
   and 40010, both sped up): rolled out 123 frames into #1 and 150 into #2, not mashed, though their
