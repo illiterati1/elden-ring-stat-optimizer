@@ -4373,15 +4373,27 @@ def main():
 
     out_path = os.path.join(project_dir, "public", "ashes.json")
     with open(out_path, "w", encoding="utf-8") as f:
-        json.dump(
-            {"ashes": ashes, "weapons": weapon_skills, "skills": skills},
-            f,
-            separators=(",", ":"),
-            ensure_ascii=False,
-        )
+        f.write(entry_per_line({"ashes": ashes, "weapons": weapon_skills, "skills": skills}))
     print(f"{len(ashes)} ashes, {len(weapon_skills)} weapons, {len(skills)} skills -> {out_path}")
     if unmatched:
         print(f"Warning: no skill for {sorted(unmatched)}")
+
+
+def entry_per_line(output):
+    """
+    @returns the output as compact JSON with each top-level section's entries (each ash, weapon and
+    skill) on a line of their own, so that git diffs and merges of a rebuild show which skills
+    changed instead of one huge line (scripts/diff_ashes.py shows the changes inside them)
+    """
+    compact = lambda value: json.dumps(value, separators=(",", ":"), ensure_ascii=False)
+    sections = []
+    for key, value in output.items():
+        if isinstance(value, dict):
+            items = [f"{compact(name)}:{compact(entry)}" for name, entry in value.items()]
+            sections.append(f"{compact(key)}:{{\n" + ",\n".join(items) + "\n}")
+        else:
+            sections.append(f"{compact(key)}:[\n" + ",\n".join(compact(entry) for entry in value) + "\n]")
+    return "{\n" + ",\n".join(sections) + "\n}\n"
 
 
 if __name__ == "__main__":
