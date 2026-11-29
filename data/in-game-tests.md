@@ -44,6 +44,11 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 - Night-and-Flame Stance's R1 (a819 40060; log 2026-11-28 19-59-10): an R1 out of it, buffered, 160
   frames in and a roll 158, where its cancels say 164 and 162; fitted. Its R2's (40070) roll was on
   time. To settle: R1 and roll mashed out of the R1 a few more times, and its R2 cancel (160 here).
+- Needle Piercer (Leda's Sword +10; log 2026-11-28 20-23-02): 9 of its 10 needles hit the NG+1
+  dummy in both casts, where an earlier test by eye counted 10 (the calculator counts 10). Each
+  needle flies 30 m/s for 0.3s (Bullet 200003276), so range may matter. To settle: cast point
+  blank and at 3-5 m, and count. Its roll (106 frames in here) is untested: the log's came on B's
+  release at 123, so mash B from about 100.
 
 - Rellana's Cameo's start (log 2026-11-28 17-15-47, Wing Stance on a Quality Milady +25): stance
   attacks got ×1.45 only out of the stance's hold (a879 40051, from 44 frames into 40050), 13 frames

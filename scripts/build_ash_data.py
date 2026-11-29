@@ -2258,8 +2258,15 @@ HIT_TIME_FITS = {
     # (er-logger, 2026-11-28 19-55-51, a Sword of Light +10, two casts: 50, 93, 97, 105, then 59, 92,
     # 98, 102, 105)
     ("Light", ""): [54 / 60, 92 / 60, 98 / 60, 102 / 60, 105 / 60],
+    # Leda's Sword's Needle Piercer's needles: its 5 bullet windows (34 frames in) start chains of
+    # placeholder bullets (200003270-275 and the others: 0.07s four times, then 0.2s and 0.5s,
+    # splitting in two along the way) that fire the needles (200003276, 30 m/s for 0.3s) 93 frames
+    # in. They hit the dummy 101-107 frames into the animation, most 103 (er-logger, 2026-11-28
+    # 20-23-02, a Leda's Sword +10, two casts)
+    ("Needle Piercer", ""): [None] + [103 / 60] * 10,
     # The Sword of St. Trina's and Velvet Sword of St. Trina's clouds land 3 frames after their
-    # swings, 83 frames into the animation (er-logger, 2026-11-28 20-00-33 and 20-01-20, +10 each)
+    # swings, 83 frames into the animation (er-logger, 2026-11-28 20-00-33 and 20-01-20, +10 each).
+    # When the swing missed, from further away, 115 and 110 frames in (2026-11-28 20-03-36)
     ("Mists of Slumber", ""): [None, 83 / 60],
     ("Mists of Eternal Sleep", ""): [None, 83 / 60],
 }

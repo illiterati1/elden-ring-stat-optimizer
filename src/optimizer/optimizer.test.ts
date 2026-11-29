@@ -15872,6 +15872,19 @@ describe("Ashes of War", () => {
     );
     const [[, [hits]]] = results as [unknown, number[][][]][];
     expect(hits).toEqual([[448, 8.25], ...Array(10).fill([157, 1.1])]);
+
+    // Retested on a +10, one handed, on the NG+1 dummy (log 2026-11-28 20-23-02, two casts, the
+    // second a mashed recast): the thrust 455 with 8.25 stance, 70 frames into the animation (68
+    // here), then 9 of the 10 needles both times, 182 with 1.1 each, 101-107 frames in (103 here,
+    // fitted), 36 stamina at its window (67-68 frames in), and the recast 128 frames after the last.
+    // Rolled out 123 frames in, on B's release (not buffered: 106 here, untested)
+    expect(loggedOnNg1Dummy("Leda's Sword", "Needle Piercer")).toMatchObject({
+      hits: [[[455, 8.25], ...Array(10).fill([182, 1.1])]],
+      stamina: [36],
+      hitFrames: [[70, ...Array(10).fill(105)]],
+      cycles: [128],
+      rolls: [108],
+    });
   });
 
   it("matches the Sword of Light's skill in game", () => {
@@ -15976,7 +15989,9 @@ describe("Ashes of War", () => {
     // 6.5 stance and 86 sleep, the cloud's 156 sleep 3 frames later (the second cast's swing put the
     // dummy to sleep, so its cloud did nothing), 37 stamina at its window (78 frames in), the swing 80
     // and 79-80 frames into the animation (79 here), the cloud 83; recast 157-158 frames after the
-    // last, buffered (159 here), and a buffered roll 122-123 frames in (123 here)
+    // last, buffered (159 here), and a buffered roll 122-123 frames in (123 here). Again in log
+    // 2026-11-28 20-03-36, from further away: the swing missed, the cloud's 156 sleep 115 frames in,
+    // 37 stamina at 78
     expect(ng1DummySteps("Sword of St. Trina", "Mists of Slumber")).toMatchObject({
       steps: [
         [
@@ -16039,7 +16054,8 @@ describe("Ashes of War", () => {
     // the dummy to sleep, so the third's did nothing), 38 stamina at its window (78 frames in; the
     // first cast's wasn't logged), the swing 80-81 frames into the animation (79 here), the cloud 83;
     // recast 157-158 frames after the last (159 here), and a buffered roll 122-123 frames in (123
-    // here)
+    // here). Again in log 2026-11-28 20-03-36, from further away: the swing missed, the cloud's 112
+    // sleep 110 frames in, 38 stamina at 78
     expect(ng1DummySteps("Velvet Sword of St. Trina", "Mists of Eternal Sleep")).toMatchObject({
       steps: [
         [
