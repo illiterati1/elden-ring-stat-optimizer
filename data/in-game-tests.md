@@ -166,6 +166,15 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 
 ## Not modeled
 
+- Wild Strikes (Occult Warped Axe +25, log 2026-11-28 17-06-53; the rest tested). Pressed after
+  the loop's first swing, before its second, R1 and R2 play other versions (a610 40062 and 40072,
+  windows 12 and 56, and 10 and 56, vs 40060's 10 and 54 and 40070's 6 and 58): R2's finisher's
+  window opened 57-58 frames after the press (60 calculated for 40070), R1's 57 (56). 40062's first
+  hit (334) didn't land in its one try; retry it. 40072's roll cancel is 140, 6 after 40070's
+  (untested). Rolling out of the loop after its second swing came 60-61 frames into the pass (its
+  roll window opens at 58), but the loop's step has no roll. L2 tapped, released in the opening,
+  plays 40053 (one swing, 981, rolled out 36 into it, its window 34), not offered.
+
 - Charging hits: hits during a charged attack's charge, before its main hit. A Magic Carian
   Thrusting Shield +25's held mounted R2 hit for 550 and 3.3 stance at anim +29, with no stamina
   cost, before its charged hit at +140.5 (log 2026-11-25 22-10-52): MV 90, ×1.2 as the enemy was

@@ -8432,6 +8432,54 @@ describe("Ashes of War", () => {
     expect(build("R2", scimitar)).toEqual([[228, 1355]]);
   });
 
+  it("matches Wild Strikes on an Occult Warped Axe on the NG+1 dummy", () => {
+    // er-logger 2026-11-28 17-06-53, Occult Warped Axe +25 one handed. Held, the opening (a610
+    // 40050) started 1-3 frames after L2 and each pass (40051) 41 after it (40 here: its 38 and the
+    // press's 2), passes 76 apart, their swings' windows 10 and 48 into each (stamina drops), each
+    // 981 and 923 with 5 stance, 7 stamina a swing
+    const loop = loggedOnNg1Dummy("Occult Warped Axe", "Wild Strikes");
+    expect(loop.hits).toEqual([
+      [
+        [981, 5],
+        [923, 5],
+      ],
+    ]);
+    expect(loop.stamina).toEqual([14]);
+    expect(loop.hitFrames).toEqual([[10, 48]]);
+    expect(loop.cycles).toEqual([76]);
+    expect(
+      frames(onNg1Dummy("Occult Warped Axe", "Wild Strikes").attack.stepTimes![0].opening),
+    ).toBe(38);
+    // R1 after the second swing (40060): its windows 11 and 55 frames after the press (12 and 56
+    // here), 334 and 1427 with 5 and 20 stance, 24 stamina
+    const r1 = loggedOnNg1Dummy("Occult Warped Axe", withFollowUp("Wild Strikes", "R1"));
+    expect(r1.hits).toEqual([
+      [
+        [334, 5],
+        [1427, 20],
+      ],
+    ]);
+    expect(r1.stamina).toEqual([24]);
+    expect(r1.hitFrames).toEqual([[12, 56]]);
+    // R2 after the second swing or in the opening (40070): its finisher's window 59, 61 and 62
+    // frames after the press (60 here), 334 and 1895 with 5 and 30 stance, 36 stamina, and rolled
+    // out of 137 after it (136)
+    const r2 = loggedOnNg1Dummy("Occult Warped Axe", withFollowUp("Wild Strikes", "R2"));
+    expect(r2.hits).toEqual([
+      [
+        [334, 5],
+        [1895, 30],
+      ],
+    ]);
+    expect(r2.stamina).toEqual([36]);
+    expect(r2.hitFrames).toEqual([[8, 60]]);
+    expect(r2.rolls).toEqual([136]);
+    // Not modeled (data/in-game-tests.md): pressed between the swings, R1 and R2 play 40062 and
+    // 40072 (R2's finisher 57-58 after the press, R1's 57); rolling out after the second swing
+    // (60-61 into the pass, its roll window at 58); and L2 tapped, released in the opening (40053,
+    // one swing)
+  });
+
   it("matches Aspects of the Crucible: Wings on each weapon class in game", () => {
     // Its versions differ by weapon class. Tested in game on Sacred weapons +25 with 99 in every stat
     // on the training dummy: a Dagger 1320 with 12 stance, a Broadsword (Straight Sword) 1583 with 20,
