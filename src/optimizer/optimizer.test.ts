@@ -9072,6 +9072,26 @@ describe("Ashes of War", () => {
       stamina: [29],
       cycles: [132],
     });
+    // With Rellana's Cameo on throughout, an attack out of the stance's start (40050, 35-36 frames
+    // in) did the above, but one out of its hold (40051, which starts 44 frames into 40050 and
+    // applies the Cameo's SpEffects 20382205 and 20382201 at its frames 0 and 2) did ×1.45: the R2
+    // 2963 13, 54, 20 and 30 frames into 40051, the R1 665, 675 and 705 31 frames in. The bonus
+    // (20382204, 10s from the attack) lasted through four R1 recasts and the R2 after them, 514
+    // frames after the first R1, which got it too. No 1s hold: the calculator's earliest R1 and R2
+    // (34 and 36 frames after L2) come before the bonus, though it applies it (in-game-tests.md)
+    const cameo = (
+      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
+        .buffs as Buff[]
+    ).filter((buff) => buff.name === "Rellana's Cameo");
+    const withCameo = (followUp: string) =>
+      onNg1Dummy(
+        "Quality Milady",
+        withFollowUp("Wing Stance", followUp),
+        true,
+        cameo,
+      ).build.attackSteps!.map((step) => step.map((hit) => hit.damage));
+    expect(withCameo("R1")).toEqual([[665, 675, 705]]);
+    expect(withCameo("R2")).toEqual([[2963]]);
   });
 
   it("matches Glintstone Dart in game", () => {

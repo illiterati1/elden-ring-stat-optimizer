@@ -28,6 +28,15 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 
 ## Discrepancies to look into
 
+- Rellana's Cameo's start (log 2026-11-28 17-15-47, Wing Stance on a Quality Milady +25): stance
+  attacks got ×1.45 only out of the stance's hold (a879 40051, from 44 frames into 40050), 13 frames
+  into it at the earliest; out of 40050 at 35-36 frames they didn't. The hold applies 20382205 at 0
+  and 20382201 at 2, whose 20382202 fires the ×1.45 (20382203, then 20382204 for 10s) every 0.1s,
+  so it presumably starts 2-8 frames into the hold. The calculator applies it to the earliest R1/R2
+  (34 and 36 frames after L2), before it starts. To settle: press R1 or R2 0-12 frames into 40051.
+  Also untested: whether the 10s bonus (no attack category in its SpEffect) helps a plain R1 after
+  a stance attack; the calculator gives it to stance attacks only.
+
 - Idus Sword with Wing Stance (R1) shown 'does no damage'
 
 - Torch +0 two handed, Torch Attack (its R2 chain on L2; log 2026-11-28 16-00-34). #2 into #1's
