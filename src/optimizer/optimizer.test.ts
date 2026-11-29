@@ -16371,6 +16371,70 @@ describe("Ashes of War", () => {
       ],
       ["R2", [[76, 76, 76, 473, 489, 554, 219]], note],
     ]);
+
+    // Retested on a +10 on the NG+1 dummy (log 2026-11-28 20-23-37, six R1 chains and two R2s, each
+    // from the stance's hold): every hit's damage and stance as here. Stamina 40, 40, 20 and 50, in
+    // drops of 10 (the R2's 10, 10, 10, 5, 10, 5). Frames into each step's animation (here from the
+    // press: R1 #1's opening is 20, the R2's 24, the other steps' 2): R1 #1's blades 37-38 and 61-62,
+    // moons 38-39 and 60-61 (36, 58, 38, 60 here); #2's blades 24-25 and 55, moons 23-24 and 54-55
+    // (22, 52, 24, 54); #3's 41-44 and 43-45 (42, 44). #2 starts 71 frames after #1 (72), #3 66-69
+    // after #2 (68), an R1 out of #3 87-88 into it (88). The R2's swings 36, ~76 and ~123 (32, 68,
+    // 116: late in their windows), tornadoes 35, 69 and ~119 (34, 70, 118; ~ by game time, as the
+    // log's frame count lagged), and an R2 out of it ~156 in (160). Its flame pillar hit once in one
+    // cast, 227 frames in, twice in the other, 180 and 239 (202 here, from its bullets). Rolls came
+    // on B's release, so are untested
+    const r1Logged = loggedOnNg1Dummy(
+      "Rellana's Twin Blades",
+      withFollowUp("Moon-and-Fire Stance", "R1 chain"),
+    );
+    expect(r1Logged).toMatchObject({
+      hits: [
+        [
+          [236, 2.75],
+          [244, 2.75],
+          [422, 5.5],
+          [422, 5.5],
+        ],
+        [
+          [252, 2.75],
+          [260, 2.75],
+          [422, 5.5],
+          [422, 5.5],
+        ],
+        [
+          [275, 2.75],
+          [702, 8.25],
+        ],
+      ],
+      stamina: [40, 40, 20],
+      hitFrames: [
+        [56, 78, 58, 80],
+        [24, 54, 26, 56],
+        [44, 46],
+      ],
+      cycles: [90, 68, 120],
+      earliest: [{ time: 90 }, { time: 68 }, { attack: "R1/R2", time: 88 }],
+    });
+    const r2Logged = loggedOnNg1Dummy(
+      "Rellana's Twin Blades",
+      withFollowUp("Moon-and-Fire Stance", "R2"),
+    );
+    expect(r2Logged).toMatchObject({
+      hits: [
+        [
+          [67, 2.75],
+          [67, 2.75],
+          [67, 2.75],
+          [522, 8.25],
+          [540, 8.25],
+          [614, 11],
+          [246, 5.5],
+        ],
+      ],
+      stamina: [50],
+      hitFrames: [[56, 92, 140, 58, 94, 142, 226]],
+      earliest: [{ attack: "R1/R2", time: 184 }],
+    });
   });
 
   it("matches Golden Crux in game", () => {

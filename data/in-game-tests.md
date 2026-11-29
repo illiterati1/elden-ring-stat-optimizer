@@ -31,6 +31,12 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   again 148 frames after the press and a roll 148. Also untested: whether a release before the
   first thrust (once its tapped R2 window, JumpTable 7, has closed) still waits until 94.
 
+- Moon-and-Fire Stance's R2 (Rellana's Twin Blades +10): its flame pillars (246 each on the NG+1
+  dummy) rise at random spots up to 12 m away (Bullet 200003093), two a cast; the calculator counts
+  one. They hit once and twice in two casts (log 2026-11-28 20-23-37). To settle: count the pillar
+  hits over 5-10 casts at point blank. Its roll (190 frames after the press here) is untested: mash
+  B from about 160 frames in.
+
 ## Discrepancies to look into
 
 - Darkness and Light (Sword of Darkness and Sword of Light +10; logs 2026-11-28 19-55-04 and

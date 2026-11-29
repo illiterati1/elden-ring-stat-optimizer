@@ -2269,6 +2269,12 @@ HIT_TIME_FITS = {
     # When the swing missed, from further away, 115 and 110 frames in (2026-11-28 20-03-36)
     ("Mists of Slumber", ""): [None, 83 / 60],
     ("Mists of Eternal Sleep", ""): [None, 83 / 60],
+    # Moon-and-Fire Stance's R2's flame pillars: its window at 34 frames shoots two placeholders
+    # (200003093, 0.2s apart, at random spots up to 12 m away, randomCreateRadius) that live 1s, then
+    # 1.6s (3094) and 0.1s (3095) before the pillar (3096, 3097), so 196 and 208 frames in. They hit
+    # the dummy 180, 227 and 239 frames into the animation (er-logger, 2026-11-28 20-23-37, Rellana's
+    # Twin Blades +10, two casts; game time, the frame count lagged); being random, some miss
+    ("Moon-and-Fire Stance", "R2"): [None] * 6 + [202 / 60],
 }
 # Projectiles' (or AoEs') hit times that are measured, not approximate, by skill and part: each hit's
 # index, or ALL_HITS. Only for hits without a travel time (a projectile that travels stays approximate,
