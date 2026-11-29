@@ -15701,6 +15701,53 @@ describe("Ashes of War", () => {
     });
   });
 
+  it("matches Ordovis's Vortex on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 20-59-14, +10, one handed). Tapped, four casts: its
+    // release (40001) 21 frames into 40000 (21 here; 72 once, with L2 held 73 frames: it starts on
+    // the release), the swing 1331 with 11 stance 40-41 frames into 40001 and the vortex 552 with
+    // 8.25 at 55 (40 and 54 here), 39 stamina, 15 FP. Recast 110-111 frames into 40001 with L2
+    // pressed early (112 here); rolled out 91 and 93 frames in (92 here). Held, four casts: 1390 with
+    // 33, then the vortex 443, 443 and 552 with 11 each, 131, 145, 160 and 173-174 frames into 40000
+    // (175-176 by wall clock: the logger skipped frames; 130, 144, 162 and 177 here), 55 stamina, 15
+    // FP. Recast 203 frames into the last (~206 by wall clock; 206 here); rolled out 181 frames in
+    // (~184 by wall clock; 184 here). Once, cast with 41 stamina, it left -14 and B 189 and 204
+    // frames in didn't roll: no roll until stamina recovers
+    const skill = (version: string) => {
+      const { steps: _, ...logged } = loggedOnNg1Dummy(
+        "Ordovis's Greatsword",
+        withFollowUp("Ordovis's Vortex", version),
+      );
+      return logged;
+    };
+    expect(skill("Uncharged")).toMatchObject({
+      hits: [
+        [
+          [1331, 11],
+          [552, 8.25],
+        ],
+      ],
+      // From the press: its release starts 23 frames after it
+      hitFrames: [[63, 77]],
+      stamina: [39],
+      cycles: [133],
+      rolls: [113],
+    });
+    expect(skill("Charged")).toMatchObject({
+      hits: [
+        [
+          [1390, 33],
+          [443, 11],
+          [443, 11],
+          [552, 11],
+        ],
+      ],
+      hitFrames: [[132, 146, 164, 179]],
+      stamina: [55],
+      cycles: [206],
+      rolls: [184],
+    });
+  });
+
   it("matches the Marais Executioner's Sword's skill in game", () => {
     // Its fixed Eochaid's Dancing Blade. Tested in game on a +10 with 99 in every stat on the training
     // dummy, damage and stance uncharged and charged, and with the Godfrey Icon (only the charged one

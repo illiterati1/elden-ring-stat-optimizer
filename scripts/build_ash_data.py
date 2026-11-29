@@ -2085,7 +2085,8 @@ ANIMATION_SEQUENCES = {
 # Projectile hits' times measured in game, where the animations only say when the projectile is
 # created (by skill and part, each hit's from the animation's start, or None to use the animation's):
 # Ordovis's Vortex's charged vortex hits the dummy 3 times (60 fps from the press: 148, 164, and 179,
-# with 2 frames' delay before the animation), and Waves of Darkness's 3 waves land 118, 167, and 250
+# with 2 frames' delay before the animation; er-logger, a +10, log 2026-11-28 20-59-14, four casts:
+# 145, 160 and 175-176 frames into the animation by wall clock, within 2 of these), and Waves of Darkness's 3 waves land 118, 167, and 250
 # frames after the press on a Greataxe (expanding rings: when depends on the distance)
 HIT_TIME_FITS = {
     ("Ordovis's Vortex", "Charged"): [None, None, 162 / 60, 177 / 60],
