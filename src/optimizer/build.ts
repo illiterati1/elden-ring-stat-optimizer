@@ -508,6 +508,11 @@ export interface HpDamage {
    * are scaled by the enemy's hpBurnDamageRate
    */
   burn?: boolean;
+  /**
+   * Applied again, it restarts rather than adding up (SpEffect spCategory 20): the new one's ticks
+   * replace what's left of the old one's (tested in game: The Queen's Black Flame)
+   */
+  restarts?: boolean;
 }
 
 /**
@@ -541,28 +546,28 @@ export function getHpDamage(hpDamage: HpDamage, enemyHp: number, hpBurnDamageRat
  * 8.813 a tick doing 8 alone, 17 for two at once, 26 for three; 1,059 in all for its 6 burns, vs.
  * 1,008 rounding each tick down, 1,083 with every tick lined up (some land a frame apart in game).
  * A hit's damage is what it adds to the step's hits before it, so they add up to the total.
+ * tickLimits caps hits' ticks, e.g. a restarting effect's applied again (getRestartTickLimits).
  */
-export function getStepHpDamages(
+function getStepHpDamages(
   step: AttackDataHit[],
   times: StepTimes | undefined,
   enemyHp: number,
   hpBurnDamageRate = 1,
+  tickLimits?: (number | undefined)[],
 ): number[] {
-  const hitTimes =
-    times?.hitTimes?.length === step.length
-      ? times.hitTimes
-      : times?.hits.length === step.length
-      ? times.hits
-      : undefined;
+  const hitTimes = getStepHitTimes(step, times);
   // Ticks by effect, then by tick (its time over the interval)
   const ticksByEffect = new Map<string, Map<number, number>>();
   return step.map((hit, i) => {
     const { hpDamage } = hit;
     if (!hpDamage) return 0;
     const time = hitTimes?.[i];
-    const { rate, ticks, flat = 0, interval } = hpDamage;
-    if (time == null || !interval) return getHpDamage(hpDamage, enemyHp, hpBurnDamageRate);
-    const key = [hpDamage.label, rate, ticks, flat, interval, !!hpDamage.burn].join();
+    const { rate, flat = 0, interval } = hpDamage;
+    const ticks = Math.min(hpDamage.ticks, tickLimits?.[i] ?? Infinity);
+    if (time == null || !interval) {
+      return getHpDamage({ ...hpDamage, ticks }, enemyHp, hpBurnDamageRate);
+    }
+    const key = getHpDamageKey(hpDamage);
     let counts = ticksByEffect.get(key);
     if (!counts) ticksByEffect.set(key, (counts = new Map()));
     const tickDamage = getTickDamage(hpDamage, enemyHp, hpBurnDamageRate);
@@ -576,6 +581,68 @@ export function getStepHpDamages(
     }
     return added;
   });
+}
+
+/** @returns each of a step's hits' times, from its press, if known for every hit */
+function getStepHitTimes(step: AttackDataHit[], times: StepTimes | undefined) {
+  return times?.hitTimes?.length === step.length
+    ? times.hitTimes
+    : times?.hits.length === step.length
+    ? times.hits
+    : undefined;
+}
+
+/** @returns what tells hits applying the same HP damage effect apart from others */
+function getHpDamageKey({ label, rate, ticks, flat = 0, interval, burn }: HpDamage) {
+  return [label, rate, ticks, flat, interval, !!burn].join();
+}
+
+/**
+ * @returns how many ticks each hit's restarting HP damage effect (HpDamage restarts) gets before
+ * the next hit of the chain applies it again, by step and hit (undefined: all of them). Only later
+ * hits of the chain count, not the next time round when it's repeated. Tested in game (er-logger,
+ * 2026-11-28 21-06-44): The Queen's Black Flame's #2 100 frames after #1's black flame swing cut
+ * its burn to 16 ticks (0.1s each), the time between them over the interval rounded down.
+ */
+function getRestartTickLimits(attack: AttackData): (number | undefined)[][] {
+  // Each restarting hit's time from the chain's start
+  let start = 0;
+  const applied = attack.steps.flatMap((step, stepIndex) => {
+    const hitTimes = getStepHitTimes(step, attack.stepTimes?.[stepIndex]);
+    const stepStart = start;
+    start += attack.cycleTimes?.[stepIndex] ?? NaN;
+    return step.flatMap((hit, hitIndex) =>
+      hit.hpDamage?.restarts && hitTimes?.[hitIndex] != null && !Number.isNaN(stepStart)
+        ? [
+            {
+              stepIndex,
+              hitIndex,
+              key: getHpDamageKey(hit.hpDamage),
+              time: stepStart + hitTimes[hitIndex]!,
+            },
+          ]
+        : [],
+    );
+  });
+  const limits: (number | undefined)[][] = attack.steps.map((step) => step.map(() => undefined));
+  for (const hit of applied) {
+    const next = applied
+      .filter((other) => other.key === hit.key && other.time > hit.time)
+      .reduce((earliest, other) => Math.min(earliest, other.time), Infinity);
+    const { interval } = attack.steps[hit.stepIndex][hit.hitIndex].hpDamage!;
+    if (next < Infinity && interval) {
+      limits[hit.stepIndex][hit.hitIndex] = Math.floor((next - hit.time) / interval + 1e-9);
+    }
+  }
+  return limits;
+}
+
+/** @returns each step's hits' percentage of max HP damage (getStepHpDamages), across the chain */
+function getAttackStepHpDamages(attack: AttackData, enemyHp: number, hpBurnDamageRate: number) {
+  const limits = getRestartTickLimits(attack);
+  return attack.steps.map((step, i) =>
+    getStepHpDamages(step, attack.stepTimes?.[i], enemyHp, hpBurnDamageRate, limits[i]),
+  );
 }
 
 /**
@@ -1350,11 +1417,10 @@ function getAttackSteps(
   stanceDamageRate = 1,
   hpBurnDamageRate = 1,
 ): AttackResultHit[][] {
+  const stepHpDamages =
+    enemyHp != null ? getAttackStepHpDamages(attack, enemyHp, hpBurnDamageRate) : undefined;
   return attack.steps.map((step, stepIndex) => {
-    const hpDamages =
-      enemyHp != null
-        ? getStepHpDamages(step, attack.stepTimes?.[stepIndex], enemyHp, hpBurnDamageRate)
-        : undefined;
+    const hpDamages = stepHpDamages?.[stepIndex];
     return step.map((hit, hitIndex) => {
       const status = getHitStatus(hit, attackPower, hitStatusOf);
       const damage = getHitDamageFor(hit);
@@ -1407,14 +1473,9 @@ function getAttackHpDamage(
   hpBurnDamageRate = 1,
 ) {
   if (!attack || enemyHp == null) return 0;
-  return attack.steps.reduce(
-    (total, step, i) =>
-      total +
-      attack.weights[i] *
-        getStepHpDamages(step, attack.stepTimes?.[i], enemyHp, hpBurnDamageRate).reduce(
-          (sum, damage) => sum + damage,
-          0,
-        ),
+  return getAttackStepHpDamages(attack, enemyHp, hpBurnDamageRate).reduce(
+    (total, damages, i) =>
+      total + attack.weights[i] * damages.reduce((sum, damage) => sum + damage, 0),
     0,
   );
 }

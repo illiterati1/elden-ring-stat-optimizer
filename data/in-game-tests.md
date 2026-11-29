@@ -72,15 +72,12 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   the 62 ones (49.41 + 27.57) are 76 either way. To settle: another skill whose hits add their own
   scaled effect to a scaling weapon's status, e.g. Bloody Slash on a Blood weapon, and see whether
   it floors each part.
-- The Queen's Black Flame's black flame (Godslayer's Greatsword +10; log 2026-11-28 21-06-44): #2's
-  burn restarts #1's instead of adding to it, so #1 then #2 ticked 16 + 21 times (255 each on the
-  NG+1 dummy), where the calculator counts 21 + 21 (5355 each): 1275 too much a chain. Both apply
-  SpEffect 855 (spCategory 20); the 835 and 6850 burns that do add up (Black Flame Tornado,
-  Destined Death) are category 10, so category 20 may be "replace". The calculator would need
-  burns across a chain's steps (getStepHpDamages works within a step). Its cancels are also 2
-  frames early, as other sped-up skills' (a770, its 40000 at about 1.32 speed): #2 158 frames into
-  #1 (160 here), #1 162 into #2 (163), rolls 184 into #1 (186) and 158-160 into #2 (162). Not
-  modeled yet; the only other category 20 burn is Corpse Wax Cutter's 860, one hit a cast.
+- The Queen's Black Flame's cancels (Godslayer's Greatsword +10; log 2026-11-28 21-06-44): 2 frames
+  early, as other sped-up skills' (a770, its 40000 at about 1.32 speed): #2 158 frames into #1 (160
+  here), #1 162 into #2 (163), rolls 184 into #1 (186) and 158-160 into #2 (162). Its black flame
+  restarting #1's (16 + 21 ticks) is modeled (HpDamage restarts, spCategory 20); untested: Corpse
+  Wax Cutter's 860, the only other category 20 burn, recast before its 21 ticks end (it should
+  restart too).
 - Nebula's explosions (Wing of Astel +10; log 2026-11-28 21-26-46; a773 40000): 2 or 3 hit a cast
   at the usual distance (eight casts), never the 4 counted (the NG test's count), 718 with 13
   stance each, and late: 118-125, 143-156 and 153-183 frames into the animation, where its bullets

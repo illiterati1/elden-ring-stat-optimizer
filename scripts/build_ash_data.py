@@ -1511,6 +1511,15 @@ CONDITIONAL_HP_DAMAGE = {
 # each; on the Boss Arena mod's NG+1 dummy, then 519488 max HP, 21 ticks of 520 after each), and Maliketh's Black Blade's Destined Death swings 860. Each hit's effect counts in full.
 HP_DAMAGE_EFFECTS = {835: "Black flame", 855: "Black flame", 860: "Destined Death", 6845: "Destined Death", 6850: "Destined Death"}
 
+# The SpEffect spCategory of HP damage effects that restart when applied again rather than adding
+# up: the new one's ticks replace what's left of the old one's. Tested in game (er-logger, log
+# 2026-11-28 21-06-44, the Godslayer's Greatsword +10 on the NG+1 dummy): The Queen's Black Flame's
+# #2 (855, category 20) 100 frames after #1's swing (also 855) cut #1's burn to 16 ticks, then
+# ticked its own 21, never two at once. The category 10 burns add up: Black Flame Tornado's loops
+# (835) and Destined Death's swings and projectiles (6850; e.g. 460 and 691 at once, log 21-11-47).
+# Corpse Wax Cutter's 860 is the only other category 20 one.
+HP_DAMAGE_RESTART_CATEGORY = "20"
+
 # Max HP multipliers for hits' percentage of max HP damage from other hits' effects, by AtkId:
 # Maliketh's Black Blade's Destined Death projectiles (6865) lower the enemy's max HP to 90% soon
 # after its swings apply 860, so most of their ticks are of the lowered max HP. Tested in game at
@@ -3644,6 +3653,7 @@ def main():
                         **({"flat": number(effect["changeHpPoint"])} if number(effect["changeHpPoint"]) else {}),
                         # Scaled by the enemy's hpBurnDamageRate (see build_enemy_data.py)
                         **({"burn": True} if effect["isHpBurnEffect"] == "1" else {}),
+                        **({"restarts": True} if effect["spCategory"] == HP_DAMAGE_RESTART_CATEGORY else {}),
                     },
                 )
     # Skills' own weapon buffs: flat attack, and status from the effect their hits apply (like a
@@ -3907,6 +3917,7 @@ def main():
                     "flat": number(effect["changeHpPoint"]),
                     "interval": number(effect["motionInterval"]),
                     **({"burn": True} if effect["isHpBurnEffect"] == "1" else {}),
+                    **({"restarts": True} if effect["spCategory"] == HP_DAMAGE_RESTART_CATEGORY else {}),
                 },
             },
         ]

@@ -9759,7 +9759,8 @@ describe("Ashes of War", () => {
   it("matches The Queen's Black Flame in game", () => {
     // The Godslayer's Greatsword's skill, one chain. Tested in game at +10 with 99 in every stat on
     // the training dummy (74212 HP): the first swing 606, the second 3634 with its black flame (21
-    // ticks of 75), then the follow-up 3733 with its black flame
+    // ticks of 75), then the follow-up 3733 with its black flame. With #2 at its earliest, #2's
+    // black flame restarts #1's after 16 ticks (tested on the NG+1 dummy, below): 3259 here
     const weapon = getWeapon("Godslayer's Greatsword");
     const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
@@ -9785,7 +9786,7 @@ describe("Ashes of War", () => {
       build.attackSteps!.map((step) =>
         step.map((hit) => Math.floor(hit.damage) + (hit.hpDamage?.damage ?? 0)),
       ),
-    ).toEqual([[606, 3634], [3733]]);
+    ).toEqual([[606, 3259], [3733]]);
     // er-logger 2026-11-23 (+10, NG+1 dummy at 144.4, 416171 HP): #1 575 (stance 6) and 2038
     // (stance 18) 36 and 138 from the press, as calculated, stamina 5 + 20, then 21 ticks of black
     // flame 6 apart, which go on through a roll. With B mashed, it rolled out 86 after the press
@@ -9805,10 +9806,10 @@ describe("Ashes of War", () => {
     // frames into #1, L2 mashed or held (160 here), 2232 with 24 at 76-78 (76), 25 stamina and 15
     // FP; #1 again 162 frames into #2 (163). Rolled out 184 frames into #1 (186) and 160 into #2,
     // twice (162). Its black flame ticks 255 (0.1% of the dummy's 254846 HP, plus 1) every 6
-    // frames, 21 ticks after #1 alone, as here; but #2's restarts #1's burn rather than adding to
-    // it: 16 + 21 ticks in game for #1 then #2, where the calculator counts 21 + 21 (in-game-tests.md).
-    // Both apply SpEffect 855, spCategory 20; Destined Death's 6850 and Black Flame Tornado's 835,
-    // which do add up when they overlap, are category 10
+    // frames, 21 ticks after #1 alone; but #2's restarts #1's burn rather than adding to it: 16 +
+    // 21 ticks for #1 then #2, as here (#2's swing 100 frames after #1's, over 6 a tick). Both apply
+    // SpEffect 855, spCategory 20 (HpDamage restarts); Destined Death's 6850 and Black Flame
+    // Tornado's 835, which do add up when they overlap, are category 10
     const blackFlame = loggedOnNg1Dummy("Godslayer's Greatsword", "Lion's Claw");
     expect(blackFlame).toMatchObject({
       hits: [
@@ -9824,7 +9825,7 @@ describe("Ashes of War", () => {
       rolls: [186, 162],
     });
     expect(blackFlame.steps.map((step) => step.map((hit) => hit.hpDamage?.damage))).toEqual([
-      [undefined, 21 * 255],
+      [undefined, 16 * 255],
       [21 * 255],
     ]);
   });
