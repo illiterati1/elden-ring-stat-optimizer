@@ -11716,6 +11716,45 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches Onze's Line of Stars on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-39-57, +10, one handed, four casts, L2
+    // mashed). By the log's wall clock (its frame count fell up to 5 frames behind in #3): #1 502
+    // and 511 with 5 and 2.5 stance, 44-45 and 70-71 frames into its animation (44 and 70 here), 9
+    // stamina each, 10 FP; #2 81-82 frames into #1 (82), 629 and 645 with 3.75 each, 27-29 and
+    // 96-97 in (28 and 96), 15 stamina each, 8 FP; #3 121 into #2 (122), 444 with 2.5 56 frames
+    // in, 4 late (52 here: recorded, not fitted, like other swings), 994 with 12.5 71-72 in (70), 7
+    // and 35 stamina, 8 FP; #1 again 96 into #3 (96). 45 blood loss a hit. Rolls 117 into #1 (118),
+    // 121 into #2 (122) and 96 into #3 (96)
+    const chain = loggedOnNg1Dummy("Star-Lined Sword", "Lion's Claw");
+    expect(chain).toMatchObject({
+      hits: [
+        [
+          [502, 5],
+          [511, 2.5],
+        ],
+        [
+          [629, 3.75],
+          [645, 3.75],
+        ],
+        [
+          [444, 2.5],
+          [994, 12.5],
+        ],
+      ],
+      stamina: [18, 30, 42],
+      hitFrames: [
+        [46, 72],
+        [30, 98],
+        [54, 72],
+      ],
+      cycles: [82, 122, 96],
+      rolls: [118, 122, 96],
+    });
+    expect(
+      chain.steps.flat().every((hit) => Math.floor(hit.status[AttackPowerType.BLEED]!) === 45),
+    ).toBe(true);
+  });
+
   it("matches the Serpentbone Blade's Double Slash in game", () => {
     // Its fixed skill, the Double Slash chain. Tested in game at +25 with 99 in every stat on the
     // training dummy (damage, stance, and poison)
@@ -11943,6 +11982,46 @@ describe("Ashes of War", () => {
         ],
       ],
     ]);
+  });
+
+  it("matches Witching Hour Slash on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-40-45, +10, one handed, six casts). Uncharged:
+    // the tapped release (927040001) 33 frames into the start (040000; 35 here from the press),
+    // 458, 465 and 495 with 3.5, 3.5 and 6.5 stance and 45 blood loss each, 19, 30-31 and 57 frames
+    // into it (18, 30 and 56 here), 9 stamina each, 21 FP; the next cast's start 84 frames into the
+    // release, L2 mashed, twice (its quick L2 cancel 82, 84 with the press's 2: a 117 cycle); a
+    // roll 80 into it (80). Charged: 548, 556 and 699 with 7, 7 and 13, 109-110, 121-122 and
+    // 147-148 frames into the start (108, 120 and 146 here), 12 stamina each, 21 FP
+    const logged = (version: string) =>
+      loggedOnNg1Dummy("Sword of Night", withFollowUp("Witching Hour Slash", version));
+    const uncharged = logged("Uncharged");
+    expect(uncharged).toMatchObject({
+      hits: [
+        [
+          [458, 3.5],
+          [465, 3.5],
+          [495, 6.5],
+        ],
+      ],
+      stamina: [27],
+      hitFrames: [[53, 65, 91]],
+      cycles: [117],
+      rolls: [113],
+    });
+    expect(uncharged.steps[0].map((hit) => hit.status[AttackPowerType.BLEED])).toEqual([
+      45, 45, 45,
+    ]);
+    expect(logged("Charged")).toMatchObject({
+      hits: [
+        [
+          [548, 7],
+          [556, 7],
+          [699, 13],
+        ],
+      ],
+      stamina: [36],
+      hitFrames: [[110, 122, 148]],
+    });
   });
 
   it("matches Dragonwound Slash and Weed Cutter in game", () => {
