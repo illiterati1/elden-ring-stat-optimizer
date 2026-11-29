@@ -10492,6 +10492,23 @@ describe("Ashes of War", () => {
     ).toEqual([[[685, 15]], [[2461, 10.2]]]);
   });
 
+  it("matches Starcaller Cry on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-14-58, +10, one handed, five casts): #1 673 with
+    // 15 stance 92-94 frames after L2 (92 here), 30 stamina (and 20 FP); #2 122 frames into #1, L2
+    // mashed (124 here, ~124 by wall clock), 2490 with 10.2 76 frames after its press (76: sped up
+    // ×1.25 for its first 80 frames), 30 stamina; #1 again 160 frames into #2, L2 mashed (168 here,
+    // ~167 by wall clock: the log's frame count fell behind). Rolled out 162 frames into #1 and 135
+    // into #2 (~141 by wall clock), B mashed (164 and 142 here)
+    const cry = loggedOnNg1Dummy("Starscourge Greatsword", "Lion's Claw");
+    expect(cry).toMatchObject({
+      hits: [[[673, 15]], [[2490, 10.2]]],
+      hitFrames: [[92], [76]],
+      stamina: [30, 30],
+      cycles: [124, 168],
+      rolls: [164, 142],
+    });
+  });
+
   it("matches the Troll Knight's Sword's Troll's Roar in game", () => {
     // Its own version of the skill, a chain like the Ash of War's. Tested in game at +10 with 99 in
     // every stat on the training dummy (damage and stance)
@@ -10547,6 +10564,28 @@ describe("Ashes of War", () => {
         step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
       ),
     ).toEqual([[[953, 40]], [[1546, 45]]]);
+  });
+
+  it("matches the Troll Knight's Sword's Troll's Roar on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-15-35, +10, one handed, five casts; the log's
+    // frame count fell behind the wall clock by about 4%, so by wall clock): #1 1203 with 40 stance
+    // 87-89 frames after L2 (86 here), 30 stamina (and 22 FP); #2 129-130 frames into #1, R2 mashed
+    // (124-125 by frame count; 130 here), 1698 with 36 102-103 frames into it (105 after its press
+    // here), 40 stamina; L2 again 156 frames into #1, L2 held (151; 156 here), and rolled out 156 into
+    // #1, mashed (151; 156: both its L2 and roll cancels are at 154 at real speed); an R2 out of #2
+    // 184 frames in, mashed (185 here)
+    const roar = loggedOnNg1Dummy("Troll Knight's Sword", "Lion's Claw");
+    expect(roar).toMatchObject({
+      hits: [[[1203, 40]], [[1698, 36]]],
+      hitFrames: [[86], [105]],
+      stamina: [30, 40],
+      cycles: [130, 185],
+      rolls: [156, 157],
+      earliest: [
+        { attack: "R2", time: 130 },
+        { attack: "R1/R2", time: 185 },
+      ],
+    });
   });
 
   it("matches the Carian Sorcery Sword's Impaling Thrust in game", () => {
@@ -10908,6 +10947,40 @@ describe("Ashes of War", () => {
     expect(attack.stamina![0]).toBe(46);
     const [first] = attack.stepTimes!;
     expect(frames(first.hits[0])).toBe(82);
+  });
+
+  it("matches Dynast's Finesse's whole chain on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-17-45, +10, one handed, six casts, no armor):
+    // the backstep 17 stamina (5 FP), the thrust 54 frames into it with R2 mashed (56 after L2 here),
+    // 1688 with 33 stance and 104 blood loss 82-83 frames after L2 (82), 29 stamina (7 FP); the
+    // follow-up R2 42 frames into the thrust, mashed (40 into it here, 96 after L2), 762 and 626, each
+    // 11 stance and 104 blood loss, 36-37 and 63 frames in (38 and 64 after its press here), 11 then
+    // 23 stamina (7 FP). L2 again 120 frames into the follow-up (120), rolled out 108 into it (108)
+    // and 80 into the thrust (78 into it here, its roll cancel's early window), and an R2 out of it
+    // 108 in (108), each mashed. The second hit's blood loss procs (38326, 15% of the dummy's HP
+    // plus 100)
+    const finesse = loggedOnNg1Dummy("Bloody Helice", "Lion's Claw");
+    expect(finesse).toMatchObject({
+      hits: [
+        [[1688, 33]],
+        [
+          [762, 11],
+          [626, 11],
+        ],
+      ],
+      hitFrames: [[82], [38, 64]],
+      stamina: [46, 34],
+      cycles: [96, 120],
+      rolls: [134, 108],
+      earliest: [
+        { attack: "R2", time: 96 },
+        { attack: "R1/R2", time: 108 },
+      ],
+    });
+    expect(frames(onNg1Dummy("Bloody Helice", "Lion's Claw").attack.stepTimes![0].lead)).toBe(56);
+    expect(
+      finesse.steps.flat().map((hit) => Math.floor(hit.status[AttackPowerType.BLEED]!)),
+    ).toEqual([104, 104, 104]);
   });
 
   it("matches Thundercloud Form in game", () => {
