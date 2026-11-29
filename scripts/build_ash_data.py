@@ -2340,6 +2340,12 @@ HIT_TIME_FITS = {
     # the dummy 180, 227 and 239 frames into the animation (er-logger, 2026-11-28 20-23-37, Rellana's
     # Twin Blades +10, two casts; game time, the frame count lagged); being random, some miss
     ("Moon-and-Fire Stance", "R2"): [None] * 6 + [202 / 60],
+    # The Horned Warrior's Sword's Horn Calling's horns come at the end of a chain of bullets fired
+    # with its slash (40 frames in): a probe (200002840, 200 m/s, homing), then 2841, 2842 (0.1s
+    # each) and 2844 (0.5s) before the horns (2845) erupt under the target, 0.8s and a few frames
+    # later: 91 frames into the animation, 51 after the slash (er-logger, 2026-11-28 21-23-36, a
+    # Horned Warrior's Sword +10, three casts, one from further away, its slash missing)
+    ("Horn Calling", ""): [None, 91 / 60],
 }
 # Projectiles' (or AoEs') hit times that are measured, not approximate, by skill and part: each hit's
 # index, or ALL_HITS. Only for hits without a travel time (a projectile that travels stays approximate,
@@ -2371,6 +2377,8 @@ MEASURED_HIT_TIMES = {
     ("Golden Crux", "#2"): {0},
     # White Light Charge's #2 explosion, an AoE that grows to 1.5 m in 0.06 s (HIT_TIME_FITS)
     ("White Light Charge", "#2"): {0},
+    # Horn Calling's horns, erupting under the target after a fixed chain of bullets (HIT_TIME_FITS)
+    ("Horn Calling", ""): {1},
 }
 # Skills' stamina costs measured in game, by skill and part: each window's (before the weapon's rate).
 # Blind Spot's step (a PCBehavior window, type 4, judge 560) costs 12 in game on a Backhand Blade,

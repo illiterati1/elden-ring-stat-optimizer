@@ -11078,6 +11078,29 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches Horn Calling on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-23-36, +10, one handed, three casts, 17 FP
+    // each): the slash 648 with 5 stance (4.78 as logged, the dummy's stance recovering) 42 frames
+    // after L2 (42 here), 71 stamina with it; the horns 1493 with 12 stance 91 frames into the
+    // animation, 51 after the slash (93 after L2 here: HIT_TIME_FITS, its chain of bullets), also
+    // on the first cast, whose slash missed from further away (and whose stamina wasn't taken, the
+    // log's first action). Recast 140-141 frames after the last, L2 mashed (141 here; the logger's
+    // frame count says 131), and rolled out 126-127 frames into it, mashed (125 here; 121 by the
+    // frame count)
+    expect(loggedOnNg1Dummy("Horned Warrior's Sword", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [648, 5],
+          [1493, 12],
+        ],
+      ],
+      hitFrames: [[42, 93]],
+      stamina: [71],
+      cycles: [141],
+      rolls: [125],
+    });
+  });
+
   it("matches Magma Shower in game", () => {
     // The Magma Blade's skill, one chain: its slash and magma, then its follow-up. Tested in game at
     // +25 with 99 in every stat on the training dummy: stance right, and its magma's pool can hit many
