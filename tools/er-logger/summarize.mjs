@@ -55,6 +55,13 @@ try {
 let checked = 0;
 const badAttacks = new Set();
 
+// A stamina drop of the player's from `start` until the next animation at `next`. One the frame
+// before the next animation is that one's: a roll's is logged a frame before its animation (a 12 one
+// after Eochaid's Dancing Blade, 2026-11-28 19-34-52 and 19-41-49, the roll's cost). But one on
+// `start` itself is this one's, for an animation lasting a frame (2026-11-25 18-46-03's 625040052).
+const ownDrop = (e, start, next) => e.who === 'player' && e.field === 'stamina' && +e.note < 0 &&
+  e.frame >= start && e.frame < next && (e.frame < next - 1 || e.frame === start);
+
 // A skill used again before its animation ends (mashing L2) restarts the same animation, so the
 // logged animation never changes. Split such a run at each later stamina drop of the same cost as
 // its first, more than 2 frames after its last paying window (not a roll's, nor a multi-window
@@ -66,9 +73,7 @@ starts.forEach((s, i) => {
   const t = tae[s.key], paying = t && t.stamina ? t.windows.filter((w, j) => t.stamina[j] > 0) : [];
   if (!paying.length) return;
   const end = i + 1 < starts.length ? starts[i + 1].frame : Infinity;
-  // A drop a frame or two before the next animation is that one's (a roll's is logged a frame before
-  // its animation: a 12 one after Eochaid's Dancing Blade charged, 2026-11-28 19-34-52, its cost)
-  const drops = ev.filter(e => e.who === 'player' && e.field === 'stamina' && +e.note < 0 && e.frame >= s.frame && e.frame < end - 2);
+  const drops = ev.filter(e => ownDrop(e, s.frame, end));
   // The cost to match is the first cast's own drop, or the TAE's when it paid none (before the game
   // counts the player as in combat), so a recast's drop isn't taken for the first cast's
   const lastPaying = paying.at(-1)[0] + 2;
@@ -130,7 +135,8 @@ attacks.forEach((s, i) => {
   const a = s;
   parts.push((press ? `${press.field} f${press.frame}${held} → anim ${s.new} ${off(press, a)}` : `anim ${s.new} f${a.frame}`) +
     (s.recast ? ' (recast)' : ''));
-  const st = seg.find(e => e.who === 'player' && e.field === 'stamina' && +e.note < 0);
+  // (up to a recast's drop, which starts it)
+  const st = seg.find(e => ownDrop(e, s.from ?? s.frame, attacks[i + 1]?.recast ? end + 1 : end));
   const t = tae[s.key], windows = t && t.windows.length ? t.windows : null;
   if (st) {
     let check = '';

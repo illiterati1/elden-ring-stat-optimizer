@@ -15174,7 +15174,9 @@ describe("Ashes of War", () => {
     // after the charged L2 (173 and 244 here), and an uncharged or charged cast buffered in the
     // uncharged one started 160 frames into its release (158 here). The release (40001) started 17
     // frames into 40000 when tapped, or 0-2 frames after L2 was let go while the charging SpEffect
-    // (100285, 16 to 52 frames in) lasts: held 50 and 52, 52 frames after L2, still uncharged
+    // (100285, 16 to 52 frames in) lasts: held 50 and 52, 52 frames after L2, still uncharged.
+    // Log 2026-11-28 19-41-49 rolled out early, the same: 112 frames after the uncharged L2 (B at
+    // 101; 111 here) and 181 after the charged one (B at 177; 180 here), each skipping the last hit
     const ng1 = (version: string) =>
       loggedOnNg1Dummy("Regalia of Eochaid", withFollowUp("Eochaid's Dancing Blade", version)).hits;
     expect(ng1("Uncharged")).toEqual([
