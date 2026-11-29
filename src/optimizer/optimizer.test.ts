@@ -15971,6 +15971,18 @@ describe("Ashes of War", () => {
         step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
       ),
     ).toEqual([[[1358, 30]]]);
+
+    // Retested on the Coded Sword +10, one handed, on the NG+1 dummy (log 2026-11-28 19-22-22): 1714
+    // with 30 stance and 29 stamina at its window, the hit 64-65 frames into its animation (63 here),
+    // mashed recast 127 frames apart (its L2 window 127 frames in here), rolled out 112 frames into
+    // the recast (113 here)
+    expect(loggedOnNg1Dummy("Coded Sword", "Lion's Claw")).toMatchObject({
+      hits: [[[1714, 30]]],
+      stamina: [29],
+      hitFrames: [[65]],
+      cycles: [129],
+      rolls: [113],
+    });
   });
 
   it("matches the Miquellan Knight's Sword's skill in game", () => {
