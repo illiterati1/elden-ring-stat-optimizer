@@ -2875,7 +2875,7 @@ describe("Ashes of War", () => {
     };
   };
 
-  it("matches Royal Knight's Resolve and Determination on a charged R2 in game", () => {
+  it("matches Royal Knight's Resolve and Determination on whole attacks in game", () => {
     // Tested in game (log 2026-11-28 20-31-55) on a Quality Messmer Soldier's Spear +25: its
     // charged R2 right after Royal Knight's Resolve (15 FP), two handed, did 1176 and 2702 (13 and 37
     // stamina, stance 12.38 and 24.47, 77 and 93-95 frames into the animation), and after
@@ -2884,10 +2884,15 @@ describe("Ashes of War", () => {
     const buffList = JSON.parse(
       readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
     ).buffs as Buff[];
-    const chargedR2 = (buff: string, twoHanding: boolean) => {
+    const buffed = (
+      weaponName: string,
+      attackName: "R1" | "Charged R2",
+      buff: string,
+      twoHanding: boolean,
+    ) => {
       const { attack, build } = onNg1Dummy(
-        "Messmer Soldier's Quality Spear",
-        (weapon) => getAttackData(movesets, weapon, "Charged R2", twoHanding, 0.5)!,
+        weaponName,
+        (weapon) => getAttackData(movesets, weapon, attackName, twoHanding, 0.5)!,
         true,
         buffList.filter((entry) => entry.name === buff),
         { twoHanding },
@@ -2898,7 +2903,8 @@ describe("Ashes of War", () => {
         frames: attack.stepTimes![0].hits.map((time) => frames(time)! - 2),
       };
     };
-    expect(chargedR2("Royal Knight's Resolve", true)).toEqual({
+    const spear = "Messmer Soldier's Quality Spear";
+    expect(buffed(spear, "Charged R2", "Royal Knight's Resolve", true)).toEqual({
       hits: [
         [1176, expect.closeTo(12.38, 1)],
         [2702, expect.closeTo(24.48, 1)],
@@ -2907,13 +2913,35 @@ describe("Ashes of War", () => {
       // (76 and 94 here)
       frames: [76, 94],
     });
-    expect(chargedR2("Determination", false)).toEqual({
+    expect(buffed(spear, "Charged R2", "Determination", false)).toEqual({
       hits: [
         [899, 11],
         [2212, 22],
       ],
       stamina: [10, 30],
       frames: [76, 94],
+    });
+    // Log 2026-11-28 20-44-02, on Quality Hookclaws +25, two handed, after Royal Knight's
+    // Resolve each time: R1 did 782 and 782 (7 stamina once, stance 2.4 each, 26 and 31 frames
+    // into the animation, its windows opening at 24 and 28), charged R2 1590 and 1590 (18 stamina,
+    // stance 13.2 each, 50 and 65 in)
+    const claws = "Quality Hookclaws";
+    expect(buffed(claws, "R1", "Royal Knight's Resolve", true)).toEqual({
+      hits: [
+        [782, expect.closeTo(2.4, 5)],
+        [782, expect.closeTo(2.4, 5)],
+      ],
+      stamina: [7, 7],
+      frames: [24, 28],
+    });
+    expect(buffed(claws, "Charged R2", "Royal Knight's Resolve", true)).toEqual({
+      hits: [
+        [1590, expect.closeTo(13.2, 5)],
+        [1590, expect.closeTo(13.2, 5)],
+      ],
+      stamina: [18, 18],
+      // (64 here)
+      frames: [50, 64],
     });
   });
 
