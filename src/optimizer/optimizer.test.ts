@@ -15753,6 +15753,64 @@ describe("Ashes of War", () => {
     expect(totals(icon)).toEqual({ Uncharged: [2238, 25.85], Charged: [3746, 39.05] });
   });
 
+  it("matches the Marais Executioner's Sword's skill on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 20-58-08, +10, one handed). Tapped, four casts: its
+    // release (40001) 17 frames into 40000 (17 here); 139 ×7 with 16.5 stance then 0.82-0.83 each,
+    // 495 with 2.2 and 654 with 2.2, 27, 34-35, 43, 50-51, 59, 66-67, 74-75, 82-83 and 122-123
+    // frames into 40001 (46-142 after L2; 26 to 82 and 120 here, the last its window's start), 13
+    // stamina and 13 more for the 654, 15 FP. Recast 159 frames into 40001 with L2 pressed early
+    // (160 here); rolled out 94 frames into 40001, before the 654, which didn't hit (its early roll,
+    // 94 here), and 156 after it (156). Held, four casts: 175 ×10 with 16.5 then 1.65 each, 650 with
+    // 2.2 and 701 with 5.5, 92-94 to 163-164, 169-170 and 204-205 frames into 40000 (92 to 164, 170
+    // and 204 here), 15 stamina and 15 more for the 701, 15 FP. Rolled out at 179, before the 701,
+    // which didn't hit (its early roll, 180 here), and 240 after it (243 by wall clock: the logger
+    // skipped frames; 244 here); recast 245 frames into the last (~248 by wall clock; 248 here)
+    const skill = (version: string) => {
+      const ash = withFollowUp("Eochaid's Dancing Blade", version);
+      const { attack } = onNg1Dummy("Marais Executioner's Sword", ash);
+      const { steps: _, ...logged } = loggedOnNg1Dummy("Marais Executioner's Sword", ash);
+      return {
+        ...logged,
+        earlyRolls: attack.stepTimes![0].earlyRolls?.map(frames),
+      };
+    };
+    expect(skill("Uncharged")).toMatchObject({
+      hits: [
+        [
+          ...Array(7)
+            .fill(0)
+            .map((_, i) => [139, i ? 0.825 : 16.5]),
+          [495, 2.2],
+          [654, 2.2],
+        ],
+      ],
+      // From the press: its release starts 19 frames after it
+      hitFrames: [[45, 53, 61, 69, 77, 85, 93, 101, 139]],
+      // 13 + 13
+      stamina: [26],
+      cycles: [177],
+      earlyRolls: [111],
+      rolls: [173],
+    });
+    expect(skill("Charged")).toMatchObject({
+      hits: [
+        [
+          ...Array(10)
+            .fill(0)
+            .map((_, i) => [175, i ? 1.65 : 16.5]),
+          [650, 2.2],
+          [701, 5.5],
+        ],
+      ],
+      hitFrames: [[94, 102, 110, 118, 126, 134, 142, 150, 158, 166, 172, 206]],
+      // 15 + 15
+      stamina: [30],
+      cycles: [248],
+      earlyRolls: [180],
+      rolls: [244],
+    });
+  });
+
   it("matches the Crystal Sword's skill in game", () => {
     // Its fixed Spinning Slash chain. Tested in game on a Crystal Sword +10 with 99 in every stat on
     // the training dummy: 681 with 14.5 stance, then 337 with 4.5 and 719 with 14.5
