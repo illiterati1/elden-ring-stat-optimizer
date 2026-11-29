@@ -12723,6 +12723,60 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches Dragonwound Slash on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-41-37, +10, one handed). Tapped, twice: its
+    // release (40001) 49-50 frames after L2 (51 here, its charging window's opening plus
+    // SKILL_CHARGING_LAG), 48 stamina 16 frames into it, the slash 1415 with 22 stance and 55 blood
+    // loss 20 frames into it, 70 after L2 (67 here, its window's start), 18 FP; rolled out 60 frames
+    // into its release, mashed (its roll cancel's 58 plus 2; 109 after L2 here). Charged, held 107
+    // and 98 frames: 63 stamina 83-84 frames after L2 (84 here), the slash 473 with 16.5 stance and
+    // 55 blood loss and the wave 1453 with 16.5 85-90 frames after L2, in either order (84 and 86
+    // here), 18 FP. Its cancels came early (in-game-tests.md): with L2 mashed, the tapped recast's
+    // release came 212 frames into the charged one, so its 40000 about 163 in (its L2 cancel's
+    // early window 166, plus 2 168 here), and mashed, it rolled out 126 frames in (130 plus 2, 132)
+    const slash = (version: string) => {
+      const { attack } = onNg1Dummy(
+        "Dragon-Hunter's Great Katana",
+        withFollowUp("Dragonwound Slash", version),
+      );
+      return {
+        ...loggedOnNg1Dummy(
+          "Dragon-Hunter's Great Katana",
+          withFollowUp("Dragonwound Slash", version),
+        ),
+        lead: frames(attack.stepTimes![0].lead),
+      };
+    };
+    const tapped = slash("Uncharged");
+    expect(tapped).toMatchObject({
+      hits: [[[1415, 22]]],
+      lead: 51,
+      hitFrames: [[67]],
+      stamina: [48],
+      cycles: [141],
+      rolls: [109],
+    });
+    expect(tapped.steps[0][0].status).toEqual({ [AttackPowerType.BLEED]: 55 });
+    const charged = slash("Charged");
+    expect(charged).toMatchObject({
+      hits: [
+        [
+          [473, 16.5],
+          [1453, 16.5],
+        ],
+      ],
+      lead: 2,
+      hitFrames: [[84, 86]],
+      stamina: [63],
+      cycles: [168],
+      rolls: [132],
+    });
+    expect(charged.steps[0].map((hit) => hit.status)).toEqual([
+      { [AttackPowerType.BLEED]: 55 },
+      {},
+    ]);
+  });
+
   it("matches Weed Cutter on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-28 21-42-09, +10, one handed, L2 mashed). Recast, it's
     // 40010 and 40020, back and forth (as Blood Blade): #1 (40000), #2 (40010) 113 frames into it (114

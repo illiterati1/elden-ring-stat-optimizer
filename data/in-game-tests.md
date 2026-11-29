@@ -80,6 +80,13 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   and 40010, both sped up): rolled out 123 frames into #1 and 150 into #2, not mashed, though their
   roll cancels (124 and 151 at real speed, 126 and 153 with the press's 2) say later. Its other
   timings match. To settle: mash B from about 110 frames into #1 and 140 into #2.
+- Dragonwound Slash charged's cancels (Dragon-Hunter's Great Katana +10; log 2026-11-28 21-41-37;
+  a900 40000, no speed changes): mashed, it rolled out 126 frames in, though its roll cancel's
+  early window (flag 26 from 65 at 30 fps) says 130, 132 with the press's 2; with L2 mashed, the
+  tapped recast's release (40001) came 212 frames in, so its 40000 about 163 in, where its L2
+  cancel's early window says 166 (168). Its stamina and hits are on time (83 and 85-89 in), as is
+  the tapped version's roll (60 into 40001). To settle: mash B from about 110 frames into the
+  charged one, and L2 from about 150, a few times each.
 - Shriek of Milos's R2 out of the shriek (Sword of Milos +10; log 2026-11-28 21-02-19; a815 40000,
   no speed changes): mashed, R2 #1's animation started 154 frames in, though its right hand attack
   cancel (flag 4 from 83 at 30 fps, its early window from 79) says 158, 160 with the press's 2. Its
