@@ -33,6 +33,13 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 
 ## Discrepancies to look into
 
+- Darkness (Sword of Darkness +10; log 2026-11-28 19-55-04): recast mashed, its animation started
+  260 frames after the last one's, though its L2 cancel (a903 40000, flag 104 from 147 at 30 fps
+  with its early window) says 271; fitted (CANCEL_FITS). Nothing in its TAE opens then but the quick
+  goods cancel (107, early window from 141: about 259 from the press). To settle: mash L2 faster (every
+  3-4 frames) from about 240 frames in, and try a quick item instead, to see whether it opens at the
+  same time.
+
 - Rellana's Cameo's start (log 2026-11-28 17-15-47, Wing Stance on a Quality Milady +25): stance
   attacks got ×1.45 only out of the stance's hold (a879 40051, from 44 frames into 40050), 13 frames
   into it at the earliest; out of 40050 at 35-36 frames they didn't. The hold applies 20382205 at 0

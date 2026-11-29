@@ -746,7 +746,9 @@ FIXED_FLAT_ROWS = {"300000682", "300000683"}
 # beam's loops hit as often as the sheet's names say (300214907 "Loop 2x", 300214906 "Loop 4x"): the
 # R1 does 3175 in all (the swing 650, the point blank burst 195, 321 six times, and the final 404),
 # 2330 for the beam alone, and 2525 with the burst. Its "Loop 5x" (300214905) only does stance damage,
-# 3 times going by its 49.5 stance in all in game (25 for the swing and burst with it, 24.5 the beam).
+# 5 twice: with the burst (10 at once) and about 108 frames into the R1's animation (er-logger,
+# 2026-11-22 23-02-22 and 2026-11-28 19-59-10, three R1s; 44.5 stance in all, the beam's 24.5). An
+# earlier test by eye counted 49.5, 3 times.
 # The Sword of Light's Light fires 16 bolts (8 at once, then 8 more; Bullet 200002410 and 200002415,
 # bursting into 200002411 with 600000880), of which only some reach a target: at most 5 in game on the
 # training dummy (298 each, 1490; 4 most often, 1192), and 5 on Magma Wyrm Makar (920 at most, about
@@ -1059,7 +1061,7 @@ ROW_REPEATS = {
     "300214926": 0,
     "300214907": 2,
     "300214906": 4,
-    "300214905": 3,
+    "300214905": 2,
     "600000880": 5,
     "600000501": 10,
     "300317906": 0,
@@ -1778,6 +1780,13 @@ CANCEL_FITS = {
     # each buffered recast's animation starts 145-147 frames after the last one's, where its L2
     # cancel (146.7 into its animation, plus the press's 2-frame delay) says 149: fitted to 147
     ("Sacred Blade", ""): {"L2": 145 / 60},
+    # Darkness mashed (er-logger, 2026-11-28 19-55-04, a Sword of Darkness +10): the recast's
+    # animation starts 260 frames after the last one's (L2 pressed every 11-12 frames from 203 in;
+    # the press 245 in didn't take, the one at 257 did) and 261 (pressed at 260), where its L2
+    # cancel (147 at 30 fps with its early window, 269.4 into its animation at 60) says 271. Its
+    # roll (207.4 in) came at 206. Why the L2 opens early isn't known: no L2 window or early window
+    # opens then, only the quick goods cancel's (107, early from 141: 257.4 in)
+    ("Darkness", ""): {"L2": 258 / 60},
 }
 # Held skills timed as loops, measured in game at 60 fps (by skill and part): when each pass's hits
 # land in it ("hits"), how long each pass takes ("loop"), and how long until the first ("opening"),
@@ -2231,6 +2240,14 @@ HIT_TIME_FITS = {
     # into the animation, 204, 218, 236, and 245 here). The uncharged one's (200002150, 0.2s, then
     # 2151) isn't measured (see data/in-game-tests.md)
     ("Devonia's Vortex", "Charged"): [None, None, None, 245 / 60],
+    # The Sword of Darkness's Darkness (Bullet 200002425: two bolts at 6 m/s for 1.25s, fired 93
+    # frames in) hits the dummy 138, 142 and 144 frames into the animation (er-logger, 2026-11-28
+    # 19-55-04, a Sword of Darkness +10, three casts; the distance varied). Further away it's later
+    ("Darkness", ""): [141 / 60],
+    # The Sword of St. Trina's and Velvet Sword of St. Trina's clouds land 3 frames after their
+    # swings, 83 frames into the animation (er-logger, 2026-11-28 20-00-33 and 20-01-20, +10 each)
+    ("Mists of Slumber", ""): [None, 83 / 60],
+    ("Mists of Eternal Sleep", ""): [None, 83 / 60],
 }
 # Projectiles' (or AoEs') hit times that are measured, not approximate, by skill and part: each hit's
 # index, or ALL_HITS. Only for hits without a travel time (a projectile that travels stays approximate,
