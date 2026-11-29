@@ -28,6 +28,8 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 
 ## Discrepancies to look into
 
+- Idus Sword with Wing Stance (R1) shown 'does no damage'
+
 - Torch +0 two handed, Torch Attack (its R2 chain on L2; log 2026-11-28 16-00-34). #2 into #1's
   charged animation took 61-62 frames from #2's animation, buffered both times; calculated 56, at
   its right hand attack cancel's early window (54 in a21_032515), or 60 at the cancel itself (58).
