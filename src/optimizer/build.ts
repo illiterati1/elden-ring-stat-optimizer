@@ -373,8 +373,8 @@ export interface BuffEffect {
   categories?: readonly number[];
   /** True if it only applies to critical hits */
   critical?: boolean;
-  /** True if it only applies to the attack's first hit (e.g. Royal Knight's Resolve) */
-  firstHitOnly?: boolean;
+  /** True if it only applies to the attack's first step, all its hits (e.g. Royal Knight's Resolve) */
+  firstAttackOnly?: boolean;
   /** The physical damage types of the hits it only applies to, if limited (e.g. pierce counters) */
   physicalTypes?: readonly PhysicalType[];
   /**
@@ -445,8 +445,10 @@ function buffAppliesTo(effect: BuffEffect, hit: AttackDataHit, attack: AttackDat
     (!effect.categories ||
       effect.categories.some((category) => hit.categories?.includes(category))) &&
     (!effect.critical || !!attack?.critical || !!hit.critical) &&
-    // (the first step with hits': a stance step without any, e.g. Stamp's stamp, comes first)
-    (!effect.firstHitOnly || !attack || hit === attack.steps.find((step) => step.length)?.[0]) &&
+    // (the first step with hits: a stance step without any, e.g. Stamp's stamp, comes first)
+    (!effect.firstAttackOnly ||
+      !attack ||
+      !!attack.steps.find((step) => step.length)?.includes(hit)) &&
     (!effect.physicalTypes || effect.physicalTypes.includes(hit.physicalType))
   );
 }

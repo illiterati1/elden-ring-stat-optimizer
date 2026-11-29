@@ -44,8 +44,8 @@ Each buff has a list of effects (SpEffectParam), each with:
   - critical: true if it only applies to critical hits (the Dagger Talisman, not in the data)
   - byEquipWeight: true if its multipliers shrink with equip weight (the Blue Dancer Charm, not in
     the data)
-  - firstHitOnly: true if it only applies to an attack's first hit (Determination and Royal
-    Knight's Resolve)
+  - firstAttackOnly: true if it only applies to all the hits of an attack's first step (Determination
+    and Royal Knight's Resolve)
   - physicalTypes: the physical damage types of the hits it only applies to, if limited
   - counter: true if it only applies to counterattacks (the Spear Talisman)
   - hp: the HP percentages it applies at, as { min, max } (at least min, below max), e.g. Shriek of
@@ -232,8 +232,8 @@ GODRICK_GREAT_RUNE = 600
 
 # Conditions the data doesn't have, shown with the buff
 NOTES = {
-    "Determination": "First hit of a chain only",
-    "Royal Knight's Resolve": "First hit of a chain only",
+    "Determination": "First attack of a chain only",
+    "Royal Knight's Resolve": "First attack of a chain only",
     "Light": "Sword of Light's skill",
     "Lamenter's Mask": "Requires no armor",
     "Sacred Bloody Flesh (blood loss)": "After blood loss nearby",
@@ -271,8 +271,11 @@ COUNTER_EFFECT = 31
 # Buffs that only apply to pierce counterattacks, not in the data
 PIERCE_COUNTER_ONLY = {"Spear Talisman"}
 
-# Buffs that only apply to the first hit of the next attack (the skill ends its effect on hit)
-FIRST_HIT_ONLY = {"Determination", "Royal Knight's Resolve"}
+# Buffs that only apply to the next attack, all its hits (the skill ends its effect after it). Tested
+# in game (log 2026-11-28 20-31-55): a Quality Messmer Soldier's Spear +25's charged R2 did 1176 and
+# 2702 with Royal Knight's Resolve (two handed) and 899 and 2212 with Determination (one handed),
+# ×1.8 and ×1.6 on both hits; a Longsword's R1 chain only on its first R1
+FIRST_ATTACK_ONLY = {"Determination", "Royal Knight's Resolve"}
 
 # Attack subcategories for buffs whose data doesn't limit them. Rellana's Cameo only applies to
 # attacks out of a held stance, which the skills' animations decide: build_ash_data.py's
@@ -623,9 +626,9 @@ def main():
             assert len(effects) == len(HP_CONDITIONS[name]), name
             for effect, hp in zip(effects, HP_CONDITIONS[name]):
                 effect["hp"] = hp
-        if name in FIRST_HIT_ONLY:
+        if name in FIRST_ATTACK_ONLY:
             for effect in effects:
-                effect["firstHitOnly"] = True
+                effect["firstAttackOnly"] = True
         if name in CRITICAL_ONLY:
             for effect in effects:
                 effect["critical"] = True

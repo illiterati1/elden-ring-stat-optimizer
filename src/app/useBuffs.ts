@@ -264,7 +264,7 @@ function getEffects(
           enemyTypeRates,
           categories,
           critical,
-          firstHitOnly,
+          firstAttackOnly,
           physicalTypes,
           spellScaling,
           byEquipWeight,
@@ -280,7 +280,7 @@ function getEffects(
           ...(enemyTypeRates && { enemyTypeRates }),
           ...(categories && { categories }),
           ...(critical && { critical }),
-          ...(firstHitOnly && { firstHitOnly }),
+          ...(firstAttackOnly && { firstAttackOnly }),
           ...(physicalTypes && { physicalTypes }),
           ...(spellScaling && { spellScaling }),
           ...(byEquipWeight && { byEquipWeight }),
@@ -435,7 +435,7 @@ export function describeBuff(buff: Buff) {
           .filter((category) => category !== 111 || !effect.categories!.includes(112))
           .map((category) => categoryLabels[category] ?? "some attacks"),
         ...(effect.critical ? ["critical hits"] : []),
-        ...(effect.firstHitOnly ? ["first hit"] : []),
+        ...(effect.firstAttackOnly ? ["first attack"] : []),
         ...(effect.physicalTypes ? [`${effect.physicalTypes.join(", ")} damage`] : []),
         ...(effect.counter ? ["counterattacks"] : []),
         ...(effect.hp?.min === 100

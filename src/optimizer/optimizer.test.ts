@@ -1900,7 +1900,7 @@ describe("attacks", () => {
     expect(build("R1", effectsOf("Dagger Talisman"))).toBeCloseTo(r1, 1);
     // A grease adds flat attack before defenses
     expect(build("R1", effectsOf("Lightning Grease"))).toBeGreaterThan(r1);
-    // Royal Knight's Resolve's ×1.8 only applies to the first hit of a chain
+    // Royal Knight's Resolve's ×1.8 only applies to the first attack of a chain
     const resolve = buildResult("R1", effectsOf("Royal Knight's Resolve"));
     const plain = buildResult("R1", []);
     // (hits are rounded down, so within 2)
@@ -2766,7 +2766,7 @@ describe("Ashes of War", () => {
     return "skill" in result ? result.skill : result.unavailableReason;
   };
   /**
-   * @returns a skill's attack on a weapon +25 with 99 in every stat, one handed (or as the last
+   * @returns a skill's attack (or a weapon attack, from the weapon) on a weapon +25 with 99 in every stat, one handed (or as the last
    * argument says), with the weapon's own
    * passive as the app applies it (e.g. Freyja's Greatsword's ×1.1 for Flame of the Redmanes), and
    * its hits on the NG+1 training dummy as logged with er-logger: defense 144.4 and 254846 HP, and,
@@ -2776,13 +2776,16 @@ describe("Ashes of War", () => {
    */
   const onNg1Dummy = (
     weaponName: string,
-    ash: string,
+    ash: string | ((weapon: Weapon) => AttackData),
     negations = true,
     buffs: readonly Buff[] = [],
     { twoHanding = false, upgradeLevel = 25 } = {},
   ) => {
     const weapon = getWeapon(weaponName);
-    const result = getAshAttack(ashes, movesets, weapon, ash, twoHanding);
+    const result =
+      typeof ash === "string"
+        ? getAshAttack(ashes, movesets, weapon, ash, twoHanding)
+        : { attack: ash(weapon) };
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const passive = (
       JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
@@ -2871,6 +2874,48 @@ describe("Ashes of War", () => {
       stamina: attack.stamina,
     };
   };
+
+  it("matches Royal Knight's Resolve and Determination on a charged R2 in game", () => {
+    // Tested in game (log 2026-11-28 20-31-55) on a Quality Messmer Soldier's Spear +25: its
+    // charged R2 right after Royal Knight's Resolve (15 FP), two handed, did 1176 and 2702 (13 and 37
+    // stamina, stance 12.38 and 24.47, 77 and 93-95 frames into the animation), and after
+    // Determination (10 FP), one handed, 899 and 2212 (10 and 30 stamina, stance 11 and 22, 76 and
+    // 95 in). Both hits take the ×1.8 or ×1.6, not just the first
+    const buffList = JSON.parse(
+      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
+    ).buffs as Buff[];
+    const chargedR2 = (buff: string, twoHanding: boolean) => {
+      const { attack, build } = onNg1Dummy(
+        "Messmer Soldier's Quality Spear",
+        (weapon) => getAttackData(movesets, weapon, "Charged R2", twoHanding, 0.5)!,
+        true,
+        buffList.filter((entry) => entry.name === buff),
+        { twoHanding },
+      );
+      return {
+        hits: build.attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance]),
+        stamina: attack.hitStamina?.[0],
+        frames: attack.stepTimes![0].hits.map((time) => frames(time)! - 2),
+      };
+    };
+    expect(chargedR2("Royal Knight's Resolve", true)).toEqual({
+      hits: [
+        [1176, expect.closeTo(12.38, 1)],
+        [2702, expect.closeTo(24.48, 1)],
+      ],
+      stamina: [13, 37],
+      // (76 and 94 here)
+      frames: [76, 94],
+    });
+    expect(chargedR2("Determination", false)).toEqual({
+      hits: [
+        [899, 11],
+        [2212, 22],
+      ],
+      stamina: [10, 30],
+      frames: [76, 94],
+    });
+  });
 
   it("shows a skill's own scaling, not its weapon's", () => {
     // Flame of the Redmanes's fire only scales with Strength (25%, grown 1.8x like the weapon's
