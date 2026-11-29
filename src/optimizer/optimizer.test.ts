@@ -3355,6 +3355,42 @@ describe("Ashes of War", () => {
     });
   });
 
+  it("matches Flame Spear on a Flame Art Fire Knight's Greatsword on the NG+1 dummy in game", () => {
+    // On a Flame Art Fire Knight's Greatsword +25 on the NG+1 dummy (log 2026-11-28 21-03-55, one
+    // handed): charged, the log's first action, the thrust 1230 with 32.4 stance and the spear 843
+    // with 6, 101 and 109 frames into the animation by the clock (100 and 108 here), 19 FP at 100,
+    // and no stamina, as the game didn't count the player in combat yet (44 here: untested). L2
+    // again 174 frames in (129 did nothing) started the tapped cast (its 170 here); its release
+    // (40201) 42 frames after that press (43 here), then the thrust 776 with 13.5 and the spear 633
+    // with 6, 14 and 22 frames into the release (14 and 22), 56 and 64 after L2 (57 and 65), 29
+    // stamina at 14 (29), 19 FP. Rolled out 106 frames after its L2, 64 into the release, B pressed
+    // 17 frames before (105 here)
+    const version = (name: string) =>
+      loggedOnNg1Dummy("Fire Knight's Flame Art Greatsword", withFollowUp("Flame Spear", name));
+    expect(version("Charged")).toMatchObject({
+      hits: [
+        [
+          [1230, 32.4],
+          [843, 6],
+        ],
+      ],
+      hitFrames: [[102, 110]],
+      stamina: [44],
+      cycles: [170],
+    });
+    expect(version("Uncharged")).toMatchObject({
+      hits: [
+        [
+          [776, 13.5],
+          [633, 6],
+        ],
+      ],
+      hitFrames: [[57, 65]],
+      stamina: [29],
+      rolls: [105],
+    });
+  });
+
   it("matches Flaming Strike on a Flame Art Black Steel Greathammer in game", () => {
     // On a Flame Art Black Steel Greathammer +25 on the NG+1 dummy (log 2026-11-26 18-12-49, two
     // casts): the flame 791 with 10 stance for 10 stamina, 39 frames into the animation (40 from the
@@ -16068,6 +16104,23 @@ describe("Ashes of War", () => {
     expect(results).toEqual([[undefined, [[[1483, 6]]]]]);
   });
 
+  it("matches Wave of Gold on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-00-26, +10, one handed, four casts): the wave
+    // 2002 with 6 stance each time, 88-90 frames into the animation by the clock (88 here: a bullet,
+    // approximate), 90-92 after L2 (90), 75 stamina at 88 (88), 42 FP. Mashed, recast 180 frames
+    // after the last cast's animation started (182 here); rolled out 157 frames into the last cast,
+    // mashed (158 here). The first recast, L2 pressed 198 frames in, isn't a cycle; neither is the
+    // third cast, which ran to its end (217 frames) after L2 mashed only in its first 58
+    const wave = loggedOnNg1Dummy("Sacred Relic Sword", "Wave of Gold");
+    expect(wave).toMatchObject({
+      hits: [[[2002, 6]]],
+      hitFrames: [[90]],
+      stamina: [75],
+      cycles: [182],
+      rolls: [158],
+    });
+  });
+
   it("matches Establish Order in game", () => {
     // The Golden Order Greatsword's fixed skill, a chain. Tested in game on a +10 with 99 in every stat
     // on the training dummy: 977, then 531 and one holy bullet of 1466 (of three alternatives), 2974 in
@@ -16996,6 +17049,28 @@ describe("Ashes of War", () => {
     for (let n = 0; n <= 8; n++) {
       expect(curve.values[n]).toBeCloseTo(expected[n], 6);
     }
+  });
+
+  it("matches Sacred Blade on the Inseparable Sword on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 20-55-50, +10, one handed, two casts): the slash
+    // 610 with 5.5 stance and the projectile 1262 with 13, 67 and 69 frames into the animation (69
+    // and 71 here, its windows' 68.7 and 70.7 after the animation's speed-ups: the game's 2 frames
+    // ahead of them, its stamina drop too, at 69), 69 and 71 after L2 (71 and 73 here), 30 stamina,
+    // 19 FP. Mashed, recast 147 frames after the first cast's animation started (147 here); rolled
+    // out 117 frames into the recast, B pressed 3 frames before (119 here)
+    const blade = loggedOnNg1Dummy("Inseparable Sword", "Sacred Blade");
+    expect(blade).toMatchObject({
+      hits: [
+        [
+          [610, 5.5],
+          [1262, 13],
+        ],
+      ],
+      hitFrames: [[71, 73]],
+      stamina: [30],
+      cycles: [147],
+      rolls: [119],
+    });
   });
 
   it("counts a follow-up chosen with an Ash of War", () => {
