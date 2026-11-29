@@ -9446,6 +9446,25 @@ describe("Ashes of War", () => {
     });
     expect(build.hpDamage).toEqual({ label: "Destined Death", damage: 21 * 75 });
     expect(build.finalValue).toBe(3062);
+    // Retested on the NG+1 dummy (log 2026-11-28 20-49-21, two casts, +10, one handed): the swing
+    // 581 with 8.25 stance 71-73 frames into the animation (72 here), the wave 1309 with 20 at 73-75
+    // (74 here), then 21 ticks of 255 every 6 frames (254846 HP), 26 stamina. Recast at 146 into
+    // the previous cast (147 here); a roll came out at 130
+    const ng1 = loggedOnNg1Dummy("Gargoyle's Blackblade", "Lion's Claw");
+    expect(ng1.hits).toEqual([
+      [
+        [581, 8.25],
+        [1309, 20],
+      ],
+    ]);
+    expect(onNg1Dummy("Gargoyle's Blackblade", "Lion's Claw").build.hpDamage).toEqual({
+      label: "Destined Death",
+      damage: 21 * 255,
+    });
+    expect(ng1.hitFrames).toEqual([[74, 76]]);
+    expect(ng1.stamina).toEqual([26]);
+    expect(ng1.cycles).toEqual([147]);
+    expect(ng1.rolls).toEqual([130]);
   });
 
   it("matches Ruinous Ghostflame in game", () => {
@@ -15524,6 +15543,24 @@ describe("Ashes of War", () => {
     });
   });
 
+  it("matches Taker's Flames on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 20-47-46, three casts, +10, one handed, no
+    // talismans): the swing 472 with 8.25 stance 91 frames into the animation (90 here) and the flames
+    // 1916 with 15.95 at 95-97 (96 here), 36 stamina. Recast at 152 and 154 into the previous cast;
+    // a roll came out at 134
+    const flames = loggedOnNg1Dummy("Blasphemous Blade", "Lion's Claw");
+    expect(flames.hits).toEqual([
+      [
+        [472, 8.25],
+        [1916, 15.95],
+      ],
+    ]);
+    expect(flames.hitFrames).toEqual([[92, 98]]);
+    expect(flames.stamina).toEqual([36]);
+    expect(flames.cycles).toEqual([154]);
+    expect(flames.rolls).toEqual([134]);
+  });
+
   it("matches Ordovis's Vortex in game", () => {
     // Ordovis's Greatsword's fixed skill. Tested in game on a +10 with 99 in every stat on the training
     // dummy: uncharged 1242 and 540 with 11 and 8.25 stance; charged 1294 with 33, 438 twice, and 540,
@@ -15770,6 +15807,62 @@ describe("Ashes of War", () => {
     expect(pull.stamina).toEqual([33]);
     expect(pull.rolls).toEqual([155]);
     expect(pull.earliest[0]?.time).toBe(165);
+  });
+
+  it("matches Ghostflame Ignition on the NG+1 dummy with negations in game", () => {
+    // Retested on the NG+1 dummy with its negations (log 2026-11-28 20-48-40, +10, one handed):
+    // the flare's ticks 212 with 1.5 stance and 120 frost, until its second tick gave Frostbite
+    // (25514, a tenth of the dummy's HP plus 30). Then, with Frostbite's ×1.2: ticks 254, the
+    // explosion 816 with 4; the R1 follow-up's swing and explosion 1789 together with 10.5 (88 into
+    // the skill's animation), its ground fire 284 ten times from 89 every ~31; the R2's explosion
+    // 1231 with 11 (its swing does no damage). Stamina 14, then 9 for either follow-up
+    const frostbite = (
+      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
+        .buffs as Buff[]
+    ).filter((buff) => buff.kind === "debuff" && buff.name === "Frostbite");
+    const hits = (followUp: string, buffs: Buff[]) => {
+      const { attack, build } = onNg1Dummy(
+        "Death's Poker",
+        withFollowUp("Ghostflame Ignition", followUp),
+        true,
+        buffs,
+      );
+      return {
+        hits: build.attackSteps!.map((step) =>
+          step.map((hit) => [Math.floor(hit.damage), hit.stance]),
+        ),
+        stamina: attack.stamina,
+      };
+    };
+    // Before Frostbite
+    expect(hits("R1", []).hits[0][1]).toEqual([212, 1.5]);
+    const flare = [
+      [0, 5.5],
+      [254, 1.5],
+      [816, 4],
+    ];
+    expect(hits("R1", frostbite)).toEqual({
+      // The swing and explosion together 902 + 887
+      hits: [
+        flare,
+        [
+          [902, 5.5],
+          [887, 5],
+          [284, 0],
+        ],
+      ],
+      stamina: [14, 9],
+    });
+    expect(hits("R2", frostbite)).toEqual({
+      hits: [
+        flare,
+        [
+          [0, 5.5],
+          [1231, 11],
+        ],
+      ],
+      stamina: [14, 9],
+    });
   });
 
   it("matches Ghostflame Ignition in game", () => {
