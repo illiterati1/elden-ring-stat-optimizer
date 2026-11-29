@@ -12948,14 +12948,60 @@ describe("Ashes of War", () => {
       attack: result.attack,
     }).attackSteps!;
     expect(steps[0].reduce((sum, hit) => sum + Math.floor(hit.damage), 0)).toBe(1949);
+    // (355.7 since its first slash's own blood loss gets its byPoint rate, 50, not its 30 twice:
+    // OWN_STATUS_MOTION_ROWS, from the NG+1 retest below)
     expect(
       steps[0].reduce((sum, hit) => sum + (hit.status[AttackPowerType.BLEED] ?? 0), 0),
-    ).toBeCloseTo(350.7, 0);
+    ).toBeCloseTo(355.7, 0);
     // And the follow-up, right in game too
     expect(steps[1].map((hit) => Math.floor(hit.damage))).toEqual([376, 632]);
     expect(
       steps[1].reduce((sum, hit) => sum + (hit.status[AttackPowerType.BLEED] ?? 0), 0),
     ).toBeCloseTo(127.05, 1);
+  });
+
+  it("matches Bloodblade Dance on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-44-15, +10, one handed, four #1s and three #2s,
+    // L2 mashed): #1's slashes 172 with 2.5 stance and 37 blood loss, then 308 four times (5, 5, 7.5
+    // and 7.5 stance) and 507 with 15, 63 blood loss each, 16-17, 62-63, 66-68, 98-99, 120-122 and
+    // 122-124 frames after L2 (16, 60, 66, 96, 118 and 122 here: the swings reach the dummy 1-4
+    // frames into their windows); 43 stamina (4, 4, 5, 5, 7, 7 and 11), 11 FP. #2 147-148 frames into
+    // #1 (148 here), 375 and 643 with 15 stance each and 63 blood loss, 28-29 and 39-42 frames into
+    // its animation (28 and 38 here), 28 stamina (13 and 15), 6 FP. Rolled out 102-104 frames into #2
+    // (104 here) and 167 into #1 (168). The first slash's 37 is the weapon's 84.7 × its 30% (25) and
+    // its own 6402's 55 × 30% × its byPoint 50% × the 1.54 correction (12), each effect's fraction
+    // dropped (38.1 here: OWN_STATUS_MOTION_ROWS). #2's first slash built up none 54-55 frames after a
+    // blood loss proc (twice), and once #1's first slash missed
+    const dance = loggedOnNg1Dummy("Eleonora's Poleblade", "Lion's Claw");
+    expect(dance).toMatchObject({
+      hits: [
+        [
+          [172, 2.5],
+          [308, 5],
+          [308, 5],
+          [308, 7.5],
+          [308, 7.5],
+          [507, 15],
+        ],
+        [
+          [375, 15],
+          [643, 15],
+        ],
+      ],
+      hitFrames: [
+        [16, 60, 66, 96, 118, 122],
+        [30, 40],
+      ],
+      stamina: [43, 28],
+      cycles: [148, 112],
+      rolls: [168, 104],
+    });
+    expect(dance.steps.map((step) => step.map((hit) => hit.status[AttackPowerType.BLEED]))).toEqual(
+      [
+        [expect.closeTo(38.1, 1), ...Array(5).fill(expect.closeTo(63.5, 1))],
+        Array(2).fill(expect.closeTo(63.5, 1)),
+      ],
+    );
   });
 
   it("matches the Gargoyle's Black Blades' Spinning Slash in game", () => {

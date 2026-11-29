@@ -348,12 +348,17 @@ MAIN_LABELS = {
 # 653, 510, and 928; charged 2724, 653, 722, and 1349; each 22.5 stance)
 MAIN_IN_VERSIONS = {"Kowtower's Resentment"}
 
-# Hits whose own effects' status buildup also gets their status motion value, by AtkId: the Rivers
-# of Blood's Corpse Piler's slashes (6400 and 6401's blood loss; tested in game at +10 with 99 in
-# every stat: the first slash about 77, its own 49 and 6400's 45 × its 62% rate × its 62% status
-# motion value × the weapon's 1.593 correction, 94 without the motion value), and Eleonora's
-# Poleblade's Bloodblade Dance's (tested in game at +25 with 99 in every stat: about 350 for #1). Not
-# general: Blood Blade, Bloody Slash, Chilling Mist, and others are right without it.
+# Hits whose own effects' status buildup also gets their AtkParam
+# statusAilmentAtkPowerCorrectRate_byPoint (on top of statusAilmentAtkPowerCorrectRate, their status
+# motion value), by AtkId: the Rivers of Blood's Corpse Piler's slashes (6400 and 6401's blood loss,
+# both rates 62 or 85; tested in game at +10 with 99 in every stat: the first slash about 77, its
+# own 49 and 6400's 45 × 62% × 62% × the weapon's 1.593 correction, 94 without the second 62%), and
+# Eleonora's Poleblade's Bloodblade Dance's (tested in game at +25 with 99 in every stat: about 350
+# for #1). Its first slash (301005906) has a rate of 30 but byPoint 50, the others 50 and 50: on the
+# NG+1 dummy at +10 (er-logger, 2026-11-28 21-44-15), the first slash built up 37, the weapon's 84.7
+# × 30% (25) and 6402's 55 × 30% × 50% × its 1.54 correction (12), each effect's fraction dropped;
+# 30% twice would be 25 + 7. Not general: Blood Blade, Bloody Slash, Chilling Mist, and others are
+# right without it.
 OWN_STATUS_MOTION_ROWS = {
     "303400300",
     "303400301",
@@ -1651,11 +1656,7 @@ def parse_hit(row, tick_bullets, hp_damage, attack_categories, hit_status, bulle
     # Attack subcategories, which some buffs only apply to (e.g. 112 Skill Attack)
     if attack_categories.get(row["AtkId"]):
         details["categories"] = attack_categories[row["AtkId"]]
-    own_status = copy.deepcopy(hit_status.get(row["AtkId"], {}))
-    if row["AtkId"] in OWN_STATUS_MOTION_ROWS:
-        for status_type in own_status.get("scaledStatus", {}):
-            own_status["scaledStatus"][status_type] *= number(row["Status MV"] or 0) / 100
-    details.update(own_status)
+    details.update(copy.deepcopy(hit_status.get(row["AtkId"], {})))
     if details:
         hit.append(details)
     return hit
@@ -3558,6 +3559,9 @@ def main():
             (int(row[f"spEffectId{i}"]) for i in range(5)),
             status_rate=float(row["statusAilmentAtkPowerCorrectRate"] or 0),
         )
+        if row["id"] in OWN_STATUS_MOTION_ROWS:
+            for status_type in status.get("scaledStatus", {}):
+                status["scaledStatus"][status_type] *= float(row["statusAilmentAtkPowerCorrectRate_byPoint"] or 0) / 100
         if status:
             hit_status[row["id"]] = status
         # Critical hits (throwFlag 2: a throw's hits, e.g. Lifesteal Fist's confirmed grab) do the
