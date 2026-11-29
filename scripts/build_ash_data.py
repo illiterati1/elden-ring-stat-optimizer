@@ -2353,6 +2353,14 @@ HIT_TIME_FITS = {
     # five #1s and three #2s, all 4 and 8 hits landing). It falls, so further away it's later
     ("Magma Shower", "#1"): [None, 58 / 60, 83 / 60, 107 / 60, 132 / 60],
     ("Magma Shower", "#2"): [None, None] + [time / 60 for time in (47, 72, 75, 96, 100, 121, 124, 150)],
+    # Rancor Slash's spirits (Bullet 200002550-552, 2 to 5 m/s, homing) hit the dummy 62 and 79
+    # frames into #1 (their windows 58 and 78) and 67-74 into #2 (its window 40), at the usual test
+    # distance (er-logger, 2026-11-28 21-25-55, a Spirit Sword +10, three #1s and four #2s that hit);
+    # from further away much later (137 and 149 into #1). Without this both of #1's got the first's
+    # window (each spirit's bullet shares its attack with 2553, the one it makes on hitting). Assumed the same on the Spirit Glaive (not measured; its windows are 2-4
+    # frames later)
+    ("Rancor Slash", "#1"): [None, None, 62 / 60, 79 / 60],
+    ("Rancor Slash", "#2"): [None, 67 / 60, 71 / 60, 74 / 60],
 }
 # Projectiles' (or AoEs') hit times that are measured, not approximate, by skill and part: each hit's
 # index, or ALL_HITS. Only for hits without a travel time (a projectile that travels stays approximate,

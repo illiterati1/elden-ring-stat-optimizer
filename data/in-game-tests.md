@@ -43,6 +43,8 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   the R2's hit: whether they fire at the R2 instead, as Glintblade Phalanx's do, isn't known. The
   cast's roll came 100 frames in (102 here); the R2's (90 here) is untested. To settle: R2 mashed
   out of the cast a few times, then a roll out of the R2.
+- Rancor Slash's spirits on the Spirit Glaive: their times are the Spirit Sword's (62 and 79
+  frames into #1, 67-74 into #2; HIT_TIME_FITS), though the Glaive's windows are 2-4 frames later.
 
 ## Discrepancies to look into
 
@@ -64,6 +66,9 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   frames early, as other sped-up skills' (a770, its 40000 at about 1.32 speed): #2 158 frames into
   #1 (160 here), #1 162 into #2 (163), rolls 184 into #1 (186) and 158-160 into #2 (162). Not
   modeled yet; the only other category 20 burn is Corpse Wax Cutter's 860, one hit a cast.
+- Rancor Slash #2's spirits (Spirit Sword +10; log 2026-11-28 21-25-55): only 1 or 2 of its 3 hit
+  the dummy (four #2s), 67-74 frames into #2; the calculator counts 3 (the NG test also saw one
+  miss). To settle: #2s point blank and a step further away.
 
 - Establish Order's roll cancels (Golden Order Greatsword +10; log 2026-11-28 20-50-57; a822 40000
   and 40010, both sped up): rolled out 123 frames into #1 and 150 into #2, not mashed, though their

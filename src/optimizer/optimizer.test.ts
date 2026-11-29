@@ -11308,6 +11308,53 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches Rancor Slash on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-25-55, a Spirit Sword +10, one handed, seven
+    // chains, 12 FP a step): #1's slashes 382 with 4.25 stance and 45 frost each, 54-55 and 79
+    // frames into its animation (54 and 78 here, from the press 56 and 80), 18 stamina each at
+    // their windows; its 2 spirits 200 with 1 stance 61-62 and 79 frames in (62 and 79 here:
+    // HIT_TIME_FITS, they fly slowly; the second logged with the second slash, 582). #2 99-100
+    // frames into #1, L2 mashed (100 here): its slash 517 with 6 stance and 80 frost 37 frames in
+    // (36 here), 27 stamina, but only 1 or 2 of its 3 spirits, 67-74 frames in (67, 71 and 74
+    // here; the NG test also saw one miss). #1 again 97-98 frames into #2 (98 here); rolled out of
+    // #2 85 frames in, mashed (86 here). After Frostbite (25514, a tenth of the dummy's HP plus 30,
+    // from #2's frost), ×1.2: 459, 621 and 240. From further away the slashes missed and the
+    // spirits landed later (137 and 149 frames into #1)
+    const slash = loggedOnNg1Dummy("Spirit Sword", "Lion's Claw");
+    const spirit = [200, 1];
+    expect(slash).toMatchObject({
+      hits: [
+        [[382, 4.25], [382, 4.25], spirit, spirit],
+        [[517, 6], spirit, spirit, spirit],
+      ],
+      hitFrames: [
+        [56, 80, 64, 81],
+        [38, 69, 73, 76],
+      ],
+      stamina: [36, 27],
+      cycles: [100, 98],
+      rolls: [118, 86],
+    });
+    expect(slash.steps.map((step) => step.map((hit) => hit.status[AttackPowerType.FROST]))).toEqual(
+      [
+        [45, 45, undefined, undefined],
+        [80, undefined, undefined, undefined],
+      ],
+    );
+    const frostbite = (
+      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
+        .buffs as Buff[]
+    ).filter((buff) => buff.name === "Frostbite");
+    expect(
+      onNg1Dummy("Spirit Sword", "Lion's Claw", true, frostbite).build.attackSteps!.map((step) =>
+        step.map((hit) => hit.damage),
+      ),
+    ).toEqual([
+      [459, 459, 240, 240],
+      [621, 240, 240, 240],
+    ]);
+  });
+
   it("matches the Wing of Astel's and Bastard's Stars' Nebula in game", () => {
     // Its 11 explosions can each hit, 4 on a human-sized enemy: counted, and noted. Tested in game at
     // +25 with 99 in every stat on the training dummy: 703 and 13 stance each
