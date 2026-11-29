@@ -15021,10 +15021,10 @@ describe("Ashes of War", () => {
     // 25 stamina at its swing's window (88 frames in), 46 at the beam's (92). Its swing 91 frames in
     // (window 88; 88 here), the beam's 323s 93, 98, 105, 109, 117-118 and 121 (92, 98 here, the rest
     // untimed), the 194 96-97 (92), the 406 129 (130). Out of it, an R1 (581, as the moveset's) 160
-    // frames in, buffered (162 here), and a roll 158 in, not buffered (160). The R2's swing missed
-    // both times; its flame 2158 with 10 stance, 100 and 103 frames in (92 here: it flies, so further
-    // away it's later), 25 stamina at 88; a buffered roll 156 frames in (154 here), an R2 148 in, not
-    // buffered (146 here)
+    // frames in, buffered, and a roll 158 in, pressed at 157 (fitted: its cancels say 164 and 162).
+    // The R2's swing missed both times; its flame 2158 with 10 stance, 100 and 103 frames in (92
+    // here: it flies, so further away it's later), 25 stamina at 88; a buffered roll 156 frames in
+    // (156 here), an R2 148 in, not buffered (148 here)
     const loggedR1 = loggedOnNg1Dummy(
       "Sword of Night and Flame",
       withFollowUp("Night-and-Flame Stance", "R1"),
@@ -15034,7 +15034,7 @@ describe("Ashes of War", () => {
       stamina: [71],
       // From the press: the swing, the burst, the stance-only hits, two of the 323s, the final 406
       hitFrames: [[90, 94, 94, 106, 94, 100, ...Array(4).fill(undefined), 132]],
-      rolls: [162],
+      rolls: [158],
     });
     const loggedR2 = loggedOnNg1Dummy(
       "Sword of Night and Flame",
@@ -15906,6 +15906,27 @@ describe("Ashes of War", () => {
     expect(results).toEqual([
       [undefined, [[298, 298, 298, 298, 298].map((damage) => [damage, 5])]],
     ]);
+
+    // Retested on a +10, one handed, on the NG+1 dummy with Darkness's debuff on it (log 2026-11-28
+    // 19-55-51, two casts): 468 a bolt with 5 stance (×1.2 for the debuff, on top of Light's own
+    // ×1.2), 4 bolts then 5; 24 stamina at once, 37 frames in (its first volley's 8 windows, 3 each);
+    // the bolts 50, 93, 97 and 105 frames into the animation, then 59, 92, 98, 102 and 105 (fitted:
+    // one from the first volley, the rest from the second); recast 260 frames after the last with L2
+    // mashed (fitted: its L2 cancel says 271), and a roll 199 frames in with B mashed (fitted: 209)
+    const darkness = (
+      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
+        .buffs as Buff[]
+    ).filter((buff) => buff.kind === "debuff" && buff.name === "Darkness");
+    const { attack, build } = onNg1Dummy("Sword of Light", "Light", true, darkness);
+    expect(build.attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance]))).toEqual([
+      Array(5).fill([468, 5]),
+    ]);
+    expect(attack.stamina).toEqual([24]);
+    expect(attack.stepTimes!.map((step) => step.hitTimes!.map(frames))).toEqual([
+      [56, 94, 100, 104, 107],
+    ]);
+    expect(attack.cycleTimes!.map(frames)).toEqual([260]);
+    expect(attack.stepTimes!.map((step) => frames(step.roll))).toEqual([199]);
   });
 
   it("matches Mists of Slumber in game", () => {
@@ -15955,7 +15976,7 @@ describe("Ashes of War", () => {
     // 6.5 stance and 86 sleep, the cloud's 156 sleep 3 frames later (the second cast's swing put the
     // dummy to sleep, so its cloud did nothing), 37 stamina at its window (78 frames in), the swing 80
     // and 79-80 frames into the animation (79 here), the cloud 83; recast 157-158 frames after the
-    // last, buffered (159 here), and a buffered roll 122-123 frames in (121 here)
+    // last, buffered (159 here), and a buffered roll 122-123 frames in (123 here)
     expect(ng1DummySteps("Sword of St. Trina", "Mists of Slumber")).toMatchObject({
       steps: [
         [
@@ -16017,7 +16038,7 @@ describe("Ashes of War", () => {
     // with 6.5 stance and 57 sleep, the cloud's 112 sleep 3 frames later (the second cast's cloud put
     // the dummy to sleep, so the third's did nothing), 38 stamina at its window (78 frames in; the
     // first cast's wasn't logged), the swing 80-81 frames into the animation (79 here), the cloud 83;
-    // recast 157-158 frames after the last (159 here), and a buffered roll 122-123 frames in (121
+    // recast 157-158 frames after the last (159 here), and a buffered roll 122-123 frames in (123
     // here)
     expect(ng1DummySteps("Velvet Sword of St. Trina", "Mists of Eternal Sleep")).toMatchObject({
       steps: [
@@ -16212,13 +16233,14 @@ describe("Ashes of War", () => {
     // with 20 stance, then 2556 and 2556 (×1.2: the first cast's hit put its debuff, 20000990, ×1.2
     // holy for 60s, on the dummy), 30 stamina at its window (93 frames in), the hit 138, 142 and 144
     // frames into the animation (141 here: it flies); recast 261 and 260 frames after the last (260
-    // here, fitted: its L2 cancel says 271), and rolled out 206 frames in (207 here)
+    // here, fitted: its L2 cancel says 271), and rolled out 206 frames in, pressed at 202 (199 here,
+    // fitted with Light's roll, the same animation's: its roll cancel says 209)
     expect(loggedOnNg1Dummy("Sword of Darkness", "Darkness")).toMatchObject({
       hits: [[[2130, 20]]],
       stamina: [30],
       hitFrames: [[143]],
       cycles: [260],
-      rolls: [209],
+      rolls: [199],
     });
     const darkness = (
       JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))

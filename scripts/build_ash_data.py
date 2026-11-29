@@ -1780,13 +1780,22 @@ CANCEL_FITS = {
     # each buffered recast's animation starts 145-147 frames after the last one's, where its L2
     # cancel (146.7 into its animation, plus the press's 2-frame delay) says 149: fitted to 147
     ("Sacred Blade", ""): {"L2": 145 / 60},
-    # Darkness mashed (er-logger, 2026-11-28 19-55-04, a Sword of Darkness +10): the recast's
-    # animation starts 260 frames after the last one's (L2 pressed every 11-12 frames from 203 in;
-    # the press 245 in didn't take, the one at 257 did) and 261 (pressed at 260), where its L2
-    # cancel (147 at 30 fps with its early window, 269.4 into its animation at 60) says 271. Its
-    # roll (207.4 in) came at 206. Why the L2 opens early isn't known: no L2 window or early window
-    # opens then, only the quick goods cancel's (107, early from 141: 257.4 in)
-    ("Darkness", ""): {"L2": 258 / 60},
+    # The Sword of Darkness's Darkness and the Sword of Light's Light (a903 and a902 40000, the same
+    # cancels) mashed (er-logger, 2026-11-28 19-55-04 and 19-55-51, +10 each): the recast's
+    # animation starts 260 frames after the last one's on both (L2 pressed every 11-12 frames from
+    # about 100 in; presses 245-247 in didn't take, ones at 257-258 did; Darkness's other recast 261,
+    # pressed at 260), where their L2 cancel (147 at 30 fps with its early window, 269.4 into the
+    # animation at 60) says 271. B mashed, Light's roll started 199 frames in (a press 182 in didn't
+    # take, 197 did), Darkness's 206 (a press 190 in, held 4 frames, didn't; 202 did), where their
+    # roll cancel (116 at 30 fps, 207.4 at 60) says 209. Why both open 8-10 frames early isn't known:
+    # no window or speed change in their TAE does it, and their attack windows (stamina at 37 and 93,
+    # Darkness's at 93) are on time
+    **{(skill, ""): {"L2": 258 / 60, "roll": 197 / 60} for skill in ["Darkness", "Light"]},
+    # Night-and-Flame Stance's R1 (a819 40060), out of the stance (er-logger, 2026-11-28 19-59-10):
+    # an R1 buffered (pressed 155 frames in) started 160 frames in, and a roll pressed 157 in started
+    # at 158, where its R1/R2 cancel (81 at 30 fps) and roll cancel (80, early windows included) say
+    # 164 and 162. Its R2's (40070) roll, buffered, came at 156 as its cancel says
+    ("Night-and-Flame Stance", "R1"): {"rightHandAttack": 158 / 60, "roll": 156 / 60},
 }
 # Held skills timed as loops, measured in game at 60 fps (by skill and part): when each pass's hits
 # land in it ("hits"), how long each pass takes ("loop"), and how long until the first ("opening"),
@@ -2244,6 +2253,11 @@ HIT_TIME_FITS = {
     # frames in) hits the dummy 138, 142 and 144 frames into the animation (er-logger, 2026-11-28
     # 19-55-04, a Sword of Darkness +10, three casts; the distance varied). Further away it's later
     ("Darkness", ""): [141 / 60],
+    # The Sword of Light's Light's bolts (two volleys of 8, fired 37 and 93 frames in): of the 5 that
+    # count, one from the first volley lands 50-59 frames in, the rest from the second 92-105
+    # (er-logger, 2026-11-28 19-55-51, a Sword of Light +10, two casts: 50, 93, 97, 105, then 59, 92,
+    # 98, 102, 105)
+    ("Light", ""): [54 / 60, 92 / 60, 98 / 60, 102 / 60, 105 / 60],
     # The Sword of St. Trina's and Velvet Sword of St. Trina's clouds land 3 frames after their
     # swings, 83 frames into the animation (er-logger, 2026-11-28 20-00-33 and 20-01-20, +10 each)
     ("Mists of Slumber", ""): [None, 83 / 60],

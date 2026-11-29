@@ -22,11 +22,16 @@ import { execFileSync } from 'node:child_process';
 const logDir = () => new URL('logs', import.meta.url).pathname;
 const argv = process.argv.slice(2);
 const file = argv[0] || (dir => path.join(dir, fs.readdirSync(dir).filter(f => f.endsWith('.csv')).sort().at(-1)))(logDir());
-const [header, ...lines] = fs.readFileSync(file, 'utf8').trim().split(/\r?\n/);
+// Lines starting with // are notes added by hand (e.g. "darkness debuff was active for this"):
+// printed, not parsed
+const allLines = fs.readFileSync(file, 'utf8').trim().split(/\r?\n/);
+const notes = allLines.filter(l => l.startsWith('//'));
+const [header, ...lines] = allLines.filter(l => l.trim() && !l.startsWith('//'));
 const cols = header.split(',');
 const ev = lines.map(l => { const v = l.split(','); return Object.fromEntries(cols.map((c, i) => [c, v[i]])); });
 for (const e of ev) { e.frame = +e.frame; e.ms = +e.ms; }
 console.log(file);
+for (const note of notes) console.log('note: ' + note.slice(2).trim());
 
 const isPress = e => e.who === 'pad' && e.new === 'press';
 const starts = ev.filter(e => e.who === 'player' && e.field === 'anim' && e.new !== '0');

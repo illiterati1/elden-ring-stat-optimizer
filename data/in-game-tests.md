@@ -33,12 +33,17 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 
 ## Discrepancies to look into
 
-- Darkness (Sword of Darkness +10; log 2026-11-28 19-55-04): recast mashed, its animation started
-  260 frames after the last one's, though its L2 cancel (a903 40000, flag 104 from 147 at 30 fps
-  with its early window) says 271; fitted (CANCEL_FITS). Nothing in its TAE opens then but the quick
-  goods cancel (107, early window from 141: about 259 from the press). To settle: mash L2 faster (every
-  3-4 frames) from about 240 frames in, and try a quick item instead, to see whether it opens at the
-  same time.
+- Darkness and Light (Sword of Darkness and Sword of Light +10; logs 2026-11-28 19-55-04 and
+  19-55-51; a903 and a902 40000, the same cancels): mashed, both recast 260 frames after the last
+  cast, though their L2 cancel (flag 104 from 147 at 30 fps, with its early window) says 271, and
+  Light rolled 199 frames in, though its roll cancel (116) says 209. Both fitted (CANCEL_FITS). Their
+  attack windows are on time (stamina at 37 and 93), and nothing in their TAE explains cancels 8-10
+  frames early. To settle: mash B and L2 faster (every 3-4 frames) from about 180 frames in, and try
+  an R1 (flag 4, 253 here) and a quick item (flag 107, about 259), to see whether everything after
+  the attack windows is early by the same amount.
+- Night-and-Flame Stance's R1 (a819 40060; log 2026-11-28 19-59-10): an R1 out of it, buffered, 160
+  frames in and a roll 158, where its cancels say 164 and 162; fitted. Its R2's (40070) roll was on
+  time. To settle: R1 and roll mashed out of the R1 a few more times, and its R2 cancel (160 here).
 
 - Rellana's Cameo's start (log 2026-11-28 17-15-47, Wing Stance on a Quality Milady +25): stance
   attacks got ×1.45 only out of the stance's hold (a879 40051, from 44 frames into 40050), 13 frames
