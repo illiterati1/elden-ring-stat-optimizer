@@ -10184,6 +10184,43 @@ describe("Ashes of War", () => {
     expect(result.attack.note).toMatch(/a little more/);
   });
 
+  it("matches Destined Death on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-28 21-11-47, Maliketh's Black Blade +10, one handed,
+    // by wall clock), twice, L2 mashed: 40 FP; 739 with 7.8 stance 48 frames into the animation (47
+    // here), 1016 with 9 at 121 (120), then the projectiles 334 with 1.8 each at 161, 175 and 188
+    // (158 here, approximate: they travel); 19, 22 and 22 stamina at 47, 119 and 157 frames in;
+    // recast 243 frames into the first (244), rolled out 229 into the second (230). Each hit's
+    // Destined Death (6850) ticks 21 times, adding up when they overlap (e.g. 460 and 691 at once);
+    // 230 a tick (0.1% of 90% of the dummy's 254846 HP, plus 1) once the projectiles' 6865 lowered
+    // its max HP, before that 255: 26 of the first cast's ticks, 650 more than calculated. 54467 in
+    // all for the two casts: 26928 each here, plus those 650, less 39 (the projectiles' ticks don't
+    // all line up as assumed)
+    const destinedDeath = loggedSkill("Maliketh's Black Blade", "Lion's Claw");
+    expect(destinedDeath).toMatchObject({
+      hits: [
+        [
+          [739, 7.8],
+          [1016, 9],
+          [334, 1.8],
+          [334, 1.8],
+          [334, 1.8],
+        ],
+      ],
+      finalValue: 26928,
+      hitTimes: [[49, 122, 160, 160, 160]],
+      cycles: [244],
+      stamina: [63],
+    });
+    expect(destinedDeath.steps[0].map((hit) => hit.hpDamage?.damage)).toEqual([
+      21 * 230,
+      21 * 230,
+      4832,
+      4842,
+      4837,
+    ]);
+    expect(loggedOnNg1Dummy("Maliketh's Black Blade", "Lion's Claw").rolls).toEqual([230]);
+  });
+
   it("matches Tremendous Phalanx in game", () => {
     // Moonrithyll's Knight Sword's skill, one chain: its 3 swords, then its R2
     const weapon = getWeapon("Moonrithyll's Knight Sword");
