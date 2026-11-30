@@ -161,6 +161,7 @@ export function hasStackTiers(buff: Buff) {
  * 1844, from 1704). The game data can't tell whether that's
  * from the categories or from their fields (Ansbach's are SpEffectParam *AttackRate, Rakshasa's
  * atkEnemyDmgCorrectRate_*): no other armor has a bonus for every attack in more than one piece.
+ * Fitted (data/fits.md).
  */
 function mergeArmorEffects(effects: BuffEffect[]): BuffEffect[] {
   const groups = new Map<string, BuffEffect[]>();
