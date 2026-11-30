@@ -14,11 +14,6 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   40080, the neutral one) and the swing's 27, each at the weapon's 0.97 rate, as Dynast's Finesse's
   backstep counts (tested). The step's directional animations (40081-40088) aren't checked.
 
-- Devonia's Vortex uncharged (Devonia's Hammer): its explosion (the 1814 with 22.5 stance here),
-  calculated with its vortex, 131 frames after L2. Charged, the explosion came when the vortex
-  ended (tested), so uncharged it would be 12 frames later, about 143: its vortex lasts 0.2s
-  (Bullet 200002150).
-
 - Torch Attack one handed, with a Torch +0 in the left hand (L2): its own animations (a617 40010/
   40011, then 40040/40041; build_ash_data.py), not the R2s it does two handed (tested). Tapped,
   each step 77 with 11.5 stance and 13 stamina, hits 39 and 37 frames after their presses, the
@@ -61,6 +56,11 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   Blade's (a910 40001; 21-22-14): L2 again 44, rolled out 52, R2 follow-up 32 (42, 50, 30 here).
   Fixing it moves every uncharged version's cancels and cycles. To settle: one more skill's tapped
   release, its L2 and roll mashed, e.g. Glintstone Dart's (its R2 82 after L2 in game, 81 here).
+
+- Great Oracular Bubble's misses (Envoy's Greathorn +10; log 2026-11-29 13-31-01): its bubble
+  hit the dummy in only two of six casts (2357, 177-178 frames in), the first four, two of them
+  recasts, missing; the calculator counts it every cast. To settle: a few casts standing still at
+  the usual distance, and a few closer, to see whether it's the aim or the range.
 
 - Hoarfrost Stomp recast that hit nothing (Icerind Hatchet +10; log 2026-11-29 13-07-33): L2
   mashed, the recast started 109 frames into the first cast (just after its shatter), its 29

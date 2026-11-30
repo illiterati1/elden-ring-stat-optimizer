@@ -2168,9 +2168,17 @@ ANIMATION_SEQUENCES = {
     # rolled out 94 frames into 40010, its roll cancel's 92 plus 2)
     ("Oracular Bubble", "#2"): [(40010, 0)],
     ("Oracular Bubble", "#3"): [(40020, 0)],
+    # Surge of Faith's recast is 40010, again and again, with 40000's explosion (er-logger,
+    # 2026-11-29 13-25-22, the Cranial Vessel Candlestand +10, L2 pressed again after each cast:
+    # 40010 starts 223 frames into 40000 and 161-163 into 40010 by wall clock (159 by the logger's
+    # count), their L2 cancels (223 and 160) plus about 2; 52 stamina at 98 and 53-54 frames in,
+    # their windows; rolled out 257 frames into 40000 and 189 into 40010 by wall clock, their roll
+    # cancels (257 and 188))
+    ("Surge of Faith", "#2"): [(40010, 0)],
 }
 # Projectile hits' times measured in game, where the animations only say when the projectile is
-# created (by skill and part, each hit's from the animation's start, or None to use the animation's):
+# created (by skill and part, or skill, part and unique weapon for one weapon's version only, each
+# hit's from the animation's start, or None to use the animation's):
 # Ordovis's Vortex's charged vortex hits the dummy 3 times (60 fps from the press: 148, 164, and 179,
 # with 2 frames' delay before the animation; er-logger, a +10, log 2026-11-28 20-59-14, four casts:
 # 145, 160 and 175-176 frames into the animation by wall clock, within 2 of these), and Waves of Darkness's 3 waves land 118, 167, and 250
@@ -2454,6 +2462,37 @@ HIT_TIME_FITS = {
     ("Oracular Bubble", "#1"): [92 / 60],
     ("Oracular Bubble", "#2"): [79 / 60],
     ("Oracular Bubble", "#3"): [85 / 60],
+    # Surge of Faith's explosion hits the dummy 4-5 frames after its window: 103 frames into 40000
+    # (window 99), 58-59 into 40010 (54) (er-logger, 2026-11-29 13-25-22, the Cranial Vessel
+    # Candlestand +10, three 40000s and four 40010s; why not as its window opens isn't known)
+    ("Surge of Faith", "#1"): [None, 103 / 60],
+    ("Surge of Faith", "#2"): [59 / 60],
+    # The Bastard's Stars's Nebula: its swing (window 82.9-92.9) hits the dummy 89-92 frames into the
+    # animation, and its explosions 0 to 2 times a cast, 163-215 frames in (192, 172, 163, 191, 165
+    # and 212, 166 and 215 in six casts; er-logger, 2026-11-29 13-22-18, +10, eight casts, the
+    # first and recasts mashed). Not the Wing of Astel's (its own explosions)
+    ("Nebula", "", "Bastard's Stars"): [90 / 60, 170 / 60],
+    # The Envoy's Long Horn's Bubble Shower's bubbles (Bullet 2690, fired through its window from 88
+    # frames in, 0.14 s, then 2691 at 5-8 m/s) hit the dummy one every 13-15 frames from 108-118 in:
+    # 110-178, 114-173 (5 hit), 108-173 and 118-185 frames into the animation (er-logger, 2026-11-29
+    # 13-26-51, +10, four casts), these their averages
+    ("Bubble Shower", ""): [112 / 60, 125 / 60, 140 / 60, 154 / 60, 167 / 60, 179 / 60],
+    # The Anvil Hammer's Smithing Art Spears: its spears hit the dummy 131 frames into the animation,
+    # and their second hit 190, not as they're created with its slam (70) (er-logger, 2026-11-29
+    # 13-28-47, +10, two casts; the second's second hit came after rolling out, 190 frames in too)
+    ("Smithing Art Spears", ""): [None, 131 / 60, 190 / 60],
+    # The Axe of Godfrey's Regal Roar: its roar (window 33.3-142.7) takes the dummy's stance 38 frames
+    # in, its shockwave (window 144.7) hits 157-158 by wall clock (152-153 by the logger's count,
+    # which fell behind: its stamina, at the window, came at 142) (er-logger, 2026-11-29 13-29-19,
+    # +10, three casts)
+    ("Regal Roar", ""): [38 / 60, 157 / 60],
+    # Devonia's Vortex uncharged's explosion (Bullet 200002151, after its vortex 200002150's 0.2 s)
+    # hits the dummy 90-92 frames into its release (40001), 12-14 after its vortex (er-logger,
+    # 2026-11-29 13-30-02, Devonia's Hammer +10, three casts: 145 frames after L2 held 10)
+    ("Devonia's Vortex", "Uncharged"): [None, None, 91 / 60],
+    # The Envoy's Greathorn's Great Oracular Bubble (window 103) hits the dummy 177-178 frames into the
+    # animation; in four of six casts it missed (er-logger, 2026-11-29 13-31-01, +10)
+    ("Great Oracular Bubble", ""): [178 / 60],
 }
 # Projectiles' (or AoEs') hit times that are measured, not approximate, by skill and part: each hit's
 # index, or ALL_HITS. Only for hits without a travel time (a projectile that travels stays approximate,
@@ -2844,6 +2883,7 @@ def get_skill_timing(
     weapon_files=(),
     quick_l2=True,
     one_weapon=False,
+    weapon=None,
 ):
     """
     @param steps check_animations.py's Steps
@@ -2858,6 +2898,7 @@ def get_skill_timing(
     @param quick_l2 whether it can be used again at its quick L2 cancel (QUICK_SKILL_SPEED_TYPE)
     @param one_weapon whether the version is one weapon's own, so any range its parts are timed in is
     that weapon's
+    @param weapon the unique weapon whose version it is, for HIT_TIME_FITS by weapon
     @returns the version's timing, by weapon animation range (see get_skill_range; "0" is the
     default) and part ("" for the main attack, or the follow-up's label): each part's animation's
     hits, its stamina costs (each window's, before the weapon's rate), when it can be cancelled into another skill ("L2"), "R1", "R2", any
@@ -3101,7 +3142,7 @@ def get_skill_timing(
         approximate = []
         taken = set()
         last = {}
-        fits = HIT_TIME_FITS.get((name, label), [])
+        fits = HIT_TIME_FITS.get((name, label, weapon), HIT_TIME_FITS.get((name, label), []))
         for i, hit in enumerate(part_hits):
             signature = (
                 None
@@ -4349,6 +4390,7 @@ def main():
                 weapon_files,
                 skill_speed_types[skill_id] == QUICK_SKILL_SPEED_TYPE,
                 one_weapon=group == "unique",
+                weapon=key if group == "unique" else None,
             )
             if timing:
                 hits["timing"] = timing

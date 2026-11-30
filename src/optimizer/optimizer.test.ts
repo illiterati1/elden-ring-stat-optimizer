@@ -14499,6 +14499,275 @@ describe("Ashes of War", () => {
     });
   });
 
+  it("matches Blood Tax on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-20-06, Varré's Bouquet +10, one handed, two casts):
+    // its hits 238, 72, 72 and 311 with 6.5, 2.6, 2.6 and 6.5 stance, 41-42, 66, 76 and 95 frames
+    // into the animation (40, 64, 74 and 96 here), 141, 70 and 70 bleed, the fourth hit's 141 making
+    // the dummy bleed (38426); 8, 8, 8 and 13 stamina at 40, 63, 73 and 95 (the first cast's first 8
+    // not seen) and 14 FP; recast 129 frames in, L2 mashed (130 here); rolled out 129 frames in (130)
+    const tax = loggedOnNg1Dummy("Varré's Bouquet", "Lion's Claw");
+    expect(tax).toMatchObject({
+      hits: [
+        [
+          [238, 6.5],
+          [72, 2.6],
+          [72, 2.6],
+          [311, 6.5],
+        ],
+      ],
+      hitFrames: [[42, 66, 76, 98]],
+      stamina: [37],
+      cycles: [130],
+      rolls: [130],
+    });
+    expect(tax.steps[0].map((hit) => hit.status[AttackPowerType.BLEED])).toEqual([
+      141, 70, 70, 141,
+    ]);
+  });
+
+  it("matches the Bastard's Stars's Nebula on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-22-18, +10, one handed, eight casts): its swing
+    // 1069 with 9 stance 89-92 frames into the animation (90 here, fitted: HIT_TIME_FITS), 26 stamina
+    // at 82 and 25 FP; its explosion 1116 with 13, 0 to 2 times a cast, 163-215 frames in (170, the one
+    // counted, fitted). Recast 160-161 frames in by wall clock, L2 mashed (163 here); rolled out 142
+    // frames in (143)
+    expect(loggedOnNg1Dummy("Bastard's Stars", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [1069, 9],
+          [1116, 13],
+        ],
+      ],
+      hitFrames: [[92, 172]],
+      stamina: [26],
+      cycles: [163],
+      rolls: [143],
+    });
+  });
+
+  it("matches Familial Rancor on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-23-56, the Family Heads +10, one handed, five
+    // casts): its large skull 289 with 5.4 stance, medium ones 174 with 3.6 and small ones 193 with
+    // 1.8, as here, but slowly homing in from a few steps away, 112-340 frames after its window (72
+    // here), some landing after the next cast or a roll, and some never; 25 FP at 70, no stamina.
+    // Recast 219-236 frames in (220 here); rolled out 111 frames in (its early roll cancel's 110 here)
+    expect(loggedOnNg1Dummy("Family Heads", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [289, 5.4],
+          [174, 3.6],
+          [174, 3.6],
+          [193, 1.8],
+          [193, 1.8],
+          [193, 1.8],
+          [193, 1.8],
+        ],
+      ],
+      cycles: [220],
+    });
+    const { attack } = onNg1Dummy("Family Heads", "Lion's Claw");
+    expect(attack.stepTimes![0].earlyRolls!.map(frames)).toEqual([110]);
+  });
+
+  it("matches Regal Beastclaw on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-24-50, the Beastclaw Greathammer +10, one handed,
+    // two casts): its swing 688 with 7 stance 88-89 frames into the animation (86 here, 2-3 frames into
+    // its window), its claws 1946 with 20 at 93 (92), 42 stamina at 86 and 20 FP; recast 168 frames in
+    // (168 here); rolled out 146 frames in (146)
+    expect(loggedOnNg1Dummy("Beastclaw Greathammer", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [688, 7],
+          [1946, 20],
+        ],
+      ],
+      hitFrames: [[88, 94]],
+      stamina: [42],
+      cycles: [168],
+      rolls: [146],
+    });
+  });
+
+  it("matches Surge of Faith on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-25-22, the Cranial Vessel Candlestand +10, one
+    // handed, three #1s and four #2s): #1's slam 14 with 9.1 stance 42 frames into it (41 here), its
+    // explosion 1894 with 10.5 at 103 (fitted: HIT_TIME_FITS), 52 stamina at 98 and 15 FP; #2 (40010,
+    // now ANIMATION_SEQUENCES: 101 here before) 223 frames into #1 (225 here), its explosion at 58-59
+    // (59, fitted), 52 stamina at 53-54; #2 again 161-163 frames into #2 by wall clock (162 here).
+    // Rolled out 257 frames into #1 (259) and 189 into #2 (190). One small projectile, 370 with 4.9,
+    // hit in two of the casts (not counted)
+    expect(loggedOnNg1Dummy("Cranial Vessel Candlestand", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [14, 9.1],
+          [1894, 10.5],
+        ],
+        [[1894, 10.5]],
+      ],
+      hitFrames: [[43, 105], [61]],
+      stamina: [52, 52],
+      cycles: [225, 162],
+      rolls: [259, 190],
+    });
+  });
+
+  it("matches Devourer of Worlds on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-26-19, the Devourer's Scepter +10, one handed, two
+    // casts): 511 with 12.95 stance 143 frames into the animation (142 here), 56 stamina at 142 and 35
+    // FP; recast 204 frames in (206 here); rolled out 181 frames in (182)
+    expect(loggedOnNg1Dummy("Devourer's Scepter", "Lion's Claw")).toMatchObject({
+      hits: [[[511, 12.95]]],
+      hitFrames: [[144]],
+      stamina: [56],
+      cycles: [206],
+      rolls: [182],
+    });
+  });
+
+  it("matches Bubble Shower on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-26-51, the Envoy's Long Horn +10, one handed, four
+    // casts): 6 bubbles (5 once), 230 with 1.9 stance each, one every 13-15 frames from 108-118 frames
+    // into the animation (88-124 here before, as they're fired: fitted, HIT_TIME_FITS), 10 stamina at
+    // 88 and 16 FP; recast 222 frames in (222 here); rolled out 202 frames in (202)
+    expect(loggedOnNg1Dummy("Envoy's Long Horn", "Lion's Claw")).toMatchObject({
+      hits: [Array(6).fill([230, 1.9])],
+      hitFrames: [[114, 127, 142, 156, 169, 181]],
+      stamina: [10],
+      cycles: [222],
+      rolls: [202],
+    });
+  });
+
+  it("matches Smithing Art Spears on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-28-47, the Anvil Hammer +10, one handed, two
+    // casts): its slam 1115 with 15 stance 69 frames into the animation (68 here), its spears 1765
+    // with 30 at 131 and their second hit 547 at 190 (both 70 here before: fitted, HIT_TIME_FITS), 10
+    // stamina at 68 and 70 each and 18 FP; recast 193 frames in (194 here); rolled out 179 frames in
+    // (180)
+    expect(loggedOnNg1Dummy("Anvil Hammer", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [1115, 15],
+          [1765, 30],
+          [547, 0],
+        ],
+      ],
+      hitFrames: [[70, 133, 192]],
+      stamina: [20],
+      cycles: [194],
+      rolls: [180],
+    });
+  });
+
+  it("matches Regal Roar on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-29-19, the Axe of Godfrey +10, one handed, three
+    // casts): its roar 3 stance 38 frames into the animation, its shockwave 1774 with 18 at 157-158 by
+    // wall clock (33 and 145 here before: fitted, HIT_TIME_FITS), 1946 roaring again (its own buff),
+    // 35 stamina at 144 and 25 FP; recast 253 frames in by wall clock (253 here); rolled out 179-181
+    // frames in by wall clock (181). With the buff its rolling R1 did 819 with 14.4 (819 here), 16
+    // stamina after the roll's 12 (28)
+    expect(loggedOnNg1Dummy("Axe of Godfrey", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [0, 3],
+          [1774, 18],
+        ],
+      ],
+      hitFrames: [[40, 159]],
+      stamina: [35],
+      cycles: [253],
+      rolls: [181],
+    });
+    const allBuffs = JSON.parse(
+      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
+    ).buffs as Buff[];
+    const regalRoar = allBuffs.find((buff) => buff.name === "Regal Roar")!;
+    const buffed = [{ ...regalRoar, effects: regalRoar.weapons!["Axe of Godfrey"] }];
+    expect(
+      onNg1Dummy("Axe of Godfrey", "Lion's Claw", true, buffed).build.attackSteps![0][1].damage,
+    ).toBe(1946);
+    const rolling = onNg1Dummy(
+      "Axe of Godfrey",
+      (weapon) => getAttackData(movesets, weapon, "Rolling R1", false, 0.5)!,
+      true,
+      buffed,
+    );
+    expect(rolling.build.attackSteps![0].map((hit) => [hit.damage, hit.stance])).toEqual([
+      [819, 14.4],
+    ]);
+    expect(rolling.attack.stamina).toEqual([28]);
+  });
+
+  it("matches Devonia's Vortex on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-30-02, Devonia's Hammer +10, one handed).
+    // Uncharged, three times: its release (40001) 53 frames after L2 held 10 (51 here), its swing 432
+    // with 7.5 stance 66-67 frames into it (64 here), its vortex 364 with 7.5 at 79 (78; 363 here, the
+    // stacked buff rounding), its explosion 1564 with 22.5 at 90-92 (78 here before: fitted,
+    // HIT_TIME_FITS; 145 frames after L2, as data/in-game-tests.md guessed), 40 stamina at 64 and 16
+    // FP; L2 again 157 frames into the release (about 158 here); rolled out 111 into it (about 112).
+    // Charged, three times: 613, 517, 517 and 1975 with 7.5, 7.5, 7.5 and 30, 204-207, 216-218,
+    // 234-237 and 242-244 frames in (204, 218, 236 and 245 here), 71 stamina at 201-204 and 16 FP;
+    // recast 299 frames in by wall clock (302 here); rolled out 248-251 frames in (254)
+    const vortex = (version: string) =>
+      loggedOnNg1Dummy("Devonia's Hammer", withFollowUp("Devonia's Vortex", version));
+    expect(vortex("Uncharged")).toMatchObject({
+      hits: [
+        [
+          [432, 7.5],
+          [expect.closeTo(363, 0), 7.5],
+          [1564, 22.5],
+        ],
+      ],
+      hitFrames: [[117, 131, 144]],
+      stamina: [40],
+      cycles: [209],
+      rolls: [163],
+    });
+    expect(vortex("Charged")).toMatchObject({
+      hits: [
+        [
+          [613, 7.5],
+          [517, 7.5],
+          [517, 7.5],
+          [1975, 30],
+        ],
+      ],
+      hitFrames: [[206, 220, 238, 247]],
+      stamina: [71],
+      cycles: [302],
+      rolls: [254],
+    });
+  });
+
+  it("matches Great Oracular Bubble on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-31-01, the Envoy's Greathorn +10, one handed, six
+    // casts): its bubble 2357 with 10 stance 177-178 frames into the animation (fitted:
+    // HIT_TIME_FITS), in two of them (see data/in-game-tests.md), 11 stamina at 102-103 and 16 FP;
+    // recast 225 frames in (227 here); rolled out 193 frames in (193)
+    expect(loggedOnNg1Dummy("Envoy's Greathorn", "Lion's Claw")).toMatchObject({
+      hits: [[[2357, 10]]],
+      hitFrames: [[180]],
+      stamina: [11],
+      cycles: [227],
+      rolls: [193],
+    });
+  });
+
+  it("matches Gravity Bolt on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-31-54, the Fallingstar Beast Jaw +10, one handed,
+    // six casts): its bolt 1212 with 7 stance 78 frames into the animation (76 here), 12 stamina at 76
+    // and 13 FP; chain cast (40010, not counted) 118 frames in (118 here), its bolt 46 frames into it,
+    // 12 stamina at 44, then again every 86 frames (its L2 cancel, 84, plus 2); rolled out 88 frames
+    // into 40010 (its roll cancel's 86 plus 2)
+    expect(loggedOnNg1Dummy("Fallingstar Beast Jaw", "Lion's Claw")).toMatchObject({
+      hits: [[[1212, 7]]],
+      hitFrames: [[78]],
+      stamina: [12],
+      cycles: [118],
+      rolls: [120],
+    });
+  });
+
   it("matches Knowledge Above All and Varré's Bouquet's Blood Tax in game", () => {
     // The Scepter of the All-Knowing's skill does no damage (tested in game; the sheet gives it Helphen's
     // Steeple's swing, which still has it)
