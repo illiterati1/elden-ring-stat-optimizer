@@ -6,8 +6,10 @@ Usage:
 
 <param>  a table name, its start or a part of it, any case: AtkParam_Pc, atk, bullet, speffect, EquipParamWeapon…
 <row>    an ID (2300800) or an ID pattern (1014010*, *590).
---fields only fields whose name matches REGEX (case-insensitive), e.g. "stamina|refId".
---all    also print fields that are 0, -1 or empty (left out by default).
+--fields only fields whose name matches REGEX (case-insensitive), e.g. "stamina|refId", with
+         their values even when 0 or default.
+--all    also print fields that are 0, -1, empty or the table's most common value for that field
+         (left out by default, e.g. SpEffect's 1.0 rates).
 --diff   only fields whose value differs between the matched rows, as one line per field.
 
 Every vanilla table starts with id,rowName; rowName is always empty, so rows are found by ID.
@@ -16,6 +18,7 @@ only the -vanilla ones.)
 """
 
 import csv
+from collections import Counter
 import fnmatch
 import re
 import sys
@@ -61,7 +64,8 @@ def main(argv: list[str]) -> None:
         sys.exit(__doc__)
     path = table(args[0])
     with path.open(encoding="utf-8-sig", newline="") as f:
-        rows = [row for row in csv.DictReader(f) if wanted(row, args[1:])]
+        table_rows = list(csv.DictReader(f))
+    rows = [row for row in table_rows if wanted(row, args[1:])]
     if not rows:
         sys.exit(f"{path.name}: no row matches {' '.join(args[1:])}")
     if len(rows) > MAX_ROWS:
@@ -75,8 +79,10 @@ def main(argv: list[str]) -> None:
             if len(set(values)) > 1:
                 print(key + "\t" + "\t".join(values))
         return
+    # Each field's most common value in the table is its default (0, -1, or 1.0 for SpEffect rates)
+    defaults = {k: Counter(row[k] for row in table_rows).most_common(1)[0][0] for k in keys}
     for row in rows:
-        shown = [f"{k}={row[k]}" for k in keys if show_all or row[k] not in EMPTY]
+        shown = [f"{k}={row[k]}" for k in keys if show_all or fields or row[k] not in EMPTY | {defaults[k]}]
         print(f"{row['id']}: " + " ".join(shown))
 
 
