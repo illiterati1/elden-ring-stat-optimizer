@@ -24,6 +24,7 @@ import {
   attackTimingNotes,
   canTwoHand,
   getAttackData,
+  getStanceBase,
   tooSlowReason,
   withOffhandRows,
   type AttackChoice,
@@ -2781,9 +2782,14 @@ describe("Ashes of War", () => {
     ash: string | ((weapon: Weapon) => AttackData),
     negations = true,
     buffs: readonly Buff[] = [],
-    { twoHanding = false, upgradeLevel = 25 } = {},
+    {
+      twoHanding = false,
+      upgradeLevel = 25,
+      offhand,
+    }: { twoHanding?: boolean; upgradeLevel?: number; offhand?: string } = {},
   ) => {
     const weapon = getWeapon(weaponName);
+    const offhandWeapon = offhand ? getWeapon(offhand) : undefined;
     const result =
       typeof ash === "string"
         ? getAshAttack(ashes, movesets, weapon, ash, twoHanding)
@@ -2823,6 +2829,14 @@ describe("Ashes of War", () => {
       attack: result.attack,
       buffs: [...(passive?.effects ?? []), ...getBuffEffects(buffs, 3)],
       enemyHp: 254846,
+      // The left hand weapon, +25 (+10 somber), for a powerstance attack's left hand hits
+      ...(offhandWeapon && {
+        offhand: {
+          weapon: offhandWeapon,
+          regularUpgradeLevel: 25,
+          stanceBase: getStanceBase(movesets, offhandWeapon),
+        },
+      }),
     });
     return { attack: result.attack, build };
   };
@@ -2847,8 +2861,12 @@ describe("Ashes of War", () => {
    * A skill's hits on the NG+1 dummy as [damage, stance], its stamina, and its timing in frames from
    * the press (hits, cycles, earliest cancels)
    */
-  const loggedOnNg1Dummy = (weaponName: string, ash: string) => {
-    const { attack, build } = onNg1Dummy(weaponName, ash);
+  const loggedOnNg1Dummy = (
+    weaponName: string,
+    ash: Parameters<typeof onNg1Dummy>[1],
+    options?: Parameters<typeof onNg1Dummy>[4],
+  ) => {
+    const { attack, build } = onNg1Dummy(weaponName, ash, true, [], options);
     const steps = build.attackSteps!;
     return {
       steps,
@@ -2865,6 +2883,19 @@ describe("Ashes of War", () => {
     };
   };
   /** As loggedOnNg1Dummy, with the build's final value, and before 2026-11-26 without negations */
+  /** A powerstance L1 chain on the NG+1 dummy, as loggedOnNg1Dummy, with its left hand weapon */
+  const loggedPowerstance = (weaponName: string, offhand: string) =>
+    loggedOnNg1Dummy(
+      weaponName,
+      (weapon) =>
+        withOffhandRows(
+          getAttackData(movesets, weapon, "Powerstance L1", false, 0.5)!,
+          movesets,
+          weapon.weaponName,
+          getWeapon(offhand).weaponName,
+        ),
+      { offhand },
+    );
   const loggedSkill = (weaponName: string, ash: string, negations = true) => {
     const { attack, build } = onNg1Dummy(weaponName, ash, negations);
     return {
@@ -15737,6 +15768,308 @@ describe("Ashes of War", () => {
       stamina: [10],
       cycles: [72],
       rolls: [60],
+    });
+  });
+
+  it("matches Moore's Charge on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-35-53, the Verdigris Greatshield +10, one handed,
+    // three casts, two held): only stance damage, 4.5 70-71, 84-85, 98-99 and 112-113 frames into the
+    // animation (70, 84, 98 and 112 here), 7.5 at 148-149 and its shockwave's 4.5 at 150-151 (148 and
+    // 150), 6 stamina at each 4.5 and 34 at the 7.5 (58 in all), 16 FP; recast 198 frames in (198
+    // here), rolled out 201-202 into the last (202). Tapped (L2 held 7), its release (40001) starts 79
+    // frames in, as its charging window opens (78.3), after one 4.5: 7.5 and 4.5 24 and 29 frames into
+    // it, 34 stamina at 24, a version not offered (the sheet's "Early Release": data/in-game-tests.md)
+    expect(loggedOnNg1Dummy("Verdigris Greatshield", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [0, 4.5],
+          [0, 4.5],
+          [0, 4.5],
+          [0, 4.5],
+          [0, 7.5],
+          [0, 4.5],
+        ],
+      ],
+      hitFrames: [[72, 86, 100, 114, 150, 152]],
+      stamina: [58],
+      cycles: [198],
+      rolls: [202],
+    });
+  });
+
+  it("matches Tongues of Fire on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-37-06, the Visage Shield +10, two handed, L2
+    // held 339 and 158 frames): its breath (40003) 553 with 13 stance 88 frames after the press (87
+    // here), then every 60-61 frames while held (60.75), 16 stamina and 5 FP each. Tapped, the shield
+    // goes on to its end (40004) 85 frames in without breathing. Rolled out 2-5 frames after a breath's
+    // start, the breath hit 11 frames in instead of 1-4, from further away
+    const tongues = loggedOnNg1Dummy("Visage Shield", "Lion's Claw", { twoHanding: true });
+    expect(tongues).toMatchObject({ hits: [[[553, 13]]], hitFrames: [[0]], stamina: [16] });
+  });
+
+  it("matches the Beastman's Jar-Shield's Shield Bash, Shield Crash and Shield Strike on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy, a Beastman's Jar-Shield +25, one handed. Shield Bash (log 2026-11-29
+    // 14-44-27, two casts): 311 with 6.88 stance 52 frames into the animation (51 here), 33 stamina at
+    // 51; recast 115 frames in (116 here), rolled out 95 into the recast (96)
+    const bash = loggedOnNg1Dummy("Beastman's Jar-Shield", "Shield Bash");
+    expect(bash).toMatchObject({ hitFrames: [[53]], stamina: [33], cycles: [116], rolls: [96] });
+    expect(bash.hits[0].map(([damage, stance]) => [damage, +stance.toFixed(2)])).toEqual([
+      [311, 6.88],
+    ]);
+    // Shield Crash (log 14-45-14, six casts), fully charged (L2 held 164): 110 with 4.12 stance 64, 78,
+    // 91 and 106 frames in (64, 78, 92 and 106 here) and 251 with 6.88 at 142 (142), 4 stamina at each
+    // 110 and 26 at the 251 (42), 12 FP; rolled out 195 frames in (196). Released sooner (held 7-105),
+    // its release (40001) starts at the next charging window, 72, 86 or 106 frames in, after one, two
+    // or three 110s: its 251 25 frames into it, 26 stamina at 24, and it goes on to another cast 73
+    // frames in (L2 cancel 72), rolled out 78. Not offered (the sheet's "Early Release")
+    const crash = loggedOnNg1Dummy(
+      "Beastman's Jar-Shield",
+      withFollowUp("Shield Crash", "Fully charged"),
+    );
+    expect(crash).toMatchObject({
+      hitFrames: [[66, 80, 94, 108, 144]],
+      stamina: [42],
+      cycles: [192],
+      rolls: [196],
+    });
+    expect(crash.hits[0].map(([damage, stance]) => [damage, +stance.toFixed(2)])).toEqual([
+      [110, 4.13],
+      [110, 4.13],
+      [110, 4.13],
+      [110, 4.13],
+      [251, 6.88],
+    ]);
+    // Shield Strike (log 14-47-50), two handed, L2 mashed, two chains: 202, 205, 208 and 223 with 7.15
+    // stance (14.3 for #4), 10 stamina each, 32-33, 31, 32 and 35 frames into each step (33, 30, 32
+    // and 34 here: #1 and #3 land 2.7 and 4 frames after their windows open, HIT_DELAYS in
+    // check_animations.py); each step 54 frames after the last, and #1 again 90 after #4, at their L2
+    // cancels (54, 54, 54 and 90 here: pressedWithL2); rolled out 53 frames into #1 and 86 into #4
+    // (52 and 86). One handed, with the shield in the right hand, it punched with the empty left hand
+    // instead (42035000-42035020: 5 damage, 1 stance and 8 stamina each)
+    expect(
+      loggedOnNg1Dummy("Beastman's Jar-Shield", "Shield Strike", { twoHanding: true }),
+    ).toMatchObject({
+      hits: [[[202, 7.15]], [[205, 7.15]], [[208, 7.15]], [[223, 14.3]]],
+      hitFrames: [[35], [32], [34], [36]],
+      stamina: [10, 10, 10, 10],
+      cycles: [54, 54, 54, 90],
+      rolls: [52, 50, 52, 86],
+    });
+  });
+
+  it("matches powerstance L1 chains with another left hand weapon on the NG+1 dummy in game", () => {
+    // Tested on the NG+1 dummy (logs 2026-11-29 14-52-01 to 14-57-46), +25 (+10 somber), 99 in every
+    // stat, L1 mashed. Frames from each step's animation, here from the press (2 more); hits within 2
+    // frames of their windows unless HIT_DELAYS in check_animations.py has them. An Erdsteel Dagger
+    // with a Fire Knight's Shortsword (14-52-01, three chains): 248, 248 and 234, 298 and 318, 327
+    // and 306, 310, 264 and 249, with 1.8 stance (1.2, 3 and 3 for #4), 21, 31, 43-44; 19, 24-25;
+    // 20, 32-33; 22, 38, 43 frames in; 6 stamina at each hit of #1 and #4, 8 at each of #2 and #3;
+    // each step 50, 31, 37 and 73 frames after the last
+    expect(loggedPowerstance("Erdsteel Dagger", "Fire Knight's Shortsword")).toMatchObject({
+      hits: [
+        [
+          [248, 1.8],
+          [248, 1.8],
+          [234, 1.8],
+        ],
+        [
+          [298, 1.8],
+          [318, 1.8],
+        ],
+        [
+          [327, 1.8],
+          [306, 1.8],
+        ],
+        [
+          [310, 1.2],
+          [264, 3],
+          [249, 3],
+        ],
+      ],
+      hitFrames: [
+        [23, 31, 44],
+        [20, 26],
+        [20, 33],
+        [24, 40, 45],
+      ],
+      stamina: [18, 16, 16, 18],
+      cycles: [51, 32, 38, 74],
+    });
+    // A Lordsworn's Straight Sword with a Crystal Sword (14-53-04, twice): 407 and 522, 419 and 537,
+    // 559 and 669, and #4's two hits as one, 1064 with 12 stance (464 and 600 with 6 each here), 3
+    // stance each otherwise; 29 and 30-31, 27 and 28, 23 and 34-35, 39 frames in; 12 stamina a hit;
+    // each step 38, 38, 46 and 88 frames after the last. The Crystal Sword's 522 is 521 here: the
+    // known off by one with mixed damage types
+    const straightSword = loggedPowerstance("Lordsworn's Straight Sword", "Crystal Sword");
+    expect(straightSword).toMatchObject({
+      hitFrames: [
+        [31, 32],
+        [28, 28],
+        [24, 36],
+        [40, 40],
+      ],
+      stamina: [24, 24, 24, 24],
+      cycles: [38, 38, 46, 88],
+    });
+    expect(straightSword.hits.map((step) => step.map(([damage]) => Math.floor(damage)))).toEqual([
+      [407, 521],
+      [419, 537],
+      [559, 669],
+      [464, 600],
+    ]);
+    // A Quality Milady with an Idus Sword (14-54-20): 546 and 679, #2's two as one, 968 with 6.6
+    // stance (536 and 432 here), 324, 403 and 380, then 140, 182 and #4's last two as one, 549 with
+    // 6.6 (303 and 246), 3.3 stance a hit (2.2 for #3); 29 and 46, 29, 22, 41 and 46, 29, 36 and 61
+    // frames in; each step 58, 44, 54 and 92 frames after the last. Stamina 12 and 11, 23, 12 and 12,
+    // 12, 11 and 23: #3 and #4 cost 24 and 46 (23 and 45 here: data/in-game-tests.md)
+    expect(loggedPowerstance("Quality Milady", "Idus Sword")).toMatchObject({
+      hits: [
+        [
+          [546, 3.3],
+          [679, 3.3],
+        ],
+        [
+          [536, 3.3],
+          [432, 3.3],
+        ],
+        [
+          [324, 2.2],
+          [403, 2.2],
+          [380, 2.2],
+        ],
+        [
+          [140, 3.3],
+          [182, 3.3],
+          [303, 3.3],
+          [246, 3.3],
+        ],
+      ],
+      hitFrames: [
+        [30, 48],
+        [30, 30],
+        [22, 42, 46],
+        [31, 36, 62, 62],
+      ],
+      stamina: [23, 23, 23, 45],
+      cycles: [58, 44, 54, 92],
+    });
+    // A Lordsworn's Greatsword with a Gargoyle's Greatsword (14-54-53, two chains, the second cut
+    // short): 529 and 540, 554 and 544, 569 and 558, with 6.11 stance (6.6 for #3); 39-40 and 41,
+    // 43-44 and 46, 55 and 55 frames in; 15 stamina a hit; each step 53, 62 and 120 frames after the
+    // last
+    const greatsword = loggedPowerstance("Lordsworn's Greatsword", "Gargoyle's Greatsword");
+    expect(greatsword).toMatchObject({
+      hitFrames: [
+        [42, 42],
+        [44, 46],
+        [57, 56],
+      ],
+      stamina: [30, 30, 30],
+      cycles: [54, 62, 120],
+    });
+    expect(
+      greatsword.hits.map((step) => step.map(([damage, stance]) => [damage, +stance.toFixed(2)])),
+    ).toEqual([
+      [
+        [529, 6.11],
+        [540, 6.11],
+      ],
+      [
+        [554, 6.11],
+        [544, 6.11],
+      ],
+      [
+        [569, 6.6],
+        [558, 6.6],
+      ],
+    ]);
+    // A Heavy Greatsword with Moonrithyll's Knight Sword +10 (14-56-34, five #1s): 787 and 672, #2's
+    // two as one, 1499 with 17.28 stance (809 and 690 here), 831 and 707, 8.64 stance a hit; 41-42
+    // and 49-50, 52, 64 and 67 frames in; 20 and 22 stamina, 42 for #2; each step 83, 79 and 143
+    // frames after the last; rolled out 96 frames into #1 (98)
+    expect(loggedPowerstance("Heavy Greatsword", "Moonrithyll's Knight Sword")).toMatchObject({
+      hits: [
+        [
+          [787, 8.64],
+          [672, 8.64],
+        ],
+        [
+          [809, 8.64],
+          [690, 8.64],
+        ],
+        [
+          [831, 8.64],
+          [707, 8.64],
+        ],
+      ],
+      hitFrames: [
+        [44, 52],
+        [52, 52],
+        [66, 70],
+      ],
+      stamina: [42, 42, 42],
+      cycles: [84, 80, 144],
+      rolls: [98, 98, 128],
+    });
+    // A Rapier with a Noble's Estoc (14-57-21): 494 and 470, 439, 451 and 489, 375 and 495, 527 with
+    // 4.8 stance and #4's last two as one, 1095 with 7.2 (534 and 561 here), 2.4 stance otherwise;
+    // 29 and 42-43, 21, 35 and 59, 31 and 46, 23 and 69 frames in; 5 stamina a hit; each step 52,
+    // 68 and 96 frames after the last (#4 after #3 56, pressed late)
+    expect(loggedPowerstance("Rapier", "Noble's Estoc")).toMatchObject({
+      hits: [
+        [
+          [494, 2.4],
+          [470, 2.4],
+        ],
+        [
+          [439, 2.4],
+          [451, 2.4],
+          [489, 2.4],
+        ],
+        [
+          [375, 2.4],
+          [495, 2.4],
+        ],
+        [
+          [527, 4.8],
+          [534, 2.4],
+          [561, 4.8],
+        ],
+      ],
+      hitFrames: [
+        [30, 44],
+        [22, 36, 60],
+        [32, 46],
+        [24, 70, 70],
+      ],
+      stamina: [10, 15, 10, 15],
+      cycles: [52, 68, 52, 96],
+    });
+    // A Flame Art Godskin Stitcher with a Sword Lance (14-57-46, two chains): 663 and 641, 550 and
+    // 680, and #3's two as one, 1357 with 13.2 stance (668 and 689 here), 3.3 otherwise; 28-29 and
+    // 48-49, 31 and 49, 45 frames in; 12 stamina a hit; each step 62, 60 and 88 frames after the last
+    expect(loggedPowerstance("Flame Art Godskin Stitcher", "Sword Lance")).toMatchObject({
+      hits: [
+        [
+          [663, 3.3],
+          [641, 3.3],
+        ],
+        [
+          [550, 3.3],
+          [680, 3.3],
+        ],
+        [
+          [668, 6.6],
+          [689, 6.6],
+        ],
+      ],
+      hitFrames: [
+        [30, 50],
+        [33, 50],
+        [46, 46],
+      ],
+      stamina: [24, 24, 24],
+      cycles: [62, 60, 88],
     });
   });
 

@@ -629,8 +629,11 @@ export const buffedR2Skills: ReadonlySet<string> = new Set([
  * er-logger, 2026-11-28 16-00-34, a Torch +0 at 99 in every stat on the NG+1 dummy: 91 damage, 12.65
  * stance and 16 stamina a step, as its R2s; L2 held 82 frames didn't charge it).
  */
-const movesetSkills: ReadonlyMap<string, { attack: AttackName; twoHandedOnly?: true }> = new Map([
-  ["Shield Strike", { attack: "R1" }],
+const movesetSkills: ReadonlyMap<
+  string,
+  { attack: AttackName; twoHandedOnly?: true; cancel?: "L2" }
+> = new Map([
+  ["Shield Strike", { attack: "R1", cancel: "L2" }],
   ["Torch Attack", { attack: "R2", twoHandedOnly: true }],
 ]);
 
@@ -640,14 +643,16 @@ const movesetSkills: ReadonlyMap<string, { attack: AttackName; twoHandedOnly?: t
  * Torch's Torch Attack, er-logger 2026-11-28 16-00-34, its R2 #1 into #2 49-50 frames after #1's
  * animation started, buffered, at its right hand attack cancel's 48, not its R2 cancel's 44; #2
  * into #1 came 61-62 frames in, later than its cancel's early window, 54: see
- * data/in-game-tests.md)
+ * data/in-game-tests.md), or at their L2 cancel (`cancel`; flag 104): a two handed Beastman's
+ * Jar-Shield's Shield Strike, er-logger 2026-11-29 14-47-50, L2 mashed, each step 54 frames after
+ * the last (its R1s' L2 cancels 52 plus the press's 2; right hand attack cancels 46 to 50) and #1
+ * 90 after #4 (88; 92)
  */
-function pressedWithL2(attack: AttackData): AttackData {
-  const stepTimes = attack.stepTimes?.map((step) =>
-    step.rightHandAttack != null && !step.cutShort
-      ? { ...step, cycle: step.rightHandAttack }
-      : step,
-  );
+function pressedWithL2(attack: AttackData, cancel?: "L2"): AttackData {
+  const stepTimes = attack.stepTimes?.map((step) => {
+    const next = cancel ? step[cancel] : step.rightHandAttack;
+    return next != null && !step.cutShort ? { ...step, cycle: next } : step;
+  });
   const cycleTimes = stepTimes?.every((step) => step.cycle != null)
     ? stepTimes.map((step) => step.cycle!)
     : undefined;
@@ -1074,7 +1079,7 @@ function getSkillAttack(
     return {
       skill,
       attack: {
-        ...pressedWithL2(weaponChain),
+        ...pressedWithL2(weaponChain, movesetSkill.cancel),
         stepLabels: weaponChain.steps.map((_, i) => (i ? `#${i + 1}` : `${skill} #1`)),
       },
     };

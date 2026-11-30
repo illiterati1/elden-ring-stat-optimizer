@@ -176,8 +176,32 @@ MOUNTED_CHARGED = {38100, 39100}
 # handed R1 #1 to #4 land 3.2, 2.2, 3.1 and 3.1 frames after their windows open, in the sweet spot
 # (754 and 848 for #1 and #4, ×1.125), while its two handed R2s land at theirs (0.3 and 0.1), before
 # it (856), as do its powerstance L1 #2's second hit and #3's first and its crouching L1's left hand
-# hit (0.5, 0.3 and 1)
-HIT_DELAYS = {(34, 32000): 3.2 / 60, (34, 32010): 2.2 / 60, (34, 32020): 3.1 / 60, (34, 32030): 3.1 / 60}
+# hit (0.5, 0.3 and 1). A tuple is each hit's own, in the order they land. Tested on the NG+1 dummy
+# (er-logger, 2026-11-29), frames after the window opens, where 3 or more: an Erdsteel Dagger's
+# powerstance L1 (a Fire Knight's Shortsword in the left hand; log 14-52-01, three chains) #1's first
+# hit 21 frames in (window 18.2) and #4's second and third 38 and 43 (34.8 and 39.8; 38 and 42-43
+# in logs 2026-11-25 00-19-33 and 21-21-13, both hands Daggers or Erdsteel Daggers); a Lordsworn's
+# Straight Sword's (Crystal Sword; 14-53-04, twice) #1's 29 and 30-31 (26 and 28); a Quality
+# Milady's (Idus Sword; 14-54-20) #4's first 29 (26); a Lordsworn's Greatsword's (Gargoyle's
+# Greatsword; 14-54-53, twice) #1's first 39-40 (35.7) and #3's first 55 (52); a Flame Art Godskin
+# Stitcher's (Sword Lance; 14-57-46, twice) #2's first 31 (28); and a Beastman's Jar-Shield's two
+# handed R1 #1 32-33 (30, three times) and #3 32 (28, twice), as Shield Strike (14-47-50). Their
+# other hits land within 2 frames of their windows
+HIT_DELAYS = {
+    (34, 32000): 3.2 / 60,
+    (34, 32010): 2.2 / 60,
+    (34, 32020): 3.1 / 60,
+    (34, 32030): 3.1 / 60,
+    (20, 34000): (2.8 / 60, 0, 0),
+    (20, 34030): (0, 3.2 / 60, 3 / 60),
+    (23, 34000): (3 / 60, 2.5 / 60),
+    (60, 34030): (3 / 60, 0, 0, 0),
+    (25, 34000): (3.8 / 60, 0),
+    (25, 34020): (3 / 60, 0),
+    (39, 34010): (3 / 60, 0),
+    (49, 32000): 2.7 / 60,
+    (49, 32020): 4 / 60,
+}
 
 # ChrActionFlag types that end an attack early: cancelling into an R1, R2, or L1 (the same
 # attack's next step, or the next attack), any right hand attack, or a roll (or backstep). The
@@ -993,8 +1017,14 @@ def get_timings(steps, param, moveset):
                 step_hits = len(attack_steps[index])
                 if anim_id in MOUNTED_CHARGED and 0 < step_hits < len(merged) and step_hits <= 2:
                     merged = merged[:step_hits - 1] + merged[-1:]
-                delay = HIT_DELAYS.get((file_number, anim_id), 0)
-                timing = {"hits": [round(real(hit["start"]) + delay, 3) for hit in merged]}
+                delays = HIT_DELAYS.get((file_number, anim_id), 0)
+                hit_delays = [
+                    (delays[i] if i < len(delays) else 0) if isinstance(delays, tuple) else delays
+                    for i in range(len(merged))
+                ]
+                timing = {
+                    "hits": [round(real(hit["start"]) + delay, 3) for hit, delay in zip(merged, hit_delays)]
+                }
                 if attack in TAPPED_R2_ATTACKS:
                     charged_id = get_animation_id(TAPPED_R2_ATTACKS[attack], hands, index)
                     files = [n for n in (int(param["spAtkcategory"]), int(param["wepmotionCategory"])) if n]
@@ -1053,7 +1083,7 @@ def get_timings(steps, param, moveset):
                         real(start) - 0.001 <= real(hit["start"]) + delay < real(end) - 0.001
                         for start, end in sweet_spots
                     )
-                    for hit in merged
+                    for hit, delay in zip(merged, hit_delays)
                 ]
                 if in_sweet_spot and all(in_sweet_spot):
                     timing["sweetSpot"] = True

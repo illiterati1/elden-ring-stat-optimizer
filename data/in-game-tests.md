@@ -241,8 +241,11 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   charged animation took 61-62 frames from #2's animation, buffered both times; calculated 56, at
   its right hand attack cancel's early window (54 in a21_032515), or 60 at the cancel itself (58).
   #1 into #2 matched the cancel itself (48, no early window), so an L2 press may not use the early
-  windows. Check another R2 chain pressed with L2 (a two handed shield's Shield Strike, an R1
-  chain) or a two handed R2 chain mashing R2, to see if R2 uses that early window.
+  windows. A two handed shield's Shield Strike (Beastman's Jar-Shield +25, log 2026-11-29 14-47-50,
+  L2 mashed) went on at its R1s' L2 cancels (flag 104), 6 frames after their right hand attack
+  cancels, now calculated so (useAshes.ts pressedWithL2). The Torch's #2 into #1 is at 21032515's L2
+  cancel too (62), but #1 into #2 at 48 is before 21032505's (56). Check a two handed R2 chain
+  mashing R2, to see if R2 uses that early window.
 
 - Occult Iron Greatsword +25 (3021225) with The Poison Flower Blooms Twice, one handed, on the
   training dummy (log 2026-11-28 15-43-41). Damage, stance, rot, stamina and timing match in four
@@ -344,10 +347,12 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   (calculated ~57). But #2's slash lands 89 frames in, two casts, not the calculated 86, 3 frames
   after its window opens.
 
-- Powerstance L1 chain with a Dagger +25 in each hand (log 2026-11-25 00-19-33): #4's 2nd and 3rd
-  hits land at anim +38 and +42/43, 3 frames after the calculator's 35 and 40, though their TAE
-  windows open at 34.8 and 39.8. All other hits are within 2 frames. Same with an Erdsteel Dagger
-  +25 in each hand (log 2026-11-25 21-21-13): +38 and +42, +38 and +43. Damage matched.
+- A Quality Milady +25 with an Idus Sword +25 in the left hand, powerstance L1 (log 2026-11-29
+  14-54-20): #3 cost 12 stamina at its window 24 (judge 825, which doesn't hit) and 12 at 44 (826),
+  none at its right hand hit's window 40 (823), 24 in all; calculated 0, 11 and 12 on its hits, 23.
+  #4 cost 12 at 30 (835, no hit), 11 at 38 and 23 at 60, 46; calculated 45, 11 on its first hit
+  (838, whose row costs none). The left hand's windows that don't hit seem to cost its own stamina
+  (the Idus Sword's 12) and the right hand's hit with them none. Damage, stance and timing match.
 
 - Quality Twinned Knight Swords +25 (10030325) with Double Slash, one handed, on the training
   dummy (log 2026-11-26 17-37-47). Damage, stance and stamina match every step, and the hits land
@@ -370,6 +375,21 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   2026-11-28 17-15-47); Repeating Thrust's third hit 76–77 frames in (74; 2026-11-28 17-24-48).
 
 ## Not modeled
+
+- Charged skills released early (the sheet's "Early Release", left out except Charge Forth's).
+  Shield Crash on a Beastman's Jar-Shield +25 (log 2026-11-29 14-45-14): released before its full
+  charge, its release (a698 40001) starts at the next charging window, 72, 86 or 106 frames into
+  40000, after one, two or three 110s, then hits 251 with 6.88 stance 25 frames in, 26 stamina at
+  24; another cast 73 frames into 40001, rolled out at 78. Moore's Charge (Verdigris Greatshield +10,
+  log 14-35-53), tapped: one 4.5, then 40001 79 frames in, 7.5 and 4.5 stance 24 and 29 frames in.
+- Left hand attacks with a left hand weapon of another class (not powerstance): a Heavy Greatsword
+  +25 with Leontiel's Greatsword +0 in the left hand (log 2026-11-29 14-56-34), L1 did the
+  greatsword's left hand chain (a025 35000-35020), 144, 147 and 149 with 10.18 stance, 32-33 frames
+  in, 15 stamina each, steps 57 and 59 frames apart.
+- Shield Strike one handed with the shield in the right hand and nothing in the left (Beastman's
+  Jar-Shield +25, log 2026-11-29 14-47-50): it punches with the empty left hand (a042 35000-35020, 5
+  damage, 1 stance, 8 stamina each), as a right hand torch's L2 does. The calculator's one handed
+  Shield Strike is the shield's own one handed R1s, for a shield in the left hand (untested).
 
 - Wild Strikes (Occult Warped Axe +25, log 2026-11-28 17-06-53; the rest tested). Pressed after
   the loop's first swing, before its second, R1 and R2 play other versions (a610 40062 and 40072,
