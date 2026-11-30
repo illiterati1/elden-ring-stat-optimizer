@@ -48,6 +48,8 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 
 ## Discrepancies to look into
 
+"Minor:" marks ones that are only a frame difference of 4 or fewer.
+
 - Sentry's Torch and Lamenting Visage are both just labeled 'Skill' when fixed skills are selected
 
 - Charged R2 on Night's Cavalry (two handed Broadsword +0, 10 Str and Dex, NG; log 2026-11-29
@@ -56,7 +58,7 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   the rider's attack 3003010, but R1s during that attack matched, and counters only boost pierce.
   To settle: a few fully charged R2s on Night's Cavalry and on the dummy at the same stats.
 
-- Uncharged releases' cancels 2 frames late in game: in a tapped skill's release, cancels came 2
+- Minor: Uncharged releases' cancels 2 frames late in game: in a tapped skill's release, cancels came 2
   frames after the calculator's, which counts them from the release's start without the 2 frames
   it adds for a step's own animation. Thundercloud Form's release (a826 40001; log 2026-11-28
   21-18-55): L2 again 114 frames in by wall clock, rolled out 106 (112 and 104 here). Revenger's
@@ -134,7 +136,7 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   only once in five (chained from #3; 45 the other four, on its own). Fitted as 90 for #1. To settle:
   a few #1s chained from #3 and a few on their own.
 
-- Flame Spit's second L2 press (One-Eyed Shield +10, two handed; log 2026-11-29 14-33-12): with L2
+- Minor: Flame Spit's second L2 press (One-Eyed Shield +10, two handed; log 2026-11-29 14-33-12): with L2
   pressed again 107 frames into raising the shield (40000), it went on to 40003 at 109, then spat
   (40004) 7 frames later, its hit 124 frames into 40000 (120 here); the other cast (40030) spat at
   109 on its own, its hit 119 frames in. To settle: a few casts tapped once, and a few pressed again.
@@ -155,7 +157,7 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   Blood Brass Shield's Shield Bash; Blood Milady's Wing Stance R2), 112 for the Blood Sword Lance's
   111.9 (now 111), 59 for 58.8 (58), and Reduvia's slash 209 (208: 99.5 + 109.45). To settle: one
   hit of a Bloody Longsword +25's Square Off or R1 with er-logger (117 or 118).
-- The Queen's Black Flame's cancels (Godslayer's Greatsword +10; log 2026-11-28 21-06-44): 2 frames
+- Minor: The Queen's Black Flame's cancels (Godslayer's Greatsword +10; log 2026-11-28 21-06-44): 2 frames
   early, as other sped-up skills' (a770, its 40000 at about 1.32 speed): #2 158 frames into #1 (160
   here), #1 162 into #2 (163), rolls 184 into #1 (186) and 158-160 into #2 (162). Its black flame
   restarting #1's (16 + 21 ticks) is modeled (HpDamage restarts, spCategory 20); untested: Corpse
@@ -171,7 +173,7 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   the dummy (four #2s), 67-74 frames into #2; the calculator counts 3 (the NG test also saw one
   miss). To settle: #2s point blank and a step further away.
 
-- Establish Order's roll cancels (Golden Order Greatsword +10; log 2026-11-28 20-50-57; a822 40000
+- Minor: Establish Order's roll cancels (Golden Order Greatsword +10; log 2026-11-28 20-50-57; a822 40000
   and 40010, both sped up): rolled out 123 frames into #1 and 150 into #2, not mashed, though their
   roll cancels (124 and 151 at real speed, 126 and 153 with the press's 2) say later. Its other
   timings match. To settle: mash B from about 110 frames into #1 and 140 into #2.
@@ -203,7 +205,7 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   frames early. To settle: mash B and L2 faster (every 3-4 frames) from about 180 frames in, and try
   an R1 (flag 4, 253 here) and a quick item (flag 107, about 259), to see whether everything after
   the attack windows is early by the same amount.
-- Night-and-Flame Stance's R1 (a819 40060; log 2026-11-28 19-59-10): an R1 out of it, buffered, 160
+- Minor: Night-and-Flame Stance's R1 (a819 40060; log 2026-11-28 19-59-10): an R1 out of it, buffered, 160
   frames in and a roll 158, where its cancels say 164 and 162; fitted. Its R2's (40070) roll was on
   time. To settle: R1 and roll mashed out of the R1 a few more times, and its R2 cancel (160 here).
 - Needle Piercer (Leda's Sword +10; log 2026-11-28 20-23-02): 9 of its 10 needles hit the NG+1
@@ -337,20 +339,20 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   123; its stamina drops at 117-120, before the 123.3 window. Only a buffered recast hit at 124.
   The Initial Roar's 15 stance and the Roar Ticks didn't show as separate hits.
 
-- Keen Great Katana +25 (66500225) with Overhead Stance, one handed, on the training dummy (log
+- Minor: Keen Great Katana +25 (66500225) with Overhead Stance, one handed, on the training dummy (log
   2026-11-27 18-54-00). The R2 (878040070) matches in damage, stance and bleed (619/5.5/38,
   708/5.5/41, 761/11/46), stamina (20 at 34, 56 and 100 from its animation's start, 60 in all) and
   FP (10 at 34). But its hits land 36, 60 and 100-101 frames in, both times, not the calculated 34,
   56 and 100: the second hit is 4 frames after its window opens. The stance R1 (1136/11/55 at 25)
   and the R1 after it (61030000, 735/10.18/55 at 33) match (log 2026-11-27 18-51-18).
 
-- Keen Watchdog's Greatsword +25 (4010225) with Ghostflame Call, one handed, on the training dummy,
+- Minor: Keen Watchdog's Greatsword +25 (4010225) with Ghostflame Call, one handed, on the training dummy,
   OFFLINE ONLY (99 in every stat, NG+1, Shard of Alexander, Magic Scorpion Charm, four Rakshasa
   pieces) (logs 2026-11-26 01-13-20 and 01-18-40). Each hit's damage and tick count matches (Flare
   ×4 every 24 frames, Ground Fire ×10 every ~31; L2 + R1 2918, as predict.ts gives), but the R1
   slash landed anim+57 and +58 (four R1s), where the calculator gives 54 (its window starts at 54).
 
-- Quality Guardian's Swordspear +25 (18110325) with Phantom Slash, one handed, on the training
+- Minor: Quality Guardian's Swordspear +25 (18110325) with Phantom Slash, one handed, on the training
   dummy (log 2026-11-27 18-58-14). Damage and stance match (#1 976/8 and 917/7.5, #2 1005/8 and
   955/7.75), stamina too (15: 5 at 1, then 10 at 97 in #1 and 86 in #2), and #1's hits land
   67-68 and 106 frames in (calculated ~66 and 104; one cast's phantom hit 59), #2's phantom 56-57
@@ -375,7 +377,7 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   windows 28 to 36, and #3's right 42 (36); #2's and #4's within 3. Not explained (the dummy's
   distance?); retest #1 at point blank and a few steps away.
 
-- Quality Twinned Knight Swords +25 (10030325) with Double Slash, one handed, on the training
+- Minor: Quality Twinned Knight Swords +25 (10030325) with Double Slash, one handed, on the training
   dummy (log 2026-11-26 17-37-47). Damage, stance and stamina match every step, and the hits land
   at the calculated animation frames, except #1's second hit: 67 and 66 frames in, where its window
   (612040300) opens at 64. On a Quality Gargoyle's Halberd +25 the same hit landed at 63. On a
@@ -385,15 +387,17 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   17-47-10) everything matched (748/875, 669/688/971, 1236) and every hit landed within 1 frame,
   except #2's first: 45 vs 42.
 
-- Small timing gaps found pinning logs, not asserted: Glintstone Pebble's pebble hits 50–52 frames
-  into its animation (calculated ~50; log 2026-11-27 17-58-00); Hoarah Loux's Earthshaker #2
-  starts 149–154 frames into #1 (calculated 155; 18-24-28); Eruption mashed recasts ~231 frames
-  apart, about its animation's end (calculated 178; 2026-11-26 17-56-45); Chilling Mist mashed
-  recasts 145 apart (calculated 149; 17-19-19); Aspects of the Crucible: Wings' first hit 116–118
-  after L2 (calculated 112; 00-07-49). Divine Beast Frost Stomp charged's shatter 217 both casts
-  (calculated 216; 17-33-54). Wing Stance's R2 (879040070) hits 48–50 frames into its animation, 4–6
-  into its 16-frame window (calculated 44, the window's start), and its R1's third hit 74 (72;
-  2026-11-28 17-15-47); Repeating Thrust's third hit 76–77 frames in (74; 2026-11-28 17-24-48).
+- Timing gaps found pinning logs, not asserted: Hoarah Loux's Earthshaker #2 starts 149–154
+  frames into #1 (calculated 155; log 2026-11-27 18-24-28); Eruption mashed recasts ~231 frames
+  apart, about its animation's end (calculated 178; 2026-11-26 17-56-45); Aspects of the Crucible:
+  Wings' first hit 116–118 after L2 (calculated 112; 2026-11-26 00-07-49). Wing Stance's R2
+  (879040070) hits 48–50 frames into its animation, 4–6 into its 16-frame window (calculated 44,
+  the window's start; 2026-11-28 17-15-47).
+- Minor: small timing gaps found pinning logs, not asserted: Glintstone Pebble's pebble hits 50–52
+  frames into its animation (calculated ~50; log 2026-11-27 17-58-00); Chilling Mist mashed
+  recasts 145 apart (calculated 149; 2026-11-26 17-19-19); Divine Beast Frost Stomp charged's
+  shatter 217 both casts (calculated 216; 2026-11-26 17-33-54); Wing Stance's R1's third hit 74
+  (72; 2026-11-28 17-15-47); Repeating Thrust's third hit 76–77 frames in (74; 2026-11-28 17-24-48).
 
 ## Not modeled
 
