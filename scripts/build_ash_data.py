@@ -828,10 +828,11 @@ NAME_REPEATS = {
     "Knowledge Above All": 0,
     # The Bloodfiend's Sacred Spear's Bloodfiends' Bloodboon is a chain whose bullets hit several times,
     # reportedly up to 4, 4, and 8; tested in game, 2 or 3 for #1 and #2, and at least 5 for #3 (176
-    # damage, 3 stance, and 71 blood loss each at +25 with 99 in every stat)
-    "Bloodfiends' Bloodboon #1 - Bullet": 4,
-    "Bloodfiends' Bloodboon #2 - Bullet": 4,
-    "Bloodfiends' Bloodboon #3 - Bullet": 8,
+    # damage, 3 stance, and 71 blood loss each at +25 with 99 in every stat), and on the NG+1 dummy 2,
+    # 2 and 5 every time (er-logger, 2026-11-29 13-53-13, +10, four chains, L2 mashed), so those
+    "Bloodfiends' Bloodboon #1 - Bullet": 2,
+    "Bloodfiends' Bloodboon #2 - Bullet": 2,
+    "Bloodfiends' Bloodboon #3 - Bullet": 5,
 }
 
 # Clouds skills' animations release with their hit (bullets with AtkParam 0, so a status motion value
@@ -969,7 +970,9 @@ ROW_REPEATS = {
     # The Death Ritual Spear's Spearcall Ritual only hits with its spears (its animation 40000: Bullet
     # 2325 becomes 2326, which spawns one every 0.06-0.08s for 1s, each ending in 2330, 301612910, then
     # 2331, 911, the same spear); its thrust (900) isn't in its animation, and 915 is its lacking FP
-    # version (tested in game: only 305 hits, at random)
+    # version (tested in game: only 305 hits, at random). On the NG+1 dummy 4, 4 and 3 spears hit a
+    # cast (er-logger, 2026-11-29 13-47-24, +10, three casts), so 4 are counted
+    "301612910": 4,
     # The Barbed Staff-Spear's Jori's Inquisition only hits with its bullet (Bullet 200002390, out for
     # 2.3s in its animation 40000), 5 times; 600000851 is its lacking FP version (tested in game at +25
     # with 99 in every stat: 2300, 15 stance, and about 130 blood loss)
@@ -1036,12 +1039,14 @@ ROW_REPEATS = {
     # Mohgwyn's Sacred Spear's Bloodboon Ritual: each step's bullet ("Bullet 1" or "Bullet 2", the
     # same) ticks up to 4, 4, and 8 times (reportedly), its first with 100 fire and the rest 65, each
     # with 40%, 50%, and 60% of the status plus 60 blood loss; tested in game at +25 with 99 in every
-    # stat: 1284 for #1 and #2 (592 and 2 of 346), and 3014 for #3 (592 and 7 of 346)
+    # stat: 1284 for #1 and #2 (592 and 2 of 346), and 3014 for #3 (592 and 7 of 346). On the NG+1
+    # dummy (er-logger, 2026-11-29 13-55-12, +10, five chains) #1 and #2 tick 3 times in a chain (#1 a
+    # fourth time only if not followed by #2) and #3 8, so 3, 3 and 8 are counted
     "301711907": 0,
     "301711917": 0,
     "301711927": 0,
-    "301711906": 3,
-    "301711916": 3,
+    "301711906": 2,
+    "301711916": 2,
     "301711926": 7,
     "600000851": 0,
     "301612900": 0,
@@ -1200,15 +1205,15 @@ SKILL_NOTES = {
     "Surge of Faith": "Doesn't count its 36 small projectiles an explosion, which fly at random: {damage} damage each",
     # Tested in game on the Dancing Blade of Ranah +25 with 99 in every stat: right, varying with how
     # long the skill is held
-    "Bloodboon Ritual": "Counts its AoEs' most ticks, 4, 4, and 8: in practice they hit less",
-    "Bloodfiends' Bloodboon": "Counts its AoEs' most hits, 4, 4, and 8: in practice they hit less",
+    "Bloodboon Ritual": "Counts its AoEs' ticks on a human-sized enemy, 3, 3, and 8: #1 ticks a fourth time if not followed by #2",
+    "Bloodfiends' Bloodboon": "Counts its AoEs' hits on a human-sized enemy, 2, 2, and 5: reportedly they can hit up to 4, 4, and 8 times",
     "Frenzyflame Thrust": "Counts its explosion from a slight distance: point blank, its thrust hits instead ({damage})",
     "Romina's Purification": "Counts 3 hits of its explosion, which can hit more or fewer times",
     "Sea of Magma": "Counts it without looping: each loop while held adds the lash and lava tick in parentheses, and the lava can tick once more",
     "Bear Witness!": "Counts its fire and explosion: up close its windup's weapon hit and more fire can hit too, and its 18 projectiles land at random ({damage} each), leaving patches of fire",
     "Deadly Poison Spray": "Does no damage, only deadly poison: counts its cloud's 23 ticks over about 7 seconds (its buildup also decays 5 a second). Clouds don't stack, so per second it's used again once the cloud is done, not as soon as it can be",
     "Fires of Slumber": "Only builds up sleep: counts 3 hits of its fire. The ground fire it leaves burns about 16 times over about 6 seconds, shown but not counted",
-    "Spearcall Ritual": "Counts one of its spears: about 14 fall at random, and how many hit depends on the target",
+    "Spearcall Ritual": "Counts 4 of its spears, as many as usually hit a human-sized enemy: about 14 fall at random, and how many hit depends on the target",
     "Erdtree Slam": "Counts its slam close up: further away, only its weaker shockwave hits",
     "Spinning Wheel": "Counts its opening (its downswing, 5 spins, and its first loop's 8 hits) and one pass of its loop (8 hits); per second, only its loop, a pass a second for as long as the skill is held",
     "Unending Dance": "Counts its opening slash and one pass of its loop (12 slashes); per second, only its loop, a pass every 4.2 seconds while the skill is held (let go, a pass can stop early)",
@@ -2192,6 +2197,18 @@ ANIMATION_SEQUENCES = {
     # their windows; rolled out 257 frames into 40000 and 189 into 40010 by wall clock, their roll
     # cancels (257 and 188))
     ("Surge of Faith", "#2"): [(40010, 0)],
+    # Mohgwyn's Sacred Spear's Bloodboon Ritual's and the Bloodfiend's Sacred Spear's Bloodfiends'
+    # Bloodboon's #2 and #3 are 40010 and 40020, with their own windows and cancels, not 40000 again
+    # (er-logger, 2026-11-29 13-55-12 and 13-53-13, +10, L2 pressed again after each step: Bloodboon
+    # Ritual's 40010 starts 147 frames into 40000 and 40020 105-106 into 40010, their L2 cancels (146
+    # and 104), 27 stamina at 97, 53-54 and 70 frames in; 40000 again 288-289 into 40020 (288); rolled
+    # out 123 into 40020 (122). Bloodfiends' Bloodboon's 40010 164 frames into 40000 and 40020 104-107
+    # into 40010 by wall clock (160 and 104), 15, 15 and 25 stamina at 72, 13 and 39-40 by wall clock
+    # (windows 72, 14 and 42; 15 for #3 before); rolled out 116 into 40010 and 138 into 40020 (114, 136))
+    ("Bloodboon Ritual", "#2"): [(40010, 0)],
+    ("Bloodboon Ritual", "#3"): [(40020, 0)],
+    ("Bloodfiends' Bloodboon", "#2"): [(40010, 0)],
+    ("Bloodfiends' Bloodboon", "#3"): [(40020, 0)],
 }
 # Projectile hits' times measured in game, where the animations only say when the projectile is
 # created (by skill and part, or skill, part and unique weapon for one weapon's version only, each
@@ -2528,6 +2545,37 @@ HIT_TIME_FITS = {
     # the animation, and its spears (Bullet 2910's chain, 0.12 + 0.2 + 0.5 + 1 s before 2914's
     # explosion) 172 and 174, in two of four casts (er-logger, 2026-11-29 13-45-50, +10)
     ("Sacred Phalanx", ""): [85 / 60, 173 / 60],
+    # The Death Ritual Spear's Spearcall Ritual's spears hit the dummy 128-129, 140-143, 154-156 and
+    # 174-182 frames into the animation (4, 4 and 3 a cast; er-logger, 2026-11-29 13-47-24, +10, three
+    # casts, the later ones' after rolling out), these their averages (74, as created, before)
+    ("Spearcall Ritual", ""): [129 / 60, 141 / 60, 155 / 60, 178 / 60],
+    # The Barbed Staff-Spear's Jori's Inquisition's bullet hits the dummy every 30-31 frames, held: 66-81,
+    # 98-112, 129-142, 159-174 and 188-205 frames into the animation (er-logger, 2026-11-29 13-51-38,
+    # +10, four casts held to the end; 60, 90, ... as its windows open before), these their averages
+    ("Jori's Inquisition", ""): [frame / 60 for frame in [72, 103, 134, 164, 195]],
+    # Bloodfiends' Bloodboon's AoEs hit the dummy 43 frames after they're made, then about every 25: #1's
+    # 114 and 140-142 frames into 40000, #2's 54-55 and 81 into 40010, #3's 81, 108, 133, 156 and 179
+    # into 40020, by wall clock (er-logger, 2026-11-29 13-53-13, +10, four chains)
+    ("Bloodfiends' Bloodboon", "#1"): [114 / 60, 141 / 60],
+    ("Bloodfiends' Bloodboon", "#2"): [55 / 60, 81 / 60],
+    ("Bloodfiends' Bloodboon", "#3"): [frame / 60 for frame in [81, 108, 133, 156, 179]],
+    # Bloodboon Ritual's ticks, about every 18-19 frames: #1's 101-102, 119-121 and 136-140 frames into
+    # 40000, #2's 58-59, 77-78 and 95-97 into 40010, #3's 75, 94, 111-112, 130, 148, 166-167, 185-186
+    # and 204-205 into 40020 (er-logger, 2026-11-29 13-55-12, +10, five chains; three at 98 and the
+    # fourth at 116 before)
+    ("Bloodboon Ritual", "#1"): [102 / 60, 120 / 60, 138 / 60],
+    ("Bloodboon Ritual", "#2"): [59 / 60, 78 / 60, 96 / 60],
+    ("Bloodboon Ritual", "#3"): [frame / 60 for frame in [75, 94, 111, 130, 148, 166, 185, 204]],
+    # Siluria's Woe uncharged: its blast (window 46) hits the dummy 50 frames into 40001 (er-logger,
+    # 2026-11-29 13-57-04, Siluria's Tree +10, three casts; 46 before)
+    ("Siluria's Woe", "Uncharged"): [None, 50 / 60],
+    # Messmer's Assault #3's swing (window 62-72) hits the dummy 69 frames into 40020 (er-logger,
+    # 2026-11-29 13-57-59, the Spear of the Impaler +10, two casts; 62 before)
+    ("Messmer's Assault", "#3"): [69 / 60, None, None],
+    # Frenzyflame Thrust's explosion (window 104) hits the dummy 109 frames into the animation and its
+    # flames' first tick 112-116 (er-logger, 2026-11-29 13-59-14, Vyke's War Spear +10, two casts, the
+    # explosion in one; both 104 before)
+    ("Frenzyflame Thrust", ""): [None, 109 / 60, 114 / 60],
 }
 # Projectiles' (or AoEs') hit times that are measured, not approximate, by skill and part: each hit's
 # index, or ALL_HITS. Only for hits without a travel time (a projectile that travels stays approximate,

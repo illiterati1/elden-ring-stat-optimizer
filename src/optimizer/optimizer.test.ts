@@ -15004,6 +15004,269 @@ describe("Ashes of War", () => {
     });
   });
 
+  it("matches Spearcall Ritual on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-47-24, the Death Ritual Spear +10, one handed,
+    // three casts, L2 mashed): its spears 307 with 6 stance, 4, 4 and 3 a cast (one counted here
+    // before: ROW_REPEATS), 128-129, 140-143, 154-156 and 174-182 frames into the animation (74 here
+    // before: fitted, HIT_TIME_FITS), still landing after rolling out; 31 stamina at 72 and 20 FP;
+    // recast 125 frames in by the logger's count, 134 by wall clock (128 here); rolled out 110 frames
+    // into the recast (111)
+    expect(loggedOnNg1Dummy("Death Ritual Spear", "Lion's Claw")).toMatchObject({
+      hits: [Array(4).fill([307, 6])],
+      hitFrames: [[131, 143, 157, 180]],
+      stamina: [31],
+      cycles: [130],
+      rolls: [113],
+    });
+  });
+
+  it("matches the spears' fixed Charge Forth on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (logs 2026-11-29 13-48-52, 13-49-25 and 13-50-05, the Inquisitor's
+    // Girandole and the Rotten Crystal Spear +10 and the Torchpole +25, one handed, five tapped and six
+    // charged casts), all as here: tapped, 40001 52-53 frames into 40000, its hit and thrust 15 and 39
+    // frames into it (68 and 92 from the press); charged, its four hits and thrust 54, 66, 78, 90 and
+    // 114 frames in. The Girandole's 160 with 12 blood loss and 1271 with 50, the Rotten Crystal
+    // Spear's 142 with 13 scarlet rot and 995 with 55, the Torchpole's 134 and 931; 2.5 stance, then
+    // 7.5 tapped or 10 charged. Stamina 10 (9) a hit, then 38, 34 and 36 tapped, 50, 45 and 48
+    // charged; 16 FP. Tapped, used again 96-98 frames into 40001 (96 here); rolled out 89 into it (88)
+    // and 170-171 into a charged cast (170)
+    const charge = (weaponName: string, version: string) =>
+      loggedOnNg1Dummy(weaponName, withFollowUp("Charge Forth", version));
+    const hits = (charging: number, thrust: number, stance: number, count: number) => [
+      [...Array(count).fill([charging, 2.5]), [thrust, stance]],
+    ];
+    for (const [weaponName, charging, thrust, tapped, charged] of [
+      ["Inquisitor's Girandole", 160, 1271, 48, 90],
+      ["Rotten Crystal Spear", 142, 995, 43, 81],
+      ["Torchpole", 134, 931, 45, 84],
+    ] as const) {
+      expect(charge(weaponName, "Uncharged")).toMatchObject({
+        hits: hits(charging, thrust, 7.5, 1),
+        hitFrames: [[68, 92]],
+        stamina: [tapped],
+        cycles: [150],
+        rolls: [142],
+      });
+      expect(charge(weaponName, "Charged")).toMatchObject({
+        hits: hits(charging, thrust, 10, 4),
+        hitFrames: [[56, 68, 80, 92, 116]],
+        stamina: [charged],
+        rolls: [172],
+      });
+    }
+    const status = (weaponName: string, type: AttackPowerType) =>
+      charge(weaponName, "Charged").steps[0].map((hit) => hit.status[type]);
+    expect(status("Inquisitor's Girandole", AttackPowerType.BLEED)).toEqual([12, 12, 12, 12, 50]);
+    expect(status("Rotten Crystal Spear", AttackPowerType.SCARLET_ROT)).toEqual([
+      13, 13, 13, 13, 55,
+    ]);
+  });
+
+  it("matches Jori's Inquisition on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-51-38, the Barbed Staff-Spear +10, one handed):
+    // held to its end (four casts), its bullet 595 with 3 stance and 27 blood loss five times, 66-81,
+    // 98-112, 129-142, 159-174 and 188-205 frames into the animation (60, 90, ... here before: fitted,
+    // HIT_TIME_FITS), 22 stamina and 6 FP at 60, then 10 and 6 every 20 frames from 80 to 180 (82
+    // stamina in all); rolled out 201 frames in (200 here). Tapped (three casts), it hits once at
+    // 63-66 for its 22 stamina (32 when L2 was held past 78), then plays 40001 79-85 frames in, which
+    // isn't calculated
+    expect(loggedOnNg1Dummy("Barbed Staff-Spear", "Lion's Claw")).toMatchObject({
+      hits: [Array(5).fill([595, 3])],
+      hitFrames: [[74, 105, 136, 166, 197]],
+      stamina: [82],
+      rolls: [202],
+    });
+  });
+
+  it("matches Bloodfiends' Bloodboon on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-53-13, the Bloodfiend's Sacred Spear +10, one
+    // handed, four chains, L2 mashed), by wall clock: its AoEs 189 with 3 stance and 71 blood loss,
+    // #1's twice, 114 and 140-142 frames into 40000, #2's twice, 54-55 and 81 into 40010, #3's five
+    // times, 81, 108, 133, 156 and 179 into 40020 (4, 4 and 8 here before, at 72, 96, ... into 40000
+    // for each: fitted, NAME_REPEATS and HIT_TIME_FITS); 15 stamina and 20 FP at 72, 13 and 39-40 (15
+    // for #3 here before; #2 and #3 are 40010 and 40020, ANIMATION_SEQUENCES); #2 164 frames into
+    // #1 (162 here), #3 104-107 into #2 (106); rolled out 116 into #2 and 138 into #3 (116 and 138)
+    expect(loggedOnNg1Dummy("Bloodfiend's Sacred Spear", "Lion's Claw")).toMatchObject({
+      hits: [Array(2).fill([189, 3]), Array(2).fill([189, 3]), Array(5).fill([189, 3])],
+      hitFrames: [
+        [116, 143],
+        [57, 83],
+        [83, 110, 135, 158, 181],
+      ],
+      stamina: [15, 15, 25],
+      cycles: [162, 106, 304],
+      rolls: [164, 116, 138],
+    });
+  });
+
+  it("matches Bloodboon Ritual on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-55-12, Mohgwyn's Sacred Spear +10, one handed, five
+    // chains, L2 pressed again after each step): each step's AoE 657 with 10 stance, then 381 with 3,
+    // with 37, 47 and 56 blood loss; #1 ticks 3 times, 101-102, 119-121 and 136-140 frames into 40000
+    // (a fourth time at 155-157 if not followed by #2), #2 3 times, 58-59, 77-78 and 95-97 into 40010,
+    // #3 8 times, 75, 94, 111-112, 130, 148, 166-167, 185-186 and 204-205 into 40020 (4, 4 and 8 here
+    // before, at 98, 98, 98, 116, ... into 40000 for each: fitted, ROW_REPEATS and HIT_TIME_FITS); 27
+    // stamina at 97, 53-54 and 70; #2 147 frames into #1 (146 here), #3 105-106 into #2 (148 here
+    // before: ANIMATION_SEQUENCES, now 104), #1 again 288-289 into #3 (288); rolled out 149 into #1
+    // (148) and 123 into #3 (122)
+    const ritual = loggedOnNg1Dummy("Mohgwyn's Sacred Spear", "Lion's Claw");
+    expect(ritual).toMatchObject({
+      hits: [
+        [
+          [657, 10],
+          [381, 3],
+          [381, 3],
+        ],
+        [
+          [657, 10],
+          [381, 3],
+          [381, 3],
+        ],
+        [[657, 10], ...Array(7).fill([381, 3])],
+      ],
+      hitFrames: [
+        [104, 122, 140],
+        [61, 80, 98],
+        [77, 96, 113, 132, 150, 168, 187, 206],
+      ],
+      stamina: [27, 27, 27],
+      cycles: [148, 106, 290],
+      rolls: [150, 116, 124],
+    });
+    expect(ritual.steps.map((step) => step[0].status[AttackPowerType.BLEED])).toEqual([37, 47, 56]);
+  });
+
+  it("matches Great-Serpent Hunt on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-56-08, the Serpent-Hunter +10, one handed, four
+    // chains): #1 2697 with 49.5 stance 154-155 frames into its animation (152 here), 33 stamina at
+    // 151-152; #2 2853 with 33 at 88-89 (88), 44 stamina at 88; #2 167-168 frames into #1 (166 here),
+    // #1 again 196 into #2 (194); rolled out 204 into #1 and 173 into #2 (202 and 172)
+    expect(loggedOnNg1Dummy("Serpent-Hunter", "Lion's Claw")).toMatchObject({
+      hits: [[[2697, 49.5]], [[2853, 33]]],
+      hitFrames: [[154], [90]],
+      stamina: [33, 44],
+      cycles: [168, 196],
+      rolls: [204, 174],
+    });
+  });
+
+  it("matches Siluria's Woe on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-57-04, Siluria's Tree +10, one handed). Tapped
+    // (three casts): 40001 46 frames into 40000, its thrust 343 with 5.5 stance and its blast 1886 with
+    // 19.25 42 and 50 frames into it (42 here, and 46 before: fitted, HIT_TIME_FITS), 44 stamina at 41;
+    // rolled out 95 frames into it (94). Charged (two casts): 512 with 11 and 2571 with 22 128-129 and
+    // 133-134 frames in (128 and 132 here), 44 stamina at 127-128; charged again 201 frames in (202),
+    // rolled out 190 frames into that (188)
+    const woe = (version: string) =>
+      loggedOnNg1Dummy("Siluria's Tree", withFollowUp("Siluria's Woe", version));
+    expect(woe("Uncharged")).toMatchObject({
+      hits: [
+        [
+          [343, 5.5],
+          [1886, 19.25],
+        ],
+      ],
+      hitFrames: [[90, 98]],
+      stamina: [44],
+      rolls: [142],
+    });
+    expect(woe("Charged")).toMatchObject({
+      hits: [
+        [
+          [512, 11],
+          [2571, 22],
+        ],
+      ],
+      hitFrames: [[130, 134]],
+      stamina: [44],
+      cycles: [204],
+      rolls: [190],
+    });
+  });
+
+  it("matches Messmer's Assault on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-57-59, the Spear of the Impaler +10, one handed,
+    // five #1s, three #2s, two #3s): #1 369 with 2.75 stance and its flame 1115 with 7 89 and 90-91
+    // frames into 40000 (88 and 90 here), 8 and 13 stamina at 36 and 88, 15 FP; #2 548 with 5.5, 557
+    // and 574 with 2.75 37, 52-53 and 72-73 into 40010 (36, 52 and 70), 7 stamina each at 36, 52 and 70,
+    // 9 FP; #3 539 with 5.5 69 into 40020 (62 here before: fitted, HIT_TIME_FITS), then its fire and
+    // spears together, 1912 with 11, at 125 (722 and 1190 with 5.5 each at 124 here), 16 stamina at
+    // 62, 9 FP. #2 122 frames into #1 (120 here), #3 80 into #2 (78), #1 again 275 into #3 by wall
+    // clock (274); rolled out 136 into #1 and 224 into #3 (134 and 226)
+    expect(loggedOnNg1Dummy("Spear of the Impaler", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [369, 2.75],
+          [1115, 7],
+        ],
+        [
+          [548, 5.5],
+          [557, 2.75],
+          [574, 2.75],
+        ],
+        [
+          [539, 5.5],
+          [722, 5.5],
+          [1190, 5.5],
+        ],
+      ],
+      hitFrames: [
+        [90, 92],
+        [38, 54, 72],
+        [71, 126, 126],
+      ],
+      stamina: [21, 21, 16],
+      cycles: [122, 80, 276],
+      rolls: [136, 90, 228],
+    });
+  });
+
+  it("matches Frenzyflame Thrust on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-59-14, Vyke's War Spear +10, one handed, two
+    // casts): point blank, its thrust 618 with 8.25 stance 100-101 frames into the animation (100
+    // here); in the second cast its explosion 1100 with 20 hit too, at 109 (104 here before: fitted,
+    // HIT_TIME_FITS; data/in-game-tests.md); then its flames 206 with 1 five times, 112-116 frames in
+    // (fitted) and every 22-26; 40 stamina at 99-100; recast 199 frames in (202 here)
+    expect(loggedOnNg1Dummy("Vyke's War Spear", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [1100, 20],
+          [206, 1],
+        ],
+      ],
+      hitFrames: [[111, 116]],
+      stamina: [40],
+      cycles: [204],
+    });
+  });
+
+  it("matches the Dragon Halberd's Spinning Slash on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-00-44, +10, one handed, four #1s and two #2s): #1
+    // 838 with 11.5 stance 57-58 frames after the press (56 here), 21 stamina at 54 and 17 FP; #2 462
+    // with 3.75, 881 with 11.5 and its bolt 317 with 5 25-26, 63-64 and 67-68 frames after the press
+    // (26, 64 and 68), 10 and 26 stamina at 24 and 62, 11 FP; #2 82 frames into #1 (80 here), #1 again
+    // 130 into #2 (128); rolled out 98 into #1 and 126 into #2 (96 and 124). Its frost a hit was 44, 34
+    // and 47, not 45, 35 and 49 as here (and as tested before at NG): data/in-game-tests.md
+    const slash = loggedOnNg1Dummy("Dragon Halberd", "Lion's Claw");
+    expect(slash).toMatchObject({
+      hits: [
+        [[838, 11.5]],
+        [
+          [462, 3.75],
+          [881, 11.5],
+          [317, 5],
+        ],
+      ],
+      hitFrames: [[56], [26, 64, 68]],
+      stamina: [21, 36],
+      cycles: [82, 130],
+      rolls: [98, 126],
+    });
+    expect(slash.steps.flat().map((hit) => hit.status[AttackPowerType.FROST] ?? 0)).toEqual([
+      45, 35, 49, 0,
+    ]);
+  });
+
   it("matches Knowledge Above All and Varré's Bouquet's Blood Tax in game", () => {
     // The Scepter of the All-Knowing's skill does no damage (tested in game; the sheet gives it Helphen's
     // Steeple's swing, which still has it)
@@ -16149,8 +16412,9 @@ describe("Ashes of War", () => {
   });
 
   it("matches Spearcall Ritual in game", () => {
-    // The Death Ritual Spear's fixed skill only hits with its spears, which fall at random; one is
-    // counted. Tested in game at +25 with 99 in every stat on a 123.2 defense target: 305 each
+    // The Death Ritual Spear's fixed skill only hits with its spears, which fall at random; 4 are
+    // counted, as hit the NG+1 dummy (see below). Tested in game at +25 with 99 in every stat on a 123.2
+    // defense target: 305 each
     const weapon = getWeapon("Death Ritual Spear");
     const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
@@ -16171,9 +16435,9 @@ describe("Ashes of War", () => {
         limits: { ...noLimits, maxLevels: 0 },
         attack: result.attack,
       }).attackSteps!.map((step) => step.map((hit) => Math.floor(hit.damage))),
-    ).toEqual([[305]]);
+    ).toEqual([[305, 305, 305, 305]]);
     expect(result.attack.note).toBe(
-      "Counts one of its spears: about 14 fall at random, and how many hit depends on the target",
+      "Counts 4 of its spears, as many as usually hit a human-sized enemy: about 14 fall at random, and how many hit depends on the target",
     );
   });
 
@@ -16243,8 +16507,9 @@ describe("Ashes of War", () => {
 
   it("chains Bloodfiends' Bloodboon's AoEs", () => {
     // The Bloodfiend's Sacred Spear's fixed skill, a chain whose bullets hit several times, reportedly
-    // up to 4, 4, and 8 (tested in game: 2 or 3 for #1 and #2, and at least 5 for #3); at +25 with 99 in
-    // every stat on a 123.2 defense target, 176 damage, 3 stance, and about 71 blood loss each
+    // up to 4, 4, and 8 (tested in game: 2 or 3 for #1 and #2, and at least 5 for #3; on the NG+1 dummy
+    // 2, 2 and 5, which are counted); at +25 with 99 in every stat on a 123.2 defense target, 176
+    // damage, 3 stance, and about 71 blood loss each
     const weapon = getWeapon("Bloodfiend's Sacred Spear");
     expect(
       getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(({ ash }) =>
@@ -16255,13 +16520,13 @@ describe("Ashes of War", () => {
     ).toEqual([
       [
         ["Bloodfiends' Bloodboon #1", "#2", "#3"],
-        [4, 4, 8],
+        [2, 2, 5],
       ],
     ]);
     const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(result.attack.note).toBe(
-      "Counts its AoEs' most hits, 4, 4, and 8: in practice they hit less",
+      "Counts its AoEs' hits on a human-sized enemy, 2, 2, and 5: reportedly they can hit up to 4, 4, and 8 times",
     );
     const bullet = optimizeBuild({
       weapon,
@@ -16287,9 +16552,9 @@ describe("Ashes of War", () => {
   });
 
   it("matches Bloodboon Ritual in game", () => {
-    // Mohgwyn's Sacred Spear's fixed skill, a chain: each step's bullet ticks up to 4, 4, and 8 times
-    // (reportedly), its first with 100 fire (592) and the rest 65 (346). Tested in game at +25 with 99
-    // in every stat on a 123.2 defense target: 1284 for #1 and #2 (one tick fewer), and 3014 for #3
+    // Mohgwyn's Sacred Spear's fixed skill, a chain: each step's bullet ticks 3, 3, and 8 times (#1 a
+    // fourth time if not followed by #2), its first with 100 fire (592) and the rest 65 (346). Tested
+    // in game at +25 with 99 in every stat on a 123.2 defense target: 1284 for #1 and #2, and 3014 for #3
     const weapon = getWeapon("Mohgwyn's Sacred Spear");
     const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
@@ -16310,7 +16575,7 @@ describe("Ashes of War", () => {
         limits: { ...noLimits, maxLevels: 0 },
         attack: result.attack,
       }).attackSteps!.map((step) => step.reduce((sum, hit) => sum + Math.floor(hit.damage), 0)),
-    ).toEqual([592 + 3 * 346, 592 + 3 * 346, 3014]);
+    ).toEqual([592 + 2 * 346, 592 + 2 * 346, 3014]);
     // Its ticks only build up 40%, 50%, and 60% of the weapon's blood loss (94.6), not their own
     // effect's 60: tested in game, 36 for the first tick and about 115 for #1's 3
     const bleed = optimizeBuild({
@@ -16339,7 +16604,7 @@ describe("Ashes of War", () => {
       "Mohgwyn's Sacred Spear": [{ flat: [0, 0, 30, 0, 0], group: 162 }],
     });
     expect(result.attack.note).toBe(
-      "Counts its AoEs' most ticks, 4, 4, and 8: in practice they hit less",
+      "Counts its AoEs' ticks on a human-sized enemy, 3, 3, and 8: #1 ticks a fourth time if not followed by #2",
     );
   });
 

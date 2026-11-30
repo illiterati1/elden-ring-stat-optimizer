@@ -62,6 +62,18 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   recasts, missing; the calculator counts it every cast. To settle: a few casts standing still at
   the usual distance, and a few closer, to see whether it's the aim or the range.
 
+- The Dragon Halberd's Spinning Slash's frost (+10; log 2026-11-29 14-00-44): on the NG+1 dummy its
+  hits built up 44, 34 and 47 frost (four #1s, two #2s), not the calculated 45, 35 and 49 (its 70
+  frost weapon buff times status motion values 65, 50 and 70), which the first matched at NG (45).
+  Blood loss and scarlet rot matched on the NG+1 dummy in the same session (the Girandole's, the
+  Rotten Crystal Spear's). To settle: the skill at NG again, and another frost weapon buff at NG+1.
+
+- Frenzyflame Thrust's thrust and explosion together (Vyke's War Spear +10; log 2026-11-29
+  13-59-14): point blank, one cast hit with its thrust (618) alone and the other with both its
+  thrust and its explosion (1100, 8 frames later); the calculator counts the explosion alone,
+  saying point blank the thrust hits instead. To settle: a few casts at point blank and a few from
+  a step away, to see when both hit.
+
 - Sacred Phalanx's spears' misses (Cleanrot Spear +10; log 2026-11-29 13-45-50): its spears (1424,
   172-174 frames in) hit the dummy in only two of four casts; the calculator counts them every cast.
   Its thrust also lands 85-86 frames in, 3-4 into its window (fitted). To settle: a few casts
