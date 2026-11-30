@@ -19,7 +19,8 @@
  *                      attack only)
  *   --left <name>      the left hand weapon, for its passive's bonus to the ammunition (a second Lion
  *                      Greatbow's for Radahn's Spears)
- *   --enemy <id>       the NpcParam ID hit: its defenses from enemies.json (the dummy's otherwise)
+ *   --enemy <id>       the NpcParam ID hit: its defenses and stance damage rate from enemies.json
+ *                      (the dummy's otherwise)
  *   --ng <n>           NG+ level: 0 or 1 (default 1, the dummy's defense 144.4; 123.2 in NG)
  *   --stat <n>         every stat (default 99)
  *   --str/--dex/--int/--fai/--arc <n>  one stat (overrides --stat for it)
@@ -165,6 +166,8 @@ interface Target {
   /** Its max HP, for percentage of max HP damage (e.g. Poison Moth Flight's poisoned bonus) */
   hp: number;
   hpBurnDamageRate?: number;
+  /** Its stance damage multiplier, if not 1 (e.g. 0.2 for Night's Cavalry) */
+  stanceDamageRate?: number;
 }
 
 /** @returns an enemy's defenses as the enemy picker sets them, or the dummy's if it isn't known */
@@ -208,6 +211,7 @@ function getTarget(npcParamId: number | undefined): Target {
     ...(enemy.criticalDamageRate && { criticalDamageRate: enemy.criticalDamageRate }),
     hp: stats.hp,
     ...(enemy.hpBurnDamageRate && { hpBurnDamageRate: enemy.hpBurnDamageRate }),
+    ...(enemy.stanceDamageRate && { stanceDamageRate: enemy.stanceDamageRate }),
   };
 }
 
@@ -340,6 +344,7 @@ function predict(
     criticalDamageRate: target.criticalDamageRate,
     enemyHp: target.hp,
     hpBurnDamageRate: target.hpBurnDamageRate,
+    stanceDamageRate: target.stanceDamageRate,
     limits: {
       maxLevels: 0,
       minGainPerLevel: null,

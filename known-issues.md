@@ -30,6 +30,8 @@
 - **Stance-broken enemies:** hits on a stance-broken enemy do 1.2× damage, which isn't included.
 - **Unaware enemies:** hits on an enemy that hasn't noticed you do 1.2× damage, which isn't
   included.
+- **Night's Cavalry charged R2:** a two handed Broadsword's charged R2 did 1.1× the calculated
+  damage to Night's Cavalry and its horse, once; other attacks matched. Not explained yet.
 - **Skills' own debuffs:** a skill that leaves a debuff on the enemy, such as Flower Dragonbolt's
   1.12× lightning damage taken (1.17× charged), boosts its own later casts in game, but its damage
   per second doesn't include that; pick the debuff in the Buffs panel to see it.

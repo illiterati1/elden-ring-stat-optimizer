@@ -22912,3 +22912,69 @@ describe("NG+ enemy stats", () => {
     expect(getEnemyStats(omenkiller, 3, true).hp).toBe(7813);
   });
 });
+
+// In game (er-logger, 2026-11-29 16-47-04): Limgrave's Night's Cavalry (NpcParam 31500010, 1665 HP)
+// and its horse (31600010, 1803 HP), NG, hit with a two handed Broadsword +0 at 10 Str and Dex (as
+// the damage fits; no talismans or armor known). Both took 1.3 stance from each R1 (#1, #2 and
+// rolling), 2.2 from an R2 and 6.6 from a charged R2: 0.2× the attacks' 6.5, 11 and 33, so SpEffect
+// 11800's saReceiveDamageRate applies to both, though its stateInfo is 120 ("Damage Level Change
+// before Poise Break"). Both have 80 stance (superArmorDurability), which starts refilling 6.0 s after
+// the last hit and refills at about 13 a second. Damage: R1 #1 45 / 63 (rider / horse), R1 #2 46 /
+// 64, rolling R1 37 / 52 and R2 67 / 94, all as calculated. The charged R2 did 106 / 147, 1.10× the
+// calculated 96 / 133 (its one hit in the log, during the rider's attack 3003010; not explained)
+describe("Night's Cavalry in game", () => {
+  const areas: EnemyArea[] = JSON.parse(
+    readFileSync(new URL("../../public/enemies.json", import.meta.url), "utf8"),
+  ).areas;
+  const movesets: Movesets = JSON.parse(
+    readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8"),
+  );
+  const findEnemy = (npcParamId: number) =>
+    areas.flatMap((area) => area.enemies).find((enemy) => enemy.npcParamIds.includes(npcParamId))!;
+  const weapon = getWeapon("Broadsword");
+  const hits = (npcParamId: number, attackName: AttackChoice) => {
+    const enemy = findEnemy(npcParamId);
+    const { hp, defense } = getEnemyStats(enemy, 0, false);
+    const [standard, slash, strike, pierce, ...elemental] = enemy.negation;
+    const result = optimizeBuild({
+      weapon,
+      regularUpgradeLevel: 0,
+      twoHanding: true,
+      startLevel: 9,
+      currentLevel: 9,
+      attributes: { str: 10, dex: 10, int: 10, fai: 10, arc: 10 },
+      bonusAttributes: noBonus,
+      objective: "totalAttack",
+      defenses: Object.fromEntries(
+        defense.map((value, i) => [
+          i,
+          { defense: Math.round(value), negation: i === 0 ? 0 : elemental[i - 1] },
+        ]),
+      ),
+      physicalNegation: { standard, slash, strike, pierce },
+      enemyHp: hp,
+      stanceDamageRate: enemy.stanceDamageRate,
+      limits: { ...noLimits, maxLevels: 0 },
+      attack: getAttackData(movesets, weapon, attackName, true, 0.5, true)!,
+    });
+    return result.attackSteps!.map((step) =>
+      step.map((hit) => [hit.damage, Math.round(hit.stance * 10) / 10]),
+    );
+  };
+
+  it("takes 0.2× stance damage, rider and horse alike", () => {
+    expect(findEnemy(31500010).hp).toBe(1665);
+    expect(findEnemy(31600010).hp).toBe(1803);
+    expect(findEnemy(31500010).stanceDamageRate).toBe(0.2);
+    expect(findEnemy(31600010).stanceDamageRate).toBe(0.2);
+    expect(hits(31500010, "R1").slice(0, 2)).toEqual([[[45, 1.3]], [[46, 1.3]]]);
+    expect(hits(31600010, "R1").slice(0, 2)).toEqual([[[63, 1.3]], [[64, 1.3]]]);
+    expect(hits(31500010, "Rolling R1")).toEqual([[[37, 1.3]]]);
+    expect(hits(31600010, "Rolling R1")).toEqual([[[52, 1.3]]]);
+    expect(hits(31500010, "R2")[0]).toEqual([[67, 2.2]]);
+    expect(hits(31600010, "R2")[0]).toEqual([[94, 2.2]]);
+    // 106 and 147 in game
+    expect(hits(31500010, "Charged R2")[0]).toEqual([[96, 6.6]]);
+    expect(hits(31600010, "Charged R2")[0]).toEqual([[133, 6.6]]);
+  });
+});

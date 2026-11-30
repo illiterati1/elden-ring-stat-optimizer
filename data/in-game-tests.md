@@ -50,6 +50,12 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 
 - Sentry's Torch and Lamenting Visage are both just labeled 'Skill' when fixed skills are selected
 
+- Charged R2 on Night's Cavalry (two handed Broadsword +0, 10 Str and Dex, NG; log 2026-11-29
+  16-47-04): its one hit did 106 to the rider and 147 to the horse, 1.10× the calculated 96 and 133,
+  where every R1, rolling R1 and R2 matched (and both took the 0.2× stance, 6.6). It landed during
+  the rider's attack 3003010, but R1s during that attack matched, and counters only boost pierce.
+  To settle: a few fully charged R2s on Night's Cavalry and on the dummy at the same stats.
+
 - Uncharged releases' cancels 2 frames late in game: in a tapped skill's release, cancels came 2
   frames after the calculator's, which counts them from the release's start without the 2 frames
   it adds for a step's own animation. Thundercloud Form's release (a826 40001; log 2026-11-28

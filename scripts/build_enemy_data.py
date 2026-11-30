@@ -1333,7 +1333,9 @@ def main():
     def get_stance(row):
         """
         @returns an enemy's stance damage multiplier (SpEffectParam saReceiveDamageRate) from its
-        permanent SpEffects (e.g. 0.2 for ancient dragons, SpEffect 14857), and a note on how its
+        permanent SpEffects (e.g. 0.2 for ancient dragons, SpEffect 14857; and for Night's Cavalry
+        and its horse, SpEffect 11800, despite its stateInfo 120: tested in game, er-logger log
+        2026-11-29 16-47-04, 1.3 stance from 6.5 stance R1s on both), and a note on how its
         stance differs otherwise: a multiplier only on some body parts (applyPartsGroup, e.g. the
         Giant Crayfish's 0.5), or none from attacks with a fixed amount per hit instead (an effect
         removed by damage, deleteCriteriaDamage, that replaces itself with one that takes stance,
