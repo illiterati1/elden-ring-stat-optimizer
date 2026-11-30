@@ -39,9 +39,10 @@ second),
 (powerstance attacks), "sweetSpot": true if its hits are in
 a flail's sweet spot (×1.125 damage), or whether each is if only some are }], each left out if the animation doesn't allow it (or costs
 nothing, or has no sweet spot).
-"leftHandRows" has the weapon's own motion value, stance motion value, and stamina cost for each
-behavior judge ID of the left hand's powerstance hits ({ judge: [motion value, stance, stamina] }, see
-check_animations.py's get_left_hand_rows): the left hand's weapon's hits use its own attack rows.
+"leftHandRows" has the weapon's own motion value, stance motion value, stamina cost and physical type
+for each behavior judge ID of the left hand's powerstance hits ({ judge: [motion value, stance,
+stamina, type] }, see check_animations.py's get_left_hand_rows): the left hand's weapon's hits use its
+own attack rows.
 Those hits have "judge".
 "oneHanded": true is added for weapons that can't be two handed (bothHandEquipable), whose two
 handed attacks are left out even if the sheet lists them.
@@ -692,8 +693,13 @@ def main():
                                 details["buffMotionValue"] = buff_motion_value
                             if mark["judge"]:
                                 details.update(leftHand=True, judge=mark["judge"])
-                            if details:
-                                step[i] = [*hit[:4], details]
+                            # The game row's physical type, not the sheet's: a great katana's L1 #2's
+                            # right hand hit (judge 810) does pierce, its left hand's (815) slash, the
+                            # other way around from the sheet (tested on the NG+1 dummy, er-logger
+                            # 2026-11-29 15-00-29: a Reed Great Katana +25 with a Rakshasa's Great
+                            # Katana +10, 783 then 727; 925 and 615 calculated with the sheet's)
+                            hit_type = hit[3] if mark["physicalType"] is None else mark["physicalType"]
+                            step[i] = [*hit[:3], hit_type] + ([details] if details else [])
                         if step_marks:
                             step[:] = [hit for _, hit in sorted(zip((m["order"] for m in step_marks), step), key=lambda pair: pair[0])]
             timing = get_timings(timings, weapons[weapon], entry)

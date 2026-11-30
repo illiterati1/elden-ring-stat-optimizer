@@ -545,10 +545,11 @@ interface Moveset {
    */
   timing?: Partial<Record<"1h" | "2h", Partial<Record<AttackName, StepTiming[]>>>>;
   /**
-   * The weapon's own motion value, stance motion value, and stamina cost for each behavior judge ID
-   * of the left hand's powerstance hits, for when it's in the left hand with another weapon
+   * The weapon's own motion value, stance motion value, stamina cost and physical type (if its row
+   * has one) for each behavior judge ID of the left hand's powerstance hits, for when it's in the left
+   * hand with another weapon
    */
-  leftHandRows?: Record<string, [number, number, number]>;
+  leftHandRows?: Record<string, [number, number, number, number?]>;
 }
 
 export type Movesets = Record<string, Moveset>;
@@ -577,7 +578,8 @@ export function chargedStamina(cost: number, rate = 1): number {
  * @returns a powerstance attack with its left hand hits using the off hand weapon's own attack rows:
  * the right hand weapon's animations decide the hits, but each hand's weapon has its own motion values
  * and stance for them (e.g. a Wakizashi's L1 #1 with a katana, 115 and 80, not the katana's 90 and 40),
- * scaled by the ratio of the two weapons' rows, and its own stamina cost for them
+ * scaled by the ratio of the two weapons' rows, its own stamina cost for them, and its own physical
+ * type (tested on the NG+1 dummy, er-logger 2026-11-29: a Warpick's hits with a Stone Club did pierce)
  */
 export function withOffhandRows(
   attack: AttackData,
@@ -607,6 +609,9 @@ export function withOffhandRows(
           motionValues: hit.motionValues.map((motionValue) => scale(motionValue, rate)),
         }),
         stanceMotionValue: scale(hit.stanceMotionValue, stanceRate),
+        ...(offhand[3] != null && {
+          physicalType: allPhysicalTypes[offhand[3]] ?? hit.physicalType,
+        }),
       };
     }),
   );

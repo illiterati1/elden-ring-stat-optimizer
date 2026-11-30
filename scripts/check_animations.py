@@ -58,7 +58,16 @@ import sys
 from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(__file__))
-from build_moveset_data import ATTACKS, CROUCHING_ATTACKS, MOTION_VALUE_FIXES, parse_numbers, read_tab, read_weapons  # noqa: E402
+from build_moveset_data import (  # noqa: E402
+    ATTACKS,
+    CROUCHING_ATTACKS,
+    MOTION_VALUE_FIXES,
+    PHYSICAL_TYPES,
+    WEAPON_ATTRIBUTE_TYPES,
+    parse_numbers,
+    read_tab,
+    read_weapons,
+)
 from extract_hkx import read_hkx_length  # noqa: E402
 from extract_tae import read_tae  # noqa: E402
 from game_attacks import GameAttacks, get_motion_values  # noqa: E402
@@ -185,8 +194,14 @@ MOUNTED_CHARGED = {38100, 39100}
 # Milady's (Idus Sword; 14-54-20) #4's first 29 (26); a Lordsworn's Greatsword's (Gargoyle's
 # Greatsword; 14-54-53, twice) #1's first 39-40 (35.7) and #3's first 55 (52); a Flame Art Godskin
 # Stitcher's (Sword Lance; 14-57-46, twice) #2's first 31 (28); and a Beastman's Jar-Shield's two
-# handed R1 #1 32-33 (30, three times) and #3 32 (28, twice), as Shield Strike (14-47-50). Their
-# other hits land within 2 frames of their windows
+# handed R1 #1 32-33 (30, three times) and #3 32 (28, twice), as Shield Strike (14-47-50). Then
+# (logs 14-58-13 to 15-04-13): a Quality Falchion's (Flowing Curved Sword; twice) #3's second 35
+# (32); a Backhand Blade's (Smithscript Cirque; 14-59-24, #1 and #2 twice) #1's second 37 (34), #2's
+# second 36-37 (30: its right hand's window, 30 to 40, is long, and the hit lands late in it), #5's
+# first 27 (24) and #6's second 35 (32); a Nagakiba's (Moonveil) #4's right hand hit 51 (48); a Reed
+# Great Katana's (Rakshasa's Great Katana; twice) #1's second 69 (66); and a Large Club's (Great
+# Stars) #1's second 41-42 (38.1, twice) and #2's second 45 (42). Their other hits land within 2
+# frames of their windows (2.6 at most)
 HIT_DELAYS = {
     (34, 32000): 3.2 / 60,
     (34, 32010): 2.2 / 60,
@@ -201,6 +216,15 @@ HIT_DELAYS = {
     (39, 34010): (3 / 60, 0),
     (49, 32000): 2.7 / 60,
     (49, 32020): 4 / 60,
+    (28, 34020): (0, 3 / 60),
+    (58, 34000): (0, 3 / 60),
+    (58, 34010): (0, 6.5 / 60),
+    (58, 34040): (3 / 60, 0),
+    (58, 34050): (0, 3 / 60),
+    (29, 34030): (3 / 60, 0),
+    (61, 34000): (0, 3 / 60),
+    (35, 34000): (0, 3.4 / 60),
+    (35, 34010): (0, 3 / 60),
 }
 
 # ChrActionFlag types that end an attack early: cancelling into an R1, R2, or L1 (the same
@@ -1122,6 +1146,25 @@ def match_hits(step, merged):
     return matched
 
 
+# AtkParam atkAttribute values for the weapon's own physical types (EquipParamWeapon atkAttribute and
+# atkAttribute2)
+WEAPON_ATTRIBUTE = 253
+WEAPON_ATTRIBUTE_2 = 252
+
+
+def get_physical_type(atk, param):
+    """
+    @returns an AtkParam row's physical type for a weapon (movesets.json's number), or None if it has
+    none of its own (e.g. a bullet's)
+    """
+    attribute = int(atk["atkAttribute"])
+    if attribute == WEAPON_ATTRIBUTE:
+        attribute = int(param["atkAttribute"])
+    elif attribute == WEAPON_ATTRIBUTE_2:
+        attribute = int(param["atkAttribute2"])
+    return PHYSICAL_TYPES.get(WEAPON_ATTRIBUTE_TYPES.get(attribute))
+
+
 def get_shared_hits(steps, param, moveset):
     """
     @param steps a Steps
@@ -1132,8 +1175,9 @@ def get_shared_hits(steps, param, moveset):
     among the step's hits in the animation (the moveset's may be in another order), "judge": behavior
     judge ID or False, for the left hand's weapon's hits (AttackBehavior Source; e.g. the Longsword's
     powerstance L1 1's second hit; never for hand-to-hand arts), "buffMotionValue": its AtkParam
-    spEffectAtkPowerCorrectRate_byPoint, as text }, e.g. 90 for most powerstance hits (tested: two Serpent
-    Flails' powerstance jumping L1 with Flare, O Serpent). Steps that can't be matched are None.
+    spEffectAtkPowerCorrectRate_byPoint, as text, "physicalType": its AtkParam's physical type or
+    None }, e.g. 90 for most powerstance hits (tested: two Serpent Flails' powerstance jumping L1 with
+    Flare, O Serpent). Steps that can't be matched are None.
     """
     hand_to_hand = param["wepType"] == HAND_TO_HAND_ARTS_TYPE
     result = {}
@@ -1158,6 +1202,7 @@ def get_shared_hits(steps, param, moveset):
                             "buffMotionValue": steps.game.attacks[match["atk"]][
                                 "spEffectAtkPowerCorrectRate_byPoint"
                             ],
+                            "physicalType": get_physical_type(steps.game.attacks[match["atk"]], param),
                         }
                         for match in matched
                     ]
@@ -1171,10 +1216,13 @@ def get_shared_hits(steps, param, moveset):
 def get_left_hand_rows(steps, param, judges):
     """
     @param judges behavior judge IDs of powerstance hits with the left hand's weapon
-    @returns the weapon's own motion value, stance motion value, and stamina cost for each of the
-    judges, through its behavior variation, as { judge: [motion value, stance, stamina] }: the left
-    hand's weapon's hits use its own attack rows, e.g. a Wakizashi's L1 #1 with a katana (115, not
-    the katana's 90), and its own behaviors' stamina (times its staminaConsumptionRate, rounded down)
+    @returns the weapon's own motion value, stance motion value, stamina cost and physical type for
+    each of the judges, through its behavior variation, as { judge: [motion value, stance, stamina,
+    type] }: the left hand's weapon's hits use its own attack rows, e.g. a Wakizashi's L1 #1 with a
+    katana (115, not the katana's 90), its own behaviors' stamina (times its staminaConsumptionRate,
+    rounded down), and its own physical types (tested on the NG+1 dummy, er-logger 2026-11-29: a Stone
+    Club's powerstance L1 with a Warpick, whose hits did pierce damage, and a Backhand Blade's with a
+    Smithscript Cirque, whose #2 and #5 did slash, as their rows' weapon types, 253 and 252, give)
     """
     rows = {}
     variation = int(param["behaviorVariationId"])
@@ -1186,7 +1234,7 @@ def get_left_hand_rows(steps, param, judges):
                 main_mv(get_motion_values(atk)),
                 float(atk["atkSuperArmorCorrection"]),
                 charged_stamina(steps.behaviors.get_stamina(variation, judge), rate),
-            ]
+            ] + ([physical_type] if (physical_type := get_physical_type(atk, param)) is not None else [])
     return rows
 
 

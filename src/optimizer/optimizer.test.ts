@@ -2786,7 +2786,13 @@ describe("Ashes of War", () => {
       twoHanding = false,
       upgradeLevel = 25,
       offhand,
-    }: { twoHanding?: boolean; upgradeLevel?: number; offhand?: string } = {},
+      offhandUpgradeLevel = 25,
+    }: {
+      twoHanding?: boolean;
+      upgradeLevel?: number;
+      offhand?: string;
+      offhandUpgradeLevel?: number;
+    } = {},
   ) => {
     const weapon = getWeapon(weaponName);
     const offhandWeapon = offhand ? getWeapon(offhand) : undefined;
@@ -2833,7 +2839,7 @@ describe("Ashes of War", () => {
       ...(offhandWeapon && {
         offhand: {
           weapon: offhandWeapon,
-          regularUpgradeLevel: 25,
+          regularUpgradeLevel: offhandUpgradeLevel,
           stanceBase: getStanceBase(movesets, offhandWeapon),
         },
       }),
@@ -2884,7 +2890,7 @@ describe("Ashes of War", () => {
   };
   /** As loggedOnNg1Dummy, with the build's final value, and before 2026-11-26 without negations */
   /** A powerstance L1 chain on the NG+1 dummy, as loggedOnNg1Dummy, with its left hand weapon */
-  const loggedPowerstance = (weaponName: string, offhand: string) =>
+  const loggedPowerstance = (weaponName: string, offhand: string, offhandUpgradeLevel?: number) =>
     loggedOnNg1Dummy(
       weaponName,
       (weapon) =>
@@ -2894,7 +2900,7 @@ describe("Ashes of War", () => {
           weapon.weaponName,
           getWeapon(offhand).weaponName,
         ),
-      { offhand },
+      { offhand, offhandUpgradeLevel },
     );
   const loggedSkill = (weaponName: string, ash: string, negations = true) => {
     const { attack, build } = onNg1Dummy(weaponName, ash, negations);
@@ -16070,6 +16076,428 @@ describe("Ashes of War", () => {
       ],
       stamina: [24, 24, 24],
       cycles: [62, 60, 88],
+    });
+  });
+
+  it("matches more powerstance L1 chains with another left hand weapon on the NG+1 dummy in game", () => {
+    // Tested on the NG+1 dummy (logs 2026-11-29 14-58-13 to 15-04-13), +25 (+10 somber), 99 in every
+    // stat, L1 mashed, as the test above. Frames from each step's animation, here from the press (2
+    // more); hits within 2 frames of their windows (2.6 at most) unless HIT_DELAYS in
+    // check_animations.py has them. Each hit's stamina is its row's (each hand's weapon's own), and
+    // each step's total matches
+    const check = (
+      weaponName: string,
+      offhand: string,
+      expected: Pick<ReturnType<typeof loggedPowerstance>, "hitFrames" | "stamina" | "cycles"> & {
+        hits: number[][][];
+      },
+      offhandUpgradeLevel?: number,
+    ) => {
+      const { hits, hitFrames, stamina, cycles } = loggedPowerstance(
+        weaponName,
+        offhand,
+        offhandUpgradeLevel,
+      );
+      expect({
+        hits: hits.map((step) => step.map(([damage, stance]) => [damage, +stance.toFixed(2)])),
+        hitFrames,
+        stamina,
+        cycles,
+      }).toEqual(expected);
+    };
+    // A Quality Falchion with a Flowing Curved Sword (14-58-13, twice): 449 and 539, 554 and 461, 568
+    // and 474, and #4's two as one, 1125 with 12 stance (613 and 512 here), 3 stance otherwise; 29-30
+    // and 34, 24-25 and 29-30, 28 and 35, 30 frames in; 12 stamina a hit; each step 42, 36, 46 and 76
+    // frames after the last
+    check("Quality Falchion", "Flowing Curved Sword", {
+      hits: [
+        [
+          [449, 3],
+          [539, 3],
+        ],
+        [
+          [554, 3],
+          [461, 3],
+        ],
+        [
+          [568, 3],
+          [474, 3],
+        ],
+        [
+          [613, 6],
+          [512, 6],
+        ],
+      ],
+      hitFrames: [
+        [30, 34],
+        [24, 30],
+        [28, 37],
+        [32, 32],
+      ],
+      stamina: [24, 24, 24, 24],
+      cycles: [42, 36, 46, 76],
+    });
+    // Then its powerstance jumping L1 (a28 34570), L1 pressed 33 frames into the jump: 252 and 209
+    // with 3.5 stance, 531 and 636 with 4, 19, 23, 32 and 36 frames after the press (14, 16, 28 and 28
+    // into the animation: it starts later the later the press), 10 stamina for the jump and 5 a hit
+    const jumping = loggedOnNg1Dummy(
+      "Quality Falchion",
+      (weapon) =>
+        withOffhandRows(
+          getAttackData(movesets, weapon, "Powerstance Jumping L1", false, 0.5)!,
+          movesets,
+          weapon.weaponName,
+          "Flowing Curved Sword",
+        ),
+      { offhand: "Flowing Curved Sword" },
+    );
+    expect(jumping).toMatchObject({
+      hits: [
+        [
+          [252, 3.5],
+          [209, 3.5],
+          [636, 4],
+          [531, 4],
+        ],
+      ],
+      stamina: [30],
+    });
+    // A Hefty Scimitar with Onyx Lord's Greatsword +10 (14-58-43, #1 twice): 699 and 608, 625 and 718,
+    // 641 and 737, 6.11 stance a hit; 37-38 and 39-40, 44 and 45, 54 and 55 frames in; 15 stamina a
+    // hit; each step 53, 62 and 120 frames after the last. The last L1 (pressed 21 frames into #1)
+    // went on 89 frames into #1, at its right hand attack cancel (87.7), to its one handed R1 #1
+    // (40030000: 674 with 10.18 stance, 34 frames in, 15 stamina, as calculated)
+    check("Hefty Scimitar", "Onyx Lord's Greatsword", {
+      hits: [
+        [
+          [699, 6.11],
+          [608, 6.11],
+        ],
+        [
+          [625, 6.11],
+          [718, 6.11],
+        ],
+        [
+          [641, 6.11],
+          [737, 6.11],
+        ],
+      ],
+      hitFrames: [
+        [38, 42],
+        [44, 46],
+        [54, 56],
+      ],
+      stamina: [30, 30, 30],
+      cycles: [54, 62, 120],
+    });
+    // A Backhand Blade with a Smithscript Cirque (14-59-24, #1 and #2 twice): 488 and 490, 497 and 495,
+    // 504 and 502, 717 with 6 stance, 509 and 510, 517 and 516 with 6, 3 stance otherwise; 22-23 and
+    // 37, 26 and 36-37, 30 and 40, 33, 27 and 50, 32 and 35 frames in; 8 and 9 stamina a step's hits
+    // (17 for #4's one); each step 44, 44, 50, 42, 55 and 71 frames after the last. #2's second and
+    // #5's second hit did slash (495 and 510; 585 and 603 with the sheet's pierce): the Backhand
+    // Blade's own #2 right hand hit is slash, and the Cirque's rows' "weapon's second type" (252) is
+    // its slash
+    check("Backhand Blade", "Smithscript Cirque", {
+      hits: [
+        [
+          [488, 3],
+          [490, 3],
+        ],
+        [
+          [497, 3],
+          [495, 3],
+        ],
+        [
+          [504, 3],
+          [502, 3],
+        ],
+        [[717, 6]],
+        [
+          [509, 3],
+          [510, 3],
+        ],
+        [
+          [517, 6],
+          [516, 6],
+        ],
+      ],
+      hitFrames: [[22, 39], [26, 38], [30, 40], [34], [29, 50], [32, 37]],
+      stamina: [17, 17, 17, 17, 17, 17],
+      cycles: [44, 44, 50, 42, 56, 72],
+    });
+    // A Nagakiba with Moonveil +10 (15-00-03, #1 twice): 555 and 566, 495 and 630, 555 and 668, 711
+    // and 637 with 5 stance, 2 and 4 stance otherwise, with 32 and 29 blood loss; 31 and 48-49, 27
+    // and 44, 34 and 50, 50 and 51 frames in; 12 and 13 stamina a step's hits (25 for #4's); each
+    // step 54, 51, 55 and 101 frames after the last
+    check("Nagakiba", "Moonveil", {
+      hits: [
+        [
+          [555, 2],
+          [566, 4],
+        ],
+        [
+          [495, 2],
+          [630, 4],
+        ],
+        [
+          [555, 2],
+          [668, 4],
+        ],
+        [
+          [637, 5],
+          [711, 5],
+        ],
+      ],
+      hitFrames: [
+        [32, 48],
+        [28, 46],
+        [34, 50],
+        [53, 50],
+      ],
+      stamina: [25, 25, 25, 25],
+      cycles: [54, 52, 56, 102],
+    });
+    // A Reed Great Katana with Rakshasa's Great Katana +10 (15-00-29, twice): 599 and 763, 783 and 727,
+    // and #3's two as one, 1434 with 13.2 stance (631 and 803 here), 6.11 otherwise, 35 blood loss a
+    // hit (a 38326 hemorrhage after #2 once); 45 and 69, 40-41 and 69-71, 66 frames in; 15 stamina a
+    // hit; each step 84, 77 and 118 frames after the last. #2's first hit (the left hand's, judge
+    // 815) did slash and its second (810) pierce, as their game rows give (783 and 727; 925 and 615
+    // with the sheet's, the other way around)
+    check("Reed Great Katana", "Rakshasa's Great Katana", {
+      hits: [
+        [
+          [599, 6.11],
+          [763, 6.11],
+        ],
+        [
+          [783, 6.11],
+          [727, 6.11],
+        ],
+        [
+          [631, 6.6],
+          [803, 6.6],
+        ],
+      ],
+      hitFrames: [
+        [46, 71],
+        [42, 72],
+        [66, 66],
+      ],
+      stamina: [30, 30, 30],
+      cycles: [84, 78, 118],
+    });
+    // Twinned Knight Swords with Euporia +0 (15-00-57, twice): 97 and 463, 475 and 103, 514 and 120
+    // (226 the second time: data/in-game-tests.md), 3 stance a hit (6 for #3); 29-30 and 43, 35 and
+    // 46, 34-35 and 46-47 frames in; 14 stamina a hit; each step 48, 54 and 88 frames after the last
+    check(
+      "Twinned Knight Swords",
+      "Euporia",
+      {
+        hits: [
+          [
+            [97, 3],
+            [463, 3],
+          ],
+          [
+            [475, 3],
+            [103, 3],
+          ],
+          [
+            [514, 6],
+            [120, 6],
+          ],
+        ],
+        hitFrames: [
+          [30, 44],
+          [36, 46],
+          [36, 48],
+        ],
+        stamina: [28, 28, 28],
+        cycles: [48, 54, 88],
+      },
+      0,
+    );
+    // A Battle Axe with a Celebrant's Cleaver (15-01-23, #1 and #2 twice): 489 and 504, 511 and 496,
+    // 525 and 510, 378, 544 and 560 with 2, 5 and 5 stance, 3 otherwise; 34-35 and 56, 35 and 57-58,
+    // 36 and 39, 34, 70 and 72 frames in; 9 stamina a hit (6 for #4's first); each step 67, 69, 51
+    // and 107 frames after the last
+    check("Battle Axe", "Celebrant's Cleaver", {
+      hits: [
+        [
+          [489, 3],
+          [504, 3],
+        ],
+        [
+          [511, 3],
+          [496, 3],
+        ],
+        [
+          [525, 3],
+          [510, 3],
+        ],
+        [
+          [378, 2],
+          [544, 5],
+          [560, 5],
+        ],
+      ],
+      hitFrames: [
+        [36, 57],
+        [36, 60],
+        [38, 40],
+        [34, 70, 71],
+      ],
+      stamina: [18, 18, 18, 24],
+      cycles: [68, 70, 52, 108],
+    });
+    // A Longhaft Axe with an Executioner's Greataxe (15-01-48, twice): 590 and 634, 651 and 606, 668
+    // and 622, 6.11 stance a hit (6.6 for #3); 34 and 40, 39 and 44-45, 54 and 55 frames in; 16 and
+    // 17 stamina a step's hits (33 for #3's); each step 61-62, 62 and 95 frames after the last
+    check("Longhaft Axe", "Executioner's Greataxe", {
+      hits: [
+        [
+          [590, 6.11],
+          [634, 6.11],
+        ],
+        [
+          [651, 6.11],
+          [606, 6.11],
+        ],
+        [
+          [668, 6.6],
+          [622, 6.6],
+        ],
+      ],
+      hitFrames: [
+        [36, 40],
+        [40, 44],
+        [56, 56],
+      ],
+      stamina: [33, 33, 33],
+      cycles: [62, 62, 96],
+    });
+    // A Stone Club with a Warpick (15-02-25, #1 and #2 twice): 533 and 613, 630 and 548, 647 and 563,
+    // 248, 608 and 697 with 2.6, 6.5 and 6.5 stance, 3.9 otherwise; 34-35 and 55-56, 34-35 and 57-58,
+    // 36 and 38, 34, 69 and 72 frames in; 10 and 13 stamina a step's hits (5, 9 and 13 for #4's);
+    // each step 67, 68, 51 and 107 frames after the last. The Warpick's hits did pierce, its weapon
+    // type (the rows' 253): 492, 506, 519, 229 and 561 as strike, the Stone Club's
+    check("Stone Club", "Warpick", {
+      hits: [
+        [
+          [533, 3.9],
+          [613, 3.9],
+        ],
+        [
+          [630, 3.9],
+          [548, 3.9],
+        ],
+        [
+          [647, 3.9],
+          [563, 3.9],
+        ],
+        [
+          [248, 2.6],
+          [608, 6.5],
+          [697, 6.5],
+        ],
+      ],
+      hitFrames: [
+        [36, 57],
+        [36, 60],
+        [38, 40],
+        [34, 70, 71],
+      ],
+      stamina: [23, 23, 23, 27],
+      cycles: [68, 68, 52, 108],
+    });
+    // A Flail with a Golden Order Flail +10 (15-03-09, #1 twice): 690 and 599, 616 and 631, 562 and
+    // 731, 279, 793 and 683, with 2.4 and 4.8, 2.4 and 4.8, 3.6, and 6, 6 and 2.4 stance, the Flail's
+    // hits with 32 blood loss (25 for #4's); 34 and 58, 35 and 58, 36 and 38, 33, 70 and 72 frames
+    // in; 14 stamina a hit (7 and 12 for #4's first two); each step 67, 69, 51 and 107 frames after
+    // the last
+    check("Flail", "Golden Order Flail", {
+      hits: [
+        [
+          [690, 2.4],
+          [599, 4.8],
+        ],
+        [
+          [616, 2.4],
+          [631, 4.8],
+        ],
+        [
+          [562, 3.6],
+          [731, 3.6],
+        ],
+        [
+          [279, 6],
+          [793, 6],
+          [683, 2.4],
+        ],
+      ],
+      hitFrames: [
+        [36, 59],
+        [36, 60],
+        [38, 40],
+        [34, 71, 73],
+      ],
+      stamina: [28, 28, 28, 33],
+      cycles: [68, 70, 52, 108],
+    });
+    // A Large Club with Great Stars (15-03-49, #1 twice): 696 and 587, 603 and 715, and #3's two as
+    // one, 1352 with 16.8 stance (619 and 733 here), 7.77 otherwise, the Great Stars' hits with 35
+    // blood loss; 34 and 41-42, 40 and 45, 56 frames in; 16 and 17 stamina a step's hits (33 for
+    // #3's); each step 61, 62 and 95 frames after the last
+    check("Large Club", "Great Stars", {
+      hits: [
+        [
+          [696, 7.77],
+          [587, 7.77],
+        ],
+        [
+          [603, 7.77],
+          [715, 7.77],
+        ],
+        [
+          [619, 8.4],
+          [733, 8.4],
+        ],
+      ],
+      hitFrames: [
+        [36, 43],
+        [40, 47],
+        [56, 56],
+      ],
+      stamina: [33, 33, 33],
+      cycles: [62, 62, 96],
+    });
+    // A Duelist Greataxe with a Great Club (15-04-13, #1 twice): 833 and 682, 857 and 700, 882 and
+    // 718, with 10.8 and 8.64 stance; 39-40 and 47-48, 52 and 52, 64 and 68 frames in; 22 and 20
+    // stamina a step's hits (42 for #2's); each step 79, 79 and 143 frames after the last. The Great
+    // Club's hits did strike, its weapon type (the rows' 253): 706, 727 and 748 as standard, the
+    // Duelist Greataxe's
+    check("Duelist Greataxe", "Great Club", {
+      hits: [
+        [
+          [833, 10.8],
+          [682, 8.64],
+        ],
+        [
+          [857, 10.8],
+          [700, 8.64],
+        ],
+        [
+          [882, 10.8],
+          [718, 8.64],
+        ],
+      ],
+      hitFrames: [
+        [42, 50],
+        [52, 52],
+        [66, 70],
+      ],
+      stamina: [42, 42, 42],
+      cycles: [80, 80, 144],
     });
   });
 
