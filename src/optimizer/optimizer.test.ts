@@ -13287,6 +13287,27 @@ describe("Ashes of War", () => {
     expect([firstR1([]), firstR1(tier("Luster Tier 1")), firstR1(tier("Luster Tier 2"))]).toEqual([
       637, 733, 759,
     ]);
+    // Euporia +0 in the left hand, powerstance L1 #3's left hand hit on the NG+1 dummy (log
+    // 2026-11-29 15-00-57, with the Twinned Knight Swords): 120 the first chain, 226 the second, once
+    // its hits had built up Tier 1
+    const leftHit3 = (name?: string) => {
+      const buff = allBuffs.find((candidate) => candidate.name === name);
+      const { build } = onNg1Dummy(
+        "Euporia",
+        (euporia) =>
+          withOffhandRows(
+            getAttackData(movesets, euporia, "Powerstance L1", false, 0.5)!,
+            movesets,
+            euporia.weaponName,
+            euporia.weaponName,
+          ),
+        true,
+        buff ? [{ ...buff, effects: buff.weapons!.Euporia }] : [],
+        { upgradeLevel: 0, offhand: "Euporia", offhandUpgradeLevel: 0 },
+      );
+      return build.attackSteps![2][1].damage;
+    };
+    expect([leftHit3(), leftHit3("Luster Tier 1")]).toEqual([120, 226]);
   });
 
   it("matches Euporia Vortex and its luster tiers on the NG+1 dummy in game", () => {
@@ -16337,7 +16358,7 @@ describe("Ashes of War", () => {
       cycles: [84, 78, 118],
     });
     // Twinned Knight Swords with Euporia +0 (15-00-57, twice): 97 and 463, 475 and 103, 514 and 120
-    // (226 the second time: data/in-game-tests.md), 3 stance a hit (6 for #3); 29-30 and 43, 35 and
+    // (226 the second time, with Luster Tier 1: "matches Euporia's luster tiers"), 3 stance a hit (6 for #3); 29-30 and 43, 35 and
     // 46, 34-35 and 46-47 frames in; 14 stamina a hit; each step 48, 54 and 88 frames after the last
     check(
       "Twinned Knight Swords",

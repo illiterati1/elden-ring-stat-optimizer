@@ -358,12 +358,6 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   (838, whose row costs none). The left hand's windows that don't hit seem to cost its own stamina
   (the Idus Sword's 12) and the right hand's hit with them none. Damage, stance and timing match.
 
-- Twinned Knight Swords +25 with Euporia +0 in the left hand, powerstance L1 (log 2026-11-29
-  15-00-57, two chains): #3's left hand hit did 120 with 6 stance the first time (as calculated)
-  and 226 with 6 the second, 47 frames into the animation (window 46), stamina 16 to 2; every other
-  hit matched both times. Not explained: no buff noted, one hit (6 stance, not 12). Retest #3 a few
-  times, with and without low stamina.
-
 - Powerstance L1 hits landing 3-5 frames after their windows, fitted in check_animations.py's
   HIT_DELAYS from one chain only (logs 2026-11-29 15-06-46 to 15-11-37): a Halberd's (Gargoyle's
   Black Halberd) #2's 49 and 64 (windows 46 and 60), a Sacred Scythe's (Winged Scythe) #3's second
