@@ -111,7 +111,29 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 - Poison Spear-Hand Strike on a poisoned dummy (Poisoned Hand +10; log 2026-11-29 14-13-02): its
   first cast did 714 (as calculated) and its deadly poison's 370 ticks began, but the next two,
   with the dummy still poisoned, did 768 (×1.076). Nothing known in the data gives that. To settle:
-  a cast once the poison has worn off, and one while it ticks, at NG too (616 there).
+  a cast once the poison has worn off, and one while it ticks, at NG too (616 there). Viper Bite
+  (Coil Shield +10; log 2026-11-29 14-30-19) did its calculated 740 twice on the poisoned dummy.
+
+- Storm Kick recast without its R2 (Veteran's Prosthesis +10; log 2026-11-29 14-15-01): 40000
+  again, 94-96 frames in, and every other kick did 718 with 5 stance 48-49 frames in, its wind ([2],
+  302112901, window 48-50, left out as never hitting), not its kick's 1256 (window 44-48); the
+  next did the kick again. Only one kick is counted (the chain's #1, then its R2). To settle: why the
+  kick misses on alternate recasts (a hit record kept across the recast?), e.g. recasts after a
+  short pause.
+
+- Red Bear Hunt's extra blood loss (Red Bear's Claw +10; log 2026-11-29 14-16-59): each swipe's 45
+  comes with a second 45, without damage, a frame later, for #2 (90) and #3 (135; fitted), but #1
+  only once in five (chained from #3; 45 the other four, on its own). Fitted as 90 for #1. To settle:
+  a few #1s chained from #3 and a few on their own.
+
+- Flame Spit's second L2 press (One-Eyed Shield +10, two handed; log 2026-11-29 14-33-12): with L2
+  pressed again 107 frames into raising the shield (40000), it went on to 40003 at 109, then spat
+  (40004) 7 frames later, its hit 124 frames into 40000 (120 here); the other cast (40030) spat at
+  109 on its own, its hit 119 frames in. To settle: a few casts tapped once, and a few pressed again.
+
+- Discus Hurl's release (Smithscript Shield +25; log 2026-11-29 14-34-48): its 302 hit 41 frames
+  in from the third cast on, not in the first two, whose strikes (727) did hit. To settle: a few
+  casts from the same spot, after standing still.
 
 - Death Flare (Eclipse Shotel +10; log 2026-11-28 21-21-31): its flare did 1298 on the NG+1 dummy
   twice, a point more than the calculated 1297 (its stance and timing match).

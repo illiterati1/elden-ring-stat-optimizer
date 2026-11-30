@@ -526,6 +526,7 @@ const chainSkills: ReadonlySet<string> = new Set([
   "Regal Roar",
   "Revenger's Blade",
   "Savage Lion's Claw",
+  "Scattershot Throw",
   "Shadow Sunflower Headbutt",
   "Lightning Ram",
   "Shield Strike",

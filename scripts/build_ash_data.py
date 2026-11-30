@@ -861,8 +861,11 @@ SKILL_DAMAGE_EFFECTS = {"600000880": 20000980}
 # is unknown: the Red Bear's Claw's Red Bear Hunt's #1 and #2 swipes build up twice its 45 blood loss
 # (tested in game at +25 with 99 in every stat: about 90 for #1 and 265 for the chain; its bullets,
 # hitting alone, none). Its #3 swipes are as the data says (45 each). To do: test it in vanilla (tested
-# in the Boss Arena mod, though its params for this are the same).
-STATUS_MOTION_VALUE_FITS = {"600000640": 200, "600000642": 200}
+# in the Boss Arena mod, though its params for this are the same). On the NG+1 dummy (er-logger,
+# 2026-11-29 14-16-59, +10, five #1s, three #2s and two #3s) each swipe's 45 comes as it hits and a
+# second 45, without damage, a frame later: #1 45 (90 once, chained from #3), #2 90, and #3 135 (its
+# two swipes' 45 each and one more), so its first swipe is fitted too.
+STATUS_MOTION_VALUE_FITS = {"600000640": 200, "600000642": 200, "600000644": 200}
 
 # Rows that hit like another row in game, by AtkId, where the data's values don't match and the cause
 # is unknown (the rest of each row, e.g. its name, is kept): Barbaric Roar's Fist and Hand-to-Hand
@@ -982,6 +985,10 @@ ROW_REPEATS = {
     "600000641": 2,
     "600000643": 2,
     "600000646": 2,
+    # The Steel-Wire Torch's Firebreather's flame hits the dummy twice a cast not rolled out of,
+    # 61 and 140 frames into the animation (er-logger, 2026-11-29 14-19-35, +25, three casts; 69 and
+    # 148 in one, once only when rolled out of at 123): HIT_TIME_FITS
+    "300000590": 2,
     # The Veteran's Prosthesis's Storm Kick's "(Left)" rows are its left handed version, the same, and
     # its [2] wind and its R2's [3] lightning don't hit (tested in game at +10 with 99 in every stat: #1
     # 1006 and 10 stance, #2 1506 and 25)
@@ -1329,8 +1336,8 @@ CHARGED_LEVELS = ["Uncharged", "Charged"]
 # 812, then its R2 848; Glintstone Pebble's pebble 691, then its R2 948; on a Great Mace +25, Earthshaker
 # 1484 then its R2 887; on a Spear +25, Phantom Slash 905 and 671, then 931 and 701; on the Beast
 # Claw +10, Raging Beast 679, then its R2 299 and 759; on Great Stars +25, Savage Lion's Claw 1328, then
-# its follow-up 413 and 1055; on a Blood Smithscript Dagger +25, Scattershot Throw 960 a throw (it can be
-# chain thrown, but one throw is counted, like other skills recast the same); on a
+# its follow-up 413 and 1055; on a Blood Smithscript Dagger +25, Scattershot Throw 960 a throw
+# (chain thrown, its recast is another animation, then the first again: ANIMATION_SEQUENCES); on a
 # Blood Sword Lance +25, Spinning Gravity Thrust 144 ×4 and 693, then 144 ×3 and 761; on the Ancient
 # Meteoric Ore Greatsword +10, White Light Charge's swing 736, then its projectile 1713.
 MAIN_CHAINS = {
@@ -1421,6 +1428,11 @@ MAIN_CHAINS = {
     # in every stat on the NG+1 training dummy: 340 with 2.75 stance the swing and 1102 with 3 the
     # ring each cast)
     "Miquella's Ring of Light": ("", None),
+    # The Claws of Night's (and Smithscript Dagger's) skill: its first throw, then its recast (#2, the
+    # same claws: CHAIN_REPEATS), 40010, then 40000 again (ANIMATION_SEQUENCES; tested in game on the
+    # Claws of Night +10 with 99 in every stat on the NG+1 training dummy: 370 with 2.8 stance and 31
+    # blood loss each claw, 4 a throw)
+    "Scattershot Throw": ("", None),
 }
 
 # Skills whose main attack's hits of a kind are a version of their own, by label: the Greatsword of
@@ -1464,9 +1476,14 @@ MERGED_FOLLOW_UPS = {
 # repeat only its hits of a kind: the Cranial Vessel Candlestand's Surge of Faith repeats its
 # explosion but not its slam (its animations: 40000 slams then explodes, 40010 explodes again).
 # Tested in game at +10 with 99 in every stat: the slam 13, the explosion 1647. Thunderbolt's recast
-# (40010) calls down the same bolt as its first cast (40000), sooner, and Oracular Bubble's two
-# (40010 and 40020) blow the same bubble
-CHAIN_REPEATS = {"Surge of Faith": (2, "Explosion"), "Thunderbolt": 2, "Oracular Bubble": 3}
+# (40010) calls down the same bolt as its first cast (40000), sooner, Oracular Bubble's two
+# (40010 and 40020) blow the same bubble, and Scattershot Throw's (40010) throws the same claws
+CHAIN_REPEATS = {
+    "Surge of Faith": (2, "Explosion"),
+    "Thunderbolt": 2,
+    "Oracular Bubble": 3,
+    "Scattershot Throw": 2,
+}
 
 # Chains whose every step has the first step's hits of a kind, which the sheet lists once, and how
 # many of them later steps have (None for as many as the first): each of Storm Blade's slashes fires
@@ -1782,8 +1799,9 @@ CANCEL_FITS = {
     ("Black Flame Tornado", "Tap"): {"L2": 210 / 60},
     # Deadly Poison Spray's clouds don't stack (tested in game): it can be used again at its L2 cancel
     # (146 frames after L2), but per second it's used again once its cloud's last tick lands, 447
-    # (HIT_TIME_FITS), "noStack": until then from its animation's start
-    ("Deadly Poison Spray", ""): {"noStack": 445 / 60},
+    # (HIT_TIME_FITS), "noStack": until then from its animation's start, its first tick's 41 frames in
+    # plus the 407 to the last (er-logger, 2026-11-29 14-17-55)
+    ("Deadly Poison Spray", ""): {"noStack": 448 / 60},
     # Euporia Vortex Luster Tier 2's early roll: its animation allows a roll from 160 frames (as the
     # plain skill's does after its last hit), but in game, rolling as soon as possible after the
     # press (865), the hit for 375 landed at 1036 and the roll visibly started at 1045, the next hits
@@ -1804,6 +1822,10 @@ CANCEL_FITS = {
     # stamina) and that pass's end (625040053), and the rolls start 70 and 73 into the opening, each a
     # frame or two after B's release (so maybe a few frames sooner with B released sooner)
     ("Spinning Chain", ""): {"roll": 70 / 60},
+    # The Steel-Wire Torch's Firebreather's roll window (118-140, then 180) lets it roll out just after
+    # its flame's second hit, 140 frames in (HIT_TIME_FITS): rolled out 142 frames in, the hit at 140
+    # (er-logger, 2026-11-29 14-19-35, +25; rolled out at 123, it hit once)
+    ("Firebreather", ""): {"roll": 140 / 60},
     # Spinning Strikes' roll cancel is likewise its loop's (611040051, 0). Its opening's (611040050)
     # roll window opens 80 frames in, but rolled out of in game (Quality Glaive +25, log 2026-11-27
     # 21-20-52, L2 tapped, B mashed through the opening, twice) it goes on to its end (611040053) 82
@@ -2195,6 +2217,12 @@ ANIMATION_SEQUENCES = {
     # rolled out 94 frames into 40010, its roll cancel's 92 plus 2)
     ("Oracular Bubble", "#2"): [(40010, 0)],
     ("Oracular Bubble", "#3"): [(40020, 0)],
+    # Scattershot Throw's recast is 40010, then 40000 again, back and forth (er-logger, 2026-11-29
+    # 14-16-16, the Claws of Night +10, L2 pressed again after each throw: 40010 starts 67-68 frames
+    # into 40000, 40000 76 into 40010, each one's L2 cancel (66 and 74) plus 2; 32 stamina and the
+    # claws' hits at each one's window, 48-49 and 52-53 frames in; rolled out 68 frames into 40000
+    # and 76 into 40010, their roll cancels plus 2)
+    ("Scattershot Throw", "#2"): [(40010, 0)],
     # Surge of Faith's recast is 40010, again and again, with 40000's explosion (er-logger,
     # 2026-11-29 13-25-22, the Cranial Vessel Candlestand +10, L2 pressed again after each cast:
     # 40010 starts 223 frames into 40000 and 161-163 into 40010 by wall clock (159 by the logger's
@@ -2297,8 +2325,9 @@ HIT_TIME_FITS = {
     # St. Trina's Torch's Fires of Slumber's fire hits the dummy 3 times, 61, 86, and 142 frames after
     # L2, and its ground fire first ticks 86 frames after L2 (TICK_ROWS)
     ("Fires of Slumber", ""): [59 / 60, 84 / 60, 140 / 60, 84 / 60],
-    # Deadly Poison Spray's cloud's first tick, 40 frames after L2 (TICK_ROWS)
-    ("Deadly Poison Spray", ""): [38 / 60],
+    # Deadly Poison Spray's cloud's first tick, 40 frames after L2 (TICK_ROWS); 41 frames into the
+    # animation, the next 60 (er-logger, 2026-11-29 14-17-55, +10, on the NG+1 dummy; 38 before)
+    ("Deadly Poison Spray", ""): [41 / 60],
     # Poison Moth Flight's poisoned bonus lands 2 frames after its hit, 76 frames after its animation
     # starts (measured in game on a Quality Smithscript Dagger +25, log 2026-11-27 19-08-03)
     ("Poison Moth Flight", "Poisoned target"): [None, 76 / 60],
@@ -2629,6 +2658,23 @@ HIT_TIME_FITS = {
     # into the animation, in one of two casts, and its explosion (window 130) 135 in both (er-logger,
     # 2026-11-29 14-12-01, +10)
     ("Bear Witness!", ""): [96 / 60, 135 / 60, None],
+    # The Red Bear's Claw's Red Bear Hunt: #1's swipe (window 44-52) hits the dummy 46-47 frames into
+    # 40000 and #2's (window 22-28) 26-27 into 40010, and each step's bullets hit 9-20 frames after its
+    # swipe: 57 and 69 into 40000, 35 and 47 into 40010, 41-43 and 53-57 into 40020 (er-logger,
+    # 2026-11-29 14-16-59, +10, five #1s, three #2s and two #3s; 44, 48 and 60, 22, 28 and 40, 36 and
+    # 48 before)
+    ("Red Bear Hunt", "#1"): [46 / 60, 57 / 60, 69 / 60],
+    ("Red Bear Hunt", "#2"): [27 / 60, 35 / 60, 47 / 60],
+    ("Red Bear Hunt", "#3"): [None, None, 42 / 60, 55 / 60],
+    # The Steel-Wire Torch's Firebreather's flame (window 58-184) hits the dummy 61 frames into the
+    # animation, then 140 (ROW_REPEATS; er-logger, 2026-11-29 14-19-35, +25, three casts: 61, 61 and
+    # 69, then 140 and 148, the other rolled out of first; 58 before)
+    ("Firebreather", ""): [61 / 60, 140 / 60, None],
+    # The Smithscript Shield's Discus Hurl's shield (Bullet window 40) strikes the dummy on its way,
+    # 77-80 frames into the animation, after the next cast has started (er-logger, 2026-11-29
+    # 14-34-48, +25, six casts; 40 before). Its release (302) hit 41 frames in, though not in the
+    # first two casts
+    ("Discus Hurl", ""): [None, 79 / 60],
 }
 # Projectiles' (or AoEs') hit times that are measured, not approximate, by skill and part: each hit's
 # index, or ALL_HITS. Only for hits without a travel time (a projectile that travels stays approximate,
@@ -4340,8 +4386,8 @@ def main():
     # Recasts and versions that repeat the main attack or an earlier follow-up are left out, e.g.
     # Double Slash's "Slow" ones. Follow-ups naming an attack
     # (R2, Charged, ...) are kept even if they repeat one, e.g. War Cry's R2 chain steps, and so are
-    # chain steps, e.g. Magma Shower's #2. Skills recast the same way only count one cast (Scattershot
-    # Throw, the Fallingstar Beast Jaw's Gravity Bolt).
+    # chain steps, e.g. Magma Shower's #2. Skills recast the same way only count one cast (the
+    # Fallingstar Beast Jaw's Gravity Bolt).
     for name, skill in skills.items():
         chain = MAIN_CHAINS[name][0] if name in MAIN_CHAINS else None
         versions = [skill["generic"], *skill["classes"].values(), *skill["unique"].values()]

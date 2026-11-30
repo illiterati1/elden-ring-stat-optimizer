@@ -5851,12 +5851,13 @@ describe("Ashes of War", () => {
     // frames after the window opening at animation frame 48 (52 for the chain throw, 40010), 49-53
     // frames after L2 (50 here); 32 stamina; the chain throw's animation started 68 frames after the
     // first's (68 here). The dummy took pierce ×1.3 by then (its negations were set in the mod on
-    // 2026-11-26)
+    // 2026-11-26). Its chain throw is 40010, then 40000 again (er-logger 2026-11-29 14-16-16, the
+    // Claws of Night): a chain of the two, the same daggers each
     expect(
       getAshChoices(ashes)
         .filter(({ value }) => value.startsWith("Scattershot Throw"))
         .map(({ value }) => value),
-    ).toEqual(["Scattershot Throw"]);
+    ).toEqual([withFollowUp("Scattershot Throw", " chain")]);
     const build = (weaponName: string, defense: number, pierceNegation = 0) => {
       const weapon = getWeapon(weaponName);
       const result = getAshAttack(ashes, movesets, weapon, "Scattershot Throw", false);
@@ -5883,14 +5884,15 @@ describe("Ashes of War", () => {
       build("Blood Smithscript Dagger", 123.2).steps.map((step) =>
         step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
       ),
-    ).toEqual([[0, 0, 0, 0].map(() => [240, 2.4, 35])]);
+    ).toEqual(Array(2).fill([0, 0, 0, 0].map(() => [240, 2.4, 35])));
     const keen = build("Keen Smithscript Dagger", 144.4, -30);
-    expect(keen.steps.map((step) => step.map((hit) => [hit.damage, hit.stance]))).toEqual([
-      [0, 0, 0, 0].map(() => [324, 2.4]),
-    ]);
-    expect(keen.attack.stamina).toEqual([32]);
-    const [step] = keen.attack.stepTimes!;
+    expect(keen.steps.map((step) => step.map((hit) => [hit.damage, hit.stance]))).toEqual(
+      Array(2).fill([0, 0, 0, 0].map(() => [324, 2.4])),
+    );
+    expect(keen.attack.stamina).toEqual([32, 32]);
+    const [step, chained] = keen.attack.stepTimes!;
     expect(step.hitTimes!.map((time) => Math.round(time! * 60))).toEqual([50, 50, 50, 50]);
+    expect(chained.hitTimes!.map((time) => Math.round(time! * 60))).toEqual([54, 54, 54, 54]);
     expect(Math.round(step.cycle! * 60)).toBe(68);
   });
 
@@ -15522,6 +15524,222 @@ describe("Ashes of War", () => {
     expect(Math.floor(254846 * 0.0014 + 14)).toBe(370);
   });
 
+  it("matches Madding Spear-Hand Strike on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-13-56, the Madding Hand +10, one handed, two
+    // casts): 818 with 15 stance 55 frames into the animation (54 here), 38 stamina at 54; recast 104
+    // frames in (104 here), rolled out 100 into the recast (100)
+    expect(loggedOnNg1Dummy("Madding Hand", "Lion's Claw")).toMatchObject({
+      hits: [[[818, 15]]],
+      hitFrames: [[56]],
+      stamina: [38],
+      cycles: [104],
+      rolls: [100],
+    });
+  });
+
+  it("matches Sleep Evermore on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-14-33, Thiollier's Hidden Needle +10, one handed,
+    // five casts): 844 with 15 stance and 42 then 55 sleep 46-47 frames into the animation (45 here),
+    // 37 stamina at 45; recast 113 frames in (113 here), rolled out 91 into the last (91). The fifth
+    // put the dummy to sleep, and its sleeping bonus, 16864 (6.5% of the dummy's 254846 HP plus 300),
+    // landed a frame after its hit
+    expect(loggedOnNg1Dummy("Thiollier's Hidden Needle", "Lion's Claw")).toMatchObject({
+      hits: [[[844, 15]]],
+      hitFrames: [[47]],
+      stamina: [37],
+      cycles: [113],
+      rolls: [91],
+    });
+    const asleep = getAshAttacks(
+      ashes,
+      movesets,
+      getWeapon("Thiollier's Hidden Needle"),
+      "Lion's Claw",
+      false,
+    ).find(({ variant }) => variant?.short === "Sleeping target")!.ash;
+    if (!("attack" in asleep)) throw new Error(asleep.unavailableReason);
+    expect(onNg1Dummy("Thiollier's Hidden Needle", () => asleep.attack).build.finalValue).toBe(
+      844 + 16864,
+    );
+  });
+
+  it("matches Storm Kick on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-15-01, the Veteran's Prosthesis +10, one handed,
+    // eleven kicks, four on to the R2): the kick 1256 with 10 stance 44-45 frames into 40000 (44 here),
+    // 18 stamina at 44; the R2 (40010) 54 frames into 40000 (54 here), its kick 1875 with 25 84-85
+    // into it (84), 30 stamina at 28 (28); rolled out 89-90 frames into 40000 (90) and 137-138 into
+    // 40010 (138). Recast without the R2, 40000 again 94-96 frames in, every other kick did 718 with 5
+    // instead, its wind ([2], window 48-50, 48-49 frames in), not its kick: data/in-game-tests.md
+    expect(loggedOnNg1Dummy("Veteran's Prosthesis", "Lion's Claw")).toMatchObject({
+      hits: [[[1256, 10]], [[1875, 25]]],
+      hitFrames: [[46], [86]],
+      stamina: [18, 30],
+      cycles: [54, 156],
+      rolls: [90, 138],
+    });
+  });
+
+  it("matches the Claws of Night's Scattershot Throw on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-16-16, the Claws of Night +10, one handed, five
+    // throws): its recast is 40010, then 40000 again (one throw counted before: now a chain,
+    // ANIMATION_SEQUENCES), 67-68 frames into 40000 (68 here) and 76 into 40010 (76); its 4 claws 370
+    // with 2.8 stance and 31 blood loss each, 48-49 frames into 40000 (48 here) and 52-53 into 40010
+    // (52), 32 stamina at each; rolled out 68 frames into 40000 and 76 into 40010 (68 and 76)
+    expect(loggedOnNg1Dummy("Claws of Night", "Lion's Claw")).toMatchObject({
+      hits: Array(2).fill(Array(4).fill([370, 2.8])),
+      hitFrames: [Array(4).fill(50), Array(4).fill(54)],
+      stamina: [32, 32],
+      cycles: [68, 76],
+      rolls: [68, 76],
+    });
+  });
+
+  it("matches Red Bear Hunt on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-16-59, the Red Bear's Claw +10, one handed, five
+    // #1s, three #2s and two #3s, L2 mashed): #1's swipe 796 with 8 stance 46-47 frames into 40000,
+    // its bullet 236 with 1.2 twice, 57 and 69-70 (44, 48 and 60 here before: fitted, HIT_TIME_FITS),
+    // 23 stamina at 44; #2 (40010) 61-62 frames in (62 here), its swipe 734 with 8 26-27 frames in, its
+    // bullet 236 twice, 35 and 47 (22, 28 and 40 before: fitted), 23 stamina at 21; #3 (40020) 38-39
+    // frames in (40), its swipes 441 with 4.6 twice 34 frames in (32), its bullet 199 with 1.2 twice,
+    // 41-43 and 53-57 (36 and 48 before: fitted), 29 stamina at 31; #1 again ~70 frames into #3 by
+    // wall clock (70; 66 by the logger's count). Rolled out 72 frames into #1, 61 into #2, ~70 into #3
+    // (72, 62 and 70). Blood loss 45 for #1 alone (90 chained from #3), 90 for #2, 135 for #3
+    expect(loggedOnNg1Dummy("Red Bear's Claw", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [796, 8],
+          [236, 1.2],
+          [236, 1.2],
+        ],
+        [
+          [734, 8],
+          [236, 1.2],
+          [236, 1.2],
+        ],
+        [
+          [441, 4.6],
+          [441, 4.6],
+          [199, 1.2],
+          [199, 1.2],
+        ],
+      ],
+      hitFrames: [
+        [48, 59, 71],
+        [29, 37, 49],
+        [34, 34, 44, 57],
+      ],
+      stamina: [23, 23, 29],
+      cycles: [62, 40, 70],
+      rolls: [72, 62, 70],
+    });
+  });
+
+  it("matches Deadly Poison Spray on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-17-55, the Deadly Poison Perfume Bottle +10, one
+    // handed, one cast): 30 stamina 40 frames into the animation (40 here), its cloud's 130 deadly
+    // poison 41 and 60 frames in (38 here before: fitted), then the dummy's deadly poison, 370 (0.14%
+    // of its 254846 HP plus 14) every 60 frames
+    const spray = loggedOnNg1Dummy("Deadly Poison Perfume Bottle", "Lion's Claw");
+    expect(spray).toMatchObject({ hitFrames: [[43]], stamina: [30] });
+    expect(Math.floor(spray.steps[0][0].status[AttackPowerType.POISON]!)).toBe(130);
+  });
+
+  it("matches Firebreather on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-19-35, the Steel-Wire Torch +25, one handed, three
+    // casts): its flame 575 with 0 stance 61 frames into the animation, then again 140 (once, at 58,
+    // here before: ROW_REPEATS and HIT_TIME_FITS; 69 and 148 in one cast), 9 stamina at 58; rolled
+    // out 123 frames in, before the second (120 here before), then 142, just after it (142 now:
+    // CANCEL_FITS), and 182, at its next roll window
+    expect(loggedOnNg1Dummy("Steel-Wire Torch", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [575, 0],
+          [575, 0],
+          [300, 0],
+        ],
+      ],
+      hitFrames: [[63, 142, 60]],
+      stamina: [9],
+      cycles: [218],
+      rolls: [142],
+    });
+  });
+
+  it("matches Viper Bite on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-30-19, the Coil Shield +10, one handed, two
+    // casts): 740 with 11 stance 71 frames into the animation (70 here), 9 stamina at 70, the dummy
+    // already poisoned (185 a tick); recast 148 frames in (148 here), rolled out 128 into the recast
+    // (128)
+    expect(loggedOnNg1Dummy("Coil Shield", "Lion's Claw")).toMatchObject({
+      hits: [[[740, 11]]],
+      hitFrames: [[72]],
+      stamina: [9],
+      cycles: [148],
+      rolls: [128],
+    });
+  });
+
+  it("matches Roaring Bash on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-32-36, the Golden Lion Shield +10, one handed,
+    // four casts): 538 with 6.88 stance 52-53 frames into the animation (51 here), 45 stamina at 51-52;
+    // recast 115 frames in (116 here), rolled out 95-96 frames in (96)
+    const bash = loggedOnNg1Dummy("Golden Lion Shield", "Lion's Claw");
+    expect(bash).toMatchObject({ hitFrames: [[53]], stamina: [45], cycles: [116], rolls: [96] });
+    expect(bash.hits[0].map(([damage, stance]) => [damage, +stance.toFixed(2)])).toEqual([
+      [538, 6.88],
+    ]);
+  });
+
+  it("matches Flame Spit on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-33-12, the One-Eyed Shield +10, two handed, two
+    // casts): 1593 with 22.8 stance and 109 stamina. The first raised the shield (40000), went on to
+    // 40003 109 frames in, with L2 pressed again, and spat (40004) 7 frames later, its hit 124 frames
+    // into 40000; the second, 40030, spat (40034) 109 frames in, its hit 119 in (120 here, 112 and 8),
+    // 162 frames into the first's spit (164 here: 278 from the press)
+    const { attack, build } = onNg1Dummy("One-Eyed Shield", "Lion's Claw", true, [], {
+      twoHanding: true,
+    });
+    expect(
+      build.attackSteps!.map((step) => step.map((hit) => [hit.damage, +hit.stance.toFixed(1)])),
+    ).toEqual([[[1593, 22.8]]]);
+    expect(attack.stamina).toEqual([109]);
+    expect(attack.stepTimes!.map((step) => step.hits.map(frames))).toEqual([[122]]);
+    expect(attack.cycleTimes!.map(frames)).toEqual([278]);
+  });
+
+  it("matches Revenge of the Night on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-34-00, the Shield of Night +10, one handed, two
+    // casts): 358 with 3 stance 57-58 frames into the animation (56 here), 7 stamina at 56; recast 90
+    // frames in (90 here), rolled out 80 into the recast (80)
+    expect(loggedOnNg1Dummy("Shield of Night", "Lion's Claw")).toMatchObject({
+      hits: [[[358, 3]]],
+      hitFrames: [[58]],
+      stamina: [7],
+      cycles: [90],
+      rolls: [80],
+    });
+  });
+
+  it("matches Discus Hurl on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-34-48, the Smithscript Shield +25, one handed, six
+    // casts, L2 mashed): its release 302 with 5 stance 41 frames into the animation (40 here), though
+    // not in the first two casts, and its strike 727 with 5 77-80 frames in, during the next cast (40
+    // here before: fitted, HIT_TIME_FITS), 10 stamina at 40; recast 72 frames in (72 here), rolled out
+    // 60 into the recast (60)
+    expect(loggedOnNg1Dummy("Smithscript Shield", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [302, 5],
+          [727, 5],
+        ],
+      ],
+      hitFrames: [[42, 81]],
+      stamina: [10],
+      cycles: [72],
+      rolls: [60],
+    });
+  });
+
   it("matches Knowledge Above All and Varré's Bouquet's Blood Tax in game", () => {
     // The Scepter of the All-Knowing's skill does no damage (tested in game; the sheet gives it Helphen's
     // Steeple's swing, which still has it)
@@ -17526,11 +17744,12 @@ describe("Ashes of War", () => {
       limits: { ...noLimits, maxLevels: 0 },
       attack: result.attack,
     }).attackSteps!.flat();
+    // (a chain of two throws: its recast, 40010, then 40000 again)
     expect(hits.map((hit) => [Math.floor(hit.damage), hit.stance])).toEqual(
-      Array(4).fill([324, 2.8]),
+      Array(8).fill([324, 2.8]),
     );
     expect(
-      hits.reduce((sum, hit) => sum + (hit.status[AttackPowerType.BLEED] ?? 0), 0),
+      hits.slice(4).reduce((sum, hit) => sum + (hit.status[AttackPowerType.BLEED] ?? 0), 0),
     ).toBeCloseTo(124, -1);
   });
 
@@ -17559,13 +17778,15 @@ describe("Ashes of War", () => {
     const damage = steps.map((step) => step.reduce((sum, hit) => sum + Math.floor(hit.damage), 0));
     expect(damage[0]).toBe(1229);
     expect(damage.reduce((sum, value) => sum + value, 0)).toBe(3655);
-    // Blood loss, fitted (the cause unknown): #1's and #2's swipes build up twice the weapon's 45, its
-    // bullets none (tested in game: about 90 for #1 and 265 for the chain). To do: test it in vanilla
+    // Blood loss, fitted (the cause unknown): #1's and #2's swipes build up twice the weapon's 45, and
+    // #3's first, its bullets none (tested in game: about 90 for #1 and 265 for the chain; on the NG+1
+    // dummy, log 2026-11-29 14-16-59, 45 for #1 alone and 90 chained, 90 for #2 and 135 for #3, each
+    // swipe's 45 and a second 45 a frame later). To do: test it in vanilla
     expect(
       steps.map((step) =>
         step.reduce((sum, hit) => sum + (hit.status[AttackPowerType.BLEED] ?? 0), 0),
       ),
-    ).toEqual([90, 90, 90]);
+    ).toEqual([90, 90, 135]);
   });
 
   it("matches Deadly Poison Spray in game", () => {
@@ -17605,8 +17826,10 @@ describe("Ashes of War", () => {
     expect(Math.floor(getHits(0)[0].status[AttackPowerType.POISON]!)).toBe(106);
     const frames = (time: number) => Math.round(time * 60);
     expect(frames(hits[0].tickInterval! * 22)).toBe(407);
-    expect(result.attack.stepTimes![0].hitTimes!.map((time) => frames(time!))).toEqual([40]);
-    expect(result.attack.cycleTimes!.map(frames)).toEqual([447]);
+    // (On the NG+1 dummy, log 2026-11-29 14-17-55: 30 stamina at 40 frames into the animation, its
+    // ticks 41 and 60 frames in, then the dummy's deadly poison, 370 a second: fitted, 38 before)
+    expect(result.attack.stepTimes![0].hitTimes!.map((time) => frames(time!))).toEqual([43]);
+    expect(result.attack.cycleTimes!.map(frames)).toEqual([450]);
     expect(frames(result.attack.stepTimes![0].recast!)).toBe(146);
   });
 
@@ -17689,10 +17912,12 @@ describe("Ashes of War", () => {
     expect(
       build.attackSteps!.flat().map((hit) => [Math.floor(hit.damage), hit.notCounted ?? false]),
     ).toEqual([
+      // Its flame hits twice a cast not rolled out of (on the NG+1 dummy: ROW_REPEATS)
+      [561, false],
       [561, false],
       [307, true],
     ]);
-    expect(build.finalValue).toBe(561);
+    expect(build.finalValue).toBe(561 * 2);
   });
 
   it("builds up sleep with Fires of Slumber", () => {
