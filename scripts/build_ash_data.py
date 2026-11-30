@@ -788,8 +788,8 @@ FIXED_FLAT_ROWS = {"300000682", "300000683"}
 # with 99 in every stat on the training dummy: 1919 for #1, its slashes and one 131, 3741 with #2's
 # slashes, 5597 with #3's; retested with er-logger, 2026-11-28 21-28-22, a +10 on the NG+1 dummy:
 # 0 to 2 of #1's 2 winds hit, 118 each as they're made, never #2's or #3's). The Wing of Astel's Nebula fires 11 projectiles (Bullet 2770, 10 at once, and 2771), each exploding
-# into 300707902: 4 hit a human-sized enemy (tested in game: 703 and 13 stance each, at +25 with 99 in
-# every stat), more a bigger one (noted). The Spirit Sword's and Spirit Glaive's Rancor Slash fires 2 spirits with its slashes (700000033,
+# into 300707902: 3 hit a human-sized enemy (tested in game: 703 and 13 stance each, at +25 with 99 in
+# every stat; 2 or 3 a cast on the NG+1 dummy, log 2026-11-28 21-26-46), more a bigger one (noted). The Spirit Sword's and Spirit Glaive's Rancor Slash fires 2 spirits with its slashes (700000033,
 # 700000043; see CHAIN_SHARED_KINDS). The Magma Blade's Magma Shower's magma pool (303400507: Bullet 2981, isEndlessHit) hits 4 times
 # in its first step at most (see CHAIN_SHARED_KINDS). The Family Heads' Familial Rancor spawns 1 large
 # skull (301302900), 2 medium (301302902-903), and 4 small (301302904-905) (tested in game at +25 with
@@ -1110,7 +1110,7 @@ ROW_REPEATS = {
     "700000052": 3,
     "303400507": 4,
     "700000033": 2,
-    "300707902": 4,
+    "300707902": 3,
     "700000373": 0,
     "300729001": 0,
     "301005905": 0,
@@ -1183,7 +1183,7 @@ MERGED_VERSIONS = {"Flare, O Serpent": [("R2", "Running R2")]}
 
 # Notes for one weapon's own version of a skill, by (skill, weapon)
 VERSION_NOTES = {
-    ("Nebula", "Wing of Astel"): "Counts 4 of its 11 explosions, as many as hit a human-sized enemy: bigger ones can take more",
+    ("Nebula", "Wing of Astel"): "Counts 3 of its 11 explosions, as many as hit a human-sized enemy: bigger ones can take more",
     # Tested in game at +10 with 99 in every stat: its numbers right
     ("Nebula", "Bastard's Stars"): "Counts one hit of its projectile, which can hit several times",
 }
@@ -2555,6 +2555,10 @@ HIT_TIME_FITS = {
     # and 212, 166 and 215 in six casts; er-logger, 2026-11-29 13-22-18, +10, eight casts, the
     # first and recasts mashed). Not the Wing of Astel's (its own explosions)
     ("Nebula", "", "Bastard's Stars"): [90 / 60, 170 / 60],
+    # The Wing of Astel's Nebula: its explosions hit the dummy 118-125, 143-156 and 153-183 frames
+    # into the animation (er-logger, 2026-11-28 21-26-46, +10, eight casts at the usual distance),
+    # not as its bullets' windows open (62, 80, 98); these the ranges' middles
+    ("Nebula", "", "Wing of Astel"): [121 / 60, 150 / 60, 168 / 60],
     # The Envoy's Long Horn's Bubble Shower's bubbles (Bullet 2690, fired through its window from 88
     # frames in, 0.14 s, then 2691 at 5-8 m/s) hit the dummy one every 13-15 frames from 108-118 in:
     # 110-178, 114-173 (5 hit), 108-173 and 118-185 frames into the animation (er-logger, 2026-11-29

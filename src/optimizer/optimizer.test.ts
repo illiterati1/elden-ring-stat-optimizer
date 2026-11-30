@@ -11660,7 +11660,7 @@ describe("Ashes of War", () => {
   });
 
   it("matches the Wing of Astel's and Bastard's Stars' Nebula in game", () => {
-    // Its 11 explosions can each hit, 4 on a human-sized enemy: counted, and noted. Tested in game at
+    // Its 11 explosions can each hit, 3 on a human-sized enemy: counted, and noted. Tested in game at
     // +25 with 99 in every stat on the training dummy: 703 and 13 stance each
     const weapon = getWeapon("Wing of Astel");
     const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
@@ -11682,9 +11682,9 @@ describe("Ashes of War", () => {
       attack: result.attack,
     });
     expect(build.attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance])).toEqual(
-      Array.from({ length: 4 }, () => [703, 13]),
+      Array.from({ length: 3 }, () => [703, 13]),
     );
-    expect(build.attackNote).toMatch(/4 of its 11 explosions/);
+    expect(build.attackNote).toMatch(/3 of its 11 explosions/);
     // The Bastard's Stars' version has its own note: its swing and its projectile, which can hit
     // several times. Tested in game at +10 with 99 in every stat: its numbers right
     const starsWeapon = getWeapon("Bastard's Stars");
@@ -11718,13 +11718,13 @@ describe("Ashes of War", () => {
     // Retested on the NG+1 dummy (log 2026-11-28 21-26-46, a Wing of Astel +10, one handed, eleven
     // casts, the first three from further away, missing): 27 stamina 62 frames into the animation
     // (62 here, 64 from the press: its window); its explosions 718 with 13 stance each, but only 2
-    // or 3 a cast (4 here), and late: 118-125, 143-156 and 153-183 frames in (62, 80, 98 and 116
-    // here; in-game-tests.md). Recast 111-113 frames after the last, L2 mashed (112 here), and
+    // or 3 a cast (3 here), 118-125, 143-156 and 153-183 frames in (fitted at 121, 150 and 168).
+    // Recast 111-113 frames after the last, L2 mashed (112 here), and
     // rolled out 101 frames in, mashed (100 here)
     const explosion = [718, 13];
     expect(loggedOnNg1Dummy("Wing of Astel", "Lion's Claw")).toMatchObject({
-      hits: [[explosion, explosion, explosion, explosion]],
-      hitFrames: [[64, 82, 100, 118]],
+      hits: [[explosion, explosion, explosion]],
+      hitFrames: [[123, 152, 170]],
       stamina: [27],
       cycles: [112],
       rolls: [100],

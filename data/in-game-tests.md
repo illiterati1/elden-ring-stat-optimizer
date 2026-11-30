@@ -66,11 +66,6 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   Fixing it moves every uncharged version's cancels and cycles. To settle: one more skill's tapped
   release, its L2 and roll mashed, e.g. Glintstone Dart's (its R2 82 after L2 in game, 81 here).
 
-- Great Oracular Bubble's misses (Envoy's Greathorn +10; log 2026-11-29 13-31-01): its bubble
-  hit the dummy in only two of six casts (2357, 177-178 frames in), the first four, two of them
-  recasts, missing; the calculator counts it every cast. To settle: a few casts standing still at
-  the usual distance, and a few closer, to see whether it's the aim or the range.
-
 - The Dragon Halberd's Spinning Slash's frost (+10; log 2026-11-29 14-00-44): on the NG+1 dummy its
   hits built up 44, 34 and 47 frost (four #1s, two #2s), not the calculated 45, 35 and 49 (its 70
   frost weapon buff times status motion values 65, 50 and 70), which the first matched at NG (45).
@@ -82,11 +77,6 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   thrust and its explosion (1100, 8 frames later); the calculator counts the explosion alone,
   saying point blank the thrust hits instead. To settle: a few casts at point blank and a few from
   a step away, to see when both hit.
-
-- Sacred Phalanx's spears' misses (Cleanrot Spear +10; log 2026-11-29 13-45-50): its spears (1424,
-  172-174 frames in) hit the dummy in only two of four casts; the calculator counts them every cast.
-  Its thrust also lands 85-86 frames in, 3-4 into its window (fitted). To settle: a few casts
-  standing still at the usual distance, and a few closer.
 
 - Kowtower's Resentment's stamina (Gazing Finger +10; log 2026-11-29 13-32-30): it costs its
   behaviors' 20, 10 and 25 unscaled, where the finger's staminaConsumptionRate (0.935) would give
@@ -112,11 +102,6 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   (Bullet 200003190) can hit again after 1 s, so about 118 frames in, but it hit the second time
   144-166 frames in (fitted at 150), and never a third time though the stream lasts to 200. To
   settle: one cast standing still, not turning, to see if the stream's sway explains it.
-
-- Rancor Slash #2's spirits on the Spirit Glaive (+10; log 2026-11-29 14-02-39): only 1 or 2 of
-  its 3 spirits (196 each on the NG+1 dummy) hit in three casts, 75-78 and 86 frames into 40010
-  (fitted); the calculator counts all 3, as the Spirit Sword's hit (67-74). #1's both hit. To
-  settle: a few #2s standing still at the usual distance, and a few closer.
 
 - Poison Spear-Hand Strike on a poisoned dummy (Poisoned Hand +10; log 2026-11-29 14-13-02): its
   first cast did 714 (as calculated) and its deadly poison's 370 ticks began, but the next two,
@@ -163,15 +148,6 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   restarting #1's (16 + 21 ticks) is modeled (HpDamage restarts, spCategory 20); untested: Corpse
   Wax Cutter's 860, the only other category 20 burn, recast before its 21 ticks end (it should
   restart too).
-- Nebula's explosions (Wing of Astel +10; log 2026-11-28 21-26-46; a773 40000): 2 or 3 hit a cast
-  at the usual distance (eight casts), never the 4 counted (the NG test's count), 718 with 13
-  stance each, and late: 118-125, 143-156 and 153-183 frames into the animation, where its bullets
-  (2770, ten at 8 m/s for 0.2s, then 2771 for 0.5s, then the explosion 2772, growing over 0.15s)
-  say about 104-121 (62, 80, 98 and 116 here, from its window). Its stamina, cycle and roll match.
-  To settle: count the hits over more casts, point blank and a few steps away.
-- Rancor Slash #2's spirits (Spirit Sword +10; log 2026-11-28 21-25-55): only 1 or 2 of its 3 hit
-  the dummy (four #2s), 67-74 frames into #2; the calculator counts 3 (the NG test also saw one
-  miss). To settle: #2s point blank and a step further away.
 
 - Minor: Establish Order's roll cancels (Golden Order Greatsword +10; log 2026-11-28 20-50-57; a822 40000
   and 40010, both sped up): rolled out 123 frames into #1 and 150 into #2, not mashed, though their
@@ -213,12 +189,6 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   needle flies 30 m/s for 0.3s (Bullet 200003276), so range may matter. To settle: cast point
   blank and at 3-5 m, and count. Its roll (106 frames in here) is untested: the log's came on B's
   release at 123, so mash B from about 100.
-- Cursed-Blood Slice #1's explosion (Morgott's Cursed Sword +10; log 2026-11-28 21-30-22; a827
-  40000): 253 with 8 stance 106 frames into #1, but only in the two casts that ran that long. Cut
-  short by #2 (83-85 frames in, four times) or a roll (100), it never landed, though its bullets
-  (2135, 0.5 s, then the explosion 2136; both isUseSharedHitList) are made with the slash, 68-74
-  frames in. The calculator counts it in #1 even when #2 follows, 253 too much for the chain. To
-  settle: roll out at about 104 and 110 frames in, and see whether it lands.
 
 - Rellana's Cameo's start (logs 2026-11-28 17-15-47, Wing Stance on a Quality Milady +25, and
   20-56-25, Muleta on Leontiel's Greatsword +10): stance attacks get ×1.45 only out of the stance's
