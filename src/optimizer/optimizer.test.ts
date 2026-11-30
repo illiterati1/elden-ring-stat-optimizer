@@ -15267,6 +15267,261 @@ describe("Ashes of War", () => {
     ]);
   });
 
+  it("matches Loretta's Slash on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-01-38, Loretta's War Sickle +10, one handed, two
+    // casts, L2 mashed): its slashes 589 with 12.5 stance and 1512 with 10, 42-43 and 96-97 frames
+    // into the animation (42 and 96 here), 16 and 22 stamina and 14 FP each at 42 and 96; recast 162-163
+    // frames in (162 here), rolled out 151-152 into the recast (152). The first slash is a point
+    // below the game's (588 here): known-issues.md's off by one, a hit that mixes damage types
+    expect(loggedOnNg1Dummy("Loretta's War Sickle", "Loretta's Slash")).toMatchObject({
+      hits: [
+        [
+          [588, 12.5],
+          [1512, 10],
+        ],
+      ],
+      hitFrames: [[44, 98]],
+      stamina: [38],
+      cycles: [162],
+      rolls: [152],
+    });
+  });
+
+  it("matches Romina's Purification on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-02-01, the Poleblade of the Bud +10, one handed,
+    // two casts, L2 mashed): its slashes 817 with 8.5 stance and 55 scarlet rot and 756 with 11 and 55,
+    // 111 (117 in the recast) and 182 frames into the animation (110 and 180 here; the recast's second
+    // missed); its butterflies 97 with 2 and 21 three times, 208, 212-214 and 219-220 frames in, then
+    // four times, 203, 210, 216 and 222 (three, at 172, 178 and 184 as they're fired here before:
+    // fitted, HIT_TIME_FITS); 11 stamina at 110, then at each butterfly's window and the second
+    // slash's, 66 in all, 24 FP; recast 229 frames in by the logger's count, 231 by wall clock (232
+    // here), rolled out 230 into the recast (230)
+    expect(loggedOnNg1Dummy("Poleblade of the Bud", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [817, 8.5],
+          [756, 11],
+          [97, 2],
+          [97, 2],
+          [97, 2],
+        ],
+      ],
+      hitFrames: [[112, 182, 207, 214, 220]],
+      stamina: [66],
+      cycles: [232],
+      rolls: [230],
+    });
+  });
+
+  it("matches the Spirit Glaive's Rancor Slash on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-02-39, the Spirit Glaive +10, one handed, five #1s
+    // and three #2s): #1's slashes 518 with 7.5 stance and 45 frost 60-61 and 84-85 frames into 40000
+    // (58 and 82 here), its spirits 196 with 1 62-63 and 93-99 (62, and 79 as the Spirit Sword's here
+    // before: fitted for the Glaive, HIT_TIME_FITS), the second missing once; 23 and 19 stamina at 58
+    // and 82. #2's slash 703 with 8.5 and 80 frost 37 frames into 40010 (36), its spirits 75-78, then
+    // 86, only 1 or 2 of its 3 hitting (67-74 before, fitted; data/in-game-tests.md), 33 stamina at
+    // 36. #2 104 frames into #1 (104 here), #1 again 97 into #2 (98); rolled out 122 into #1 and 86
+    // into #2 (122 and 86). Once frostbitten, the dummy took 1.2 times as much (622, 844 and 235)
+    expect(loggedOnNg1Dummy("Spirit Glaive", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [518, 7.5],
+          [518, 7.5],
+          [196, 1],
+          [196, 1],
+        ],
+        [
+          [703, 8.5],
+          [196, 1],
+          [196, 1],
+          [196, 1],
+        ],
+      ],
+      hitFrames: [
+        [60, 84, 64, 99],
+        [38, 78, 83, 88],
+      ],
+      stamina: [42, 33],
+      cycles: [104, 98],
+      rolls: [122, 86],
+    });
+  });
+
+  it("matches Miquella's Ring of Light on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-03-45, the Halo Scythe +10, one handed, six casts,
+    // L2 pressed again after each): its recasts are 40010 and 40020, then 40010 again (one cast
+    // before: ANIMATION_SEQUENCES), 80, 54 and 64 frames into the one before (80, 54 and 64 here);
+    // each cast's swing 340 with 2.75 stance and 55 blood loss 72 frames into 40000 (fitted), 40-41
+    // into 40010 and 54 into 40020 (40 and 52 here), and its ring 1102 with 3 during the next cast,
+    // 118, 92 and 104 frames in (72, as made, before: fitted, HIT_TIME_FITS); 20 stamina at 72, 44 and
+    // 56-57; rolled out 86 frames into 40010 (86)
+    const cast = [
+      [340, 2.75],
+      [1102, 3],
+    ];
+    expect(loggedOnNg1Dummy("Halo Scythe", "Lion's Claw")).toMatchObject({
+      hits: [cast, cast, cast],
+      hitFrames: [
+        [74, 120],
+        [42, 94],
+        [54, 106],
+      ],
+      stamina: [20, 20, 20],
+      cycles: [80, 54, 64],
+      rolls: [116, 86, 98],
+    });
+  });
+
+  it("matches Dynastic Sickleplay on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-04-33, the Obsidian Lamina +10, one handed, ten
+    // steps and R2s, three of them on to #2): its step (40080-40083) 18 stamina as it starts, #1's R2
+    // (40010) 44 frames into it, its swing 1378 with 33 stance and 79 blood loss 31-33 frames into
+    // 40010, 76-77 after the L2 (76 here), 26 stamina at 30; #2 (40020) 54 frames into 40010, 99-100
+    // after the L2 (98 here), its hits 638 with 10, 655 with 2.5 and 700 with 10, each with 79, 39,
+    // 63 and 117 frames into 40020 (38, 62 and 116), 10, 10 and 17 stamina at 38, 62 and 116.
+    // Rolled out 68 frames into 40010, 112 after the L2 (112), and 178 into 40020 (178)
+    expect(loggedOnNg1Dummy("Obsidian Lamina", "Dynastic Sickleplay (R2 follow-up)")).toMatchObject(
+      {
+        hits: [
+          [[1378, 33]],
+          [
+            [638, 10],
+            [655, 2.5],
+            [700, 10],
+          ],
+        ],
+        hitFrames: [[76], [40, 64, 118]],
+        stamina: [44, 37],
+        cycles: [98, 192],
+        rolls: [112, 178],
+      },
+    );
+  });
+
+  it("matches Angel's Wings on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-06-17, the Winged Scythe +10, one handed, two
+    // casts): 649 with 10 stance and 1442 with 19.5, each with 55 blood loss, 43 and 95-97 frames into
+    // the animation (42 and 96 here), 18 and 21 stamina at 42 and 95, 17 FP; recast 161 frames in (162
+    // here), rolled out 152 into the recast (152)
+    expect(loggedOnNg1Dummy("Winged Scythe", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [649, 10],
+          [1442, 19.5],
+        ],
+      ],
+      hitFrames: [[44, 98]],
+      stamina: [39],
+      cycles: [162],
+      rolls: [152],
+    });
+  });
+
+  it("matches Flame Dance on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-07-14, the Giant's Red Braid +10, one handed, six
+    // casts): 499 with 4 stance four times, then 710 with 4, 76-78, 113-115, 146-148, 177-179 and
+    // 208-209 frames into the animation (76, 114, 144, 174 and 208 here before: the third and fourth
+    // fitted, HIT_TIME_FITS), 20, 10, 10, 10 and 20 stamina at each window, 25 FP; recast 289 frames
+    // in (290 here), rolled out 104, 197 and 276 frames in (104, 198 and 275)
+    const dance = loggedOnNg1Dummy("Giant's Red Braid", "Lion's Claw");
+    expect(dance).toMatchObject({
+      hits: [[...Array(4).fill([499, 4]), [710, 4]]],
+      hitFrames: [[78, 116, 149, 180, 210]],
+      stamina: [70],
+      cycles: [290],
+      rolls: [275],
+    });
+  });
+
+  it("matches Sea of Magma on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-08-13, the Magma Whip Candlestick +10, one handed,
+    // 13 casts). Tapped, its start (40000) goes on to its final lash (40004) 60-61 frames in (here
+    // before, the final had no time: ANIMATION_SEQUENCES); its first lash 508 with 0 stance 43-45
+    // frames in (43 here), 15 stamina at 43; the final 808 with 8 41-43 into 40004 (42), 101-103
+    // into 40000, 20 stamina at 41-42 (15 here before); the lava 378 with 0, 45-50 and 103-111 frames
+    // in, then the final's 124-135 and, when not rolled out of, 190-195 (27, 27, 87 and 147 here before:
+    // fitted, HIT_TIME_FITS). Recast 108 frames into 40004 (106 here, 166 into 40000), rolled out
+    // 96-97 into it (96). With L2 mashed through 40000, it goes on to its second lash (508 with 8, 98
+    // frames in, 15 stamina at 97, shown but not counted), the final 111-121 frames in
+    const magma = loggedOnNg1Dummy("Magma Whip Candlestick", "Lion's Claw");
+    expect(magma).toMatchObject({
+      hits: [[[508, 0], [508, 8], [808, 8], ...Array(4).fill([378, 0])]],
+      stamina: [35],
+      cycles: [168],
+      rolls: [158],
+    });
+    // (but the second lash's, untimed)
+    expect(magma.hitFrames[0].filter((_, i) => i !== 1)).toEqual([45, 104, 50, 110, 133, 195]);
+  });
+
+  it("matches Painful Strike on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-09-43, the Tooth Whip +10, one handed, two casts):
+    // 368 with 2.8 stance and 33 poison twice, then 803 with 8 and 66, 21-22, 43 and 46, and 69-70
+    // frames into the animation (20, 40 here before: the second fitted, HIT_TIME_FITS, and 68), 10, 10
+    // and 26 stamina at 20, 40 and 68, 16 FP; rolled out 111 frames in (110 here)
+    expect(loggedOnNg1Dummy("Tooth Whip", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [368, 2.8],
+          [368, 2.8],
+          [803, 8],
+        ],
+      ],
+      hitFrames: [[22, 46, 70]],
+      stamina: [46],
+      rolls: [110],
+    });
+  });
+
+  it("matches the Cipher Pata's Unblockable Blade on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-10-54, the Cipher Pata +10, one handed, two
+    // casts): 1833 with 30 stance 57 frames into the animation (56 here), 35 stamina at 56; recast 112
+    // frames in (112 here), rolled out 98 into the recast (98)
+    expect(loggedOnNg1Dummy("Cipher Pata", "Lion's Claw")).toMatchObject({
+      hits: [[[1833, 30]]],
+      hitFrames: [[58]],
+      stamina: [35],
+      cycles: [112],
+      rolls: [98],
+    });
+  });
+
+  it("matches Bear Witness! on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-12-01, the Grafted Dragon +10, one handed, two
+    // casts): its fire 104 with 2.5 stance 96 frames into the animation, in the first cast only (74
+    // here before: fitted, HIT_TIME_FITS; a second 104 at 279), its explosion 1357 with 7.5 135 in
+    // both (130 here before: fitted), 44 stamina at 130; recast 178 frames in (179 here), rolled out
+    // 165 into the recast (165)
+    expect(loggedOnNg1Dummy("Grafted Dragon", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [104, 2.5],
+          [1357, 7.5],
+        ],
+      ],
+      hitFrames: [[98, 137]],
+      stamina: [44],
+      cycles: [179],
+      rolls: [165],
+    });
+  });
+
+  it("matches Poison Spear-Hand Strike on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 14-13-02, the Poisoned Hand +10, one handed, three
+    // casts): 714 with 15 stance 55 frames into the animation (54 here), its deadly poison's first tick
+    // (370: 0.14% of the dummy's 254846 HP plus 14) on the same frame, then one every 60 frames; 38
+    // stamina at 54; recast 104 frames in (104 here), rolled out 100 into the recast and the next cast
+    // (100). The later casts, on the poisoned dummy, did 768, not 714: data/in-game-tests.md
+    expect(loggedOnNg1Dummy("Poisoned Hand", "Lion's Claw")).toMatchObject({
+      hits: [[[714, 15]]],
+      hitFrames: [[56]],
+      stamina: [38],
+      cycles: [104],
+      rolls: [100],
+    });
+    expect(Math.floor(254846 * 0.0014 + 14)).toBe(370);
+  });
+
   it("matches Knowledge Above All and Varré's Bouquet's Blood Tax in game", () => {
     // The Scepter of the All-Knowing's skill does no damage (tested in game; the sheet gives it Helphen's
     // Steeple's swing, which still has it)
@@ -16818,8 +17073,8 @@ describe("Ashes of War", () => {
   });
 
   it("matches Miquella's Ring of Light in game", () => {
-    // The Halo Scythe's fixed skill: its swing and its ring of light. Tested in game at +25 with 99 in
-    // every stat on a 123.2 defense target: 316 and 830
+    // The Halo Scythe's fixed skill: its swing and its ring of light, then its recasts (#2 and #3, the
+    // same). Tested in game at +25 with 99 in every stat on a 123.2 defense target: 316 and 830
     const weapon = getWeapon("Halo Scythe");
     const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
       ({ ash, variant }) => {
@@ -16847,17 +17102,11 @@ describe("Ashes of War", () => {
         ];
       },
     );
-    expect(results).toEqual([
-      [
-        undefined,
-        [
-          [
-            [316, 2.8],
-            [830, 3],
-          ],
-        ],
-      ],
-    ]);
+    const cast = [
+      [316, 2.8],
+      [830, 3],
+    ];
+    expect(results).toEqual([[undefined, [cast, cast, cast]]]);
   });
 
   it("matches Dynastic Sickleplay in game", () => {
@@ -16984,14 +17233,15 @@ describe("Ashes of War", () => {
     expect(results).toEqual([[undefined, [[...Array(4).fill([447, 4]), [627, 4]]]]]);
     // er-logger 2026-11-23 (+10, NG+1 dummy at 144.4): 421 each, then 599, stance 4 each, as
     // calculated. Stamina 20, 10, 10, 10, 20 at each hit's window (70). Hits landed 76-78, 115-117,
-    // 147-150, 177-181 and 209-210 after L2 (the 3rd and 4th land 2-4 into their windows). Rolled
+    // 147-150, 177-181 and 209-210 after L2 (the 3rd and 4th land 2-4 into their windows: fitted,
+    // HIT_TIME_FITS, as retested on the NG+1 dummy). Rolled
     // out 105 and 106 after L2 (before the 2nd spin), 199 to 200 (before the last; 5 tries, one 204),
     // and 276 after it
     const frames = (seconds: number) => Math.round(seconds * 60);
     const flameDance = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
     if (!("attack" in flameDance)) throw new Error(flameDance.unavailableReason);
     const step = flameDance.attack.stepTimes![0];
-    expect(step.hitTimes!.map((time) => frames(time!))).toEqual([78, 116, 146, 176, 210]);
+    expect(step.hitTimes!.map((time) => frames(time!))).toEqual([78, 116, 149, 180, 210]);
     expect(step.earlyRolls!.map(frames)).toEqual([104, 198]);
     expect(frames(step.roll!)).toBe(275);
   });

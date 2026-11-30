@@ -1416,6 +1416,11 @@ MAIN_CHAINS = {
     # and forth as Blood Blade's (ANIMATION_SEQUENCES; tested in game on a +10 with 99 in every stat
     # on the NG+1 training dummy: 834 and 5.2 stance each bubble)
     "Oracular Bubble": ("", None),
+    # The Halo Scythe's skill: its first cast, then its recasts (#2 and #3, the same swing and ring),
+    # back and forth as Sacred Ring of Light's (ANIMATION_SEQUENCES; tested in game on a +10 with 99
+    # in every stat on the NG+1 training dummy: 340 with 2.75 stance the swing and 1102 with 3 the
+    # ring each cast)
+    "Miquella's Ring of Light": ("", None),
 }
 
 # Skills whose main attack's hits of a kind are a version of their own, by label: the Greatsword of
@@ -2209,6 +2214,20 @@ ANIMATION_SEQUENCES = {
     ("Bloodboon Ritual", "#3"): [(40020, 0)],
     ("Bloodfiends' Bloodboon", "#2"): [(40010, 0)],
     ("Bloodfiends' Bloodboon", "#3"): [(40020, 0)],
+    # Miquella's Ring of Light's recasts are 40010 and 40020, then 40010 again, and so on, as Sacred
+    # Ring of Light's (er-logger, 2026-11-29 14-03-45, the Halo Scythe +10, L2 pressed again after
+    # each cast: 40010 starts 80 frames into 40000, 40020 54 into 40010, 40010 64 into 40020, each
+    # one's L2 cancel (78, 52 and 62) plus 2; 20 stamina at each ring's window, 72, 44 and 56-57
+    # frames in; rolled out 86 frames into 40010, its roll cancel's 84 plus 2)
+    ("Miquella's Ring of Light", "#2"): [(40010, 0)],
+    ("Miquella's Ring of Light", "#3"): [(40020, 0)],
+    # The Magma Whip Candlestick's Sea of Magma, tapped: its start (40000), then its final lash
+    # (40004) 60 frames in, without a press (er-logger, 2026-11-29 14-08-13, +10, 13 casts: 40004 60-61
+    # frames into 40000, after SpEffect 100700's window, 0-57.6; with L2 mashed through 40000 it goes
+    # on to its second lash at 98, and the final came 111-121 frames in, on the next press). Its final
+    # lash hits 41-43 frames into 40004 for 20 stamina (15 here before, its start's second lash's),
+    # its L2 cancel 106-108 frames in, and it was rolled out of 96-97 frames in (its roll window 96)
+    "Sea of Magma": [(40000, 0), (40004, 60 / 60)],
 }
 # Projectile hits' times measured in game, where the animations only say when the projectile is
 # created (by skill and part, or skill, part and unique weapon for one weapon's version only, each
@@ -2576,6 +2595,40 @@ HIT_TIME_FITS = {
     # flames' first tick 112-116 (er-logger, 2026-11-29 13-59-14, Vyke's War Spear +10, two casts, the
     # explosion in one; both 104 before)
     ("Frenzyflame Thrust", ""): [None, 109 / 60, 114 / 60],
+    # The Poleblade of the Bud's Romina's Purification's butterflies (Bullet 200002160, fired from
+    # 4 windows, 172, 178, 184 and 190 frames in, flying 0.5 s at 2 m/s, then bursting, 2161) hit the
+    # dummy 30-38 frames after they're fired: 208, 212-214 and 219-220 frames into the animation,
+    # then 203, 210, 216 and 222 (er-logger, 2026-11-29 14-02-01, +10, two casts; as fired, 172, 178
+    # and 184, before)
+    ("Romina's Purification", ""): [None, None, 205 / 60, 212 / 60, 218 / 60],
+    # The Spirit Glaive's Rancor Slash's spirits: #1's 62-63 and 93-99 frames into 40000 (windows 62
+    # and 82), #2's 75-78, then 86 into 40010 (window 42), only 1 or 2 of its 3 hitting (er-logger,
+    # 2026-11-29 14-02-39, +10, five #1s and three #2s; the Spirit Sword's 62, 79 and 67-74 before)
+    ("Rancor Slash", "#1", "Spirit Glaive"): [None, None, 62 / 60, 97 / 60],
+    ("Rancor Slash", "#2", "Spirit Glaive"): [None, 76 / 60, 81 / 60, 86 / 60],
+    # Miquella's Ring of Light's ring hits the dummy 46-48 frames after its window, as Sacred Ring of
+    # Light's: 118 frames into 40000, 92 into 40010, 104 into 40020, during the next cast (er-logger,
+    # 2026-11-29 14-03-45, the Halo Scythe +10, six casts; 72 into 40000 before). 40000's swing
+    # (window 68.4-74.2) hit 72 frames in, the one time (40010's and 40020's 0-2 after their windows)
+    ("Miquella's Ring of Light", "#1"): [72 / 60, 118 / 60],
+    ("Miquella's Ring of Light", "#2"): [None, 92 / 60],
+    ("Miquella's Ring of Light", "#3"): [None, 104 / 60],
+    # The Giant's Red Braid's Flame Dance's third and fourth spins (windows 144 and 174) hit the dummy
+    # 146-148 and 177-179 frames into the animation, late in their sweeps (er-logger, 2026-11-29
+    # 14-07-14, +10, five casts; 147-150 and 177-181 after the press in an earlier log, 2026-11-23)
+    ("Flame Dance", ""): [None, None, 147 / 60, 178 / 60, None],
+    # Sea of Magma's lava (Bullet windows 27.2 into its start and 60 into its final, 40004, 60 frames
+    # in: ANIMATION_SEQUENCES) first burns the dummy 45-50 frames into the start, then 1 s later, 103-111;
+    # the final's 124-135 and 190-195 (er-logger, 2026-11-29 14-08-13, the Magma Whip Candlestick +10,
+    # 13 casts, by wall clock; the last only when not rolled out of)
+    ("Sea of Magma", ""): [None, None, None, 48 / 60, 108 / 60, 131 / 60, 193 / 60],
+    # The Tooth Whip's Painful Strike's second lash (window 40) hits the dummy 43 and 46 frames into the
+    # animation (er-logger, 2026-11-29 14-09-43, +10, two casts; its others 1-2 after their windows)
+    ("Painful Strike", ""): [None, 44 / 60, None],
+    # The Grafted Dragon's Bear Witness!'s fire (window 73.5-114.8, sweeping) hit the dummy 96 frames
+    # into the animation, in one of two casts, and its explosion (window 130) 135 in both (er-logger,
+    # 2026-11-29 14-12-01, +10)
+    ("Bear Witness!", ""): [96 / 60, 135 / 60, None],
 }
 # Projectiles' (or AoEs') hit times that are measured, not approximate, by skill and part: each hit's
 # index, or ALL_HITS. Only for hits without a travel time (a projectile that travels stays approximate,
@@ -3376,8 +3429,14 @@ def get_skill_timing(
         # once the last hit's window starts (tested in game: Black Flame Tornado's release has one
         # before its finisher, 111 frames after a tapped L2, and the next after it, 192). A
         # projectile's is when it's created, not when it lands (rolling doesn't stop it). Not for
-        # loops, which are rolled out of between passes (e.g. Wild Strikes')
-        looping = any(len(hit) > 4 and hit[4].get("kind") == "Loop" for hit in part_hits) and len(starts) > 1
+        # loops, which are rolled out of between passes (e.g. Wild Strikes'). A loop is one animation's:
+        # a sequence's (ANIMATION_SEQUENCES) cuts off its first animation's "Loop" hits, e.g. Sea of
+        # Magma's tapped, which goes on to its final lash without its start's second
+        looping = (
+            any(len(hit) > 4 and hit[4].get("kind") == "Loop" for hit in part_hits)
+            and len(starts) > 1
+            and len(segments) == 1
+        )
         last_hit = max(window_times, default=None)
         roll_windows = animations.get_cancel_windows(number, anim_id).get("roll", [])
         if not looping and last_hit is not None and "roll" in timing and timing["roll"] < last_hit:
@@ -3421,7 +3480,7 @@ def get_skill_timing(
                     else {}
                 ),
             }
-        if any(len(hit) > 4 and hit[4].get("kind") == "Loop" for hit in part_hits) and len(starts) > 1:
+        if looping:
             # Evenly spaced hits, looping: each pass is as many of their gaps as hits
             gaps = (real(starts[-1]) - real(starts[0])) / (len(starts) - 1)  # (one animation)
             timing["loop"] = round(gaps * len(starts), 3)

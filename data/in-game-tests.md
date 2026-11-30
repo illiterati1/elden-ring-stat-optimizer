@@ -10,9 +10,10 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   R2s, logs 2026-11-27 17-32-52 and 17-48-58). Untested hits whose window opens a frame before it,
   so calculated without it: mounted R1 #2, mounted R2, mounted charged R2. Check one on the dummy.
 
-- Dynastic Sickleplay (Obsidian Lamina +25): #1's stamina, 44 here, its step's 19 (animation
-  40080, the neutral one) and the swing's 27, each at the weapon's 0.97 rate, as Dynast's Finesse's
-  backstep counts (tested). The step's directional animations (40081-40088) aren't checked.
+- Dynastic Sickleplay's steps 40085-40088 (Obsidian Lamina): their R2 opens at 46, not 42 as in
+  40080-40083 (tested on the NG+1 dummy, log 2026-11-29 14-04-33: 18 stamina each, #1's R2 44
+  frames in), so #1 would hit 4 frames later after them. To settle: a few steps in those
+  directions, each followed at once by R2.
 
 - Torch Attack one handed, with a Torch +0 in the left hand (L2): its own animations (a617 40010/
   40011, then 40040/40041; build_ash_data.py), not the R2s it does two handed (tested). Tapped,
@@ -38,8 +39,6 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   the R2's hit: whether they fire at the R2 instead, as Glintblade Phalanx's do, isn't known. The
   cast's roll came 100 frames in (102 here); the R2's (90 here) is untested. To settle: R2 mashed
   out of the cast a few times, then a roll out of the R2.
-- Rancor Slash's spirits on the Spirit Glaive: their times are the Spirit Sword's (62 and 79
-  frames into #1, 67-74 into #2; HIT_TIME_FITS), though the Glaive's windows are 2-4 frames later.
 - Unending Dance's roll out of its opening (Dancing Blade of Ranah +10): the opening (a909 40050)
   has no roll window, so it's assumed to be its loop's first (40051, from its start), 45 frames
   after L2 here. Rolls out of its ends (40053, 40054) and a pass's end are tested (log 2026-11-28
@@ -103,6 +102,16 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   (Bullet 200003190) can hit again after 1 s, so about 118 frames in, but it hit the second time
   144-166 frames in (fitted at 150), and never a third time though the stream lasts to 200. To
   settle: one cast standing still, not turning, to see if the stream's sway explains it.
+
+- Rancor Slash #2's spirits on the Spirit Glaive (+10; log 2026-11-29 14-02-39): only 1 or 2 of
+  its 3 spirits (196 each on the NG+1 dummy) hit in three casts, 75-78 and 86 frames into 40010
+  (fitted); the calculator counts all 3, as the Spirit Sword's hit (67-74). #1's both hit. To
+  settle: a few #2s standing still at the usual distance, and a few closer.
+
+- Poison Spear-Hand Strike on a poisoned dummy (Poisoned Hand +10; log 2026-11-29 14-13-02): its
+  first cast did 714 (as calculated) and its deadly poison's 370 ticks began, but the next two,
+  with the dummy still poisoned, did 768 (×1.076). Nothing known in the data gives that. To settle:
+  a cast once the poison has worn off, and one while it ticks, at NG too (616 there).
 
 - Death Flare (Eclipse Shotel +10; log 2026-11-28 21-21-31): its flare did 1298 on the NG+1 dummy
   twice, a point more than the calculated 1297 (its stance and timing match).
