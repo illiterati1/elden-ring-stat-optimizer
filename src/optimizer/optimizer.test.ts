@@ -15621,7 +15621,8 @@ describe("Ashes of War", () => {
     // casts): 714 with 15 stance 55 frames into the animation (54 here), its deadly poison's first tick
     // (370: 0.14% of the dummy's 254846 HP plus 14) on the same frame, then one every 60 frames; 38
     // stamina at 54; recast 104 frames in (104 here), rolled out 100 into the recast and the next cast
-    // (100). The later casts, on the poisoned dummy, did 768, not 714: data/in-game-tests.md
+    // (100). The later casts, on the poisoned dummy, did 768: the Poisoned Hand's own ×1.075 after
+    // poison nearby (its weapon effect)
     expect(loggedOnNg1Dummy("Poisoned Hand", "Lion's Claw")).toMatchObject({
       hits: [[[714, 15]]],
       hitFrames: [[56]],
@@ -15630,6 +15631,15 @@ describe("Ashes of War", () => {
       rolls: [100],
     });
     expect(Math.floor(254846 * 0.0014 + 14)).toBe(370);
+    const poisonedHand = (
+      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
+        .buffs as Buff[]
+    ).filter((buff) => buff.kind === "weaponEffect" && buff.name === "Poisoned Hand");
+    expect(poisonedHand).toHaveLength(1);
+    const { build } = onNg1Dummy("Poisoned Hand", "Lion's Claw", true, poisonedHand);
+    expect(build.attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance])).toEqual([
+      [768, 15],
+    ]);
   });
 
   it("matches Madding Spear-Hand Strike on the NG+1 dummy in game", () => {

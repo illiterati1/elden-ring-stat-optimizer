@@ -103,12 +103,6 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   144-166 frames in (fitted at 150), and never a third time though the stream lasts to 200. To
   settle: one cast standing still, not turning, to see if the stream's sway explains it.
 
-- Poison Spear-Hand Strike on a poisoned dummy (Poisoned Hand +10; log 2026-11-29 14-13-02): its
-  first cast did 714 (as calculated) and its deadly poison's 370 ticks began, but the next two,
-  with the dummy still poisoned, did 768 (×1.076). Nothing known in the data gives that. To settle:
-  a cast once the poison has worn off, and one while it ticks, at NG too (616 there). Viper Bite
-  (Coil Shield +10; log 2026-11-29 14-30-19) did its calculated 740 twice on the poisoned dummy.
-
 - Storm Kick recast without its R2 (Veteran's Prosthesis +10; log 2026-11-29 14-15-01): 40000
   again, 94-96 frames in, and every other kick did 718 with 5 stance 48-49 frames in, its wind ([2],
   302112901, window 48-50, left out as never hitting), not its kick's 1256 (window 44-48); the
