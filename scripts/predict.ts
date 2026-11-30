@@ -56,7 +56,7 @@ import { getAshAttacks, getAshChoices, parseAshChoice, type Ashes } from "../src
 import type { SaveItems } from "../src/app/saveImport.ts";
 import { withAmmo, type AmmoGroup } from "../src/app/useAmmo.ts";
 import { getAmmoOffhandEffects } from "../src/app/weaponRequests.ts";
-import { getBuffEffects, type Buff } from "../src/app/useBuffs.ts";
+import { getBuffEffects, isWeaponOnlyBuff, type Buff } from "../src/app/useBuffs.ts";
 
 const root = new URL("../public/", import.meta.url);
 const read = (file: string) => JSON.parse(readFileSync(new URL(file, root), "utf8"));
@@ -118,7 +118,10 @@ const buffEffects = getBuffEffects(
         (!kind || candidate.kind === kind.trim().toLowerCase()),
     );
     if (!buff) throw new Error(`No buff named ${entry}`);
-    return buff;
+    // A weapon's own buff (Euporia's Luster Tiers, Golden Tempering) keeps its effects by weapon
+    return isWeaponOnlyBuff(buff)
+      ? { ...buff, effects: Object.values(buff.weapons!)[0] ?? [] }
+      : buff;
   }),
   3,
 );
