@@ -14768,6 +14768,242 @@ describe("Ashes of War", () => {
     });
   });
 
+  it("matches Kowtower's Resentment on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-32-30, the Gazing Finger +10, one handed, two
+    // casts of each). Uncharged: its swing 722 with 7.5 stance 51-53 frames into 40000, 20 stamina at
+    // 49-50 and 31 FP; 40001 74 frames in as its charging window opens (75 here; 83 with L2 held
+    // through it), its swing 558 with 7.5 17 frames into it (16 here) and its wave 1246 with 7.5 at 25
+    // (fitted: HIT_TIME_FITS), 10 stamina at 16; recast 84 frames into 40001 by wall clock (82 here);
+    // rolled out 49-51 frames into it (48). Charged: 722 at 52, 805 at 129 (128 here), its wave 1822 at
+    // 133-134 (84 before: fitted), 20 and 25 stamina at 50 and 128; recast about 196 frames in by wall
+    // clock (196 here); rolled out about 163-167 into the recast (162). Its stamina isn't at the
+    // finger's 0.935 rate (27 and 41 here before: STAMINA_FITS)
+    const kowtower = (version: string) =>
+      loggedOnNg1Dummy("Gazing Finger", withFollowUp("Kowtower's Resentment", version));
+    expect(kowtower("Uncharged")).toMatchObject({
+      hits: [
+        [
+          [722, 7.5],
+          [558, 7.5],
+          [1246, 7.5],
+        ],
+      ],
+      hitFrames: [[52, 93, 102]],
+      stamina: [30],
+      cycles: [159],
+      rolls: [125],
+    });
+    expect(kowtower("Charged")).toMatchObject({
+      hits: [
+        [
+          [722, 7.5],
+          [805, 7.5],
+          [1822, 7.5],
+        ],
+      ],
+      hitFrames: [[52, 130, 135]],
+      stamina: [45],
+      cycles: [196],
+      rolls: [162],
+    });
+  });
+
+  it("matches Spinning Wheel on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-36-46, Ghiza's Wheel +10, one handed, four casts):
+    // 184 a hit with 20 bleed; its downswing 31 frames into 40050, its spins 91, 99, 107, 115 and 123,
+    // with 1.8, 1.8, 0.6, 0.6 and 0.6 stance (the second 0.6 here before: LOOP_HIT_ORDERS, now as its
+    // windows' behaviors are), then 40051 129-131 frames in, its 8 hits 1, 8, 17, 25, 33, 41, 49 and
+    // 56-57 frames into it (0, 7, 16, ... here) with 0.9, 0.6, 0.6, 0.6, 0.9, 0.6, 0.6 and 0.6, again
+    // every 61 frames (60 here); 2 stamina a window from 74 frames into 40050 (30 for the opening, 16 a
+    // pass: LOOP_FITS) and 3 FP a pass. Rolled out 121 frames into 40050 (B pressed at 114; its early
+    // roll's 107 here)
+    const wheel = loggedOnNg1Dummy("Ghiza's Wheel", "Lion's Claw");
+    expect(wheel).toMatchObject({
+      hitFrames: [
+        [33, 93, 101, 109, 117, 125, 132, 139, 148, 156, 164, 172, 180, 188],
+        [0, 7, 15, 23, 31, 39, 47, 55],
+      ],
+      stamina: [30, 16],
+      cycles: [193, 60],
+    });
+    const pass = [0.9, 0.6, 0.6, 0.6, 0.9, 0.6, 0.6, 0.6];
+    expect(wheel.hits).toEqual([
+      [0.6, 1.8, 1.8, 0.6, 0.6, 0.6, ...pass].map((stance) => [184, stance]),
+      pass.map((stance) => [184, stance]),
+    ]);
+    expect(wheel.steps.flat().every((hit) => hit.status[AttackPowerType.BLEED] === 20)).toBe(true);
+  });
+
+  it("matches the Great Club's Golden Land on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-40-34, +25, one handed, three casts, the first one
+    // out of its swings' reach): 929 with 7.5 stance and 469 with 4.5, 74 and 110 frames into the
+    // animation, its explosion 1213 with 30 at 142-143 (all as here), 39 and 11 stamina at 73 and 109,
+    // 16 FP; its wave 475 with 1, four hits 287-288, 300-303, 317-321 and 334 frames in (288, 306, 324
+    // and 332 here, approximate); recast at its end, 245 frames in (no L2 cancel). #2 (R2) 137 frames
+    // in (136 here), 1391 with 7.5 52 frames into it by wall clock (49 by the logger's count; 44 here
+    // before: fitted, HIT_TIME_FITS, as on the Sacred Bloodfiend's Arm), 39 stamina at 41-44 and 5 FP
+    expect(loggedOnNg1Dummy("Great Club", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [929, 7.5],
+          [469, 4.5],
+          [1213, 30],
+          [475, 1],
+          [475, 1],
+          [475, 1],
+          [475, 1],
+        ],
+        [[1391, 7.5]],
+      ],
+      hitFrames: [[76, 112, 145, 290, 308, 326, 334], [54]],
+      stamina: [50, 39],
+      cycles: [138, 130],
+    });
+  });
+
+  it("matches Erdtree Slam on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (logs 2026-11-29 13-41-14 and 13-42-39, the Staff of the Avatar and
+    // the Rotten Staff +10, one handed, four and two casts): its slam (40004) 125 frames into its jump
+    // (126 here), close up its tush 2753 with 36 stance (the Rotten Staff's 1772) a frame into it, or
+    // further away (after 40003) only its shockwave, 2066 with 18 at 2; 53 stamina (51) as it starts
+    // and 19 FP; recast 113 frames into the slam by wall clock (112 here); rolled out 85-86 by wall
+    // clock (84). One cast hit nothing
+    expect(loggedOnNg1Dummy("Staff of the Avatar", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [2753, 36],
+          [2066, 18],
+        ],
+      ],
+      hitFrames: [[128, 130]],
+      stamina: [53],
+      cycles: [240],
+      rolls: [212],
+    });
+    expect(loggedOnNg1Dummy("Rotten Staff", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [1772, 36],
+          [1264, 18],
+        ],
+      ],
+      stamina: [51],
+      cycles: [240],
+      rolls: [212],
+    });
+  });
+
+  it("matches Shadow Sunflower Headbutt on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-43-03, the Shadow Sunflower Blossom +10, one
+    // handed, three chains): #1 2446 with 21 stance 97 frames in, 19 stamina at 96 and 16 FP; #2 130
+    // frames in (129-130), 921 and 947 with 7.5 each at 54-55 and 102-103, 11 and 13 stamina at 53-54
+    // and 102, 8 FP; #3 130 frames into #2 (129), 2561 with 30 at 69-70, 24 stamina at 68-69 and 8 FP;
+    // #1 again 140 frames into #3 (142 here). Rolled out 137 frames into #1, 145 into #2 and 111 into
+    // #3 (136, 144 and 112 here). All as here
+    expect(loggedOnNg1Dummy("Shadow Sunflower Blossom", "Lion's Claw")).toMatchObject({
+      hits: [
+        [[2446, 21]],
+        [
+          [921, 7.5],
+          [947, 7.5],
+        ],
+        [[2561, 30]],
+      ],
+      hitFrames: [[98], [56, 104], [72]],
+      stamina: [19, 24, 24],
+      cycles: [130, 130, 142],
+      rolls: [138, 146, 114],
+    });
+  });
+
+  it("matches the Troll's Hammer's Troll's Roar on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-43-54, +25, one handed, two casts of #1): its roar
+    // 1140 with 40 stance 85 frames into the animation (84 here), 33 stamina at 84 and 22 FP; recast
+    // (L2 mashed) 151 frames in, 155 by wall clock (its L2 cancel's 154); rolled out 155 frames into
+    // the recast by wall clock (154). #2 not tried
+    expect(loggedOnNg1Dummy("Troll's Hammer", "Lion's Claw")).toMatchObject({
+      hits: [[[1140, 40]], [[1835, 45]]],
+      hitFrames: [[86], [105]],
+      stamina: [33, 44],
+      rolls: [156, 157],
+    });
+  });
+
+  it("matches Sorcery of the Crozier on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-44-25, the Watchdog's Staff +10, one handed, four
+    // casts): 8 bullets, 152 with 1.5 stance each, 159-161, 167-168, 168-169, 178, 180, 184-185,
+    // 184-185 and 186-187 frames into the animation (a fourth cast's 2-8 later; only the first, as it
+    // was fired at 64, here before: fitted, HIT_TIME_FITS), 46 stamina at 64 and 15 FP. L2 mashed, it
+    // isn't used again at its L2 cancel (106): only from a press after its animation ends (129), 135
+    // and 140 frames after the last (108 here before: CANCEL_FITS, data/in-game-tests.md). Rolled out
+    // 101-102 frames in (its roll cancel's 100 plus 2)
+    expect(loggedOnNg1Dummy("Watchdog's Staff", "Lion's Claw")).toMatchObject({
+      hits: [Array(8).fill([152, 1.5])],
+      hitFrames: [[162, 170, 170, 180, 182, 186, 186, 189]],
+      stamina: [46],
+      cycles: [131],
+      rolls: [102],
+    });
+  });
+
+  it("matches Ancient Lightning Spear on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-45-06, the Bolt of Gransax +10, one handed).
+    // Uncharged, twice: its release (40001) 49 frames in (50 here), its bolt 1327 with 7.5 stance 52-53
+    // frames into it (52), 42 stamina at 51 and 24 FP; recast 124 frames into the release (122);
+    // rolled out 98 into it (96). Charged, three times: 1824 with 7.5 at 150 (148 here), 56 stamina at
+    // 148 and 24 FP; recast 226 frames in (224 here); rolled out 201 into the recast (199)
+    const spear = (version: string) =>
+      loggedOnNg1Dummy("Bolt of Gransax", withFollowUp("Ancient Lightning Spear", version));
+    expect(spear("Uncharged")).toMatchObject({
+      hits: [[[1327, 7.5]]],
+      hitFrames: [[104]],
+      stamina: [42],
+      cycles: [174],
+      rolls: [148],
+    });
+    expect(spear("Charged")).toMatchObject({
+      hits: [[[1824, 7.5]]],
+      hitFrames: [[150]],
+      stamina: [56],
+      cycles: [226],
+      rolls: [201],
+    });
+  });
+
+  it("matches Sacred Phalanx on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-45-50, the Cleanrot Spear +10, one handed, four
+    // casts): its thrust 964 with 10 stance 85-86 frames into the animation (82 here before: fitted,
+    // HIT_TIME_FITS), 39 stamina at 82 and 15 FP; its spears 1424 with 10 at 172 and 174 (88 before:
+    // fitted), in two of the casts (data/in-game-tests.md). L2 pressed 164 frames in, it wasn't used
+    // again at its L2 cancel (140) but from a press as its animation ended, 197 frames in (142 here
+    // before: CANCEL_FITS); rolled out 124 frames in (its roll cancel's 122 plus 2)
+    expect(loggedOnNg1Dummy("Cleanrot Spear", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [964, 10],
+          [1424, 10],
+        ],
+      ],
+      hitFrames: [[87, 175]],
+      stamina: [39],
+      cycles: [198],
+      rolls: [124],
+    });
+  });
+
+  it("matches the Crystal Spear's Impaling Thrust on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-46-58, +10, one handed, two casts): 1436 with 30
+    // stance 50-51 frames into the animation (50 here), 45 stamina at 49-50; recast 106 frames in
+    // (106 here); rolled out 88 frames into the recast (86)
+    expect(loggedOnNg1Dummy("Crystal Spear", "Lion's Claw")).toMatchObject({
+      hits: [[[1436, 30]]],
+      hitFrames: [[52]],
+      stamina: [45],
+      cycles: [108],
+      rolls: [88],
+    });
+  });
+
   it("matches Knowledge Above All and Varré's Bouquet's Blood Tax in game", () => {
     // The Scepter of the All-Knowing's skill does no damage (tested in game; the sheet gives it Helphen's
     // Steeple's swing, which still has it)

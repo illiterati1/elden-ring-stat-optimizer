@@ -62,6 +62,25 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   recasts, missing; the calculator counts it every cast. To settle: a few casts standing still at
   the usual distance, and a few closer, to see whether it's the aim or the range.
 
+- Sacred Phalanx's spears' misses (Cleanrot Spear +10; log 2026-11-29 13-45-50): its spears (1424,
+  172-174 frames in) hit the dummy in only two of four casts; the calculator counts them every cast.
+  Its thrust also lands 85-86 frames in, 3-4 into its window (fitted). To settle: a few casts
+  standing still at the usual distance, and a few closer.
+
+- Kowtower's Resentment's stamina (Gazing Finger +10; log 2026-11-29 13-32-30): it costs its
+  behaviors' 20, 10 and 25 unscaled, where the finger's staminaConsumptionRate (0.935) would give
+  18, 9 and 23, as Blood Tax's rate (0.87) applies to its costs (STAMINA_FITS). Its windows are
+  PCBehavior ones (event 307, type 8). To settle: another skill whose stamina comes from type 8
+  PCBehavior windows, on a weapon whose rate isn't 1.
+
+- Recasts that wait for the animation's end (log 2026-11-29 13-44-25, the Watchdog's Staff's
+  Sorcery of the Crozier, and 13-45-50, the Cleanrot Spear's Sacred Phalanx, both +10): L2 mashed,
+  neither was used again at its L2 cancel (106 and 140 frames in), only from a press after its
+  animation ended (129 and 196), which CANCEL_FITS now gives. Why isn't known: Troll's Roar's
+  recast, its L2 and quick L2 flags opening together too, came at its cancel. To settle: Sacred
+  Phalanx with L2 mashed from about 130 frames in (one press, at 164, was seen), and another skill
+  whose animation is in the same files (a787, a792) if any.
+
 - Hoarfrost Stomp recast that hit nothing (Icerind Hatchet +10; log 2026-11-29 13-07-33): L2
   mashed, the recast started 109 frames into the first cast (just after its shatter), its 29
   stamina was taken, but neither its spikes nor its shatter hit the dummy. Recasts on a Cold Great
@@ -222,16 +241,12 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   at 98). An R1 pressed during the skill's recovery (29030010, the chain's step 2) did 691, the
   calculated value with the skill's 85 lightning buff still on, about 4 seconds after the slash.
 
-- Sacred Bloodfiend's Arm +25 (12530725) with Golden Land, one handed, on the training dummy (log
-  2026-11-27 18-01-24). #1 matches (45 stamina, 35 at 74 then 10 at 110; 1126, 593 and the 1346
-  explosion at 75, 111, 143-144), and #2's damage and stamina match (1710, stance 7.5; 35). But
-  #2's hit lands 52 frames into its animation by wall clock (50 game frames), not the calculated
-  44, and its stamina drops at 41-44, as with Earthshaker's #2 (both are anim 662040010).
-
 - Occult Giant-Crusher +25 (23111225) with Earthshaker, one handed, on the training dummy (log
   2026-11-26 17-52-21). Damage, stance and stamina match both steps (#1's 42 is two drops, 32 then
   10 at about frame 91), and #1's hits land at the calculated frames. #2's hit lands 49-52 frames into its animation, 5-8 after the calculated 44 (three casts); its
-  45 stamina drops at 40-42, 2-4 frames before the TAE window.
+  45 stamina drops at 40-42, 2-4 frames before the TAE window. Golden Land's #2, the same
+  animation (662040010), lands at 52 by wall clock on two weapons and is now fitted there
+  (HIT_TIME_FITS, logs 2026-11-27 18-01-24 and 2026-11-29 13-40-34); Earthshaker's could be too.
 
 - Keen Backhand Blade +25 (64500225) jumping R2, two handed, on the training dummy, 99 in every
   stat, NG+1 (log 2026-11-26 15-17-01). Damage, stance and stamina match (569 + 569, 11 stance

@@ -1837,6 +1837,16 @@ CANCEL_FITS = {
     # at 158, where its R1/R2 cancel (81 at 30 fps) and roll cancel (80, early windows included) say
     # 164 and 162. Its R2's (40070) roll, buffered, came at 156 as its cancel says
     ("Night-and-Flame Stance", "R1"): {"rightHandAttack": 158 / 60, "roll": 156 / 60},
+    # The Watchdog's Staff's Sorcery of the Crozier and the Cleanrot Spear's Sacred Phalanx can't be
+    # used again at their L2 cancels (106 and 140 frames into their animations): L2 mashed through
+    # them, the recast comes only after the animation ends, from a press then. Crozier (er-logger,
+    # 2026-11-29 13-44-25, +10): presses 109, 121 and 128 frames in didn't take, it went idle at 129
+    # and the presses 6 and 11 frames later started it at once; Phalanx (2026-11-29 13-45-50, +10): a
+    # press 164 frames in didn't take, it went idle at 196 and one then started it a frame later. Why
+    # isn't known (their L2 and quick L2 flags open together, as Troll's Roar's do, whose recast
+    # comes at its cancel): data/in-game-tests.md. Fitted to the animation's end, plus a frame
+    ("Sorcery of the Crozier", ""): {"L2": 129 / 60},
+    ("Sacred Phalanx", ""): {"L2": 196 / 60},
 }
 # Held skills timed as loops, measured in game at 60 fps (by skill and part): when each pass's hits
 # land in it ("hits"), how long each pass takes ("loop"), and how long until the first ("opening"),
@@ -1863,6 +1873,11 @@ LOOP_FITS = {
         "hits": [frame / 60 for frame in [0, 7, 15, 23, 31, 39, 47, 55]],
         "loop": 60 / 60,
         "opening": 193 / 60,
+        # 2 stamina a window (er-logger, 2026-11-29 13-36-46, +10, four casts: 7 windows in 40050
+        # from 74 frames in, its spins', then 8 a pass of 40051, from 0; their behaviors' 2 at the
+        # wheel's 1.025 rate), so 30 for the opening (with its first pass) and 16 a pass
+        "openingStamina": [2] * 15,
+        "stamina": [2] * 8,
     },
     # Flails' Spinning Chain, Flail +25 on the training dummy (log 2026-11-25 00-53-07): L2 at 620
     # starts 625040050 at once, which hits at 667; then its loop (625040051) from 687, a pass every
@@ -1932,11 +1947,13 @@ LOOP_FITS = {
     },
 }
 # Hits of a loop with an opening (LOOP_FITS openingHits), in order, by the stance motion value of the
-# skill's hit to use (its hits differ only in stance): Spinning Wheel's downswing (302309903, 10), an
-# opening spin (901, 30), 4 more (900, 10), then its first loop's 902 (15) twice and 900 6 times, then
-# a pass of its loop, the same
+# skill's hit to use (its hits differ only in stance): Spinning Wheel's downswing (302309903, 10), its
+# opening's spins as its windows from 90.7 frames in have them (901, 30, twice, then 900, 10, 3 times),
+# then its first loop's (40051's windows: 902, 15, then 900 3 times, twice over), then a pass of its
+# loop, the same (er-logger, 2026-11-29 13-36-46, +10, four casts: 0.6, 1.8, 1.8, 0.6, 0.6, 0.6, then
+# 0.9, 0.6, 0.6, 0.6, 0.9, 0.6, 0.6, 0.6 each pass; 0.6, 1.8, then four 0.6s and 0.9, 0.9 first before)
 LOOP_HIT_ORDERS = {
-    ("Spinning Wheel", "Ghiza's Wheel"): [10, 30, *[10] * 4, *([15] * 2 + [10] * 6) * 2],
+    ("Spinning Wheel", "Ghiza's Wheel"): [10, 30, 30, *[10] * 3, *([15] + [10] * 3) * 4],
     # Spinning Chain's one hit, in its opening and in each pass
     **{("Spinning Chain", weapon): [85, 85] for weapon in ["Flail", "Nightrider Flail", "Chainlink Flail"]},
     # Feeble Lord's Frenzied Flame's one hit: its start's, then each pass's two
@@ -2493,6 +2510,24 @@ HIT_TIME_FITS = {
     # The Envoy's Greathorn's Great Oracular Bubble (window 103) hits the dummy 177-178 frames into the
     # animation; in four of six casts it missed (er-logger, 2026-11-29 13-31-01, +10)
     ("Great Oracular Bubble", ""): [178 / 60],
+    # The Gazing Finger's Kowtower's Resentment's wave (a chain of 0.1 s bullets, 200002490 and
+    # 200002470 on) hits the dummy 25 frames into 40001 uncharged (its window 0) and 133-134 into
+    # 40000 charged (its window 84), after the second swing (er-logger, 2026-11-29 13-32-30, +10, two
+    # casts of each)
+    ("Kowtower's Resentment", "Uncharged"): [None, None, 25 / 60],
+    ("Kowtower's Resentment", "Charged"): [None, None, 133 / 60],
+    # Golden Land's #2 (662040010) hits 52 frames into its animation by wall clock (49-50 by the
+    # logger's count), late in its window (44-62), on the Great Club +25 (er-logger, 2026-11-29
+    # 13-40-34) and the Sacred Bloodfiend's Arm +25 (2026-11-27 18-01-24) alike
+    ("Golden Land", "#2"): [52 / 60],
+    # The Watchdog's Staff's Sorcery of the Crozier's 8 bullets (fired at 64) hit the dummy 159-161,
+    # 167-168, 168-169, 178, 180, 184-185, 184-185 and 186-187 frames into the animation (er-logger,
+    # 2026-11-29 13-44-25, +10, three casts; a fourth's 2-8 later)
+    ("Sorcery of the Crozier", ""): [frame / 60 for frame in [160, 168, 168, 178, 180, 184, 184, 187]],
+    # The Cleanrot Spear's Sacred Phalanx: its thrust (window 82-88) hits the dummy 85-86 frames into
+    # the animation, and its spears (Bullet 2910's chain, 0.12 + 0.2 + 0.5 + 1 s before 2914's
+    # explosion) 172 and 174, in two of four casts (er-logger, 2026-11-29 13-45-50, +10)
+    ("Sacred Phalanx", ""): [85 / 60, 173 / 60],
 }
 # Projectiles' (or AoEs') hit times that are measured, not approximate, by skill and part: each hit's
 # index, or ALL_HITS. Only for hits without a travel time (a projectile that travels stays approximate,
@@ -2535,7 +2570,16 @@ MEASURED_HIT_TIMES = {
 # that class's behaviors costs 12. A roll costs 12 too (tested in game), so the step probably costs
 # a roll's, not its behavior's (a jumping attack's landing, also a type 4 PCBehavior window, costs
 # nothing: the Backhand Blade's jumping R2 costs its attack behavior's 22, see check_animations.py)
-STAMINA_FITS = {("Blind Spot", ""): [12, 30]}
+# The Gazing Finger's Kowtower's Resentment costs its behaviors' 20 (40000's swing), 10 (40001's) and
+# 25 (40000's second swing, charged) in game, not at the finger's 0.935 rate (18, 9 and 23): its windows
+# are PCBehavior ones (type 8) (er-logger, 2026-11-29 13-32-30, +10, two casts of each: 20 and 10
+# uncharged, 20 and 25 charged). Why the rate isn't applied isn't known; fitted to costs that come to
+# those at its rate
+STAMINA_FITS = {
+    ("Blind Spot", ""): [12, 30],
+    ("Kowtower's Resentment", "Uncharged"): [11, 22],
+    ("Kowtower's Resentment", "Charged"): [22, 27],
+}
 # A PCBehavior window's type (where an attack window's AttackIndex is) for a landing, e.g. a jumping
 # attack's (judge 550), whose behavior's stamina isn't taken (get_windows_stamina)
 PC_BEHAVIOR_LANDING_TYPE = 4
