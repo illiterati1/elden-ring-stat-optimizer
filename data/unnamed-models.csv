@@ -1,37 +1,12 @@
-model,npcParamRows,placements,areas,name
-c6081,8,54,Altus Plateau; Bellum Highway; Caelid; Consecrated Snowfield; Greyoll's Dragonbarrow; Limgrave; Swamp of Aeonia; Weeping Peninsula,Dragonfly
-c2150,5,34,Consecrated Snowfield; Siofra River,
-c5460,3,27,Cerulean Coast; Scadu Altus,Guillemot
-c0120,5,23,Ancient Ruins of Rauh; Bellum Highway; Caelid; Capital Outskirts; Crumbling Farum Azula; Liurnia of the Lakes; Redmane Castle; Sealed Tunnel,
-c0000,1,23,Jagged Peak; Murkwater Cave; Scadu Altus; Shadow Keep; Spiritcaller Cave,Player Character
-c5700,3,22,Cerulean Coast,Demihuman
-c4380,3,20,Ainsel River Main; Altus Plateau; Capital Outskirts; Weeping Peninsula,Not sure looks like a DLC enemy?
-c2277,2,20,Capital Outskirts; Liurnia of the Lakes,Giant Crab?
-c5527,2,17,Ancient Ruins of Rauh; Gravesite Plain,Blistered Dog?
-c5521,3,16,Gravesite Plain; Scadu Altus,Shadow Dog
-c6300,1,12,Ancient Ruins of Rauh,Snail
-c4442,1,11,Caelid; Swamp of Aeonia,Landsquirt?
-c5340,1,11,Abyssal Woods; Castle Ensis; Foot of the Jagged Peak; Scadu Altus,
-c6082,1,10,Swamp of Aeonia,Dragonfly
-c5850,4,10,Cerulean Coast; Foot of the Jagged Peak; Gravesite Plain,Sheep
-c5690,1,10,Castle Ensis,Dragon-head flamethrower
-c5180,3,9,Enir-Ilim; Gravesite Plain; Scadu Altus,
-c6240,1,9,Cerulean Coast,
-c5701,1,9,Cerulean Coast,Demihuman?
-c4362,1,7,Bellum Highway; Liurnia of the Lakes,Carian Knight's Horse
-c4281,2,6,Ainsel River Main; Deeproot Depths,Shield-head Ant
-c0110,1,6,Altus Plateau; Consecrated Snowfield; Liurnia of the Lakes; Waypoint Ruins,
-c5780,1,5,Rauh Base,Runebear
-c5710,1,5,Cerulean Coast,Demihuman
-c5526,1,4,Ancient Ruins of Rauh,Blistered Dog?
-c5930,2,4,Charo's Hidden Grave,Large Skeleton
-c5181,3,3,Enir-Ilim; Jagged Peak; Specimen Storehouse,
-c2276,2,3,Capital Outskirts; Liurnia of the Lakes,Giant Crab
-c4375,1,3,Consecrated Snowfield,Mausoleum Foot Soldier
-c5520,1,2,Rauh Base,Shadow Dog
-c4420,1,1,Liurnia of the Lakes,Gaint Crayfish
-c4364,1,1,Caelid,Redmane Knight's Horse
-c4300,1,1,Liurnia of the Lakes,Wandering Noble
-c5680,1,1,Gravesite Plain,Ballista
-c6210,1,1,Scaduview,Albinauric Archer
-c6220,1,1,Scaduview,Direwolf or Archer's Wolf
+model,npcParamRows,placements,areas
+c2150,5,34,Consecrated Snowfield; Siofra River
+c0120,5,23,Ancient Ruins of Rauh; Bellum Highway; Caelid; Capital Outskirts; Crumbling Farum Azula; Liurnia of the Lakes; Redmane Castle; Sealed Tunnel
+c0000,1,23,Jagged Peak; Murkwater Cave; Scadu Altus; Shadow Keep; Spiritcaller Cave
+c4380,3,20,Ainsel River Main; Altus Plateau; Capital Outskirts; Weeping Peninsula
+c5340,1,11,Abyssal Woods; Castle Ensis; Foot of the Jagged Peak; Scadu Altus
+c5180,3,9,Enir-Ilim; Gravesite Plain; Scadu Altus
+c6240,1,9,Cerulean Coast
+c0110,1,6,Altus Plateau; Consecrated Snowfield; Liurnia of the Lakes; Waypoint Ruins
+c5181,3,3,Enir-Ilim; Jagged Peak; Specimen Storehouse
+c4420,1,1,Liurnia of the Lakes
+c4300,1,1,Liurnia of the Lakes
