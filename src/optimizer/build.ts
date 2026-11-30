@@ -337,7 +337,12 @@ export interface AttackDataHit {
 export interface BuffEffect {
   /** Attack power multipliers, before defenses */
   attackPowerRates?: readonly number[];
-  /** Damage multipliers, after defenses */
+  /**
+   * Damage multipliers, after defenses, that the game multiplies together for each hit and keeps as a
+   * whole percent, rounded down (SpEffectParam *AttackRate; see getAttackRates)
+   */
+  attackRates?: readonly number[];
+  /** Damage multipliers, after defenses, kept exactly (e.g. atkEnemyDmgCorrectRate_*) */
   damageRates?: readonly number[];
   /** Flat attack added to the weapon (a weapon buff, e.g. a grease), which doesn't scale */
   flat?: readonly number[];
@@ -412,6 +417,7 @@ function applyEquipWeight(buffs: readonly BuffEffect[], weight: number): readonl
           ...(effect.attackPowerRates && {
             attackPowerRates: scaleRates(effect.attackPowerRates),
           }),
+          ...(effect.attackRates && { attackRates: scaleRates(effect.attackRates) }),
           ...(effect.damageRates && { damageRates: scaleRates(effect.damageRates) }),
         }
       : effect,
@@ -435,6 +441,23 @@ function applyEnemyTypes(
         (damageType) => (effect.damageRates?.[damageType] ?? 1) * rate,
       ),
     };
+  });
+}
+
+/**
+ * @returns the effects' attackRates multiplied together by damage type as the game does: in single
+ * precision, then kept as a whole percent, rounded down. Found with tools/ce/damage_rates.lua (the
+ * final damage calculation's rates are whole percents in the hit): the Highland Axe's ×1.1 with the
+ * Roar Medallion's ×1.15 is ×1.26, the Dagger Talisman's ×1.17 alone ×1.16 (116.99999)
+ */
+export function getAttackRates(effects: readonly BuffEffect[]): number[] {
+  return allDamageTypes.map((damageType) => {
+    const rate = effects.reduce(
+      (product, effect) =>
+        Math.fround(product * Math.fround(effect.attackRates?.[damageType] ?? 1)),
+      1,
+    );
+    return Math.floor(Math.fround(rate * 100)) / 100;
   });
 }
 
@@ -1730,10 +1753,14 @@ export function optimizeBuild(
     const attackPowerRates = allDamageTypes.map((damageType) =>
       applied.reduce((rate, effect) => rate * (effect.attackPowerRates?.[damageType] ?? 1), 1),
     );
+    const attackRates = getAttackRates(applied);
     const damageRates = allDamageTypes.map((damageType) =>
       applied.reduce(
         (rate, effect) => rate * (effect.damageRates?.[damageType] ?? 1),
-        (hit.damageRates?.[damageType] ?? 1) * (offhandHit ? offhandEnemyRate : 1) * criticalRate,
+        attackRates[damageType] *
+          (hit.damageRates?.[damageType] ?? 1) *
+          (offhandHit ? offhandEnemyRate : 1) *
+          criticalRate,
       ),
     );
     // Weapon buffs only apply to hits with the weapon, not e.g. a skill's projectiles. Spell buffs

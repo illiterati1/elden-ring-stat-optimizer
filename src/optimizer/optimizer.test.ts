@@ -7413,9 +7413,8 @@ describe("Ashes of War", () => {
       ],
     ]);
     expect(build("Charged", icon)[0].map(([damage]) => damage)).toEqual([692, 965]);
-    // 1761 here: the game seems to round down after each ×1.15 (602 → 692 → 795), where this
-    // multiplies by both and rounds once (796)
-    expect(Math.abs(total(build("Charged", [...icon, ...shard])) - 1760)).toBeLessThanOrEqual(1);
+    // Both ×1.15s are attackRates: ×1.3225 kept as ×1.32 (getAttackRates), so 795
+    expect(total(build("Charged", [...icon, ...shard]))).toBe(1760);
     expect(total(build("Uncharged", shard))).toBe(1308);
     // Tested in game on a Keen Backhand Blade +25, two-handed, with 99 in every stat on the NG+1
     // training dummy (144.4 defense): uncharged 471 then 657, charged 550 then 919 (both as here).
@@ -8892,13 +8891,14 @@ describe("Ashes of War", () => {
       expect(firstHits("Running R1")).toEqual([521, 573, 521, 599]);
       expect(firstHits("Rolling R1")).toEqual([429, 472, 502, 429]);
       expect(firstHits("Backstep R1")).toEqual([429, 472, 502, 429]);
-      // Hoarfrost Stomp with the Shattered Stone Talisman and Divine Bird Warrior Greaves
+      // Hoarfrost Stomp with the Shattered Stone Talisman and Divine Bird Warrior Greaves (×1.05, an
+      // attackRate: ×1.04 in game, as the Divine Beast Head's)
       expect(
         steps("Longsword", skill("Longsword", "Hoarfrost Stomp"), [
           "Shattered Stone Talisman",
           "Divine Bird Warrior Greaves",
         ]),
-      ).toEqual([[177, 565]]);
+      ).toEqual([[176, 560]]);
       // Eochaid's Dancing Blade with the Dancer's set
       expect(
         steps("Regalia of Eochaid", skill("Regalia of Eochaid", "Eochaid's Dancing Blade"), [
@@ -21709,9 +21709,12 @@ describe("Ashes of War", () => {
     // 645 with a Highland Axe +25 in the left hand (its passive), 719 with that and Golden Vow (the
     // skill), 774 with that and frostbite; with four Rakshasa pieces, 698 with the Highland Axe and
     // 730 with the Roar Medallion (the pieces multiplied, ×1.0824: adding them, ×1.08, gives 696 and
-    // 728). Not asserted: the Highland Axe's passive with a talisman (739-780 in game, 741-783 here)
-    // and both talismans (774, 775 here), see data/in-game-tests.md; and the hit, 43-51 frames into
-    // the animation as it travels (42 here)
+    // 728). The Highland Axe's passive and the talismans are attackRates, kept as a whole percent
+    // (getAttackRates): with one talisman ×1.26, not ×1.265: 739 on the Keen Dagger and 780 on the
+    // Keen Highland Axe; with both ×1.45: 850 and 897; both talismans alone ×1.32: 774 (838 with
+    // four Rakshasa pieces, exact: atkEnemyDmgCorrectRate, not attackRates); with four
+    // Rakshasa pieces and the Highland Axe in the left hand, 799 and 920 on the dagger. Not asserted: the hit, 43-51 frames into the
+    // animation as it travels (42 here)
     const allBuffs = JSON.parse(
       readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
     ).buffs as Buff[];
@@ -21768,6 +21771,19 @@ describe("Ashes of War", () => {
     expect(dagger(...named("Highland Axe", "Frostbite"))).toBe(774);
     expect(dagger(...rakshasa, ...named("Highland Axe"))).toBe(698);
     expect(dagger(...rakshasa, ...named("Roar Medallion"))).toBe(730);
+    expect(dagger(...named("Highland Axe", "Roar Medallion"))).toBe(739);
+    expect(dagger(...named("Highland Axe", "Roar Medallion", "Shard of Alexander"))).toBe(850);
+    expect(dagger(...named("Roar Medallion", "Shard of Alexander"))).toBe(774);
+    expect(dagger(...rakshasa, ...named("Roar Medallion", "Shard of Alexander"))).toBe(838);
+    const axe = (...buffs: BuffEffect[]) =>
+      build("Keen Highland Axe", [...named("Highland Axe"), ...buffs])[0];
+    expect(axe(...named("Roar Medallion"))).toBe(780);
+    expect(axe(...named("Shard of Alexander"))).toBe(780);
+    expect(axe(...named("Roar Medallion", "Shard of Alexander"))).toBe(897);
+    expect(dagger(...rakshasa, ...named("Highland Axe", "Roar Medallion"))).toBe(799);
+    expect(
+      dagger(...rakshasa, ...named("Highland Axe", "Roar Medallion", "Shard of Alexander")),
+    ).toBe(920);
   });
 
   it("treats War Cry's and Barbaric Roar's R2s as chains", () => {

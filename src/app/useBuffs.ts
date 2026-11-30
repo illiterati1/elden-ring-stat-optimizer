@@ -60,8 +60,8 @@ export interface Buff {
     /** True if it only applies to counterattacks (the Spear Talisman) */
     counter?: boolean;
     /**
-     * For successive attack stacks, the damage multiplier at each tier (damageRates is the last
-     * tier's)
+     * For successive attack stacks, the damage multiplier at each tier (attackRates or damageRates
+     * is the last tier's)
      */
     tierRates?: number[];
     /** The HP percentages it applies at: at least min, below max (e.g. Shriek of Sorrow's levels) */
@@ -165,7 +165,7 @@ export function hasStackTiers(buff: Buff) {
 function mergeArmorEffects(effects: BuffEffect[]): BuffEffect[] {
   const groups = new Map<string, BuffEffect[]>();
   for (const [i, effect] of effects.entries()) {
-    const { attackPowerRates, damageRates, ...conditions } = effect;
+    const { attackPowerRates, attackRates, damageRates, ...conditions } = effect;
     if (!conditions.categories) {
       groups.set(String(i), [effect]);
       continue;
@@ -173,6 +173,7 @@ function mergeArmorEffects(effects: BuffEffect[]): BuffEffect[] {
     const key = JSON.stringify({
       ...conditions,
       attackPowerRates: !!attackPowerRates,
+      attackRates: !!attackRates,
       damageRates: !!damageRates,
     });
     groups.set(key, [...(groups.get(key) ?? []), effect]);
@@ -182,10 +183,12 @@ function mergeArmorEffects(effects: BuffEffect[]): BuffEffect[] {
   return [...groups.values()].map((group) => {
     if (group.length === 1) return group[0];
     const attackPowerRates = addRates(group.map((effect) => effect.attackPowerRates));
+    const attackRates = addRates(group.map((effect) => effect.attackRates));
     const damageRates = addRates(group.map((effect) => effect.damageRates));
     return {
       ...group[0],
       ...(attackPowerRates && { attackPowerRates }),
+      ...(attackRates && { attackRates }),
       ...(damageRates && { damageRates }),
     };
   });
@@ -235,13 +238,19 @@ function getEffects(
         effect.tierRates
           ? {
               ...effect,
-              damageRates: effect.damageRates?.map(() => effect.tierRates![stackTier - 1]),
+              ...(effect.attackRates && {
+                attackRates: effect.attackRates.map(() => effect.tierRates![stackTier - 1]),
+              }),
+              ...(effect.damageRates && {
+                damageRates: effect.damageRates.map(() => effect.tierRates![stackTier - 1]),
+              }),
             }
           : effect,
       )
       .filter(
         (effect) =>
           effect.attackPowerRates ||
+          effect.attackRates ||
           effect.damageRates ||
           effect.flat ||
           effect.status ||
@@ -254,6 +263,7 @@ function getEffects(
       .map(
         ({
           attackPowerRates,
+          attackRates,
           damageRates,
           flat,
           status,
@@ -270,6 +280,7 @@ function getEffects(
           byEquipWeight,
         }) => ({
           ...(attackPowerRates && { attackPowerRates }),
+          ...(attackRates && { attackRates }),
           ...(damageRates && { damageRates }),
           ...(flat && { flat }),
           ...(status && { status }),
@@ -363,20 +374,27 @@ const enemyTypeNames: Record<EnemyType, string> = {
   star: "star creatures",
 };
 
+/** @returns an effect's damage multipliers after defenses, both kinds together, if it has any */
+function damageRatesOf(effect: BuffEffect) {
+  if (!effect.attackRates) return effect.damageRates;
+  if (!effect.damageRates) return effect.attackRates;
+  return effect.attackRates.map((rate, damageType) => rate * effect.damageRates![damageType]);
+}
+
 /** @returns a short description of what a buff does, e.g. "×1.15 damage (skills)" */
 export function describeBuff(buff: Buff) {
   const effects = isWeaponOnlyBuff(buff) ? Object.values(buff.weapons!)[0] ?? [] : buff.effects;
   // A buff with a damage rate for each HP range (Shriek of Sorrow), from the lowest HP's to the
   // highest's, with the damage types it's for and any scaling bonus, e.g. "1.25-1.1x physical damage
   // depending on HP, +5 Strength scaling"
-  if (effects.length > 1 && effects.every((effect) => effect.hp && effect.damageRates)) {
-    const rates = effects.map((effect) => Math.max(...effect.damageRates!));
+  if (effects.length > 1 && effects.every((effect) => effect.hp && damageRatesOf(effect))) {
+    const rates = effects.map((effect) => Math.max(...damageRatesOf(effect)!));
     const [first] = effects;
-    const types = first.damageRates!.flatMap((rate, damageType) =>
+    const firstRates = damageRatesOf(first)!;
+    const types = firstRates.flatMap((rate, damageType) =>
       rate !== 1 ? [damageTypeNames[damageType]] : [],
     );
-    const damage =
-      types.length === first.damageRates!.length ? "damage" : `${types.join(", ")} damage`;
+    const damage = types.length === firstRates.length ? "damage" : `${types.join(", ")} damage`;
     return [
       `${rates[0]}-${rates[rates.length - 1]}x ${damage} depending on HP`,
       ...Object.entries(first.scalingBonus ?? {}).map(
@@ -393,8 +411,8 @@ export function describeBuff(buff: Buff) {
         ...(effect.attackPowerRates ? describeRates(effect.attackPowerRates, "attack") : []),
         ...(effect.tierRates
           ? [`×${effect.tierRates.join("/")} damage by successive attack tier`]
-          : effect.damageRates
-          ? describeRates(effect.damageRates, "damage")
+          : damageRatesOf(effect)
+          ? describeRates(damageRatesOf(effect)!, "damage")
           : []),
         ...(effect.flat ?? []).flatMap((value, damageType) =>
           value

@@ -17,8 +17,12 @@ Inputs:
 Each buff has a list of effects (SpEffectParam), each with:
   - attackPowerRates: attack power multipliers by damage type, before defenses
     (physicsAttackPowerRate etc.)
-  - damageRates: damage multipliers by damage type, after defenses (physicsAttackRate etc. times
-    atkEnemyDmgCorrectRate_*, the multiplier against enemies)
+  - attackRates: damage multipliers by damage type, after defenses (physicsAttackRate etc.). The
+    game multiplies a hit's together and keeps the product as a whole percent, rounded down
+    (tools/ce/damage_rates.lua: the Highland Axe's ×1.1 with a ×1.15 talisman is ×1.26)
+  - damageRates: damage multipliers by damage type, after defenses, kept exactly
+    (atkEnemyDmgCorrectRate_*, the multiplier against enemies, e.g. Golden Vow's; debuffs' on
+    enemies)
   - flat: flat attack added to the weapon by damage type, like a grease (physicsAttackPower etc.,
     weapon effects only)
   - spellScaling: "int" or "fai" if flat is multiplied by the catalyst's spell scaling (as a
@@ -50,8 +54,8 @@ Each buff has a list of effects (SpEffectParam), each with:
   - counter: true if it only applies to counterattacks (the Spear Talisman)
   - hp: the HP percentages it applies at, as { min, max } (at least min, below max), e.g. Shriek of
     Sorrow's levels
-  - tierRates: for successive attack stacks, the damage multiplier at each tier (damageRates is the
-    last tier's)
+  - tierRates: for successive attack stacks, the damage multiplier at each tier (attackRates or
+    damageRates is the last tier's)
 Consumables, spells, skills, and spirit ashes also have type: "weapon", "body", or "aura" for the
 in-game stacking groups (only one of each is active at a time), or "unique" for buffs that stack
 with everything. Weapons that can't take an Ash of War have their own skill's weapon buff as a skill
@@ -282,18 +286,11 @@ FIRST_ATTACK_ONLY = {"Determination", "Royal Knight's Resolve"}
 # STANCE_ATTACK_CATEGORY.
 CATEGORY_OVERRIDES = {"Rellana's Cameo": [1000]}
 
-# Damage multipliers fitted to tests in game, by buff name, where the data's don't match and the cause
-# is unknown: the Divine Beast Head's effect (6529000) has ×1.05 for its attacks, but they do ×1.04 in
-# game, like the Divine Beast Helm's (6525200). Tested on a Longsword +25's Storm Blade with 99 in
-# every stat on the training dummy: its first hit 1091 with the Head alone (1101 at ×1.05), and 1201
-# for the first hit and 3622 for all three with the Enraged Divine Beast too, the same in vanilla and
-# the Boss Arena mod. Its stats (+4 Strength and Dexterity) are right.
-# The Dagger Talisman's effect (320900) has ×1.17 for critical hits (the same in the Boss Arena mod),
-# but they do about ×1.16 in game. Tested with 99 in every stat: a Longsword +25's backstab 1414 (1220
-# without it), +0's 407-408 (352), and a Dagger +25's 1758 (1516) on the training dummy, and a
-# Longsword +25's riposte 1911 on the Weeping Peninsula's Leonine Misbegotten (1647). ×1.16 gives
-# 1415, 408, 1758, and 1911: the first a point over, within the game's own variation (407-408).
-DAMAGE_RATE_FITS = {"Divine Beast Head": 1.04, "Dagger Talisman": 1.16}
+# The Divine Beast Head's ×1.05 (6529000) and the Dagger Talisman's ×1.17 (320900) do ×1.04 and ×1.16
+# in game: as attackRates, rounded down to a whole percent in single precision (104.99999, 116.99999).
+# Tested: the Head on a Longsword +25's Storm Blade, 1091 (1101 at ×1.05); the Talisman on a Longsword
+# +25's backstab 1414 (1220 without it), +0's 407-408 (352), a Dagger +25's 1758 (1516), and a
+# Longsword +25's riposte 1911 on the Weeping Peninsula's Leonine Misbegotten (1647).
 
 # HP percentages each of a buff's effects applies at, in order: at least min, below max. The talismans'
 # conditions (conditionHp, and the Ritual Sword Talisman's full HP) and Shriek of Sorrow's levels
@@ -448,10 +445,10 @@ def main():
         rates = [row[f"{t}AttackPowerRate"] for t in DAMAGE_TYPES]
         if any(rate != 1 for rate in rates):
             effect["attackPowerRates"] = [round(rate, 4) for rate in rates]
-        damage = [
-            row[f"{t}AttackRate"] * row[f"atkEnemyDmgCorrectRate_{field}"]
-            for t, field in zip(DAMAGE_TYPES, ENEMY_DAMAGE_FIELDS)
-        ]
+        attack = [row[f"{t}AttackRate"] for t in DAMAGE_TYPES]
+        if any(abs(rate - 1) > 1e-6 for rate in attack):
+            effect["attackRates"] = [round(rate, 4) for rate in attack]
+        damage = [row[f"atkEnemyDmgCorrectRate_{field}"] for field in ENEMY_DAMAGE_FIELDS]
         if any(abs(rate - 1) > 1e-6 for rate in damage):
             effect["damageRates"] = [round(rate, 4) for rate in damage]
         flat = [row[f"{t}AttackPower"] for t in DAMAGE_TYPES]
@@ -494,7 +491,7 @@ def main():
                 }
         # Effects that lower damage are debuffs on enemies, e.g. Greyoll's Roar, unless they're the
         # player's own equipment's (e.g. the Silver Tear Mask's ×0.95 physical)
-        if not own and any(rate < 1 for rate in effect.get("attackPowerRates", []) + effect.get("damageRates", [])):
+        if not own and any(rate < 1 for rate in effect.get("attackPowerRates", []) + effect.get("attackRates", []) + effect.get("damageRates", [])):
             return None
         enemy_type_rates = {
             enemy_type: row[field] for enemy_type, field in ENEMY_TYPE_RATE_FIELDS.items() if row[field] > 1
@@ -597,7 +594,8 @@ def main():
         ]
         if name in STACK_TIERS:
             tiers = [get_effect(effect_id) for effect_id in STACK_TIERS[name]]
-            effects.append({**tiers[-1], "tierRates": [tier["damageRates"][0] for tier in tiers]})
+            rates_key = "attackRates" if "attackRates" in tiers[-1] else "damageRates"
+            effects.append({**tiers[-1], "tierRates": [tier[rates_key][0] for tier in tiers]})
         if (not effects and "weapons" not in extra) or any(buff["kind"] == kind and buff["name"] == name for buff in buffs):
             return
         # Only consumables, tears, and spells replace each other; equipment is one per slot
@@ -619,9 +617,6 @@ def main():
             for effect in effects:
                 effect["counter"] = True
                 effect["physicalTypes"] = ["pierce"]
-        if name in DAMAGE_RATE_FITS:
-            for effect in effects:
-                effect["damageRates"] = [DAMAGE_RATE_FITS[name]] * len(effect["damageRates"])
         if name in HP_CONDITIONS:
             assert len(effects) == len(HP_CONDITIONS[name]), name
             for effect, hp in zip(effects, HP_CONDITIONS[name]):
