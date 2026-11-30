@@ -13506,9 +13506,9 @@ describe("Ashes of War", () => {
   });
 
   it("matches Dragonform Flame in game", () => {
-    // The Forked-Tongue Hatchet's skill: its flame, and its ground fire, which only burns where the
-    // stream hits the ground, so it's shown but not counted. Tested in game at +25 with 99 in every
-    // stat on the training dummy
+    // The Forked-Tongue Hatchet's skill: its flame, twice (as on the NG+1 dummy, below), and its
+    // ground fire, which only burns where the stream hits the ground, so it's shown but not counted.
+    // Tested in game at +25 with 99 in every stat on the training dummy
     const weapon = getWeapon("Forked-Tongue Hatchet");
     const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
@@ -13530,9 +13530,10 @@ describe("Ashes of War", () => {
     });
     expect(build.attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.notCounted])).toEqual([
       [262, undefined],
+      [262, undefined],
       [81, true],
     ]);
-    expect(build.finalValue).toBe(262);
+    expect(build.finalValue).toBe(524);
   });
 
   it("matches the Icerind Hatchet's Hoarfrost Stomp in game", () => {
@@ -14035,8 +14036,8 @@ describe("Ashes of War", () => {
   });
 
   it("matches the Envoy's Horn's Oracular Bubble in game", () => {
-    // Its fixed skill hits with its bubble or its burst, not both. Tested in game at +10 with 99 in
-    // every stat on the training dummy
+    // Its fixed skill hits with its bubble or its burst, not both; recast, the same bubble (a chain,
+    // as on the NG+1 dummy, below). Tested in game at +10 with 99 in every stat on the training dummy
     const weapon = getWeapon("Envoy's Horn");
     const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
@@ -14058,7 +14059,7 @@ describe("Ashes of War", () => {
     });
     expect(
       build.attackSteps!.map((step) => step.map((hit) => [Math.floor(hit.damage), hit.stance])),
-    ).toEqual([[[639, 5.2]]]);
+    ).toEqual([[[639, 5.2]], [[639, 5.2]], [[639, 5.2]]]);
     // The Envoy's Greathorn's Great Oracular Bubble too (tested in game)
     const great = getAshAttack(
       ashes,
@@ -14181,6 +14182,321 @@ describe("Ashes of War", () => {
       [0, 13],
       [1640, 26],
     ]);
+  });
+
+  it("matches Blinkbolt: Twinaxe on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-05-16, +10, one handed, five #1s and three #2s):
+    // #1's lightning 237 38-39 frames into its animation (38 here), 23 stamina and 8 FP at 38; #2 (R2)
+    // 54-56 frames into #1 (54 here), its 6 axes 145, 159, 283, 290, 312 and 369 with 5 stance each,
+    // 30-31, 37-38, 42-43, 49-50, 57 and 63-64 frames into it (30, 38, 42, 48, 56 and 62 here; the
+    // second fitted, HIT_TIME_FITS), 6 stamina each and 10 FP. Rolled out 95 frames into #2 (96
+    // here) and 76 into #1, not mashed (76)
+    expect(loggedOnNg1Dummy("Death Knight's Twin Axes", "Lion's Claw")).toMatchObject({
+      hits: [
+        [[237, 0]],
+        [
+          [145, 5],
+          [159, 5],
+          [283, 5],
+          [290, 5],
+          [312, 5],
+          [369, 5],
+        ],
+      ],
+      hitFrames: [[40], [32, 40, 44, 50, 58, 64]],
+      stamina: [23, 36],
+      cycles: [54, 100],
+      rolls: [76, 96],
+    });
+  });
+
+  it("matches Dragonform Flame on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-06-11, the Forked-Tongue Hatchet +25, one handed,
+    // nine casts): its flame 289 59 frames into the animation (58 here), then again 144-166 (150
+    // here, fitted: HIT_TIME_FITS) in each of the six casts not rolled out of first, 11 stamina and 14
+    // FP at 58; one cast aimed at the ground burned it 4 times with its ground fire instead, 81 each
+    // (not counted). Recast 218 frames in (218 here); rolled out 120 frames in (120)
+    expect(loggedOnNg1Dummy("Forked-Tongue Hatchet", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [289, 0],
+          [289, 0],
+          [81, 0],
+        ],
+      ],
+      hitFrames: [[60, 152, 60]],
+      stamina: [11],
+      cycles: [218],
+      rolls: [120],
+    });
+  });
+
+  it("matches the Icerind Hatchet's Hoarfrost Stomp on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-07-33, +10, one handed, five casts): its ice
+    // spikes 155 with 70 frost 45-48 frames into the animation (47 here), its shatter 511 with 110
+    // frost 108 in (108), 29 stamina at 42; recast 109 frames in, L2 mashed (110 here); rolled out 93
+    // frames in (94). Once the dummy was frostbitten (25514, at the third shatter), its spikes 186
+    // (×1.2). A recast at 109 frames hit nothing (its stamina taken): not explained
+    const stomp = loggedOnNg1Dummy("Icerind Hatchet", "Lion's Claw");
+    expect(stomp).toMatchObject({
+      hits: [
+        [
+          [155, 0],
+          [511, 0],
+        ],
+      ],
+      hitFrames: [[49, 110]],
+      stamina: [29],
+      cycles: [110],
+      rolls: [94],
+    });
+    expect(stomp.steps[0].map((hit) => hit.status[AttackPowerType.FROST])).toEqual([70, 110]);
+  });
+
+  it("matches Rosus's Summons on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-08-19, Rosus' Axe +10, one handed, three casts):
+    // its swing 726 with 7.5 stance 92 frames into the animation (91 here), then its 3 skeletons 824
+    // with 7.5 each, 102-103, 116-117 and 129-131 frames in (fitted: HIT_TIME_FITS), 22 stamina at 91
+    // and 15 FP; recast 181 frames in (181 here); rolled out 145 frames in (145)
+    expect(loggedOnNg1Dummy("Rosus' Axe", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [824, 7.5],
+          [824, 7.5],
+          [824, 7.5],
+          [726, 7.5],
+        ],
+      ],
+      hitFrames: [[105, 119, 132, 93]],
+      stamina: [22],
+      cycles: [181],
+      rolls: [145],
+    });
+  });
+
+  it("matches Thunderstorm on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-08-49, the Stormhawk Axe +10, one handed, the
+    // chain four times, L2 pressed again after each step): #1's whirlwinds 439, 476 and 537 with 9.5
+    // stance each, 51-52, 89-90 and 131-132 frames into it (51, 90 and 131 here), 11 stamina at each
+    // window, 48, 86 and 128, and 19 FP; #2 136 frames into #1 (137 here), 552 and 592 with 9.5 at 54
+    // and 75-76 (53 and 75), 11 stamina at 50 and 71, 12 FP; #3 79-80 frames into #2 (80), 607 and 623
+    // with 9.5 at 54 and 75 (53 and 75), 11 and 14 stamina at 49 and 73, 12 FP; #1 again 124-125
+    // frames into #3 (126). Rolled out 148 frames into #1 (149), 97 into #2 (98; 103 once, mashed
+    // early) and 105 into #3 (106)
+    expect(loggedOnNg1Dummy("Stormhawk Axe", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [439, 9.5],
+          [476, 9.5],
+          [537, 9.5],
+        ],
+        [
+          [552, 9.5],
+          [592, 9.5],
+        ],
+        [
+          [607, 9.5],
+          [623, 9.5],
+        ],
+      ],
+      hitFrames: [
+        [53, 92, 133],
+        [55, 77],
+        [55, 77],
+      ],
+      stamina: [33, 22, 25],
+      cycles: [137, 80, 126],
+      rolls: [149, 98, 106],
+    });
+  });
+
+  it("matches I Command Thee, Kneel! on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-10-26, the Axe of Godrick +10, one handed, six
+    // #1s and four #2s; by wall clock where the log's frame count fell behind). From a few steps
+    // away: #1's shockwaves 809 and 827 with 8.25 stance each 72-73 and 126 frames into it (73 and
+    // 125 here), 30 stamina at each axe window, 63 and 116-119, and 15 FP; #2 144-145 frames into #1
+    // (145 here), its shockwave 1572 with 8.25 89-91 frames in (88 here), 30 stamina; #1 again 167
+    // frames into #2 (168). Point blank the axe hits instead, 673 with 8.25 each time: #1's 63-64 and
+    // 118-119 frames in, #2's 80 (its window opens at 82). Rolled out 94 frames into #1 (its early
+    // roll's 95 here) and 182 (183)
+    const kneel = loggedOnNg1Dummy("Axe of Godrick", "Lion's Claw");
+    expect(kneel).toMatchObject({
+      hits: [
+        [
+          [809, 8.25],
+          [827, 8.25],
+        ],
+        [[1572, 8.25]],
+      ],
+      hitFrames: [[75, 127], [90]],
+      stamina: [60, 30],
+      cycles: [145, 168],
+      rolls: [183, 150],
+    });
+  });
+
+  it("matches Blinkbolt: Long-hafted Axe on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-12-40, the Death Knight's Longhaft Axe +10, one
+    // handed, six #1s and three #2s): #1's lightning 237 38-41 frames into its animation (44 once; 38
+    // here), 22 stamina at 37-38; #2 (R2) 54 frames into #1 at the earliest (54 here), its swing 1408
+    // with 22 stance 55 frames in (54 here) and its bolt 495 with 10 at 71 (fitted: HIT_TIME_FITS),
+    // 35 stamina at 54. #1 recast 73 frames into #1 (its L2 cancel's 70 plus 2). Rolled out 77 frames
+    // into #1 (76 here) and 96 into #2 (96)
+    expect(loggedOnNg1Dummy("Death Knight's Longhaft Axe", "Lion's Claw")).toMatchObject({
+      hits: [
+        [[237, 0]],
+        [
+          [1408, 22],
+          [495, 10],
+        ],
+      ],
+      hitFrames: [[40], [56, 73]],
+      stamina: [22, 35],
+      cycles: [54, 100],
+      rolls: [76, 96],
+    });
+  });
+
+  it("matches Spinning Guillotine on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-13-47, the Putrescence Cleaver +10, one handed):
+    // its spin 1606 with 16.5 stance and 55 frost 62-63 frames into its animation (62 here), 23
+    // stamina at 61-62; its L2 follow-up 83-84 frames into it (84 here), 673, 684 and 719 with 5.5,
+    // 2.75 and 5.5 stance and 55 frost each 41, 88-89 and 122-124 frames in (40, 88 and 122 here), 11
+    // stamina at each window and 7 FP, again 140 frames into itself (140); its R2 follow-up 139
+    // frames into the L2 one (140), 708, 731 and 813 with 8.25, 8.25 and 16.5 at 70-71, 100-101 and
+    // 120-121 (70, 100 and 120), 8, 8 and 21 stamina, 7 FP; the spin again 178 frames into it (178).
+    // On the frostbitten dummy (×1.2): the spin 1927, the L2 follow-up's 807, 821 and 863, the R2's
+    // 849, 877 and 976. Rolled out 103 frames into the spin (104 here), 147 into the L2 follow-up
+    // (148) and 157 into the R2 (158)
+    const guillotine = (version: string) =>
+      loggedOnNg1Dummy("Putrescence Cleaver", withFollowUp("Spinning Guillotine", version));
+    expect(loggedOnNg1Dummy("Putrescence Cleaver", "Lion's Claw")).toMatchObject({
+      hits: [[[1606, 16.5]]],
+      hitFrames: [[64]],
+      stamina: [23],
+      cycles: [84],
+      rolls: [104],
+    });
+    const l2 = guillotine("chainable L2 follow-up");
+    expect(l2).toMatchObject({
+      hits: [
+        [
+          [673, 5.5],
+          [684, 2.75],
+          [719, 5.5],
+        ],
+      ],
+      hitFrames: [[42, 90, 124]],
+      stamina: [33],
+      cycles: [140],
+      rolls: [148],
+    });
+    expect(l2.steps[0].map((hit) => hit.status[AttackPowerType.FROST])).toEqual([55, 55, 55]);
+    expect(guillotine("R2 follow-up")).toMatchObject({
+      hits: [
+        [
+          [708, 8.25],
+          [731, 8.25],
+          [813, 16.5],
+        ],
+      ],
+      hitFrames: [[72, 102, 122]],
+      stamina: [37],
+      cycles: [178],
+      rolls: [158],
+    });
+  });
+
+  it("matches Oracular Bubble on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-16-14, the Envoy's Horn +10, one handed, L2
+    // pressed again after each cast): its bubble 834 with 5.2 stance 87 and 97 frames into its
+    // animation (40000; 92 here, fitted: HIT_TIME_FITS), 9 stamina and 6 FP at 68-69; recast, 40010
+    // 103 frames into it (102 here), its bubble 73-83 frames in (79), 9 stamina at 54; then 40020 88
+    // frames into 40010 (88), its bubble 85 in (85), 9 stamina at 56; then 40010 again 92 frames into
+    // 40020 (92). Rolled out 94 frames into 40010 (94)
+    expect(loggedOnNg1Dummy("Envoy's Horn", "Lion's Claw")).toMatchObject({
+      hits: [[[834, 5.2]], [[834, 5.2]], [[834, 5.2]]],
+      hitFrames: [[94], [81], [87]],
+      stamina: [9, 9, 9],
+      cycles: [102, 88, 92],
+      rolls: [106, 94, 98],
+    });
+  });
+
+  it("matches Flower Dragonbolt on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (log 2026-11-29 13-16-49, the Flowerstone Gavel +10, one handed):
+    // tapped, its release (40001) 37 frames into the start (37 here; 42 when L2 was pressed again
+    // before then, held until 41), its bolt 1271 with 5 stance 42 frames into the release (40 here),
+    // 16 stamina at 40 and 18 FP; held, its bolt 1876 with 5 at 116 frames in (114 here), 16 stamina
+    // at 114, recast 176 frames in (178 here, its L2 cancel's 176 plus 2). Held 80 frames, it's
+    // released at 79, before the charge ends: the tapped one. Its bolt's debuff (×1.12 lightning
+    // tapped, ×1.17 held, each replacing the other) shows in the next: the first bolt 1271, then held
+    // 1876 (×1.12; 1675 here unbuffed), tapped 1487 after a held one (×1.17) and 1424 after a tapped
+    // one (×1.12). Rolled out 80 frames into the release (78 here) and 138 into the held one (136)
+    const bolt = (version: string) =>
+      loggedOnNg1Dummy("Flowerstone Gavel", withFollowUp("Flower Dragonbolt", version));
+    expect(bolt("Uncharged")).toMatchObject({
+      hits: [[[1271, 5]]],
+      hitFrames: [[79]],
+      stamina: [16],
+      cycles: [145],
+      rolls: [117],
+    });
+    expect(bolt("Charged")).toMatchObject({
+      hits: [[[1675, 5]]],
+      hitFrames: [[116]],
+      stamina: [16],
+      cycles: [178],
+      rolls: [136],
+    });
+    const buffList = JSON.parse(
+      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
+    ).buffs as Buff[];
+    const debuffed = (version: string, debuff: string) =>
+      onNg1Dummy(
+        "Flowerstone Gavel",
+        withFollowUp("Flower Dragonbolt", version),
+        true,
+        buffList.filter((buff) => buff.name === debuff),
+      ).build.attackSteps![0][0].damage;
+    expect(debuffed("Uncharged", "Flower Dragonbolt (charged)")).toBe(1487);
+    expect(debuffed("Uncharged", "Flower Dragonbolt")).toBe(1424);
+    expect(debuffed("Charged", "Flower Dragonbolt")).toBe(1876);
+  });
+
+  it("matches Gold Breaker and Claw Flick on the NG+1 dummy in game", () => {
+    // Retested on the NG+1 dummy (logs 2026-11-29 13-17-29 and 13-18-45, Marika's Hammer and the
+    // Ringed Finger +10, one handed, three casts each). Gold Breaker's slam (829040004) 129-131 frames
+    // into its leap (40000), its hit 746 with 26.65 stance 134 frames after L2 (135 here) and its AoE
+    // 2174 with 16.25 9-10 frames into the slam (6 here; the AoE alone once), 27 stamina at the slam's
+    // start and 26 FP; L2 again 107 frames into the slam (108 here); rolled out 60 into it (60).
+    // Claw Flick's flick 13 stance (no damage) 42 frames in (42 here), 15 stamina and 14 FP, its claw
+    // 1969 with 26 stance 92-93 frames in (92), 31 stamina; recast 178 frames in (178), rolled out 166
+    // (166)
+    expect(loggedOnNg1Dummy("Marika's Hammer", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [746, 26.65],
+          [2174, 16.25],
+        ],
+      ],
+      hitFrames: [[135, 141]],
+      stamina: [27],
+      cycles: [241],
+      rolls: [193],
+    });
+    expect(loggedOnNg1Dummy("Ringed Finger", "Lion's Claw")).toMatchObject({
+      hits: [
+        [
+          [0, 13],
+          [1969, 26],
+        ],
+      ],
+      hitFrames: [[44, 94]],
+      stamina: [46],
+      cycles: [178],
+      rolls: [166],
+    });
   });
 
   it("matches Knowledge Above All and Varré's Bouquet's Blood Tax in game", () => {

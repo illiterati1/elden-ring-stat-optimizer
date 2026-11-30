@@ -389,6 +389,7 @@ function withSkillTiming(
 const chainRepeatSteps: Partial<Record<string, number>> = {
   "Blood Blade": 2,
   "Lightning Ram": 2,
+  "Oracular Bubble": 2,
   "Reduvia Blood Blade": 2,
   "Sacred Ring of Light": 2,
   "Storm Blade": 2,
@@ -512,6 +513,7 @@ const chainSkills: ReadonlySet<string> = new Set([
   "Moonlight Greatsword",
   "Muleta",
   "Onze's Line of Stars",
+  "Oracular Bubble",
   "Phantom Slash",
   "Promised Consort",
   "Raging Beast",

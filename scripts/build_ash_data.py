@@ -998,6 +998,10 @@ ROW_REPEATS = {
     # last fire hit (tested in game: 20 sleep a tick, as calculated), shown as a tick (TICK_ROWS) but not
     # counted (NOT_COUNTED_ROWS)
     "302404900": 3,
+    # The Forked-Tongue Hatchet's Dragonform Flame's flame (Bullet 200003190's, hitting again after
+    # 1 s) hits the dummy twice a cast (er-logger, 2026-11-29 13-06-11, a +25 with 99 in every stat on
+    # the NG+1 dummy: 289 each, six casts not rolled out of; see HIT_TIME_FITS)
+    "700000420": 2,
     # The Grafted Dragon's Bear Witness! hits directly with its fire ([2]) and its explosion (tested in
     # game at +25 with 99 in every stat: 1282 and 10 stance, 102 and 1180); its windup's weapon hit ([1],
     # 302106900, 238) only hits up close, with the fire twice (442), and its 18 projectiles (903-905:
@@ -1403,6 +1407,10 @@ MAIN_CHAINS = {
     # on a +10 with 99 in every stat on the NG+1 training dummy: 822 and 902 with 5.5 stance each
     # cast)
     "Weed Cutter": ("", None),
+    # The Envoy's Horn's skill: its first cast, then its recasts (#2 and #3, the same bubble), back
+    # and forth as Blood Blade's (ANIMATION_SEQUENCES; tested in game on a +10 with 99 in every stat
+    # on the NG+1 training dummy: 834 and 5.2 stance each bubble)
+    "Oracular Bubble": ("", None),
 }
 
 # Skills whose main attack's hits of a kind are a version of their own, by label: the Greatsword of
@@ -1446,8 +1454,9 @@ MERGED_FOLLOW_UPS = {
 # repeat only its hits of a kind: the Cranial Vessel Candlestand's Surge of Faith repeats its
 # explosion but not its slam (its animations: 40000 slams then explodes, 40010 explodes again).
 # Tested in game at +10 with 99 in every stat: the slam 13, the explosion 1647. Thunderbolt's recast
-# (40010) calls down the same bolt as its first cast (40000), sooner
-CHAIN_REPEATS = {"Surge of Faith": (2, "Explosion"), "Thunderbolt": 2}
+# (40010) calls down the same bolt as its first cast (40000), sooner, and Oracular Bubble's two
+# (40010 and 40020) blow the same bubble
+CHAIN_REPEATS = {"Surge of Faith": (2, "Explosion"), "Thunderbolt": 2, "Oracular Bubble": 3}
 
 # Chains whose every step has the first step's hits of a kind, which the sheet lists once, and how
 # many of them later steps have (None for as many as the first): each of Storm Blade's slashes fires
@@ -2152,6 +2161,13 @@ ANIMATION_SEQUENCES = {
     # rolled out 111 frames into 40010, its roll cancel's 110 plus 2)
     ("Weed Cutter", "#2"): [(40010, 0)],
     ("Weed Cutter", "#3"): [(40020, 0)],
+    # Oracular Bubble's recasts are 40010 and 40020, back and forth, as Blood Blade's (er-logger,
+    # 2026-11-29 13-16-14, the Envoy's Horn +10, L2 pressed again after each cast: 40010 starts 103
+    # frames into 40000, 40020 88 into 40010, 40010 92 into 40020, each one's L2 cancel (100, 86 and
+    # 90) plus the press's 2, about; 9 stamina at each bubble's window, 68-69, 54 and 56 frames in;
+    # rolled out 94 frames into 40010, its roll cancel's 92 plus 2)
+    ("Oracular Bubble", "#2"): [(40010, 0)],
+    ("Oracular Bubble", "#3"): [(40020, 0)],
 }
 # Projectile hits' times measured in game, where the animations only say when the projectile is
 # created (by skill and part, each hit's from the animation's start, or None to use the animation's):
@@ -2412,6 +2428,32 @@ HIT_TIME_FITS = {
     # frames later)
     ("Rancor Slash", "#1"): [None, None, 62 / 60, 79 / 60],
     ("Rancor Slash", "#2"): [None, 67 / 60, 71 / 60, 74 / 60],
+    # Blinkbolt: Twinaxe's #2's second axe (window 34-40) lands 37-38 frames into its animation, as
+    # the first's window (30-36) closes: its 6 stamina is taken then too, at 36, not at 34 (er-logger,
+    # 2026-11-29 13-05-16, the Death Knight's Twin Axes +10, three casts; the other 4 axes 0-2 frames
+    # after their windows open)
+    ("Blinkbolt: Twinaxe", "#2"): [None, 38 / 60, None, None, None, None],
+    # Blinkbolt: Long-hafted Axe's #2's bolt comes at the end of a chain of placeholder bullets fired
+    # from its window (60 frames in): 200002440 (0.1 s at 7 m/s), then 200002441 (0.15 s at 200 m/s),
+    # then the bolt (200002442, 1.4 m): 71 frames into the animation (er-logger, 2026-11-29 13-12-40,
+    # the Death Knight's Longhaft Axe +10, three casts)
+    ("Blinkbolt: Long-hafted Axe", "#2"): [None, 71 / 60],
+    # Dragonform Flame's flame (Bullet 200003190, shot every 0.05 s while its window is open, 58 to
+    # 200 frames in, hitting a target again after 1 s) hits the dummy twice (ROW_REPEATS): 59 frames
+    # into the animation, then 144-166, most 144-150 (er-logger, 2026-11-29 13-06-11, the
+    # Forked-Tongue Hatchet +25, six casts not rolled out of; why not 1 s after the first isn't known,
+    # maybe the stream's sway)
+    ("Dragonform Flame", ""): [None, 150 / 60, None],
+    # Rosus's Summons's 3 skeletons (summoned 17 frames in) hit the dummy after its swing (91): 102-103,
+    # 116-117 and 129-131 frames into the animation (er-logger, 2026-11-29 13-08-19, Rosus' Axe +10,
+    # three casts)
+    ("Rosus's Summons", ""): [103 / 60, 117 / 60, 130 / 60, None],
+    # Oracular Bubble's bubble (Bullet 2035, 3 to 5 m/s, homing) hits the dummy 19-29 frames after
+    # its window: 87 and 97 frames into 40000 (window 68), 73, 82 and 83 into 40010 (54), 85 into
+    # 40020 (56) (er-logger, 2026-11-29 13-16-14, the Envoy's Horn +10). Further away it's later
+    ("Oracular Bubble", "#1"): [92 / 60],
+    ("Oracular Bubble", "#2"): [79 / 60],
+    ("Oracular Bubble", "#3"): [85 / 60],
 }
 # Projectiles' (or AoEs') hit times that are measured, not approximate, by skill and part: each hit's
 # index, or ALL_HITS. Only for hits without a travel time (a projectile that travels stays approximate,
@@ -2445,6 +2487,8 @@ MEASURED_HIT_TIMES = {
     ("White Light Charge", "#2"): {0},
     # Horn Calling's horns, erupting under the target after a fixed chain of bullets (HIT_TIME_FITS)
     ("Horn Calling", ""): {1},
+    # Blinkbolt: Twinaxe's #2's second axe, a weapon hit (HIT_TIME_FITS)
+    ("Blinkbolt: Twinaxe", "#2"): {1},
 }
 # Skills' stamina costs measured in game, by skill and part: each window's (before the weapon's rate).
 # Blind Spot's step (a PCBehavior window, type 4, judge 560) costs 12 in game on a Backhand Blade,

@@ -62,6 +62,17 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   Fixing it moves every uncharged version's cancels and cycles. To settle: one more skill's tapped
   release, its L2 and roll mashed, e.g. Glintstone Dart's (its R2 82 after L2 in game, 81 here).
 
+- Hoarfrost Stomp recast that hit nothing (Icerind Hatchet +10; log 2026-11-29 13-07-33): L2
+  mashed, the recast started 109 frames into the first cast (just after its shatter), its 29
+  stamina was taken, but neither its spikes nor its shatter hit the dummy. Recasts on a Cold Great
+  Katana did hit (log 2026-11-27 18-30-14). To settle: recast it mashed a few more times, standing
+  still, and see whether only the recast right after a shatter misses.
+
+- Dragonform Flame's second hit (Forked-Tongue Hatchet +25; log 2026-11-29 13-06-11): its stream
+  (Bullet 200003190) can hit again after 1 s, so about 118 frames in, but it hit the second time
+  144-166 frames in (fitted at 150), and never a third time though the stream lasts to 200. To
+  settle: one cast standing still, not turning, to see if the stream's sway explains it.
+
 - Death Flare (Eclipse Shotel +10; log 2026-11-28 21-21-31): its flare did 1298 on the NG+1 dummy
   twice, a point more than the calculated 1297 (its stance and timing match).
 

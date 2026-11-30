@@ -29,6 +29,9 @@
 - **Stance-broken enemies:** hits on a stance-broken enemy do 1.2× damage, which isn't included.
 - **Unaware enemies:** hits on an enemy that hasn't noticed you do 1.2× damage, which isn't
   included.
+- **Skills' own debuffs:** a skill that leaves a debuff on the enemy, such as Flower Dragonbolt's
+  1.12× lightning damage taken (1.17× charged), boosts its own later casts in game, but its damage
+  per second doesn't include that; pick the debuff in the Buffs panel to see it.
 - **Wet enemies:** an enemy in water or rain takes 0.9× fire and 1.1× lightning damage, which
   isn't included.
 - **Enemy status resistance:** enemies' status resistances aren't included, so status buildup
