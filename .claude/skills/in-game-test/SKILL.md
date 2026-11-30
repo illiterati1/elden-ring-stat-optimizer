@@ -60,7 +60,12 @@ Use these instead of writing your own dumps:
 - `node tools/er-logger/timeline.mjs "<log>" [from] [to]` — every event of a log, a line per frame,
   with frames into the current animation by the logger's count and by wall clock (`~`; the count
   falls behind on long animations). For what summarize.mjs leaves out: later stamina drops,
-  status-only hits, recasts that keep the animation ID.
+  status-only hits, recasts that keep the animation ID. `--no-held` drops button presses,
+  `--no-hp` / `--no-stance` the enemy's hp and stance lines; pass a frame range too.
+- `python3 -I scripts/param.py <param> <ID or pattern…> [--fields REGEX] [--all] [--diff]` — rows
+  of a game param table (`data/*-vanilla.csv`; name or part of it: atk, bullet, speffect,
+  EquipParamWeapon), non-zero fields only; `--diff` lists only the fields that differ between rows.
+  Use it instead of writing CSV readers.
 - `python3 -I tools/er-logger/tae_windows.py --full <anim IDs>` — an animation's hit windows,
   judges, cancels (first and every window), speed changes and SpEffect windows (100285: charging),
   in 60 fps frames from its start with speed changes applied, so they compare with the log's

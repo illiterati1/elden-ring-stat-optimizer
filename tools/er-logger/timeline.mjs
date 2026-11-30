@@ -2,21 +2,25 @@
 // animation, for what summarize.mjs leaves out (later stamina drops, status-only hits, recasts that
 // keep the animation ID) or to check its numbers:
 //
-//   node timeline.mjs <log.csv> [fromFrame] [toFrame] [--all]
+//   node timeline.mjs <log.csv> [fromFrame] [toFrame] [--all] [--no-held] [--no-hp] [--no-stance]
 //
 // Each line: the frame, then in brackets how far into the current player animation it is, by the
 // logger's frame count and by the wall clock (ms / 16.67; the frame count falls behind it over long
 // animations when frames are skipped), then that frame's events: presses ("L2 held 12"), player
 // changes ("stamina 120>90"), and enemies' ("npc hp 254846>252844 -2002"). `//` note lines are
 // printed as they come. Regenerating meters' rises ("recovering", "full") are left out unless
-// --all is given.
+// --all is given. --no-held leaves out button presses, --no-hp and --no-stance enemies' hp and stance
+// changes.
 import { readFileSync } from "node:fs";
 
+const flags = ["--all", "--no-held", "--no-hp", "--no-stance"];
 const args = process.argv.slice(2);
 const all = args.includes("--all");
-const [file, from = "0", to = "Infinity"] = args.filter((arg) => arg !== "--all");
+const noHeld = args.includes("--no-held");
+const hiddenNpcFields = new Set(["hp", "stance"].filter((field) => args.includes(`--no-${field}`)));
+const [file, from = "0", to = "Infinity"] = args.filter((arg) => !flags.includes(arg));
 if (!file) {
-  console.error("usage: node timeline.mjs <log.csv> [fromFrame] [toFrame] [--all]");
+  console.error(`usage: node timeline.mjs <log.csv> [fromFrame] [toFrame] [${flags.join("] [")}]`);
   process.exit(1);
 }
 
@@ -53,10 +57,12 @@ for (const line of lines) {
     }
     const start = pressed.get(field);
     pressed.delete(field);
+    if (noHeld) continue;
     text = `${field} held ${start != null ? frame - start : "?"} (pressed ${start ?? "?"})`;
   } else {
     if (!all && (note === "recovering" || note === "full")) continue;
     const name = who.startsWith("npc") ? "npc" : who;
+    if (name === "npc" && hiddenNpcFields.has(field)) continue;
     text = `${name} ${field} ${old}>${value}${note ? ` ${note}` : ""}`;
   }
   const last = rows.at(-1);
