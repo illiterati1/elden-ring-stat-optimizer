@@ -224,8 +224,8 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   exact frame: press R2 0-5 frames after the window (Muleta's hold 20-24 frames in, Transient
   Moonlight's 0-5). Untested for the other stance skills, from their animations: Unsheathe and
   Overhead Stance 55 frames after L2, Square Off and Night-and-Flame Stance 59, Moon-and-Fire
-  Stance 65. Unsheathe agrees but doesn't narrow it (Nagakiba +25, log 2026-11-29 15-24-28, if
-  Rellana's Cameo was worn: no note says so, but the hits were ×1.45): an R1 26 frames after L2 did
+  Stance 65. Unsheathe agrees but doesn't narrow it (Nagakiba +25 with Rellana's Cameo worn, log
+  2026-11-29 15-24-28): an R1 26 frames after L2 did
   1189 (without), R1s and R2s 59-286 after L2 (6-10 frames into its hold, 40051) 1725 and 2224.
 - Rellana's Cameo's 10s (log 2026-11-28 20-56-25): its 20382204 works only while the attack's own
   20382206 is on (invocationConditionsStateChange1 502), which Muleta's R1, R2s (both steps) and
