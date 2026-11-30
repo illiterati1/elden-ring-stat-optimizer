@@ -200,8 +200,17 @@ MOUNTED_CHARGED = {38100, 39100}
 # second 36-37 (30: its right hand's window, 30 to 40, is long, and the hit lands late in it), #5's
 # first 27 (24) and #6's second 35 (32); a Nagakiba's (Moonveil) #4's right hand hit 51 (48); a Reed
 # Great Katana's (Rakshasa's Great Katana; twice) #1's second 69 (66); and a Large Club's (Great
-# Stars) #1's second 41-42 (38.1, twice) and #2's second 45 (42). Their other hits land within 2
-# frames of their windows (2.6 at most)
+# Stars) #1's second 41-42 (38.1, twice) and #2's second 45 (42). Then (logs 15-04-51 to 15-11-37):
+# a Short Spear's (Spear; twice) #2's first 35-36 (32); a Halberd's (Gargoyle's Black Halberd) #2's
+# 49 and 64 (46 and 60); a Sacred Scythe's (Winged Scythe) #2's second 65 (62, twice) and #3's
+# second 68 (64); a Caestus's (Clinging Bone; twice) #4's first 31 (28), #5's 27 (24) and #6's
+# stance 6 hit 35 (32); a Quality Dryleaf Arts's (Dane's Footwork) #4's second 45 (42) and #6's 41
+# (38); a Venomous Fang's (Raptor Talons) #1's second 33 (30, twice) and #6's first 35 (32); a
+# Quality Beast Claw's (Red Bear's Claw) #3's first 35 (30); and a Firespark Perfume Bottle's
+# (Lightning Perfume Bottle) sprays, #1's right hand one 40-41 and left 37 (28, twice), #2's right
+# 33 (30), #3's right 42 (36) and #4's right 43 (40). Each spray is five windows 2 frames apart
+# (e.g. 26 to 34 for #1) with one hit; why #1's lands well after its last window opens isn't known.
+# Their other hits land within 2 frames of their windows (2.6 at most)
 HIT_DELAYS = {
     (34, 32000): 3.2 / 60,
     (34, 32010): 2.2 / 60,
@@ -225,6 +234,22 @@ HIT_DELAYS = {
     (61, 34000): (0, 3 / 60),
     (35, 34000): (0, 3.4 / 60),
     (35, 34010): (0, 3 / 60),
+    (36, 34010): (3.5 / 60, 0),
+    (38, 34010): (3 / 60, 4 / 60),
+    (50, 34010): (0, 3 / 60),
+    (50, 34020): (0, 4 / 60),
+    (42, 34030): (3 / 60, 0),
+    (42, 34040): 3 / 60,
+    (42, 34050): (3 / 60, 0),
+    (55, 34030): (0, 3 / 60),
+    (55, 34050): 3 / 60,
+    (22, 34000): (0, 3 / 60),
+    (22, 34050): (3 / 60, 0),
+    (62, 34020): (5 / 60, 0),
+    (56, 34000): (12.5 / 60, 9 / 60),
+    (56, 34010): (3 / 60, 0),
+    (56, 34020): (6 / 60, 0),
+    (56, 34030): (3 / 60, 0),
 }
 
 # ChrActionFlag types that end an attack early: cancelling into an R1, R2, or L1 (the same
@@ -316,13 +341,17 @@ class Animations:
                 windows = {}
                 for anim_id, events in animations.items():
                     # (start, end, judge ID, event type, AttackIndex, DummyPolyID for projectiles, and
-                    # for attack windows the hand: AttackBehavior's Source, 1 right and 2 left, 0 the
-                    # weapon's own)
+                    # the hand: AttackBehavior's Source, 1 right and 2 left, 0 the weapon's own; a
+                    # projectile's is at +19, e.g. a perfume bottle's powerstance L1's left hand
+                    # spray, judges 805 to 809: tested on the NG+1 dummy, er-logger 2026-11-29
+                    # 15-11-37, a Firespark Perfume Bottle with a Lightning Perfume Bottle's sprays
+                    # did 360 and 418, each bottle's own)
                     windows[anim_id] = sorted(
                         (start, end, struct.unpack_from("<i", data, params + 8)[0], event_type,
                          struct.unpack_from("<i", data, params + 4)[0],
                          struct.unpack_from("<i", data, params)[0] if event_type == BULLET_EVENT else None,
-                         data[params + 13] if event_type == ATTACK_EVENT else 0)
+                         data[params + 13] if event_type == ATTACK_EVENT
+                         else data[params + 19] if event_type == BULLET_EVENT else 0)
                         for start, end, event_type, params in events
                         if event_type in HIT_EVENTS
                     )
@@ -1174,7 +1203,9 @@ def get_shared_hits(steps, param, moveset):
     hands and attack ({ "1h": { attack: [step hits or None] } }). Each hit is { "order": its place
     among the step's hits in the animation (the moveset's may be in another order), "judge": behavior
     judge ID or False, for the left hand's weapon's hits (AttackBehavior Source; e.g. the Longsword's
-    powerstance L1 1's second hit; never for hand-to-hand arts), "buffMotionValue": its AtkParam
+    powerstance L1 1's second hit, and hand-to-hand arts' left limb's: tested on the NG+1 dummy,
+    er-logger 2026-11-29 15-09-33, a Quality Dryleaf Arts with Dane's Footwork, whose judges 8x5 did
+    Dane's Footwork's damage, 393 to the Dryleaf Arts' 454), "buffMotionValue": its AtkParam
     spEffectAtkPowerCorrectRate_byPoint, as text, "physicalType": its AtkParam's physical type or
     None }, e.g. 90 for most powerstance hits (tested: two Serpent Flails' powerstance jumping L1 with
     Flare, O Serpent). Steps that can't be matched are None.
@@ -1198,7 +1229,7 @@ def get_shared_hits(steps, param, moveset):
                     [
                         {
                             "order": merged.index(match),
-                            "judge": match["judge"] if match["leftHand"] and both_weapons else False,
+                            "judge": match["judge"] if match["leftHand"] and powerstance else False,
                             "buffMotionValue": steps.game.attacks[match["atk"]][
                                 "spEffectAtkPowerCorrectRate_byPoint"
                             ],

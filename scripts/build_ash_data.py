@@ -921,7 +921,8 @@ def _weapon_hit_row(name, atk_id, motion_value, stance, physical_type):
 # and isGrayoutBothHand): a chain of two torch swings, a617's 40010 (charged) and 40011 (tapped),
 # then 40040 and 40041, AtkParam_Pc 300000430-433 (judges 3430-3433, the general rows), which the
 # sheet leaves out: 150 charged and 120 tapped, with 600 and 200 stance, the second step's with the
-# weapon's second physical type (252). Untested in game (a left hand torch); see useAshes.ts
+# weapon's second physical type (252). Tested in game: the tapped #1 from a left hand Beast-Repellent
+# Torch +25 (er-logger 2026-11-29 15-13-09: 545, as calculated; optimizer.test.ts); see useAshes.ts
 # movesetSkills for its two handed L2
 EXTRA_SHEET_ROWS += [
     _weapon_hit_row("Torch Attack #1", "300000431", 120, 200, "253"),

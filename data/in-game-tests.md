@@ -20,7 +20,9 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   each step 77 with 11.5 stance and 13 stamina, hits 39 and 37 frames after their presses, the
   chain repeating every 79 + 61 frames. Charged, 138 with 34.5 stance and 20 stamina, hits 66 and
   62, every 108 + 90. (A right hand torch's one handed L2 punches with the empty left hand:
-  a42_035000, 5 damage.)
+  a42_035000, 5 damage.) Tested: the tapped #1 from a Beast-Repellent Torch +25 in the left hand
+  (a Torch +25 in the right; log 2026-11-29 15-13-09), 545 with 11.5 stance, 14 stamina, 39 frames
+  after the press, as calculated. Still untested: the tapped #2, the charged chain, the cycles.
 
 - Golden Tempering's half-charged R2 (Ornamental Straight Sword, released before its fourth
   thrust; hits and stamina tested): its cancels are the R2's from its release, 94 frames in, so R2
@@ -222,7 +224,9 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   exact frame: press R2 0-5 frames after the window (Muleta's hold 20-24 frames in, Transient
   Moonlight's 0-5). Untested for the other stance skills, from their animations: Unsheathe and
   Overhead Stance 55 frames after L2, Square Off and Night-and-Flame Stance 59, Moon-and-Fire
-  Stance 65.
+  Stance 65. Unsheathe agrees but doesn't narrow it (Nagakiba +25, log 2026-11-29 15-24-28, if
+  Rellana's Cameo was worn: no note says so, but the hits were ×1.45): an R1 26 frames after L2 did
+  1189 (without), R1s and R2s 59-286 after L2 (6-10 frames into its hold, 40051) 1725 and 2224.
 - Rellana's Cameo's 10s (log 2026-11-28 20-56-25): its 20382204 works only while the attack's own
   20382206 is on (invocationConditionsStateChange1 502), which Muleta's R1, R2s (both steps) and
   charged R2 apply. It lasted through a chained R2/charged R2 chain for 10s (a hit 511 frames after
@@ -360,6 +364,17 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   hit matched both times. Not explained: no buff noted, one hit (6 stance, not 12). Retest #3 a few
   times, with and without low stamina.
 
+- Powerstance L1 hits landing 3-5 frames after their windows, fitted in check_animations.py's
+  HIT_DELAYS from one chain only (logs 2026-11-29 15-06-46 to 15-11-37): a Halberd's (Gargoyle's
+  Black Halberd) #2's 49 and 64 (windows 46 and 60), a Sacred Scythe's (Winged Scythe) #3's second
+  68 (64), a Quality Dryleaf Arts's (Dane's Footwork) #4's second 45 (42) and #6's 41 (38), a
+  Venomous Fang's (Raptor Talons) #6's first 35 (32), a Quality Beast Claw's (Red Bear's Claw) #3's
+  first 35 (30). Retest those steps a few times to see whether they're steady. And two perfume
+  bottles' powerstance L1 (Firespark with Lightning, log 15-11-37): each bottle's spray is five
+  windows 2 frames apart and one hit, but #1's landed 40-41 (right) and 37 (left) frames in, its
+  windows 28 to 36, and #3's right 42 (36); #2's and #4's within 3. Not explained (the dummy's
+  distance?); retest #1 at point blank and a few steps away.
+
 - Quality Twinned Knight Swords +25 (10030325) with Double Slash, one handed, on the training
   dummy (log 2026-11-26 17-37-47). Damage, stance and stamina match every step, and the hits land
   at the calculated animation frames, except #1's second hit: 67 and 66 frames in, where its window
@@ -395,7 +410,10 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 - Shield Strike one handed with the shield in the right hand and nothing in the left (Beastman's
   Jar-Shield +25, log 2026-11-29 14-47-50): it punches with the empty left hand (a042 35000-35020, 5
   damage, 1 stance, 8 stamina each), as a right hand torch's L2 does. The calculator's one handed
-  Shield Strike is the shield's own one handed R1s, for a shield in the left hand (untested).
+  Shield Strike is the shield's own one handed R1s, for a shield in the left hand: #1 tested (a
+  Carian Thrusting Shield +25 in the left hand, a Ritual Thrusting Shield +25 in the right, log
+  2026-11-29 15-13-34: a57 35000, 741 with 10.175 stance, 15 stamina, 28 frames after the press, as
+  calculated); #2 to #4 (751, 761 and 841, steps 54, 60 and 54 apart) untested.
 
 - Wild Strikes (Occult Warped Axe +25, log 2026-11-28 17-06-53; the rest tested). Pressed after
   the loop's first swing, before its second, R1 and R2 play other versions (a610 40062 and 40072,

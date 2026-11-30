@@ -14,7 +14,8 @@
   Smithscript Dagger.
 - **Unverified timings:** many attack timings and stamina costs haven't been checked in game yet.
 - **Torch Attack:** only a torch in the left hand can use it. One handed, it's calculated from its
-  own animations, as with the torch in the left hand, which is untested. Two handed, L2 does the
+  own animations, as with the torch in the left hand (its first tapped swing tested; the rest
+  untested). Two handed, L2 does the
   torch's R2 chain instead (tested), but in game its second step goes back to the first about 5
   frames later than calculated.
 - **Human enemies' defenses:** NPC invaders and other human enemies (183 of them) have defenses 1–2

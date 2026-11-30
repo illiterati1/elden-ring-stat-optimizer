@@ -1068,6 +1068,56 @@ describe("bows", () => {
     expect(result.attackSteps![0][0].physicalType).toBe("pierce");
   });
 
+  it("matches a Light Crossbow's and a Heavy Crossbow's shots on the NG+1 dummy in game", () => {
+    // A Light Crossbow +25 in the right hand and a Heavy Crossbow +25 in the left, 99 in every stat,
+    // on the NG+1 dummy (er-logger 2026-11-29 15-12-22; the bolts aren't logged, these are plain
+    // Bolts'): R1 fired the Light Crossbow's (a46 37000) for 275, L1 the Heavy Crossbow's (37300)
+    // for 306 (twice), 2 stance and 10 stamina each, L1's hit 29 frames after its press (29 here)
+    const bolt = ammo.find((group) => group.names.includes("Bolt"))!;
+    const negation: Partial<Record<AttackPowerType, number>> = {
+      [AttackPowerType.MAGIC]: -5,
+      [AttackPowerType.FIRE]: -15,
+      [AttackPowerType.LIGHTNING]: -25,
+      [AttackPowerType.HOLY]: -35,
+    };
+    const shot = (name: string) => {
+      const weapon = withAmmo(getWeapon(name), bolt);
+      const attack = getAttackData(movesets, weapon, "Standard Shot", false, 0.5)!;
+      const { attackSteps } = optimizeBuild({
+        weapon,
+        regularUpgradeLevel: 25,
+        twoHanding: false,
+        startLevel: 9,
+        currentLevel: 9,
+        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+        bonusAttributes: noBonus,
+        objective: "totalAttack",
+        defenses: Object.fromEntries(
+          allDamageTypes.map((damageType) => [
+            damageType,
+            { defense: 144.4, negation: negation[damageType] ?? 0 },
+          ]),
+        ),
+        physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
+        limits: { ...noLimits, maxLevels: 0 },
+        attack,
+      });
+      return {
+        hits: attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
+        stamina: attack.stamina,
+        hitFrames: attack.stepTimes!.map((step) =>
+          (step.hitTimes ?? step.hits).map((time) => Math.round(time! * 60)),
+        ),
+      };
+    };
+    expect(shot("Light Crossbow")).toMatchObject({ hits: [[[275, 2]]], stamina: [10] });
+    expect(shot("Heavy Crossbow")).toEqual({
+      hits: [[[306, 2]]],
+      stamina: [10],
+      hitFrames: [[29]],
+    });
+  });
+
   it("fires three bolts in quick succession from the Pulley Crossbow", () => {
     const weapon = withAmmo(
       getWeapon("Pulley Crossbow"),
@@ -16501,6 +16551,382 @@ describe("Ashes of War", () => {
     });
   });
 
+  it("matches powerstance L1 chains of spears, halberds, reapers, whips, fists, claws and perfume bottles on the NG+1 dummy in game", () => {
+    // Tested on the NG+1 dummy (logs 2026-11-29 15-04-51 to 15-11-37), +25 (+10 somber), 99 in every
+    // stat, L1 mashed, as the tests above. Frames from each step's animation, here from the press (2
+    // more); hits within 2 frames of their windows unless HIT_DELAYS in check_animations.py has them.
+    // Each step's stamina (both hands' windows) and cycle match
+    const check = (
+      weaponName: string,
+      offhand: string,
+      expected: Pick<ReturnType<typeof loggedPowerstance>, "hitFrames" | "stamina" | "cycles"> & {
+        hits: number[][][];
+      },
+      offhandUpgradeLevel?: number,
+    ) => {
+      const { hits, hitFrames, stamina, cycles } = loggedPowerstance(
+        weaponName,
+        offhand,
+        offhandUpgradeLevel,
+      );
+      expect({
+        hits: hits.map((step) => step.map(([damage, stance]) => [damage, +stance.toFixed(2)])),
+        hitFrames,
+        stamina,
+        cycles,
+      }).toEqual(expected);
+    };
+    // A Short Spear with a Spear (15-04-51, twice): #1's two as one, 1117 with 6 stance (557 and 560
+    // here), 565 and 568, 636 and 633 with 6, 3 stance otherwise; 31, 35-36 and 37, 43 and 44 frames
+    // in; 14 stamina a hit; each step 44, 48 and 76 frames after the last
+    check("Short Spear", "Spear", {
+      hits: [
+        [
+          [557, 3],
+          [560, 3],
+        ],
+        [
+          [565, 3],
+          [568, 3],
+        ],
+        [
+          [633, 6],
+          [636, 6],
+        ],
+      ],
+      hitFrames: [
+        [30, 30],
+        [35, 36],
+        [42, 42],
+      ],
+      stamina: [28, 28, 28],
+      cycles: [44, 48, 76],
+    });
+    // Its powerstance jumping L1 (twice): 621 and 618 with 7.5 stance, 12 stamina each and 9-10 for
+    // the jump; its jumping R1 648 with 7.5, 12 and 10 for the jump; its powerstance rolling L1
+    // (a36 34300), #1's two as one, 970 with 6 stance, 24 stamina and 12 for the roll, 69 frames
+    // after the roll started (70 here, from its press)
+    const shortSpear = (attack: string) =>
+      loggedOnNg1Dummy(
+        "Short Spear",
+        (weapon) =>
+          withOffhandRows(
+            getAttackData(movesets, weapon, attack, false, 0.5)!,
+            movesets,
+            weapon.weaponName,
+            "Spear",
+          ),
+        { offhand: "Spear" },
+      );
+    expect(shortSpear("Powerstance Jumping L1")).toMatchObject({
+      hits: [
+        [
+          [621, 7.5],
+          [618, 7.5],
+        ],
+      ],
+      stamina: [34],
+    });
+    expect(shortSpear("Jumping R1")).toMatchObject({ hits: [[[648, 7.5]]], stamina: [22] });
+    expect(shortSpear("Powerstance Rolling L1")).toMatchObject({
+      hits: [
+        [
+          [484, 3],
+          [486, 3],
+        ],
+      ],
+      hitFrames: [[70, 70]],
+      stamina: [36],
+    });
+    // A Lance with a Serpent-Hunter +0 (15-06-15, #1 twice): #1's two as one, 809 with 12.21 stance,
+    // 689 and 143, and #3's two as one, 857 with 13.2; 45, 50 and 61, 69 frames in; 39 stamina a step
+    // (19 and 20 for #2's); each step 70, 80 and 124 frames after the last
+    check(
+      "Lance",
+      "Serpent-Hunter",
+      {
+        hits: [
+          [
+            [671, 6.11],
+            [138, 6.11],
+          ],
+          [
+            [689, 6.11],
+            [143, 6.11],
+          ],
+          [
+            [708, 6.6],
+            [149, 6.6],
+          ],
+        ],
+        hitFrames: [
+          [44, 44],
+          [50, 60],
+          [68, 68],
+        ],
+        stamina: [39, 39, 39],
+        cycles: [70, 80, 124],
+      },
+      0,
+    );
+    // A Halberd with a Gargoyle's Black Halberd +10 (15-06-46, #1 twice): 745 and 695, 549 and 766,
+    // 564 and 787, 5.55 stance a hit (6 for #3); 49 and 69, 49 and 64, 59 and 60 frames in; 15 and
+    // 16 stamina a step's hits; each step 80, 76 and 118 frames after the last
+    check("Halberd", "Gargoyle's Black Halberd", {
+      hits: [
+        [
+          [745, 5.55],
+          [695, 5.55],
+        ],
+        [
+          [549, 5.55],
+          [766, 5.55],
+        ],
+        [
+          [564, 6],
+          [787, 6],
+        ],
+      ],
+      hitFrames: [
+        [48, 68],
+        [49, 64],
+        [58, 60],
+      ],
+      stamina: [31, 31, 31],
+      cycles: [80, 76, 118],
+    });
+    // A Sacred Scythe with a Winged Scythe +10 (15-07-36, #1 and #2 twice): 716 and 643, 661 and 736,
+    // 679 and 756, 5.55 stance a hit (6 for #3), 35 blood loss each; 42 and 57, 46-48 and 65, 54 and
+    // 68 frames in; 15 stamina a hit; each step 67, 72 and 120 frames after the last
+    check("Sacred Scythe", "Winged Scythe", {
+      hits: [
+        [
+          [716, 5.55],
+          [643, 5.55],
+        ],
+        [
+          [661, 5.55],
+          [736, 5.55],
+        ],
+        [
+          [679, 6],
+          [756, 6],
+        ],
+      ],
+      hitFrames: [
+        [42, 56],
+        [46, 65],
+        [52, 68],
+      ],
+      stamina: [30, 30, 30],
+      cycles: [68, 72, 120],
+    });
+    // A Whip with an Urumi (15-08-42, #1 twice): 425 and 452, 436 and 464, and #3's two as one, 925
+    // with 9.6 stance, 2.4 otherwise; 38-39 and 56-57, 41 and 63, 71 frames in; 15 stamina a hit;
+    // each step 76, 80 and 110 frames after the last
+    check("Whip", "Urumi", {
+      hits: [
+        [
+          [425, 2.4],
+          [452, 2.4],
+        ],
+        [
+          [436, 2.4],
+          [464, 2.4],
+        ],
+        [
+          [477, 4.8],
+          [448, 4.8],
+        ],
+      ],
+      hitFrames: [
+        [38, 56],
+        [40, 62],
+        [70, 70],
+      ],
+      stamina: [30, 30, 30],
+      cycles: [76, 80, 110],
+    });
+    // A Caestus with a Clinging Bone +10 (15-09-05, twice): 541 and 420, 431 and 556, 443 with 6
+    // stance, 587 and 455, 603 with 6, and 506 and 503 with 3 and 6, 3 stance otherwise; 22 and 35,
+    // 24-25 and 37, 26-27, 31 and 46, 27, 33-34 and 35 frames in; 7 stamina a hit (14 for #6's);
+    // each step 37, 43, 31, 53, 37 and 73 frames after the last
+    check("Caestus", "Clinging Bone", {
+      hits: [
+        [
+          [541, 3],
+          [420, 3],
+        ],
+        [
+          [431, 3],
+          [556, 3],
+        ],
+        [[443, 6]],
+        [
+          [587, 3],
+          [455, 3],
+        ],
+        [[603, 6]],
+        [
+          [503, 6],
+          [506, 3],
+        ],
+      ],
+      hitFrames: [[20, 34], [24, 37], [26], [31, 44], [27], [35, 32]],
+      stamina: [14, 14, 7, 14, 7, 14],
+      cycles: [38, 44, 32, 54, 38, 74],
+    });
+    // A Quality Dryleaf Arts with Dane's Footwork (15-09-33, #1 twice): 393 and 454, 467 and 404, 479
+    // and 415, 426 and 492, 505 and 437, and #6's two as one, 1015 with 9.6 stance; 26 and 39, 25 and
+    // 41, 29 and 45, 27 and 45, 27 and 45, 41 frames in; 4 stamina a hit; each step 42, 50, 52, 50,
+    // 50 and 76 frames after the last. The left limb's hits (judges 8x5) do Dane's Footwork's
+    // damage, its own (the Dryleaf Arts' 454 each before)
+    check("Quality Dryleaf Arts", "Dane's Footwork", {
+      hits: [
+        [
+          [393, 2.4],
+          [454, 2.4],
+        ],
+        [
+          [467, 3.6],
+          [404, 3.6],
+        ],
+        [
+          [479, 4.8],
+          [415, 3.6],
+        ],
+        [
+          [426, 2.4],
+          [492, 2.4],
+        ],
+        [
+          [505, 3.6],
+          [437, 4.8],
+        ],
+        [
+          [544, 4.8],
+          [471, 4.8],
+        ],
+      ],
+      hitFrames: [
+        [24, 38],
+        [24, 40],
+        [28, 44],
+        [26, 45],
+        [26, 44],
+        [41, 41],
+      ],
+      stamina: [8, 8, 8, 8, 8, 8],
+      cycles: [42, 50, 52, 50, 50, 76],
+    });
+    // A Venomous Fang with Raptor Talons (15-10-19, #1 and #2 twice): 347 and 425, 640 with 4.8
+    // stance, 356 and 436, 670 with 4.8, #5's two as one, 835 with 4.8, and 404 and 495 with 4.8, 2.4
+    // otherwise, with poison and blood loss (and poison's 370s between); 27-28 and 33, 24-25, 27 and
+    // 33, 28, 29, 33 and 35 frames in; 6 stamina a hit; each step 35, 31, 36, 32, 34 and 65 frames
+    // after the last
+    check("Venomous Fang", "Raptor Talons", {
+      hits: [
+        [
+          [347, 2.4],
+          [425, 2.4],
+        ],
+        [[640, 4.8]],
+        [
+          [356, 2.4],
+          [436, 2.4],
+        ],
+        [[670, 4.8]],
+        [
+          [460, 2.4],
+          [375, 2.4],
+        ],
+        [
+          [495, 4.8],
+          [404, 4.8],
+        ],
+      ],
+      hitFrames: [[26, 33], [24], [26, 32], [26], [28, 28], [35, 32]],
+      stamina: [12, 12, 12, 6, 12, 12],
+      cycles: [36, 32, 36, 32, 34, 66],
+    });
+    // A Quality Beast Claw with Red Bear's Claw +10 (15-11-01, #1 twice): 409 and 468, 335, 352 and
+    // 384, 409 and 501, 900 with 8.8 stance, 2.4 and 1.6 otherwise, with blood loss; 37 and 55, 25,
+    // 47 and 68, 35 and 43, 50 frames in; 8, 5 and 9 stamina a hit (5, 5 and 6 for #2's, 19 for #4's);
+    // each step 58, 72, 51 and 76 frames after the last
+    check("Quality Beast Claw", "Red Bear's Claw", {
+      hits: [
+        [
+          [409, 2.4],
+          [468, 2.4],
+        ],
+        [
+          [335, 1.6],
+          [352, 1.6],
+          [384, 1.6],
+        ],
+        [
+          [409, 2.4],
+          [501, 2.4],
+        ],
+        [[900, 8.8]],
+      ],
+      hitFrames: [[36, 54], [24, 46, 66], [35, 42], [48]],
+      stamina: [16, 16, 18, 19],
+      cycles: [58, 72, 52, 78],
+    });
+    // A Firespark Perfume Bottle with a Lightning Perfume Bottle (15-11-37, #1 twice): each bottle's
+    // spray one hit, its own, 360 and 418, 367 and 426, 373 and 433, 380 and 441, 2.4 stance a hit
+    // (4.8 for #4's); 40-41 and 37, 33 and 32, 42 and 37, 43 and 42 frames in; 13 stamina a step;
+    // each step 60, 58, 68 and 82 frames after the last. The left hand's spray (its window's
+    // projectile Source, 2) did the Lightning Perfume Bottle's damage (360 each before)
+    check("Firespark Perfume Bottle", "Lightning Perfume Bottle", {
+      hits: [
+        [
+          [360, 2.4],
+          [418, 2.4],
+        ],
+        [
+          [366, 2.4],
+          [426, 2.4],
+        ],
+        [
+          [373, 2.4],
+          [433, 2.4],
+        ],
+        [
+          [380, 4.8],
+          [441, 4.8],
+        ],
+      ],
+      hitFrames: [
+        [41, 37],
+        [33, 30],
+        [42, 36],
+        [43, 40],
+      ],
+      stamina: [13, 13, 13, 13],
+      cycles: [60, 58, 68, 82],
+    });
+    // A Torch +25 with a Beast-Repellent Torch +25 in the left hand (15-13-09): L1 raises the left
+    // torch (no attack); R1 400 with 5.75 stance, 8 stamina, 28 frames in (26 here); L2 the left
+    // torch's Torch Attack, tapped, 545 with 11.5 stance, 14 stamina, 39 frames after the press (39)
+    expect(
+      loggedOnNg1Dummy("Beast-Repellent Torch", withFollowUp("Torch Attack", "Uncharged chain")),
+    ).toMatchObject({
+      hits: [[[545, 11.5]], [[545, 11.5]]],
+      stamina: [14, 14],
+      hitFrames: [[39], [37]],
+    });
+    // A Ritual Thrusting Shield +25 with a Carian Thrusting Shield +25 in the left hand (15-13-34):
+    // L1 guards; L2 the left shield's Shield Strike, one handed: a single thrust (a57 35000), 741
+    // with 10.18 stance, 15 stamina, 28 frames after the press (28), its one handed R1 #1
+    expect(loggedOnNg1Dummy("Carian Thrusting Shield", "Shield Strike")).toMatchObject({
+      hits: [[[741, 10.175]], [[751, 10.175]], [[761, 10.175]], [[841, 11]]],
+      stamina: [15, 15, 15, 15],
+      hitFrames: [[28], [32], [30], [34]],
+    });
+  });
+
   it("matches Knowledge Above All and Varré's Bouquet's Blood Tax in game", () => {
     // The Scepter of the All-Knowing's skill does no damage (tested in game; the sheet gives it Helphen's
     // Steeple's swing, which still has it)
@@ -18764,7 +19190,8 @@ describe("Ashes of War", () => {
 
   it("uses Torch Attack's own animations one handed", () => {
     // Only the left hand can use it (SwordArtsParam 117), with its own animations and hits
-    // (build_ash_data.py): 120 tapped, 150 charged. Untested in game
+    // (build_ash_data.py): 120 tapped, 150 charged. The tapped #1 tested in game (above, a
+    // Beast-Repellent Torch's)
     expect(getAshChoices(ashes).map(({ value }) => value)).toContain(
       withFollowUp("Torch Attack", "Uncharged chain"),
     );
