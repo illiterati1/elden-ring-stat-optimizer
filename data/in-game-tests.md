@@ -441,7 +441,11 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   SpEffects.
 - Large Riposte on a Small Flying Dragon (log 2026-11-30 22-49-09, Longsword): 73 and 290 as
   calculated, but 23 and 77 frames into the riposte animation (calculated 46 and 164), and a 470
-  hit between them (also with the Lightning Longsword, 22-32-14), not modeled. What is the 470?
+  hit between them (also with the Lightning Longsword, 22-32-14 and 22-54-15), not modeled. What is
+  the 470? Probably part of the riposte, not the other dragon: it lands 77-87 logger frames after
+  the riposted dragon's 2011060 starts, 1-2 frames before the riposte's big hit, in all three logs,
+  while the other dragon's attack (3020) started 61, 73 and 222 frames before it; and it's 470
+  whether the dragon was in water and rain or rain only, so it isn't fire.
 - Hits on an unaware enemy (stealth), any hit, not only backstabs (in known-issues.md): a
   Godslayer's Greatsword backstab's first hit did 446 instead of 346, ×1.2 before defenses (MV 52
   as 62.4). The second hit was unchanged (1525), presumably because the first hit had alerted the enemy.
