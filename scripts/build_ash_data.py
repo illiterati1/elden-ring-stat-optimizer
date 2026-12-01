@@ -712,7 +712,9 @@ NOT_COUNTED_ROWS = {
 # training dummy: only #3's last, its beam wave, hit it), and Surge of Faith's random small projectiles
 # (tested in game: 336 each), and Vyke's War Spear's Frenzyflame Thrust's thrust, which hits point blank
 # instead of its explosion (tested in game at +25 with 99 in every stat: 1469 point blank, its thrust 519
-# and 5 ticks of 190; 1909 from a slight distance, its explosion 959 and the ticks)
+# and 5 ticks of 190; 1909 from a slight distance, its explosion 959 and the ticks; er-logger at +10 on
+# the NG+1 dummy, logs 2026-11-30 21-03-06 and 21-10-54: point blank the explosion also hit in 5 of 20
+# casts, depending on position)
 UNCOUNTED_ROWS = {"700000120", "301217910", "301705900", "302106903"}
 
 # Hits whose flat attack doesn't scale with the weapon's upgrade level or stats though the sheet says
@@ -1215,7 +1217,7 @@ SKILL_NOTES = {
     # long the skill is held
     "Bloodboon Ritual": "Counts its AoEs' ticks on a human-sized enemy, 3, 3, and 8: #1 ticks a fourth time if not followed by #2",
     "Bloodfiends' Bloodboon": "Counts its AoEs' hits on a human-sized enemy, 2, 2, and 5: reportedly they can hit up to 4, 4, and 8 times",
-    "Frenzyflame Thrust": "Counts its explosion from a slight distance: point blank, its thrust hits instead ({damage})",
+    "Frenzyflame Thrust": "Counts its explosion from a slight distance: point blank, its thrust hits instead ({damage}), and sometimes its explosion too",
     "Romina's Purification": "Counts 3 hits of its explosion, which can hit more or fewer times",
     "Sea of Magma": "Counts it without looping: each loop while held adds the lash and lava tick in parentheses, and the lava can tick once more",
     "Bear Witness!": "Counts its fire and explosion: up close its windup's weapon hit and more fire can hit too, and its 18 projectiles land at random ({damage} each), leaving patches of fire",

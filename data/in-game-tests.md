@@ -131,15 +131,6 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   Blood loss and scarlet rot matched on the NG+1 dummy in the same session (the Girandole's, the
   Rotten Crystal Spear's). To settle: the skill at NG again, and another frost weapon buff at NG+1.
 
-- Frenzyflame Thrust's thrust and explosion together (Vyke's War Spear +10; log 2026-11-29
-  13-59-14): point blank, one cast hit with its thrust (618) alone and the other with both its
-  thrust and its explosion (1100, 8 frames later); the calculator counts the explosion alone,
-  saying point blank the thrust hits instead. Retest (log 2026-11-30 21-03-06, six casts): the
-  thrust alone, then both, alternating over five point blank casts; the sixth, from a distance, the
-  explosion alone, as calculated. Point blank the explosion hits every second recast, like Storm
-  Kick's kick below: maybe a hit record kept across a recast of the same animation. To settle: a
-  few point blank casts with a pause between them.
-
 - Kowtower's Resentment's stamina (Gazing Finger +10; log 2026-11-29 13-32-30): it costs its
   behaviors' 20, 10 and 25 unscaled, where the finger's staminaConsumptionRate (0.935) would give
   18, 9 and 23, as Blood Tax's rate (0.87) applies to its costs (STAMINA_FITS). Its windows are
@@ -159,15 +150,6 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   (Bullet 200003190) can hit again after 1 s, so about 118 frames in, but it hit the second time
   144-166 frames in (fitted at 150), and never a third time though the stream lasts to 200. To
   settle: one cast standing still, not turning, to see if the stream's sway explains it.
-
-- Storm Kick recast without its R2 (Veteran's Prosthesis +10; log 2026-11-29 14-15-01): 40000
-  again, 94-96 frames in, and every other kick did 718 with 5 stance 48-49 frames in, its wind ([2],
-  302112901, window 48-50, left out as never hitting), not its kick's 1256 (window 44-48); the
-  next did the kick again. Only one kick is counted (the chain's #1, then its R2). Through the R2
-  (log 2026-11-30 21-05-16, two handed, four L2-R2 rounds) the kick hit every time, 1256 about 44
-  frames into 40000. To settle: why the kick misses on alternate recasts of 40000 alone (a hit
-  record kept across the recast? Frenzyflame Thrust's explosion alternates too), e.g. recasts after
-  a short pause.
 
 - Red Bear Hunt's extra blood loss (Red Bear's Claw +10; log 2026-11-29 14-16-59): each swipe's 45
   comes with a second 45, without damage, a frame later, for #2 (90) and #3 (135; fitted), but #1

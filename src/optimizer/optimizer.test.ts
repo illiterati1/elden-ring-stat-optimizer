@@ -15381,9 +15381,9 @@ describe("Ashes of War", () => {
     // here); in the second cast its explosion 1100 with 20 hit too, at 109 (104 here before: fitted,
     // HIT_TIME_FITS; data/in-game-tests.md); then its flames 206 with 1 five times, 112-116 frames in
     // (fitted) and every 22-26; 40 stamina at 99-100; recast 199 frames in (202 here). Log 2026-11-30
-    // 21-03-06 (six casts): point blank, thrust 618 alone and thrust plus explosion 1100 alternating;
-    // the sixth, from a distance, the explosion alone, as here; stamina, damage and flames as
-    // before: data/in-game-tests.md
+    // 21-03-06 and 21-10-54: in 20 point blank casts the thrust 618 every time and the explosion
+    // 1100 too in 5, 5-8 frames after it; from a distance the explosion alone, as here. Which hits
+    // is positioning; stamina, damage and flames as before
     expect(loggedOnNg1Dummy("Vyke's War Spear", "Lion's Claw")).toMatchObject({
       hits: [
         [
@@ -15734,10 +15734,11 @@ describe("Ashes of War", () => {
     // 18 stamina at 44; the R2 (40010) 54 frames into 40000 (54 here), its kick 1875 with 25 84-85
     // into it (84), 30 stamina at 28 (28); rolled out 89-90 frames into 40000 (90) and 137-138 into
     // 40010 (138). Recast without the R2, 40000 again 94-96 frames in, every other kick did 718 with 5
-    // instead, its wind ([2], window 48-50, 48-49 frames in), not its kick: data/in-game-tests.md.
-    // Log 2026-11-30 21-05-16 (two handed, four L2-R2 rounds): the kick 1256 every time, ~43-44
-    // frames into 40000 by wall clock; the R2 ~56-63 into it (R2 pressed late), its kick 1875 at
-    // ~83-85 into 40010; 40000 again ~155-157 into 40010 (156 here)
+    // instead, its wind ([2], window 48-50, 48-49 frames in), not its kick. Log 2026-11-30 21-05-16
+    // (two handed, four L2-R2 rounds): the kick 1256 every time, ~43-44 frames into 40000 by wall
+    // clock; the R2 ~56-63 into it (R2 pressed late), its kick 1875 at ~83-85 into 40010; 40000 again
+    // ~155-157 into 40010 (156 here). Log 2026-11-30 21-10-19 (12 recasts of 40000 alone): the kick
+    // 9 times, the wind 3; the misses are positioning (you, 2026-11-30), so the kick is counted
     expect(loggedOnNg1Dummy("Veteran's Prosthesis", "Lion's Claw")).toMatchObject({
       hits: [[[1256, 10]], [[1875, 25]]],
       hitFrames: [[46], [86]],
@@ -18522,7 +18523,7 @@ describe("Ashes of War", () => {
     });
     expect(Math.round(build.finalValue)).toBe(1909);
     expect(build.attackNote).toBe(
-      "Counts its explosion from a slight distance: point blank, its thrust hits instead (519)",
+      "Counts its explosion from a slight distance: point blank, its thrust hits instead (519), and sometimes its explosion too",
     );
   });
 
