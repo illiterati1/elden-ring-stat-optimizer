@@ -74,6 +74,14 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   killed the rider hit the horse on the same frame for the usual 417 (log 2026-11-30 19-24-58). To
   settle: more hits on the horse right after killing the rider.
 
+- Square Off's R2 on Night's Cavalry (Flame Art Broadsword +0 two handed, 10 in every stat, NG;
+  log 2026-11-30 19-41-18): 245 to the rider and 280 to the horse with 8 stance, 41 stamina and 8
+  FP (279 for the horse here, five casts; its R1 161 and 6, 24 stamina, 6 FP, as calculated). One
+  cast (R2 pressed at frame 2978, out of the stance at 2947) did 323 to the horse, ×1.15, 59
+  frames into its attack 3006, and the log shows no stamina or FP spent for it. The cast before
+  (2850) spent its 41 and 8 but was interrupted by a hit before landing. To settle: whether an
+  interrupted Square Off's next cast is free, and what it does.
+
 - Minor: Uncharged releases' cancels 2 frames late in game: in a tapped skill's release, cancels came 2
   frames after the calculator's, which counts them from the release's start without the 2 frames
   it adds for a step's own animation. Thundercloud Form's release (a826 40001; log 2026-11-28
