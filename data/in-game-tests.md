@@ -250,7 +250,12 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   An Iron Ball +0's two handed jumping R2 (log 2026-11-30 19-08-30, on Night's Cavalry, R2 6
   frames after the jump) went the other way: both hits on one frame 40 after the jump press, where
   the calculator gives 48; its damage, stance and 34 stamina (10 at the jump, 24 at the hit) match.
-  One try: jump R2 a few times on the dummy.
+  On the dummy (log 2026-11-30 19-14-38, seven jumps) its two hits of 128 with 12 stance each
+  match, but they land when the player lands (42033270 starts then), 48-49 frames into the jump
+  (202000) with R2 pressed 5-9 frames into it, 51-54 with R2 at 15-16: about 50 from an unbuffered
+  jump press, more the later R2 comes. The one jump in 202020 (out of an R2's recovery) landed 47
+  frames in and missed. So the hit's time depends on when R2 is pressed in the air; the calculator
+  assumes a fixed 48. On Night's Cavalry's ground (202020 again) it landed at 39.
 
 - Thrusting shields' mounted R2 (Magic Carian Thrusting Shield +25 on Tree Sentinel, log 2026-11-25
   22-10-52): held, it raises the shield (anim 57038100), then does the charged hit at anim +140.5:
