@@ -19,6 +19,7 @@ export type BuffKind =
   | "offhand"
   | "weaponEffect"
   | "counter"
+  | "wet"
   | "debuff";
 export type ArmorSlot = "head" | "body" | "arms" | "legs";
 /**
@@ -200,13 +201,16 @@ function mergeArmorEffects(effects: BuffEffect[]): BuffEffect[] {
  * @param health the character's HP percentage, for effects that only apply at some HP
  * @returns the buffs' effects on damage, without the ones that only add stats, or that only apply
  * to counterattacks unless the Counterattack buff is one of them, or at other HP. Armor's effects
- * with the same conditions add up (mergeArmorEffects).
+ * with the same conditions add up (mergeArmorEffects). Water and Rain count once: both are a wet
+ * effect of the same spCategory, which replace each other in game.
  */
 export function getBuffEffects(
-  buffs: readonly Buff[],
+  allBuffs: readonly Buff[],
   stackTier: StackTier,
   health = 100,
 ): BuffEffect[] {
+  const firstWet = allBuffs.find((buff) => buff.kind === "wet");
+  const buffs = allBuffs.filter((buff) => buff.kind !== "wet" || buff === firstWet);
   const armor = buffs.filter((buff) => buff.kind === "armor");
   return [
     ...mergeArmorEffects(getEffects(armor, stackTier, health, buffs)),

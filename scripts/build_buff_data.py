@@ -1,7 +1,7 @@
 """
 Build public/buffs.json: talismans, armor, physick tears, consumables, incantations, weapon skills,
-spirit ashes, and Godrick's Great Rune that change the player's damage or stats, and debuffs that
-make enemies take more damage, for the buffs panel.
+spirit ashes, and Godrick's Great Rune that change the player's damage or stats, and debuffs and
+wetness (water and rain) that change the damage enemies take, for the buffs panel.
 
 Usage:
   python3 -I scripts/build_buff_data.py <ELDEN RING Game dir> <Paramdex ER dir>
@@ -274,6 +274,11 @@ EQUIP_WEIGHT_SCALED = {"Blue Dancer Charm"}
 COUNTER_EFFECT = 31
 # Buffs that only apply to pierce counterattacks, not in the data
 PIERCE_COUNTER_ONLY = {"Spear Talisman"}
+# Wet enemies, as the "Water" and "Rain" buffs: fire ×0.9 and lightning ×1.1 after negation. Water's
+# wet effect is 4511 (4512 in deep water, wetConditionDepth 2, the same rates), rain's 4600 ("Wet
+# (Rain)"). They share spCategory 1003, so they replace each other: the app counts one (getBuffEffects).
+# Tested in game in water only (data/in-game-tests.md, "Wet enemies"): ×0.9 fire, once.
+WET_EFFECTS = {"Water": 4511, "Rain": 4600}
 
 # Buffs that only apply to the next attack, all its hits (the skill ends its effect after it). Tested
 # in game (log 2026-11-28 20-31-55): a Quality Messmer Soldier's Spear +25's charged R2 did 1176 and
@@ -773,6 +778,9 @@ def main():
         "Counterattack",
         [{"damageRates": [round(counter["thrustDamageCutRate"], 4), 1, 1, 1, 1], "physicalTypes": ["pierce"]}],
     )
+
+    for name, effect_id in WET_EFFECTS.items():
+        add("wet", name, [get_enemy_effect(effect_id)])
 
     for kind, name, effect_ids, extra in EXTRA_BUFFS:
         add(kind, name, get_effects(effect_ids), **extra)

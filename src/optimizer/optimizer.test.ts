@@ -2088,6 +2088,18 @@ describe("attacks", () => {
     expect(blueDancer[0] + blueDancer[1]).toBe(1127);
   });
 
+  it("counts water and rain as one wet effect: fire ×0.9, lightning ×1.1", () => {
+    const wet = (
+      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
+        .buffs as Buff[]
+    ).filter((buff) => buff.kind === "wet");
+    expect(wet.map((buff) => buff.name)).toEqual(["Water", "Rain"]);
+    const rates = [{ damageRates: [1, 1, 0.9, 1.1, 1] }];
+    expect(getBuffEffects(wet.slice(0, 1), 3)).toEqual(rates);
+    expect(getBuffEffects(wet.slice(1), 3)).toEqual(rates);
+    expect(getBuffEffects(wet, 3)).toEqual(rates);
+  });
+
   it("scales status buffs with the weapon's Arcane status scaling", () => {
     const buffs = JSON.parse(
       readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),

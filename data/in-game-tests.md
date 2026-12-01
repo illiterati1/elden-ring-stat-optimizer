@@ -423,9 +423,11 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   Bloodfiend took R1 #1 at 1484 (1235 expected while wet, see below; log 22-35-34). Godslayer's
   Greatsword, Boss Arena mod. Not known yet: whether it's always 1.2, and whether it applies to
   every hit or only the first.
-- Wet enemies (in known-issues.md): a wet enemy takes fire ×0.9 and lightning ×1.1 after
-  negation, from the wet SpEffects (4010 refreshed every 0.06 s; 4511/4512/4600/4601 last 30 s,
-  4512 with wetConditionDepth 2; presumably water and rain, not checked which is which).
+- Wet enemies (the Water and Rain buffs, scripts/build_buff_data.py WET_EFFECTS): a wet enemy takes
+  fire ×0.9 and lightning ×1.1 after negation, from the wet SpEffects (4010 "Wetting Debuff"
+  refreshed every 0.06 s; 4511/4512/4600/4601 last 30 s, 4512 with wetConditionDepth 2, 4600 named
+  "Wet (Rain)"). Not tested: rain, and whether water and rain together stack (assumed not: 4511 and
+  4600 share spCategory 1003).
   Godslayer's Greatsword +10 two handed (phys 750, fire 324), 99 in every stat, NG+1, Scadutree
   Blessing 7 (×1.5), Boss Arena mod. Rellana (53000082, fire negation 25, so 32.5 wet) on
   2026-11-26 (log 15-03-59), every hit wet; calculated wet × 1.5 in brackets: R1 #1 1078 (1077),

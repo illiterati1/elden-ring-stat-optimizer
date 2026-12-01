@@ -284,6 +284,8 @@ function BuffSettings({
 
   const godrick = byKind.get("rune")?.[0];
   const counter = byKind.get("counter")?.[0];
+  // Whether the enemy is in water or rain (one wet effect either way, see getBuffEffects)
+  const wet = buffs.filter((buff) => buff.kind === "wet");
   const stacking = selected.filter(hasStackTiers);
   // Buffs that depend on HP, and the HP percentages that change which of their effects apply
   const byHp = selected.filter((buff) => buff.effects.some((effect) => effect.hp));
@@ -316,6 +318,9 @@ function BuffSettings({
           buffSetups={buffSetups}
           onChange={onChange}
         />
+        {multiPicker("Physick tears", ["tear"], maxTears, (newBuffs) =>
+          setSelected(["tear"], newBuffs),
+        )}
         {multiPicker("Talismans", ["talisman"], maxTalismans, (newBuffs) =>
           setSelected(["talisman"], newBuffs),
         )}
@@ -383,9 +388,6 @@ function BuffSettings({
             onChange={(value) => onChange({ health: value })}
             helperText={`For ${byHp.map((buff) => buff.name).join(", ")}`}
           />
-        )}
-        {multiPicker("Physick tears", ["tear"], maxTears, (newBuffs) =>
-          setSelected(["tear"], newBuffs),
         )}
         {/* One weapon buff, plus weapons' own skills', which are on weapons that can't be buffed */}
         {multiPicker(
@@ -518,6 +520,27 @@ function BuffSettings({
             ))}
           </TextField>
         )}
+        {wet.map((buff) => (
+          <FormControlLabel
+            key={buff.name}
+            label={buff.name}
+            sx={{ mt: -0.5 }}
+            control={
+              <Checkbox
+                size="small"
+                checked={selected.includes(buff)}
+                onChange={(evt) =>
+                  setSelected(
+                    ["wet"],
+                    evt.currentTarget.checked
+                      ? [...selectedOf(["wet"]), buff]
+                      : selectedOf(["wet"]).filter((other) => other !== buff),
+                  )
+                }
+              />
+            }
+          />
+        ))}
         {counter && (
           <FormControlLabel
             label="Counterattack"
