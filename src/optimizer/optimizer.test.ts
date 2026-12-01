@@ -23248,5 +23248,20 @@ describe("Night's Cavalry and human enemies in game", () => {
       [28],
     ]);
     expect(dragon("Lightning Longsword", "Large Riposte", true, ["Rain"])).toEqual([[55, 331]]);
+    // Log 23-00-10, a Flame Art Longsword, 99 Faith, two handed, the dragon in water and rain (fire
+    // ×0.72): running R1 35; R1 #1 30, #2 31; Large Riposte 62 and 314 (and 470). For a while
+    // (f711-861) out of the water, in rain only (fire ×0.8): R1s 32, 33, 33, 34. Stance broken
+    // (×1.2): 36, 37
+    const faith = { ...attributes, fai: 99 };
+    const flameArt = (attackName: AttackChoice, buffs: string[]) =>
+      hits(45050042, attackName, 10, 3, "Flame Art Longsword", {
+        attributes: faith,
+        twoHanding: true,
+        buffs,
+      }).map((step) => step.map(([damage]) => damage));
+    expect(flameArt("Running R1", wet)).toEqual([[35]]);
+    expect(flameArt("R1", wet).slice(0, 2)).toEqual([[30], [31]]);
+    expect(flameArt("Large Riposte", wet)).toEqual([[62, 314]]);
+    expect(flameArt("R1", ["Rain"]).slice(0, 4)).toEqual([[32], [33], [33], [34]]);
   });
 });

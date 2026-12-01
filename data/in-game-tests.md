@@ -427,8 +427,9 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   takes fire ×0.9 and lightning ×1.1 after negation (SpEffect 4010 "Wetting Debuff", refreshed
   every 0.06 s). In water and rain at once, a Small Flying Dragon took lightning ×1.32 = 1.1 × 1.2
   (the test "matches a Small Flying Dragon in water and rain"), so rain is 4602 (×0.8, ×1.2,
-  spCategory 1003), confirmed in rain alone (log 22-54-15, lightning ×1.2). Not tested: whether
-  lighter rain is 4600/4601's ×0.9/×1.1; fire while wet in rain (×0.72 with water).
+  spCategory 1003), confirmed in rain alone (log 22-54-15, lightning ×1.2), and for fire (log
+  23-00-10, Flame Art Longsword: ×0.72 in both, ×0.8 in rain alone). Not tested: whether lighter
+  rain is 4600/4601's ×0.9/×1.1.
   Godslayer's Greatsword +10 two handed (phys 750, fire 324), 99 in every stat, NG+1, Scadutree
   Blessing 7 (×1.5), Boss Arena mod. Rellana (53000082, fire negation 25, so 32.5 wet) on
   2026-11-26 (log 15-03-59), every hit wet; calculated wet × 1.5 in brackets: R1 #1 1078 (1077),
@@ -441,10 +442,10 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   SpEffects.
 - Large Riposte on a Small Flying Dragon (log 2026-11-30 22-49-09, Longsword): 73 and 290 as
   calculated, but 23 and 77 frames into the riposte animation (calculated 46 and 164), and a 470
-  hit between them (also with the Lightning Longsword, 22-32-14 and 22-54-15), not modeled. What is
+  hit between them (also with the Lightning and Flame Art Longswords, 22-32-14, 22-54-15, 23-00-10), not modeled. What is
   the 470? Probably part of the riposte, not the other dragon: it lands 77-87 logger frames after
-  the riposted dragon's 2011060 starts, 1-2 frames before the riposte's big hit, in all three logs,
-  while the other dragon's attack (3020) started 61, 73 and 222 frames before it; and it's 470
+  the riposted dragon's 2011060 starts, 1-2 frames before the riposte's big hit, in all four logs,
+  while the other dragon's attack (3020) started 61, 73, 222 and 260 frames before it; and it's 470
   whether the dragon was in water and rain or rain only, so it isn't fire.
 - Hits on an unaware enemy (stealth), any hit, not only backstabs (in known-issues.md): a
   Godslayer's Greatsword backstab's first hit did 446 instead of 346, ×1.2 before defenses (MV 52

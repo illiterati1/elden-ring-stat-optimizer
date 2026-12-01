@@ -280,7 +280,8 @@ PIERCE_COUNTER_ONLY = {"Spear Talisman"}
 # ×0.9/×1.1, which may be lighter rain, and water's lingering 4511/4512, which replace each other).
 # Tested in game: in water alone ×1.1 lightning / ×0.9 fire (Chief Bloodfiend, Rellana); a Small
 # Flying Dragon in Greyoll's Dragonbarrow standing in water in the rain took lightning ×1.32 = 1.1 ×
-# 1.2 (log 2026-11-30 22-32-14; ×1.21 and ×1.331 don't fit), and in rain alone ×1.2 (log 22-54-15).
+# 1.2 (log 2026-11-30 22-32-14; ×1.21 and ×1.331 don't fit), and in rain alone ×1.2 (log 22-54-15);
+# fire ×0.72 in both and ×0.8 in rain alone (log 23-00-10).
 WET_EFFECTS = {"Water": 4010, "Rain": 4602}
 
 # Buffs that only apply to the next attack, all its hits (the skill ends its effect after it). Tested
