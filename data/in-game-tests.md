@@ -66,20 +66,24 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   3003010 entered from 3009500.
 
 - Fia's Champions from the Boss Arena menu (Flame Art Longsword +25 two handed, 10 in every stat,
-  NG, no talismans or armor; log 2026-11-30 19-51-28). The Twinblade champion's and Rogier's R1s
-  matched (pinned). Not matching:
+  NG, no talismans or armor; log 2026-11-30 19-51-28). Order: the Twinblade champion, then Rogier,
+  then the Staff champion, Lionel and the Greataxes champion together (slots BFD800 with 833 HP,
+  BFD000, BF4800 with 1,216). The Twinblade champion's and Rogier's R1s matched (pinned). Every
+  hit in the third wave is low:
 
   - Lionel (523290066, CharaInitParam 23290): R1s 254 / 256, all within 40 s of Flaming Strike's
-    90 fire buff; calculated 288 / 291 with it, 231 / 233 without. His armor (Lionel's set,
+    90 fire buff; calculated 289 / 291 with it, 231 / 234 without. His armor (Lionel's set,
     640000-640300) gives our 33.6% standard and 29% fire negation, and his NpcParam SpEffects
     match Rogier's except animation offsets. Same 254 while holding his shield (513045111) and
     attacking (151030505, 39030000), so not guarding. A 23032300 R1 did 228.
-  - A 1,216 HP champion 523610066 (slot BF4800, respawned at 53 s) took R1 #1 208 unbuffed with
-    6.5 toughness (the Twinblade one took 4.6); the Greataxes one calculates 220. Which build it
-    was is unknown.
-  - Flaming Strike #1 (663040000) with the buff on: 329-331 per hit on 523610066 and 330 on
-    Lionel; calculated 366 (on the Greataxes champion). Unbuffed, one hit did 189.
-    To settle: fight Lionel alone in vanilla Deeproot, and note which champion is which.
+  - Greataxes champion: R1 #1 208 unbuffed (the first buff had run out), during its attack
+    31034400; calculated 220.
+  - Staff champion: one R1 84 with the buff on, calculated 312 (blocked? no animation change
+    logged).
+  - Flaming Strike #1 (663040000): calculated 366. First cast (buff not on yet): 189 on the
+    Staff champion and 330 on Lionel, same swing. Later casts: 331 on the Staff champion and
+    329 on the Greataxes one (same swing), then 329 twice on the Greataxes one.
+    To settle: fight the third wave's champions alone, or in vanilla Deeproot.
 
 - Patches (log 2026-11-30 20-00-00, same setup): R1 #2 did 370 (calculated 294) while he was in
   339090202 after 98250, likely his begging; R1 #1 matched twice (pinned). Possibly the unaware
