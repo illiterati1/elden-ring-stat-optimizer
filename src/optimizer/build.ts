@@ -536,7 +536,8 @@ export interface CriticalEffect {
 }
 
 /**
- * Enemies' critical effects by critical attack (AttackData critical), and "Throw" for skills' throws
+ * Enemies' critical effects by critical attack (AttackData critical), and "Grab" for the skills that
+ * grab: Lifesteal Fist and Golden Crux (their AttackDataHit critical hits)
  * (AttackDataHit critical, e.g. Lifesteal Fist's: Crucible Knights' ×0.7 tested on it, 2026-11-25)
  */
 export type CriticalEffects = Partial<Record<string, CriticalEffect>>;
@@ -544,7 +545,7 @@ export type CriticalEffects = Partial<Record<string, CriticalEffect>>;
 /**
  * @returns the attack with the enemy's critical effects: damage multipliers on its critical hits that
  * land in their windows (from the hit's time in its step's animation; a hit with no known time only
- * gets a multiplier without a window, and a skill's throw's hits get theirs whenever they land), and
+ * gets a multiplier without a window, and a grab's hits get theirs whenever they land), and
  * a hit taking the max HP percentage, at its time
  */
 function applyCriticalEffects(
@@ -557,12 +558,12 @@ function applyCriticalEffects(
     const times = attack.stepTimes?.[stepIndex];
     const hitTimes = getStepHitTimes(step, times);
     const hits = step.map((hit, hitIndex) => {
-      const effect = effects[attack.critical ?? (hit.critical ? "Throw" : "")];
+      const effect = effects[attack.critical ?? (hit.critical ? "Grab" : "")];
       if (!effect?.damageRate) return hit;
       const time = hitTimes?.[hitIndex];
       // (step times are in seconds)
       const frame = time != null && times ? (time - times.lead) * 60 : undefined;
-      // A skill's throw doesn't start with its step, so all its hits count (e.g. Lifesteal Fist's
+      // A skill's grab doesn't start with its step, so all its hits count (e.g. Lifesteal Fist's
       // on Crucible Knights: ×0.7 in game)
       const inWindow =
         !attack.critical ||

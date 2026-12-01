@@ -83,12 +83,12 @@ export function getNgPlusLabel(ngPlus: number) {
 
 /**
  * @returns what an enemy's critical effects do, the attacks with the same effect together, e.g.
- * "Riposte, Backstab and skills' throws: ×0.7 damage" or "Large Riposte: loses 6% of its max HP"
+ * "Riposte, Backstab and Lifesteal Fist's and Golden Crux's grabs: ×0.7 damage" or "Large Riposte: loses 6% of its max HP"
  */
 export function describeCriticalEffects(effects: CriticalEffects) {
   const byDescription = new Map<string, string[]>();
-  // (skills' throws last)
-  const entries = Object.entries(effects).sort(([a], [b]) => +(a === "Throw") - +(b === "Throw"));
+  // (grabs last)
+  const entries = Object.entries(effects).sort(([a], [b]) => +(a === "Grab") - +(b === "Grab"));
   for (const [attack, effect] of entries) {
     if (!effect) continue;
     const description = [
@@ -98,7 +98,7 @@ export function describeCriticalEffects(effects: CriticalEffects) {
     ]
       .filter(Boolean)
       .join(", and ");
-    const name = attack === "Throw" ? "skills' throws" : attack;
+    const name = attack === "Grab" ? "Lifesteal Fist's and Golden Crux's grabs" : attack;
     byDescription.set(description, [...(byDescription.get(description) ?? []), name]);
   }
   return [...byDescription]

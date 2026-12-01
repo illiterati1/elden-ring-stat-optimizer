@@ -29,7 +29,7 @@ describe("saved settings", () => {
     expect(criticalEffects).toEqual({
       Riposte: { damageRate: 0.7 },
       Backstab: { damageRate: 0.7 },
-      Throw: { damageRate: 0.7 },
+      Grab: { damageRate: 0.7 },
     });
     expect(parse({ criticalDamageRate: 1 }).criticalEffects).toEqual({});
     expect(parse({}).criticalEffects).toEqual({});

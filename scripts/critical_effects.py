@@ -20,14 +20,15 @@ from extract_tae import read_tae  # noqa: E402
 # TAE events that apply a SpEffect (its ID their first parameter)
 SPEFFECT_EVENTS = {66, 67, 331}
 
-# The player's critical animations in ThrowParam (atkAnimId), by attack name. 40090 is skills'
-# throws (e.g. Lifesteal Fist's; AtkParam throwFlag 2 hits), which riposted enemies' animations take
+# The player's critical animations in ThrowParam (atkAnimId), by attack name. 40090 is the grab of
+# the two skills that grab (AtkParam throwFlag 2 hits): Lifesteal Fist (a655) and Golden Crux (a923),
+# which plays the same animation on the enemy as a riposte
 CRITICAL_ATTACKS = {
     31700: "Riposte",
     31710: "Backstab",
     31720: "Small Riposte",
     31750: "Large Riposte",
-    40090: "Throw",
+    40090: "Grab",
 }
 
 DAMAGE_CUT_FIELDS = [

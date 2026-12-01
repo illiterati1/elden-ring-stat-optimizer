@@ -500,7 +500,7 @@ export function parseStoredAppState(json: string | null): AppState {
         criticalDamageRate != null &&
         criticalDamageRate !== 1 && {
           criticalEffects: Object.fromEntries(
-            ["Riposte", "Backstab", "Throw"].map((name) => [
+            ["Riposte", "Backstab", "Grab"].map((name) => [
               name,
               { damageRate: criticalDamageRate },
             ]),
