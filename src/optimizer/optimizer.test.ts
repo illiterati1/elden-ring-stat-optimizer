@@ -4054,12 +4054,13 @@ describe("Ashes of War", () => {
     // Flame Art Bloodfiend's Arm +25 on the NG+1 dummy (log 2026-11-26 17-56-45): 1076 with 18.75
     // stance 69 frames after L2 (68 here), 1320 with 9 at 124, the lava's first hit 158 with 5 at
     // 137, then ticks of 158 with 3 at 157, 219, 280, 341 and 401 (5 ticks, every 60 here: 157 to
-    // 397); 50 stamina, 30 at the first hit and 20 at the second. (Mashing L2 recast it only about
-    // 231 frames after the first cast, not 178 as here: not asserted)
-    const { hits, stamina, hitFrames, steps } = loggedOnNg1Dummy(
+    // 397); 50 stamina, 30 at the first hit and 20 at the second. Mashing L2 recast it only after
+    // its animation ended, 232 frames after the first cast, not at its L2 cancel (178): fitted
+    const { hits, stamina, hitFrames, steps, cycles } = loggedOnNg1Dummy(
       "Bloodfiend's Flame Art Arm",
       "Eruption",
     );
+    expect(cycles).toEqual([232]);
     expect(hits).toEqual([
       [
         [1076, 18.75],
@@ -4070,6 +4071,27 @@ describe("Ashes of War", () => {
     ]);
     expect(steps[0][3]).toMatchObject({ tick: true, tickCount: 5 });
     expect([stamina, hitFrames]).toEqual([[50], [[68, 124, 137, 157]]]);
+    // Fire Black Steel Greathammer +25 on the NG+1 dummy (log 2026-11-30 18-33-24, two casts): 839
+    // with 17.5 stance 68-69 frames after L2, 1038 with 8.4 at 124-125, the lava 171 with 5 at 137,
+    // ticks of 171 with 3 at 157, 219, 280 and 340; 53 stamina, 32 at the first hit and 21 at the
+    // second. L2 mashed every 11 frames from the press: presses 176-226 frames in didn't take, it
+    // went idle at 230 and recast 237 after the first (232 here). B mashed from 119 frames in:
+    // rolled out 175 by wall clock, 171 by the logger's count (174 here)
+    const hammer = loggedOnNg1Dummy("Fire Black Steel Greathammer", "Eruption");
+    expect(hammer).toMatchObject({
+      hits: [
+        [
+          [839, 17.5],
+          [1038, 8.4],
+          [171, 5],
+          [171, 3],
+        ],
+      ],
+      hitFrames: [[68, 124, 137, 157]],
+      stamina: [53],
+      cycles: [232],
+      rolls: [174],
+    });
   });
 
   it("matches Giant Hunt in game", () => {
@@ -13714,6 +13736,27 @@ describe("Ashes of War", () => {
       cycles: [110],
       stamina: [34],
     });
+    // On a Quality Dagger +25 with the Shattered Stone Talisman (×1.1 for kicks) and Divine Bird
+    // Warrior Greaves (×1.05), on the NG+1 dummy (log 2026-11-30 18-31-52, two casts): the ice
+    // spikes 180 with 70 frost 49 frames into the animation, the shatter 592 with 110 frost 108 in,
+    // 30 stamina at 42. Recast 109 frames in (L2 pressed once, at 50), and both its hits landed
+    // (unlike the Icerind Hatchet's at 109): its spikes 48 frames in, its shatter 104 by the logger's
+    // count, 118 by wall clock, with the dummy frostbitten (25514) by it
+    const buffList = JSON.parse(
+      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
+    ).buffs as Buff[];
+    const kicks = ["Shattered Stone Talisman", "Divine Bird Warrior Greaves"].map(
+      (name) => buffList.find((buff) => buff.name === name)!,
+    );
+    const { attack, build } = onNg1Dummy("Quality Dagger", "Hoarfrost Stomp", true, kicks);
+    expect(
+      build.attackSteps![0].map((hit) => [hit.damage, hit.status[AttackPowerType.FROST]]),
+    ).toEqual([
+      [180, 70],
+      [592, 110],
+    ]);
+    expect(attack.stamina).toEqual([30]);
+    expect(attack.cycleTimes!.map(frames)).toEqual([110]);
   });
 
   it("matches the Ripple Crescent Halberd's Spinning Slash in game", () => {
@@ -14346,7 +14389,8 @@ describe("Ashes of War", () => {
     // spikes 155 with 70 frost 45-48 frames into the animation (47 here), its shatter 511 with 110
     // frost 108 in (108), 29 stamina at 42; recast 109 frames in, L2 mashed (110 here); rolled out 93
     // frames in (94). Once the dummy was frostbitten (25514, at the third shatter), its spikes 186
-    // (×1.2). A recast at 109 frames hit nothing (its stamina taken): not explained
+    // (×1.2). A recast at 109 frames hit nothing (its stamina taken): not explained, and taken as a
+    // one-off, as a Quality Dagger's recast at 109 hit with both (log 2026-11-30 18-31-52)
     const stomp = loggedOnNg1Dummy("Icerind Hatchet", "Lion's Claw");
     expect(stomp).toMatchObject({
       hits: [

@@ -44,7 +44,8 @@ land on a human-sized enemy:
   windows open.
 - `HIT_TIME_FITS` (scripts/build_ash_data.py): projectiles' and AoEs' hits, measured.
 - `CANCEL_FITS` (scripts/build_ash_data.py): cancels that come earlier or later than their TAE
-  flags say (e.g. Darkness and Light 8-10 frames early).
+  flags say (e.g. Darkness and Light 8-10 frames early; Sorcery of the Crozier, Sacred Phalanx
+  and Eruption recast only after their animations end, not at their L2 cancels).
 - `LOOP_FITS` (scripts/build_ash_data.py): looping skills' openings and passes (e.g. Spinning
   Wheel).
 - `LANDING_TIMES` (scripts/build_ash_data.py): leaping skills' jumps, which no animation times.

@@ -90,13 +90,8 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   animation ended (129 and 196), which CANCEL_FITS now gives. Why isn't known: Troll's Roar's
   recast, its L2 and quick L2 flags opening together too, came at its cancel. To settle: Sacred
   Phalanx with L2 mashed from about 130 frames in (one press, at 164, was seen), and another skill
-  whose animation is in the same files (a787, a792) if any.
-
-- Hoarfrost Stomp recast that hit nothing (Icerind Hatchet +10; log 2026-11-29 13-07-33): L2
-  mashed, the recast started 109 frames into the first cast (just after its shatter), its 29
-  stamina was taken, but neither its spikes nor its shatter hit the dummy. Recasts on a Cold Great
-  Katana did hit (log 2026-11-27 18-30-14). To settle: recast it mashed a few more times, standing
-  still, and see whether only the recast right after a shatter misses.
+  whose animation is in the same files (a787, a792) if any. Eruption does the same (a656, idle at 230,
+  logs 2026-11-26 17-56-45 and 2026-11-30 18-33-24; fitted).
 
 - Dragonform Flame's second hit (Forked-Tongue Hatchet +25; log 2026-11-29 13-06-11): its stream
   (Bullet 200003190) can hit again after 1 s, so about 118 frames in, but it hit the second time
@@ -326,8 +321,7 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   except #2's first: 45 vs 42.
 
 - Timing gaps found pinning logs, not asserted: Hoarah Loux's Earthshaker #2 starts 149–154
-  frames into #1 (calculated 155; log 2026-11-27 18-24-28); Eruption mashed recasts ~231 frames
-  apart, about its animation's end (calculated 178; 2026-11-26 17-56-45); Aspects of the Crucible:
+  frames into #1 (calculated 155; log 2026-11-27 18-24-28); Aspects of the Crucible:
   Wings' first hit 116–118 after L2 (calculated 112; 2026-11-26 00-07-49). Wing Stance's R2
   (879040070) hits 48–50 frames into its animation, 4–6 into its 16-frame window (calculated 44,
   the window's start; 2026-11-28 17-15-47).

@@ -1880,6 +1880,12 @@ CANCEL_FITS = {
     # comes at its cancel): data/in-game-tests.md. Fitted to the animation's end, plus a frame
     ("Sorcery of the Crozier", ""): {"L2": 129 / 60},
     ("Sacred Phalanx", ""): {"L2": 196 / 60},
+    # Eruption, the same (L2 cancel 176): on the Fire Black Steel Greathammer +25 (er-logger,
+    # 2026-11-30 18-33-24), L2 mashed every 11 frames from the press, presses 176-226 frames in didn't
+    # take, it went idle at 230 and the press held then started it 237 frames after the last; on a
+    # Flame Art Bloodfiend's Arm (2026-11-26 17-56-45) a mashed recast started straight from it, 232 in.
+    # Fitted (data/fits.md)
+    ("Eruption", ""): {"L2": 230 / 60},
 }
 # Held skills timed as loops, measured in game at 60 fps (by skill and part): when each pass's hits
 # land in it ("hits"), how long each pass takes ("loop"), and how long until the first ("opening"),
