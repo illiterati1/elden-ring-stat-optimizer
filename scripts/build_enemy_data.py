@@ -485,6 +485,9 @@ ENEMY_LABELS = {
     ("Ancient Ruins of Rauh", 50800194): "7,236 HP",
     ("Ancient Ruins of Rauh", 55270094): "2,131 HP",  # Bloodied Dog
     ("Ancient Ruins of Rauh", 55260094): "4,446 HP",
+    ("Cerulean Coast", 57100083): "Knife",  # Demi-Human
+    **{("Cerulean Coast", i): "" for i in [57000083, 57001083, 57002083]},
+    ("Cerulean Coast", 57010083): "Spiked Club",
     # Its two Mimic Tears share an NpcParam row, so they're labeled by their CharaInitParam builds
     ("Ainsel River Main", "chara", 23682): "Greatsword",
     ("Ainsel River Main", "chara", 23683): "Spear/Shield",
