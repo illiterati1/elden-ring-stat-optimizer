@@ -100,10 +100,6 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   disagreeing with the sheet (scripts/check_enemy_stats.py). To settle: hit him with a pure holy
   weapon (the Coded Sword) and compare.
 
-- Patches (log 2026-11-30 20-00-00, same setup): R1 #2 did 370 (calculated 294) while he was in
-  339090202 after 98250, likely his begging; R1 #1 matched twice (pinned). Possibly the unaware
-  ×1.2 on attack.
-
 - Night's Cavalry's horse after its rider died (Iron Ball +0 two handed, 99, NG+1; log 2026-11-30
   19-18-09): the riderless horse (10200, from 3020) took a jumping R2's two hits as 286 with 5.76
   stance, 2 frames after the rider's death; calculated 216 (2 × 108) and 4.8. The stance is ×1.2,
@@ -138,8 +134,11 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 - Frenzyflame Thrust's thrust and explosion together (Vyke's War Spear +10; log 2026-11-29
   13-59-14): point blank, one cast hit with its thrust (618) alone and the other with both its
   thrust and its explosion (1100, 8 frames later); the calculator counts the explosion alone,
-  saying point blank the thrust hits instead. To settle: a few casts at point blank and a few from
-  a step away, to see when both hit.
+  saying point blank the thrust hits instead. Retest (log 2026-11-30 21-03-06, six casts): the
+  thrust alone, then both, alternating for five casts, then the explosion alone in the sixth (no
+  thrust). Every second recast, like Storm Kick's below, so maybe a hit record kept across a recast
+  of the same animation rather than distance. To settle: whether the sixth was from a step away,
+  and a few casts from a step away.
 
 - Kowtower's Resentment's stamina (Gazing Finger +10; log 2026-11-29 13-32-30): it costs its
   behaviors' 20, 10 and 25 unscaled, where the finger's staminaConsumptionRate (0.935) would give
@@ -164,9 +163,11 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 - Storm Kick recast without its R2 (Veteran's Prosthesis +10; log 2026-11-29 14-15-01): 40000
   again, 94-96 frames in, and every other kick did 718 with 5 stance 48-49 frames in, its wind ([2],
   302112901, window 48-50, left out as never hitting), not its kick's 1256 (window 44-48); the
-  next did the kick again. Only one kick is counted (the chain's #1, then its R2). To settle: why the
-  kick misses on alternate recasts (a hit record kept across the recast?), e.g. recasts after a
-  short pause.
+  next did the kick again. Only one kick is counted (the chain's #1, then its R2). Through the R2
+  (log 2026-11-30 21-05-16, two handed, four L2-R2 rounds) the kick hit every time, 1256 about 44
+  frames into 40000. To settle: why the kick misses on alternate recasts of 40000 alone (a hit
+  record kept across the recast? Frenzyflame Thrust's explosion alternates too), e.g. recasts after
+  a short pause.
 
 - Red Bear Hunt's extra blood loss (Red Bear's Claw +10; log 2026-11-29 14-16-59): each swipe's 45
   comes with a second 45, without damage, a frame later, for #2 (90) and #3 (135; fitted), but #1
