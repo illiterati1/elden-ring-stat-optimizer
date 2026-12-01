@@ -9,8 +9,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { allAttributes, type Weapon } from "../calculator/calculator.ts";
-import { getStatLabel } from "../optimizer/startingClasses.ts";
+import { type Weapon } from "../calculator/calculator.ts";
 import Section from "./Section.tsx";
 import DismissableNote from "./DismissableNote.tsx";
 import NumberTextField from "./NumberTextField.tsx";
@@ -23,7 +22,6 @@ import {
 import {
   buffsConflict,
   getBuffKey,
-  getBuffStats,
   getHpStops,
   getSpellScalingAttribute,
   hasStackTiers,
@@ -286,14 +284,6 @@ function BuffSettings({
 
   const godrick = byKind.get("rune")?.[0];
   const counter = byKind.get("counter")?.[0];
-  const stats = getBuffStats(selected);
-  // Buffs whose effects only apply to counterattacks do nothing unless Counterattack is checked
-  const inactive = selected.filter(
-    (buff) =>
-      buff.effects.length > 0 &&
-      buff.effects.every((effect) => effect.counter) &&
-      !(counter && selected.includes(counter)),
-  );
   const stacking = selected.filter(hasStackTiers);
   // Buffs that depend on HP, and the HP percentages that change which of their effects apply
   const byHp = selected.filter((buff) => buff.effects.some((effect) => effect.hp));
@@ -559,27 +549,11 @@ function BuffSettings({
           />
         )}
       </Box>
-      <Typography variant="body2" color="text.secondary" mt={1}>
-        Bonus stats:{" "}
-        {allAttributes.some((attribute) => stats[attribute])
-          ? allAttributes
-              .filter((attribute) => stats[attribute])
-              .map((attribute) => `${getStatLabel(attribute).slice(0, 3)} +${stats[attribute]}`)
-              .join(", ")
-          : "none"}{" "}
-        (not counted towards level)
-      </Typography>
-      {inactive.length > 0 && (
-        <Typography variant="body2" color="text.secondary" mt={0.5}>
-          Assumed inactive:{" "}
-          {inactive.map((buff) => `${buff.name} (not a counterattack)`).join(", ")}
-        </Typography>
-      )}
       <DismissableNote
         id="buffsNote"
         closedAlerts={closedAlerts}
         onChange={onChange}
-        sx={{ mt: 0.5 }}
+        sx={{ mt: 1 }}
       >
         Buffs that only apply to some attacks (e.g. the Axe Talisman&apos;s charged attacks) only
         apply to the chosen attack&apos;s hits of that kind. Weapon buffs only apply to buffable
