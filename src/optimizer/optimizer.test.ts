@@ -16688,7 +16688,7 @@ describe("Ashes of War", () => {
     // the jump; its jumping R1 648 with 7.5, 12 and 10 for the jump; its powerstance rolling L1
     // (a36 34300), #1's two as one, 970 with 6 stance, 24 stamina and 12 for the roll, 69 frames
     // after the roll started (70 here, from its press)
-    const shortSpear = (attack: string) =>
+    const shortSpear = (attack: AttackChoice) =>
       loggedOnNg1Dummy(
         "Short Spear",
         (weapon) =>
