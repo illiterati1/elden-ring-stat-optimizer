@@ -15381,8 +15381,9 @@ describe("Ashes of War", () => {
     // here); in the second cast its explosion 1100 with 20 hit too, at 109 (104 here before: fitted,
     // HIT_TIME_FITS; data/in-game-tests.md); then its flames 206 with 1 five times, 112-116 frames in
     // (fitted) and every 22-26; 40 stamina at 99-100; recast 199 frames in (202 here). Log 2026-11-30
-    // 21-03-06 (six casts): thrust 618 alone and thrust plus explosion 1100 alternating, the sixth
-    // the explosion alone; stamina, damage and flames as before: data/in-game-tests.md
+    // 21-03-06 (six casts): point blank, thrust 618 alone and thrust plus explosion 1100 alternating;
+    // the sixth, from a distance, the explosion alone, as here; stamina, damage and flames as
+    // before: data/in-game-tests.md
     expect(loggedOnNg1Dummy("Vyke's War Spear", "Lion's Claw")).toMatchObject({
       hits: [
         [

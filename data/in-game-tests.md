@@ -135,10 +135,10 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   13-59-14): point blank, one cast hit with its thrust (618) alone and the other with both its
   thrust and its explosion (1100, 8 frames later); the calculator counts the explosion alone,
   saying point blank the thrust hits instead. Retest (log 2026-11-30 21-03-06, six casts): the
-  thrust alone, then both, alternating for five casts, then the explosion alone in the sixth (no
-  thrust). Every second recast, like Storm Kick's below, so maybe a hit record kept across a recast
-  of the same animation rather than distance. To settle: whether the sixth was from a step away,
-  and a few casts from a step away.
+  thrust alone, then both, alternating over five point blank casts; the sixth, from a distance, the
+  explosion alone, as calculated. Point blank the explosion hits every second recast, like Storm
+  Kick's kick below: maybe a hit record kept across a recast of the same animation. To settle: a
+  few point blank casts with a pause between them.
 
 - Kowtower's Resentment's stamina (Gazing Finger +10; log 2026-11-29 13-32-30): it costs its
   behaviors' 20, 10 and 25 unscaled, where the finger's staminaConsumptionRate (0.935) would give
