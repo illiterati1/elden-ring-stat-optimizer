@@ -22999,33 +22999,41 @@ describe("NG+ enemy stats", () => {
 // Retested at 10 in every stat, NG (log 2026-11-30 19-30-52): 9 charged R2s did 96 / 133, 6.6
 // stance, as calculated, two during 3003010; R1s, rolling R1s and R2s matched again, as did a
 // jumping R2 (96 / 4.4 on the horse) and a Small Riposte on the thrown rider (407)
-describe("Night's Cavalry in game", () => {
+describe("Night's Cavalry and human enemies in game", () => {
   const areas: EnemyArea[] = JSON.parse(
     readFileSync(new URL("../../public/enemies.json", import.meta.url), "utf8"),
   ).areas;
   const movesets: Movesets = JSON.parse(
     readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8"),
   );
-  const findEnemy = (npcParamId: number) =>
-    areas.flatMap((area) => area.enemies).find((enemy) => enemy.npcParamIds.includes(npcParamId))!;
+  const allBuffs: Buff[] = JSON.parse(
+    readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
+  ).buffs;
+  // name picks one of several entries sharing an NpcParam row (e.g. Fia's Champions)
+  const findEnemy = (npcParamId: number, name?: string) =>
+    areas
+      .flatMap((area) => area.enemies)
+      .find((enemy) => enemy.npcParamIds.includes(npcParamId) && (!name || enemy.name === name))!;
   const hits = (
     npcParamId: number,
     attackName: AttackChoice,
     stat = 10,
     ngPlus = 0,
     weaponName = "Broadsword",
+    { upgrade = 0, buffs = [] as string[], name = undefined as string | undefined } = {},
   ) => {
     const weapon = getWeapon(weaponName);
-    const enemy = findEnemy(npcParamId);
+    const enemy = findEnemy(npcParamId, name);
     const { hp, defense } = getEnemyStats(enemy, ngPlus, false);
     const [standard, slash, strike, pierce, ...elemental] = enemy.negation;
     const result = optimizeBuild({
       weapon,
-      regularUpgradeLevel: 0,
+      regularUpgradeLevel: upgrade,
       twoHanding: true,
       startLevel: 9,
       currentLevel: 9,
       attributes: { str: stat, dex: stat, int: stat, fai: stat, arc: stat },
+      buffs: buffs.flatMap((buffName) => allBuffs.find((buff) => buff.name === buffName)!.effects),
       bonusAttributes: noBonus,
       objective: "totalAttack",
       defenses: Object.fromEntries(
@@ -23128,5 +23136,25 @@ describe("Night's Cavalry in game", () => {
     expect(hits(31600010, "R1", 10, 0, "Flame Art Broadsword")[0]).toEqual([[67, 1.3]]);
     expect(hits(31500010, "Rolling R1", 10, 0, "Flame Art Broadsword")).toEqual([[[37, 1.3]]]);
     expect(hits(31600010, "Rolling R1", 10, 0, "Flame Art Broadsword")).toEqual([[[51, 1.3]]]);
+  });
+
+  // A Flame Art Longsword +25, two handed, 10 in every stat, NG, no talismans or armor.
+  // Log 2026-11-30 20-00-00 (vanilla Murkwater Cave): Patches took R1 #1 290 twice
+  it("matches a Flame Art Longsword's R1 on Patches", () => {
+    const longsword = (attack: AttackChoice) =>
+      hits(523090010, attack, 10, 0, "Flame Art Longsword", { upgrade: 25 });
+    expect(longsword("R1")[0].map(([damage]) => damage)).toEqual([290]);
+  });
+
+  // Log 2026-11-30 19-51-28 (Fia's Champions from the Boss Arena menu): the Twinblade champion,
+  // before any buff, took R1s 225 / 228 / 232; Sorcerer Rogier, within 40 s of Flaming Strike's
+  // 90 fire weapon buff (SpEffect 1776), 345 / 348 / 351
+  it("matches a Flame Art Longsword's R1s on Fia's Champions", () => {
+    const r1s = (npcParamId: number, name: string, buffs: string[] = []) =>
+      hits(npcParamId, "R1", 10, 0, "Flame Art Longsword", { upgrade: 25, buffs, name })
+        .slice(0, 3)
+        .map((step) => step[0][0]);
+    expect(r1s(523610066, "Fia's Champion (Twinblade)")).toEqual([225, 228, 232]);
+    expect(r1s(523250066, "Sorcerer Rogier", ["Flaming Strike"])).toEqual([345, 348, 351]);
   });
 });

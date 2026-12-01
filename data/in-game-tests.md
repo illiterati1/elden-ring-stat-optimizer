@@ -65,6 +65,27 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   (407). So the 106 / 147 is a one-off; the only thing not repeated is a hit 14 frames into
   3003010 entered from 3009500.
 
+- Fia's Champions from the Boss Arena menu (Flame Art Longsword +25 two handed, 10 in every stat,
+  NG, no talismans or armor; log 2026-11-30 19-51-28). The Twinblade champion's and Rogier's R1s
+  matched (pinned). Not matching:
+
+  - Lionel (523290066, CharaInitParam 23290): R1s 254 / 256, all within 40 s of Flaming Strike's
+    90 fire buff; calculated 288 / 291 with it, 231 / 233 without. His armor (Lionel's set,
+    640000-640300) gives our 33.6% standard and 29% fire negation, and his NpcParam SpEffects
+    match Rogier's except animation offsets. Same 254 while holding his shield (513045111) and
+    attacking (151030505, 39030000), so not guarding. A 23032300 R1 did 228.
+  - A 1,216 HP champion 523610066 (slot BF4800, respawned at 53 s) took R1 #1 208 unbuffed with
+    6.5 toughness (the Twinblade one took 4.6); the Greataxes one calculates 220. Which build it
+    was is unknown.
+  - Flaming Strike #1 (663040000) with the buff on: 329-331 per hit on 523610066 and 330 on
+    Lionel; calculated 366 (on the Greataxes champion). Unbuffed, one hit did 189.
+    To settle: fight Lionel alone in vanilla Deeproot, and note which champion is which.
+
+- Patches (log 2026-11-30 20-00-00, same setup): R1 #2 did 370 (calculated 294) while he was in
+  339090202 after 98250, likely his begging; R1 #1 matched twice (pinned). Possibly the unaware
+  ×1.2 on attack. Also not enough to tell our human defenses (1.1–2 above the sheet's) from the
+  sheet's: his physical defense matches it, and fire's 1.5 moves a hit under 1.
+
 - Night's Cavalry's horse after its rider died (Iron Ball +0 two handed, 99, NG+1; log 2026-11-30
   19-18-09): the riderless horse (10200, from 3020) took a jumping R2's two hits as 286 with 5.76
   stance, 2 frames after the rider's death; calculated 216 (2 × 108) and 4.8. The stance is ×1.2,
