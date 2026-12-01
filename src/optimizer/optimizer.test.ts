@@ -23005,8 +23005,14 @@ describe("Night's Cavalry in game", () => {
   );
   const findEnemy = (npcParamId: number) =>
     areas.flatMap((area) => area.enemies).find((enemy) => enemy.npcParamIds.includes(npcParamId))!;
-  const weapon = getWeapon("Broadsword");
-  const hits = (npcParamId: number, attackName: AttackChoice, stat = 10, ngPlus = 0) => {
+  const hits = (
+    npcParamId: number,
+    attackName: AttackChoice,
+    stat = 10,
+    ngPlus = 0,
+    weaponName = "Broadsword",
+  ) => {
+    const weapon = getWeapon(weaponName);
     const enemy = findEnemy(npcParamId);
     const { hp, defense } = getEnemyStats(enemy, ngPlus, false);
     const [standard, slash, strike, pierce, ...elemental] = enemy.negation;
@@ -23057,5 +23063,40 @@ describe("Night's Cavalry in game", () => {
     // 10% negation is about 253.3, and the rider's 35% leaves about 164.7)
     expect(hits(31500010, "Charged R2", 99, 1)).toEqual([[[165, 6.6]], [[165, 6.6]]]);
     expect(hits(31600010, "Charged R2", 99, 1)).toEqual([[[228, 6.6]], [[228, 6.6]]]);
+  });
+
+  // Log 2026-11-30 19-08-30: an Iron Ball +0, two handed, 99 in every stat, NG+1. Its charged R2s
+  // (#1 and #2) hit twice, 105 / 146 (rider / horse) with 3.3 stance each, as calculated, often on
+  // the same frame (logged as one 210 / 292, 6.6 stance); 38 stamina. A jumping R2 did 156 / 216
+  // with 4.8 stance, its two hits on one frame (78 / 108 and 2.4 each here). After the horse died
+  // the fallen rider (3010210, then 9000/9500) took 252 = 210 × 1.2 with no stance damage from three
+  // charged R2s over about 2.4 s, then 105s again (not modeled, like a stance break's ×1.2)
+  it("matches an Iron Ball's charged and jumping R2s at 99 in every stat, NG+1", () => {
+    expect(hits(31500010, "Charged R2", 99, 1, "Iron Ball")).toEqual([
+      [
+        [105, 3.3],
+        [105, 3.3],
+      ],
+      [
+        [105, 3.3],
+        [105, 3.3],
+      ],
+    ]);
+    expect(hits(31600010, "Charged R2", 99, 1, "Iron Ball")[0]).toEqual([
+      [146, 3.3],
+      [146, 3.3],
+    ]);
+    expect(hits(31500010, "Jumping R2", 99, 1, "Iron Ball")).toEqual([
+      [
+        [78, 2.4],
+        [78, 2.4],
+      ],
+    ]);
+    expect(hits(31600010, "Jumping R2", 99, 1, "Iron Ball")).toEqual([
+      [
+        [108, 2.4],
+        [108, 2.4],
+      ],
+    ]);
   });
 });

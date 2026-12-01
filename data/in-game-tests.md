@@ -247,6 +247,10 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   each, 13 + 14 stamina), but the hits land 45–49 frames after the jump press (R2 pressed 6–14
   frames after it, five tries), where the calculator gives 42 for both. The two hits also land 1–2
   frames apart (+45/+47, +45/+46), not together. Jumping R1 matched: 476 + 476, +36 and +37 (calculated 36).
+  An Iron Ball +0's two handed jumping R2 (log 2026-11-30 19-08-30, on Night's Cavalry, R2 6
+  frames after the jump) went the other way: both hits on one frame 40 after the jump press, where
+  the calculator gives 48; its damage, stance and 34 stamina (10 at the jump, 24 at the hit) match.
+  One try: jump R2 a few times on the dummy.
 
 - Thrusting shields' mounted R2 (Magic Carian Thrusting Shield +25 on Tree Sentinel, log 2026-11-25
   22-10-52): held, it raises the shield (anim 57038100), then does the charged hit at anim +140.5:

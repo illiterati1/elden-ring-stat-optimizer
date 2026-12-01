@@ -28,6 +28,8 @@
   calculator counts it on every step of a chain that doesn't go back through the stance, however
   long it goes on. Whether it helps other attacks, counted without it, is untested.
 - **Stance-broken enemies:** hits on a stance-broken enemy do 1.2× damage, which isn't included.
+  The same goes for a rider just thrown from their dead horse (Night's Cavalry), whose stance also
+  takes no damage for a couple of seconds.
 - **Unaware enemies:** hits on an enemy that hasn't noticed you do 1.2× damage, which isn't
   included.
 - **Night's Cavalry charged R2:** a two handed Broadsword's charged R2 did 1.1× the calculated
