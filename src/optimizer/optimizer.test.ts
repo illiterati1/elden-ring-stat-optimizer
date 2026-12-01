@@ -23263,5 +23263,10 @@ describe("Night's Cavalry and human enemies in game", () => {
     expect(flameArt("R1", wet).slice(0, 2)).toEqual([[30], [31]]);
     expect(flameArt("Large Riposte", wet)).toEqual([[62, 314]]);
     expect(flameArt("R1", ["Rain"]).slice(0, 4)).toEqual([[32], [33], [33], [34]]);
+    // Log 23-06-53, the same, mostly charged R2s and ripostes: charged R2 88 in water and rain (133
+    // to the head), 94 in rain only; ripostes 62 and 314, or 66 and 328 in rain only
+    expect(flameArt("Charged R2", wet)[0]).toEqual([88]);
+    expect(flameArt("Charged R2", ["Rain"])[0]).toEqual([94]);
+    expect(flameArt("Large Riposte", ["Rain"])).toEqual([[66, 328]]);
   });
 });

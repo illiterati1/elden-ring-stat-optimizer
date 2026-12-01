@@ -440,13 +440,13 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   2352, on and off at any HP. Chief Bloodfiend (50810990, log 22-35-34) was wet throughout: R1 #2
   1265 (1263 wet, 1286 dry). Which wet SpEffect each had wasn't logged; er-logger doesn't read
   SpEffects.
-- Large Riposte on a Small Flying Dragon (log 2026-11-30 22-49-09, Longsword): 73 and 290 as
-  calculated, but 23 and 77 frames into the riposte animation (calculated 46 and 164), and a 470
-  hit between them (also with the Lightning and Flame Art Longswords, 22-32-14, 22-54-15, 23-00-10), not modeled. What is
-  the 470? Probably part of the riposte, not the other dragon: it lands 77-87 logger frames after
-  the riposted dragon's 2011060 starts, 1-2 frames before the riposte's big hit, in all four logs,
-  while the other dragon's attack (3020) started 61, 73, 222 and 260 frames before it; and it's 470
-  whether the dragon was in water and rain or rain only, so it isn't fire.
+- Large Riposte on a Small Flying Dragon (logs 2026-11-30 22-32-14 to 23-06-53): its two hits as
+  calculated, but 23 and 77 frames into the riposte animation (calculated 46 and 164), and a hit of
+  470 = 6% of its 7845 max HP (floored) 1-2 frames before the big hit, in every riposte (11 in
+  23-06-53), also on the second dragon after the first died, so not the other dragon. Likely
+  SpEffect 850 (changeHpRate 6, one tick), which the player's riposte animation (a23 31750) doesn't
+  apply: probably the dragon's riposted animation 2011060. To check: unpack c4505's anibnd (UXM),
+  look for 850 in its TAE, and which other enemies' riposted animations apply it. Not modeled.
 - Hits on an unaware enemy (stealth), any hit, not only backstabs (in known-issues.md): a
   Godslayer's Greatsword backstab's first hit did 446 instead of 346, ×1.2 before defenses (MV 52
   as 62.4). The second hit was unchanged (1525), presumably because the first hit had alerted the enemy.
