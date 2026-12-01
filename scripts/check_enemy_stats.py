@@ -37,6 +37,12 @@ DLC_CLEAR_HEALTH = 7
 DEFENSES = [9, 13, 14, 15, 16]
 DAMAGE_TYPES = ["physical", "magic", "fire", "lightning", "holy"]
 
+# Spreadsheet values the game contradicts, by NpcParam ID // 1000 and field: they're not checked.
+# Brother Corhyn's holy defense is 213-255 in the sheet, ours 78-94 (the same as lightning). In
+# game (Altus Plateau, 523510030, NG+3; damage dump 2026-11-30) it was 106.886, the same as his
+# lightning defense, and ours is 101.8 x 1.05 = 106.89.
+SHEET_ERRORS = {(523510, "holy defense")}
+
 
 def parse_number(text):
     try:
@@ -122,6 +128,8 @@ def main():
                     )
 
                     def check(field, ours, theirs, ok=None):
+                        if (npc_param_id // 1000, field) in SHEET_ERRORS:
+                            return
                         checked[(label, field)] += 1
                         if not (ok if ok is not None else ours == theirs):
                             mismatched[(label, field)] += 1

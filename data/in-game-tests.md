@@ -94,12 +94,6 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   (CharaInitParam wepParamType 1, IDs 3610/3611, 3710/3711) aren't in EquipParamWeapon, so
   their guard cut rates are unchecked. Hits on guarding enemies aren't modeled.
 
-- Brother Corhyn's holy defense: the datamining sheet has 213-255 (e.g. 213 at the Roundtable
-  Hold, 523510079), ours 78-94, from level and his 0 Arcane (CharaInitParam 23510); nothing in
-  his NpcParam SpEffects or armor (620000-620300) adds holy defense. The only defense still
-  disagreeing with the sheet (scripts/check_enemy_stats.py). To settle: hit him with a pure holy
-  weapon (the Coded Sword) and compare.
-
 - Night's Cavalry's horse after its rider died (Iron Ball +0 two handed, 99, NG+1; log 2026-11-30
   19-18-09): the riderless horse (10200, from 3020) took a jumping R2's two hits as 286 with 5.76
   stance, 2 frames after the rider's death; calculated 216 (2 × 108) and 4.8. The stance is ×1.2,
