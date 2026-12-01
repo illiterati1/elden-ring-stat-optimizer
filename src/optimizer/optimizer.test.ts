@@ -23157,4 +23157,25 @@ describe("Night's Cavalry and human enemies in game", () => {
     expect(r1s(523610066, "Fia's Champion (Twinblade)")).toEqual([225, 228, 232]);
     expect(r1s(523250066, "Sorcerer Rogier", ["Flaming Strike"])).toEqual([345, 348, 351]);
   });
+
+  // Log 2026-11-30 20-23-29 (Fia's Champions from the Boss Arena menu, NG+1): a Coded Sword +10,
+  // two handed, 99 in every stat. Twinblade R1 #1 365 twice; Rogier R1s 367 / 372 / 376, rolling
+  // R1 332 (1 under here); Staff charged R2 606; Lionel R1 #1 358 five times, #2 363, rolling R1
+  // 324, R2 474 (1 under here); Greataxes R1s 367 / 372
+  it("matches a Coded Sword on Fia's Champions at NG+1", () => {
+    const codedSword = (npcParamId: number, name: string, attack: AttackChoice) =>
+      hits(npcParamId, attack, 99, 1, "Coded Sword", { upgrade: 25, name })
+        .slice(0, 3)
+        .map((step) => step[0][0]);
+    expect(codedSword(523610066, "Fia's Champion (Twinblade)", "R1")[0]).toBe(365);
+    expect(codedSword(523250066, "Sorcerer Rogier", "R1")).toEqual([366, 371, 375]);
+    expect(codedSword(523250066, "Sorcerer Rogier", "Rolling R1")).toEqual([331]);
+    expect(codedSword(523610066, "Fia's Champion (Staff)", "Charged R2")[0]).toBe(606);
+    expect(codedSword(523290066, "Lionel the Lionhearted", "R1").slice(0, 2)).toEqual([357, 362]);
+    expect(codedSword(523290066, "Lionel the Lionhearted", "Rolling R1")).toEqual([323]);
+    expect(codedSword(523290066, "Lionel the Lionhearted", "R2")[0]).toBe(473);
+    expect(codedSword(523610066, "Fia's Champion (Greataxes)", "R1").slice(0, 2)).toEqual([
+      367, 372,
+    ]);
+  });
 });
