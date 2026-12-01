@@ -488,15 +488,8 @@ ENEMY_LABELS = {
     ("Cerulean Coast", 57100083): "Knife",  # Demi-Human
     **{("Cerulean Coast", i): "" for i in [57000083, 57001083, 57002083]},
     ("Cerulean Coast", 57010083): "Spiked Club",
-    # Shadow Stray Dogs that resist fire (40% fire negation, the others -40%)
-    **{
-        (area, i): "Messmerfire"
-        for area, i in [
-            ("Gravesite Plain", 55210080),
-            ("Gravesite Plain", 55210081),
-            ("Scadu Altus", 55210090),
-        ]
-    },
+    ("Gravesite Plain", 55210080): "Church",  # Messmerfire Stray Dog
+    ("Gravesite Plain", 55210081): "",
     ("Charo's Hidden Grave", 59301084): "Glaive",  # Large Skeleton
     ("Charo's Hidden Grave", 59300084): "Greataxe",
     # Its two Mimic Tears share an NpcParam row, so they're labeled by their CharaInitParam builds
