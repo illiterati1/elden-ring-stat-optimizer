@@ -57,7 +57,7 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   where every R1, rolling R1 and R2 matched (and both took the 0.2× stance, 6.6). It landed during
   the rider's attack 3003010, but R1s during that attack matched, and counters only boost pierce.
   Retested at 99 in every stat, NG+1 (logs 2026-11-30 18-45-28 and 18-46-42): 13 charged R2s
-  matched, 164 / 228 (165 / 228 here), idle or during its attacks (3003010 among them), and 244 on
+  matched, 164 / 228, idle or during its attacks (3003010 among them), and 244 on
   the dummy. A Giant-Crusher's charged R2s matched too (log 2026-11-30 19-24-58), one 24 frames
   into 3003010. Retested at the old setup, 10 in every stat, NG (log 2026-11-30 19-30-52): 9
   charged R2s did 96 / 133 with 6.6 stance, as calculated, 20 and 48 frames into 3003010 among
@@ -69,7 +69,8 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   NG, no talismans or armor; log 2026-11-30 19-51-28). Order: the Twinblade champion, then Rogier,
   then the Staff champion, Lionel and the Greataxes champion together (slots BFD800 with 833 HP,
   BFD000, BF4800 with 1,216). The Twinblade champion's and Rogier's R1s matched (pinned). Every
-  hit in the third wave is low:
+  hit in the third wave is low (calculated before human base defenses were floored, which moves
+  these by 1-2 at most):
 
   - Lionel (523290066, CharaInitParam 23290): R1s 254 / 256, all within 40 s of Flaming Strike's
     90 fire buff; calculated 289 / 291 with it, 231 / 234 without. His armor (Lionel's set,
@@ -85,7 +86,8 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
     To settle: fight the third wave's champions alone, or in vanilla Deeproot.
 
   Retest with a Coded Sword +10, 99 in every stat, NG+1 (log 2026-11-30 20-23-29, same order):
-  every champion matched within 1, Lionel and the third wave included (pinned), so their data
+  every champion matched, Lionel and the third wave included (pinned), once human base defenses
+  were floored (the hits fit holy defenses that only the floored base gives), so their data
   holds; the gaps above are something about that fight or the Flame Art Longsword's buff. Two
   low hits, both R1 #2, probably blocked (you, 2026-11-30): the Twinblade one 259 in 13019000
   (calculated 370, 30% cut) and the Staff one 196 in 19000 (344, 43% cut). Their weapons
@@ -94,8 +96,7 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 
 - Patches (log 2026-11-30 20-00-00, same setup): R1 #2 did 370 (calculated 294) while he was in
   339090202 after 98250, likely his begging; R1 #1 matched twice (pinned). Possibly the unaware
-  ×1.2 on attack. Also not enough to tell our human defenses (1.1–2 above the sheet's) from the
-  sheet's: his physical defense matches it, and fire's 1.5 moves a hit under 1.
+  ×1.2 on attack.
 
 - Night's Cavalry's horse after its rider died (Iron Ball +0 two handed, 99, NG+1; log 2026-11-30
   19-18-09): the riderless horse (10200, from 3020) took a jumping R2's two hits as 286 with 5.76

@@ -1324,7 +1324,12 @@ def main():
             attribute_defense = (
                 evaluate_graph(graphs[graph_id], chara_init[attribute]) if graph_id else 0
             )
-            defense.append(round((level_defense + attribute_defense) * area_rate(rate), 1))
+            # The base (level + attribute) defense is rounded down before scaling: the Coded Sword
+            # (all holy) on Fia's Champions at NG+1 fits holy defenses of 113.50-114.02 for Rogier
+            # and 116.48-116.81 for Lionel: 113.9 and 116.6 floored, not 114.8 and 117.5 unfloored
+            # (log 2026-11-30 20-23-29). It also brings 2402 disagreements with the
+            # datamining sheet down to 207 (scripts/check_enemy_stats.py).
+            defense.append(round(math.floor(level_defense + attribute_defense) * area_rate(rate), 1))
 
         pieces = [armor[chara_init[slot]] for slot in ARMOR_SLOTS if chara_init[slot] in armor]
         negation = []

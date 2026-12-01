@@ -18,8 +18,6 @@
   untested). Two handed, L2 does the
   torch's R2 chain instead (tested), but in game its second step goes back to the first about 5
   frames later than calculated.
-- **Human enemies' defenses:** NPC invaders and other human enemies (183 of them) have defenses 1–2
-  higher than the datamining spreadsheet's, at every NG+ level. Which is right is untested.
 - **Rellana's Cameo:** its 1.45× starts a little after a stance skill's hold begins, about 57
   frames after L2 for Wing Stance and 73 for Muleta (both tested), so with it stance attacks wait
   until then. Each other stance skill's start is from its animations, untested. Its bonus lasts

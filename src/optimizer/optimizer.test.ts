@@ -23039,7 +23039,7 @@ describe("Night's Cavalry and human enemies in game", () => {
       defenses: Object.fromEntries(
         defense.map((value, i) => [
           i,
-          { defense: Math.round(value), negation: i === 0 ? 0 : elemental[i - 1] },
+          { defense: value, negation: i === 0 ? 0 : elemental[i - 1] },
         ]),
       ),
       physicalNegation: { standard, slash, strike, pierce },
@@ -23072,9 +23072,8 @@ describe("Night's Cavalry and human enemies in game", () => {
   });
 
   it("matches charged R2s at 99 in every stat, NG+1", () => {
-    // 164 / 228 in game, #1 and #2 (the rider's 165 here is about 164.7: the horse's 228 before its
-    // 10% negation is about 253.3, and the rider's 35% leaves about 164.7)
-    expect(hits(31500010, "Charged R2", 99, 1)).toEqual([[[165, 6.6]], [[165, 6.6]]]);
+    // 164 / 228 in game, #1 and #2 (165 for the rider while the test rounded defense)
+    expect(hits(31500010, "Charged R2", 99, 1)).toEqual([[[164, 6.6]], [[164, 6.6]]]);
     expect(hits(31600010, "Charged R2", 99, 1)).toEqual([[[228, 6.6]], [[228, 6.6]]]);
   });
 
@@ -23126,15 +23125,15 @@ describe("Night's Cavalry and human enemies in game", () => {
   });
 
   // Log 2026-11-30 19-35-49: a Flame Art Broadsword +0, two handed, 10 in every stat, NG. Charged
-  // R2s 120 / 163 (rider / horse) with 6.6 stance, R1 #1 49 / 67, rolling R1 38 / 51 (37 / 51
-  // here), as calculated, during the rider's attacks too (3003010 22 and 47 frames in). The thrown
+  // R2s 120 / 163 (rider / horse) with 6.6 stance, R1 #1 49 / 67, rolling R1 38 / 51, as
+  // calculated, during the rider's attacks too (3003010 22 and 47 frames in). The thrown
   // rider took 144 = 120 × 1.2 twice, the second 36 frames into its 9500
   it("matches a Flame Art Broadsword at 10 in every stat, NG", () => {
     expect(hits(31500010, "Charged R2", 10, 0, "Flame Art Broadsword")[0]).toEqual([[120, 6.6]]);
     expect(hits(31600010, "Charged R2", 10, 0, "Flame Art Broadsword")[0]).toEqual([[163, 6.6]]);
     expect(hits(31500010, "R1", 10, 0, "Flame Art Broadsword")[0]).toEqual([[49, 1.3]]);
     expect(hits(31600010, "R1", 10, 0, "Flame Art Broadsword")[0]).toEqual([[67, 1.3]]);
-    expect(hits(31500010, "Rolling R1", 10, 0, "Flame Art Broadsword")).toEqual([[[37, 1.3]]]);
+    expect(hits(31500010, "Rolling R1", 10, 0, "Flame Art Broadsword")).toEqual([[[38, 1.3]]]);
     expect(hits(31600010, "Rolling R1", 10, 0, "Flame Art Broadsword")).toEqual([[[51, 1.3]]]);
   });
 
@@ -23160,20 +23159,23 @@ describe("Night's Cavalry and human enemies in game", () => {
 
   // Log 2026-11-30 20-23-29 (Fia's Champions from the Boss Arena menu, NG+1): a Coded Sword +10,
   // two handed, 99 in every stat. Twinblade R1 #1 365 twice; Rogier R1s 367 / 372 / 376, rolling
-  // R1 332 (1 under here); Staff charged R2 606; Lionel R1 #1 358 five times, #2 363, rolling R1
-  // 324, R2 474 (1 under here); Greataxes R1s 367 / 372
+  // R1 332; Staff charged R2 606; Lionel R1 #1 358 five times, #2 363, rolling R1 324, R2 474;
+  // Greataxes R1s 367 / 372. The Coded Sword is all holy, so these fit holy defenses of 135.98-
+  // 136.51 (Twinblade and Greataxes), 142.65-144.26 (Staff), 113.50-114.02 (Rogier) and
+  // 116.48-116.81 (Lionel): what a human's floored base defense gives (136, 144, 113.9, 116.6),
+  // not the unfloored 136.4, 144.4, 114.8 and 117.5
   it("matches a Coded Sword on Fia's Champions at NG+1", () => {
     const codedSword = (npcParamId: number, name: string, attack: AttackChoice) =>
       hits(npcParamId, attack, 99, 1, "Coded Sword", { upgrade: 25, name })
         .slice(0, 3)
         .map((step) => step[0][0]);
     expect(codedSword(523610066, "Fia's Champion (Twinblade)", "R1")[0]).toBe(365);
-    expect(codedSword(523250066, "Sorcerer Rogier", "R1")).toEqual([366, 371, 375]);
-    expect(codedSword(523250066, "Sorcerer Rogier", "Rolling R1")).toEqual([331]);
+    expect(codedSword(523250066, "Sorcerer Rogier", "R1")).toEqual([367, 372, 376]);
+    expect(codedSword(523250066, "Sorcerer Rogier", "Rolling R1")).toEqual([332]);
     expect(codedSword(523610066, "Fia's Champion (Staff)", "Charged R2")[0]).toBe(606);
-    expect(codedSword(523290066, "Lionel the Lionhearted", "R1").slice(0, 2)).toEqual([357, 362]);
-    expect(codedSword(523290066, "Lionel the Lionhearted", "Rolling R1")).toEqual([323]);
-    expect(codedSword(523290066, "Lionel the Lionhearted", "R2")[0]).toBe(473);
+    expect(codedSword(523290066, "Lionel the Lionhearted", "R1").slice(0, 2)).toEqual([358, 363]);
+    expect(codedSword(523290066, "Lionel the Lionhearted", "Rolling R1")).toEqual([324]);
+    expect(codedSword(523290066, "Lionel the Lionhearted", "R2")[0]).toBe(474);
     expect(codedSword(523610066, "Fia's Champion (Greataxes)", "R1").slice(0, 2)).toEqual([
       367, 372,
     ]);
