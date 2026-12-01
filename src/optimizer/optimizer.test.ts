@@ -23099,4 +23099,16 @@ describe("Night's Cavalry in game", () => {
       ],
     ]);
   });
+
+  // Log 2026-11-30 19-24-58: a Giant-Crusher +0, two handed, 99 in every stat, NG+1. Charged R2 #1
+  // did 301 / 417 (rider / horse) and #2 291 to the rider, 9.15 stance each, 67 and 62 stamina,
+  // as calculated, idle or during the rider's attacks (3003002, 3003006, 3003010 24 frames in,
+  // 3003011). The rider thrown from the dead horse (3010210) took 361 = 301 × 1.2, no stance damage
+  it("matches a Giant-Crusher's charged R2s at 99 in every stat, NG+1", () => {
+    expect(hits(31500010, "Charged R2", 99, 1, "Giant-Crusher")).toEqual([
+      [[301, 9.2]],
+      [[291, 9.2]],
+    ]);
+    expect(hits(31600010, "Charged R2", 99, 1, "Giant-Crusher")[0]).toEqual([[417, 9.2]]);
+  });
 });

@@ -59,15 +59,17 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   Retested at 99 in every stat, NG+1 (logs 2026-11-30 18-45-28 and 18-46-42): 13 charged R2s
   matched, 164 / 228 (165 / 228 here), idle or during its attacks (3003010 among them), and 244 on
   the dummy. The 10 Str and Dex were inferred from the damage. To settle: charged R2s at known low
-  stats (10 Str and Dex), if it matters.
+  stats (10 Str and Dex), if it matters. A Giant-Crusher's charged R2s matched too (log 2026-11-30
+  19-24-58), one 24 frames into 3003010.
 
 - Night's Cavalry's horse after its rider died (Iron Ball +0 two handed, 99, NG+1; log 2026-11-30
   19-18-09): the riderless horse (10200, from 3020) took a jumping R2's two hits as 286 with 5.76
   stance, 2 frames after the rider's death; calculated 216 (2 × 108) and 4.8. The stance is ×1.2,
   the damage ×1.32 (1.2 × 1.1; a ×1.2 to the attack before defense gives the same ratio on the rider
   as on the horse, since both see the same attack, and the thrown rider's 188 for 156 in the same log
-  is ×1.2). The ×1.1 may be the Broadsword's charged R2 one above. To settle: more hits on the horse
-  right after killing the rider.
+  is ×1.2). The ×1.1 may be the Broadsword's charged R2 one above. A Giant-Crusher charged R2 that
+  killed the rider hit the horse on the same frame for the usual 417 (log 2026-11-30 19-24-58). To
+  settle: more hits on the horse right after killing the rider.
 
 - Minor: Uncharged releases' cancels 2 frames late in game: in a tapped skill's release, cancels came 2
   frames after the calculator's, which counts them from the release's start without the 2 frames
