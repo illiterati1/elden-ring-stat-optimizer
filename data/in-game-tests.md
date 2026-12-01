@@ -443,10 +443,11 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 - Large Riposte on a Small Flying Dragon (logs 2026-11-30 22-32-14 to 23-06-53): its two hits as
   calculated, but 23 and 77 frames into the riposte animation (calculated 46 and 164), and a hit of
   470 = 6% of its 7845 max HP (floored) 1-2 frames before the big hit, in every riposte (11 in
-  23-06-53), also on the second dragon after the first died, so not the other dragon. Likely
-  SpEffect 850 (changeHpRate 6, one tick), which the player's riposte animation (a23 31750) doesn't
-  apply: probably the dragon's riposted animation 2011060. To check: unpack c4505's anibnd (UXM),
-  look for 850 in its TAE, and which other enemies' riposted animations apply it. Not modeled.
+  23-06-53), also on the second dragon after the first died, so not the other dragon. It's SpEffect
+  10281 (changeHpRate 6, one tick), which c4500's riposted animations (11060, 1011060, 2011060;
+  c4505 uses c4500's anibnd) apply at 81 (30 fps), just before the riposte's big hit; its other
+  riposted animation, 11050, doesn't. Other models' riposted animations not checked (their anibnds
+  aren't unpacked). Not modeled.
 - Hits on an unaware enemy (stealth), any hit, not only backstabs (in known-issues.md): a
   Godslayer's Greatsword backstab's first hit did 446 instead of 346, ×1.2 before defenses (MV 52
   as 62.4). The second hit was unchanged (1525), presumably because the first hit had alerted the enemy.
