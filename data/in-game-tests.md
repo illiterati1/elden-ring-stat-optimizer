@@ -94,6 +94,12 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   (CharaInitParam wepParamType 1, IDs 3610/3611, 3710/3711) aren't in EquipParamWeapon, so
   their guard cut rates are unchecked. Hits on guarding enemies aren't modeled.
 
+- Brother Corhyn's holy defense: the datamining sheet has 213-255 (e.g. 213 at the Roundtable
+  Hold, 523510079), ours 78-94, from level and his 0 Arcane (CharaInitParam 23510); nothing in
+  his NpcParam SpEffects or armor (620000-620300) adds holy defense. The only defense still
+  disagreeing with the sheet (scripts/check_enemy_stats.py). To settle: hit him with a pure holy
+  weapon (the Coded Sword) and compare.
+
 - Patches (log 2026-11-30 20-00-00, same setup): R1 #2 did 370 (calculated 294) while he was in
   339090202 after 98250, likely his begging; R1 #1 matched twice (pinned). Possibly the unaware
   ×1.2 on attack.

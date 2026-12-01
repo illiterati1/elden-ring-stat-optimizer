@@ -106,11 +106,20 @@ def main():
                 for npc_param_id in enemy["npcParamIds"]:
                     hp, defense = get_enemy_stats(enemy, ng_plus, False, rates)
                     # enemies.json doesn't keep CharaInitParam IDs, so compare with the row whose HP
-                    # matches, if any
+                    # matches, if any, and of those (e.g. Mimic Tears' builds share HP) the one with
+                    # the closest defenses
                     rows = [row for row in sheet.get(npc_param_id, []) if row["hp"] is not None]
                     if not rows:
                         continue
-                    row = next((row for row in rows if int(row["hp"]) == hp), rows[0])
+                    rows = [row for row in rows if int(row["hp"]) == hp] or rows
+                    row = min(
+                        rows,
+                        key=lambda row: sum(
+                            abs(ours - theirs)
+                            for ours, theirs in zip(defense, row["defense"])
+                            if theirs is not None
+                        ),
+                    )
 
                     def check(field, ours, theirs, ok=None):
                         checked[(label, field)] += 1
@@ -122,11 +131,15 @@ def main():
 
                     check("hp", hp, int(row["hp"]))
                     # The spreadsheet rounds defenses down, and enemies.json rounds them to one decimal
-                    # (e.g. 102.97 is 102 in the spreadsheet, 103.0 in enemies.json)
+                    # (e.g. 102.97 is 102 in the spreadsheet, 103.0 in enemies.json), and its NG+
+                    # defenses are rounded again before a later journey's multiplier, so ours can be
+                    # about 0.1 (times that multiplier) off: 188 can be 187.98, 134 can be 133.9
+                    slack = 0.1 * (rates[ng_plus][1] if ng_plus else 1)
                     for damage_type, ours, theirs in zip(DAMAGE_TYPES, defense, row["defense"]):
                         if theirs is not None:
                             ours = round(ours, 2)
-                            check(f"{damage_type} defense", ours, theirs, 0 <= ours - theirs < 1.05)
+                            ok = -slack <= ours - theirs < 1 + slack
+                            check(f"{damage_type} defense", ours, theirs, ok)
                     if ng_plus > 0 and row["dlcClearHp"] is not None:
                         radahn_hp, _ = get_enemy_stats(enemy, ng_plus, True, rates)
                         check("hp after Radahn", radahn_hp, int(row["dlcClearHp"]))

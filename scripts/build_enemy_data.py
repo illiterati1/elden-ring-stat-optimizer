@@ -89,6 +89,19 @@ CHARA_INIT_ATTRIBUTES = [
     "baseLuc",
 ]
 
+# The SpEffectParam attribute bonus for each CharaInitParam attribute (armor's resident effects)
+ARMOR_ATTRIBUTE_BONUSES = {
+    "baseVit": "addLifeForceStatus",
+    "baseWil": "addWillpowerStatus",
+    "baseEnd": "addEndureStatus",
+    "baseStr": "addStrengthStatus",
+    "baseDex": "addDexterityStatus",
+    "baseMag": "addMagicStatus",
+    "baseFai": "addFaithStatus",
+    "baseLuc": "addLuckStatus",
+}
+RESIDENT_EFFECT_FIELDS = ["residentSpEffectId", "residentSpEffectId2", "residentSpEffectId3"]
+
 # NpcParam team types for characters that aren't normally fought: none (story state copies), white
 # ghost (summonable helpers), and friendly NPC
 FRIENDLY_TEAM_TYPES = {0, 2, 26}
@@ -1317,12 +1330,22 @@ def main():
             return defense, negation, hp, ng_plus_hp, ng_plus_stats(row["hp"] * ng_plus_rate, defense)
 
         # Human enemies: defense from level and attributes, negation from armor
-        level = sum(chara_init[attribute] for attribute in CHARA_INIT_ATTRIBUTES)
+        pieces = [armor[chara_init[slot]] for slot in ARMOR_SLOTS if chara_init[slot] in armor]
+        # Armor's attribute bonuses (e.g. Thiollier's Mask's +3 Arcane) count toward both the level
+        # and the attribute defenses: with them, Thiollier and Count Ymir match the datamining
+        # sheet (2 lower in every defense type and up to 10 in holy without them)
+        attributes = {attribute: chara_init[attribute] for attribute in CHARA_INIT_ATTRIBUTES}
+        for piece in pieces:
+            for effect_field in RESIDENT_EFFECT_FIELDS:
+                effect = sp_effects.get(piece[effect_field])
+                for attribute, bonus_field in ARMOR_ATTRIBUTE_BONUSES.items():
+                    attributes[attribute] += effect[bonus_field] if effect else 0
+        level = sum(attributes.values())
         level_defense = evaluate_graph(graphs[LEVEL_DEFENSE_GRAPH], level)
         defense = []
         for (graph_id, attribute), (_, rate) in zip(ATTRIBUTE_DEFENSES, DEFENSES):
             attribute_defense = (
-                evaluate_graph(graphs[graph_id], chara_init[attribute]) if graph_id else 0
+                evaluate_graph(graphs[graph_id], attributes[attribute]) if graph_id else 0
             )
             # The base (level + attribute) defense is rounded down before scaling: the Coded Sword
             # (all holy) on Fia's Champions at NG+1 fits holy defenses of 113.50-114.02 for Rogier
@@ -1331,7 +1354,6 @@ def main():
             # datamining sheet down to 207 (scripts/check_enemy_stats.py).
             defense.append(round(math.floor(level_defense + attribute_defense) * area_rate(rate), 1))
 
-        pieces = [armor[chara_init[slot]] for slot in ARMOR_SLOTS if chara_init[slot] in armor]
         negation = []
         for field in NEGATIONS:
             multiplier = 1
@@ -1339,7 +1361,7 @@ def main():
                 multiplier *= piece[field]
             negation.append(round((1 - multiplier) * 100, 1))
 
-        base_hp = int(evaluate_graph(graphs[VIGOR_HP_GRAPH], chara_init["baseVit"]))
+        base_hp = int(evaluate_graph(graphs[VIGOR_HP_GRAPH], attributes["baseVit"]))
         hp = math.floor(base_hp * hp_rate)
         ng_plus_hp = math.floor(base_hp * ng_plus_rate)
         return defense, negation, hp, ng_plus_hp, ng_plus_stats(base_hp * ng_plus_rate, defense)
