@@ -893,7 +893,7 @@ RIPOSTE_ANIMATIONS = {31700: "Riposte", 31720: "Small Riposte", 31750: "Large Ri
 # said, 2026-12-01) get the small riposte when knocked off their horse; the others with it (the
 # Demi-Human Swordmasters, Vulgar and Shadow Militia) and the Oracle Envoys' normal riposte with
 # their large one aren't known to apply when.
-HORSE_FALL_NOTE = {"Small Riposte": "when they fall from their horse"}
+HORSE_FALL_NOTE = {"Small Riposte": "when they fall from their mount"}
 MOUNTED_MODELS = {3150, 3200, 3300, 4000, 4050, 4351, 4352, 4353, 4354, 4355, 4356, 5840}
 # Named enemies that don't ride horses, unlike others of their model
 UNMOUNTED_NAMES = {"Black Knight Edredd", "Black Knight Garrew"}
