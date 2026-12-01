@@ -58,9 +58,12 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   the rider's attack 3003010, but R1s during that attack matched, and counters only boost pierce.
   Retested at 99 in every stat, NG+1 (logs 2026-11-30 18-45-28 and 18-46-42): 13 charged R2s
   matched, 164 / 228 (165 / 228 here), idle or during its attacks (3003010 among them), and 244 on
-  the dummy. The 10 Str and Dex were inferred from the damage. To settle: charged R2s at known low
-  stats (10 Str and Dex), if it matters. A Giant-Crusher's charged R2s matched too (log 2026-11-30
-  19-24-58), one 24 frames into 3003010.
+  the dummy. A Giant-Crusher's charged R2s matched too (log 2026-11-30 19-24-58), one 24 frames
+  into 3003010. Retested at the old setup, 10 in every stat, NG (log 2026-11-30 19-30-52): 9
+  charged R2s did 96 / 133 with 6.6 stance, as calculated, 20 and 48 frames into 3003010 among
+  them, as did its R1s, rolling R1s, R2s, jumping R2 (96, 4.4 on the horse) and Small Riposte
+  (407). So the 106 / 147 is a one-off; the only thing not repeated is a hit 14 frames into
+  3003010 entered from 3009500.
 
 - Night's Cavalry's horse after its rider died (Iron Ball +0 two handed, 99, NG+1; log 2026-11-30
   19-18-09): the riderless horse (10200, from 3020) took a jumping R2's two hits as 286 with 5.76

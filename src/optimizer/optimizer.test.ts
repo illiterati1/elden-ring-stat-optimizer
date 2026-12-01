@@ -22996,6 +22996,9 @@ describe("NG+ enemy stats", () => {
 // on the dummy: 244 and 33 stance, as calculated): 13 charged R2s (#1 and #2) did 164 / 228 with 6.6
 // stance each, idle or during the rider's attacks (3003000, 3003004, 3003006, 3003010-12), so no
 // counter bonus; the 1.10× didn't come back. The last one did 141 to the horse, its last 142 HP.
+// Retested at 10 in every stat, NG (log 2026-11-30 19-30-52): 9 charged R2s did 96 / 133, 6.6
+// stance, as calculated, two during 3003010; R1s, rolling R1s and R2s matched again, as did a
+// jumping R2 (96 / 4.4 on the horse) and a Small Riposte on the thrown rider (407)
 describe("Night's Cavalry in game", () => {
   const areas: EnemyArea[] = JSON.parse(
     readFileSync(new URL("../../public/enemies.json", import.meta.url), "utf8"),
@@ -23053,9 +23056,11 @@ describe("Night's Cavalry in game", () => {
     expect(hits(31600010, "Rolling R1")).toEqual([[[52, 1.3]]]);
     expect(hits(31500010, "R2")[0]).toEqual([[67, 2.2]]);
     expect(hits(31600010, "R2")[0]).toEqual([[94, 2.2]]);
-    // 106 and 147 in game
+    // 106 and 147 in game once; 96 and 133 nine times in the retest
     expect(hits(31500010, "Charged R2")[0]).toEqual([[96, 6.6]]);
     expect(hits(31600010, "Charged R2")[0]).toEqual([[133, 6.6]]);
+    expect(hits(31600010, "Jumping R2")).toEqual([[[96, 4.4]]]);
+    expect(hits(31500010, "Small Riposte")).toEqual([[[407, 0]]]);
   });
 
   it("matches charged R2s at 99 in every stat, NG+1", () => {
