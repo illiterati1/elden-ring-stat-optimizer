@@ -6,6 +6,7 @@ import {
   type EnemyType,
   type WeaponType,
 } from "../calculator/calculator.ts";
+import type { CriticalEffects } from "../optimizer/build.ts";
 import type { Defense } from "../optimizer/defense.ts";
 import type { Objective } from "../optimizer/optimizer.ts";
 import type { AttackChoice } from "./useMovesets.ts";
@@ -184,8 +185,8 @@ export interface AppState {
   readonly enemyKey: string | null;
   /** The enemy's max HP, for damage that's a percentage of it (e.g. black flame), or 0 if unknown */
   readonly enemyHp: number;
-  /** The picked enemy's damage multiplier for critical hits (1 for most) */
-  readonly criticalDamageRate: number;
+  /** What the picked enemy's own animations do to it on critical hits (none for most) */
+  readonly criticalEffects: CriticalEffects;
   /** The picked enemy's stance damage multiplier (1 for most, e.g. 0.2 for ancient dragons) */
   readonly stanceDamageRate: number;
   /** The picked enemy's multiplier for max-HP burns (1 for most, e.g. 0.5 for Rellana) */
@@ -344,7 +345,7 @@ export const defaultAppState: AppState = {
   enemyArea: null,
   enemyKey: null,
   enemyHp: 0,
-  criticalDamageRate: 1,
+  criticalEffects: {},
   stanceDamageRate: 1,
   hpBurnDamageRate: 1,
   enemyRipostes: null,
@@ -466,15 +467,15 @@ function getStoredChoices(stored: {
  */
 export function parseStoredAppState(json: string | null): AppState {
   try {
-    const { attack, ashOfWar, upgradeLevel, twoHanding, ...stored } = JSON.parse(
-      json ?? "{}",
-    ) as Omit<Partial<AppState>, "limits"> & {
-      limits?: Record<string, unknown> & Partial<LimitSettings>;
-      attack?: string;
-      ashOfWar?: string;
-      upgradeLevel?: number;
-      twoHanding?: boolean;
-    };
+    const { attack, ashOfWar, upgradeLevel, twoHanding, criticalDamageRate, ...stored } =
+      JSON.parse(json ?? "{}") as Omit<Partial<AppState>, "limits"> & {
+        criticalDamageRate?: number;
+        limits?: Record<string, unknown> & Partial<LimitSettings>;
+        attack?: string;
+        ashOfWar?: string;
+        upgradeLevel?: number;
+        twoHanding?: boolean;
+      };
     const choices = getStoredChoices({ ...stored, attack, ashOfWar, upgradeLevel });
     return {
       ...defaultAppState,
@@ -494,6 +495,17 @@ export function parseStoredAppState(json: string | null): AppState {
           ...stored.limits?.minPotentialPerRemainingLevel,
         },
       },
+      // Earlier versions had one critical damage rate (Crucible Knights' 0.7) for every critical hit
+      ...(!stored.criticalEffects &&
+        criticalDamageRate != null &&
+        criticalDamageRate !== 1 && {
+          criticalEffects: Object.fromEntries(
+            ["Riposte", "Backstab", "Throw"].map((name) => [
+              name,
+              { damageRate: criticalDamageRate },
+            ]),
+          ),
+        }),
       // Earlier versions saved 0 for stats that weren't planned
       plannedStats: Object.fromEntries(
         Object.entries(stored.plannedStats ?? {}).filter(([, value]) => value > 0),

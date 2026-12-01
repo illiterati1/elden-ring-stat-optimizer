@@ -24,6 +24,17 @@ describe("saved settings", () => {
     expect(parseStoredAppState("null")).toEqual(defaultAppState);
   });
 
+  it("converts an earlier version's critical damage rate to critical effects", () => {
+    const { criticalEffects } = parse({ criticalDamageRate: 0.7 });
+    expect(criticalEffects).toEqual({
+      Riposte: { damageRate: 0.7 },
+      Backstab: { damageRate: 0.7 },
+      Throw: { damageRate: 0.7 },
+    });
+    expect(parse({ criticalDamageRate: 1 }).criticalEffects).toEqual({});
+    expect(parse({}).criticalEffects).toEqual({});
+  });
+
   it("gets back what this version saves", () => {
     const saved = {
       ...defaultAppState,

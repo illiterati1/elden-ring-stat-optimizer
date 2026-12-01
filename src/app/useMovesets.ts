@@ -1100,7 +1100,7 @@ export function getAttackData(
     }),
     ...(stepTimes && { stepTimes }),
     ...(cycleTimes && { cycleTimes }),
-    ...(criticalAttacks.has(attack) && { critical: true }),
+    ...(criticalAttacks.has(attack) && { critical: attack }),
   });
 }
 

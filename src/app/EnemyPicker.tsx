@@ -15,6 +15,7 @@ import {
 import { AttackPowerType } from "../calculator/calculator.ts";
 import type { AppState, UpdateAppState } from "./useAppState.ts";
 import useEnemies, {
+  describeCriticalEffects,
   getAreaDefense,
   getEnemyCategory,
   getEnemyKey,
@@ -71,7 +72,7 @@ function EnemyPicker({ enemyArea, enemyKey, ngPlus, radahnBeaten, onChange }: Pr
       enemyKey: null,
       enemyInRealmOfShadow: null,
       enemyHp: 0,
-      criticalDamageRate: 1,
+      criticalEffects: {},
       stanceDamageRate: 1,
       hpBurnDamageRate: 1,
       enemyRipostes: null,
@@ -102,7 +103,7 @@ function EnemyPicker({ enemyArea, enemyKey, ngPlus, radahnBeaten, onChange }: Pr
       enemyKey: getEnemyKey(newEnemy),
       enemyInRealmOfShadow: !!area?.dlc,
       enemyHp: stats.hp,
-      criticalDamageRate: newEnemy.criticalDamageRate ?? 1,
+      criticalEffects: newEnemy.criticalEffects ?? {},
       stanceDamageRate: newEnemy.stanceDamageRate ?? 1,
       hpBurnDamageRate: newEnemy.hpBurnDamageRate ?? 1,
       enemyRipostes: newEnemy.ripostes,
@@ -196,10 +197,9 @@ function EnemyPicker({ enemyArea, enemyKey, ngPlus, radahnBeaten, onChange }: Pr
           }
         />
       )}
-      {enemy?.criticalDamageRate && (
+      {enemy?.criticalEffects && (
         <Typography variant="body2" color="text.secondary">
-          Takes {Math.round((1 - enemy.criticalDamageRate) * 100)}% less damage from backstabs and
-          ripostes
+          {describeCriticalEffects(enemy.criticalEffects)}
         </Typography>
       )}
       {enemy?.stanceDamageRate != null && (

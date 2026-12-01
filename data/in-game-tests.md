@@ -440,14 +440,12 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   2352, on and off at any HP. Chief Bloodfiend (50810990, log 22-35-34) was wet throughout: R1 #2
   1265 (1263 wet, 1286 dry). Which wet SpEffect each had wasn't logged; er-logger doesn't read
   SpEffects.
-- Large Riposte on a Small Flying Dragon (logs 2026-11-30 22-32-14 to 23-06-53): its two hits as
-  calculated, but 23 and 77 frames into the riposte animation (calculated 46 and 164), and a hit of
-  470 = 6% of its 7845 max HP (floored) 1-2 frames before the big hit, in every riposte (11 in
-  23-06-53), also on the second dragon after the first died, so not the other dragon. It's SpEffect
-  10281 (changeHpRate 6, one tick), which c4500's riposted animations (11060, 1011060, 2011060;
-  c4505 uses c4500's anibnd) apply at 81 (30 fps), just before the riposte's big hit; its other
-  riposted animation, 11050, doesn't. Other models' riposted animations not checked (their anibnds
-  aren't unpacked). Not modeled.
+- Enemies' critical effects (build_enemy_data.py criticalEffects, from scripts/critical_effects.py):
+  tested only for the Small Flying Dragon's 6% of max HP on a large riposte (470 of 7845, logs
+  2026-11-30 22-32-14 to 23-06-53) and the Crucible Knights' ×0.7. Not tested: Land Octopus ×13
+  and Guardian Golems ×8.5 on the large riposte's big hit; ancient dragons ×3 on the whole large
+  riposte; Furnace Golem 40% of max HP; Smith Golem ×5 and Hornsent Shaman 100% on a backstab;
+  whether flying dragons' other riposted animation (11050, without the 6%) is ever played.
 - Hits on an unaware enemy (stealth), any hit, not only backstabs (in known-issues.md): a
   Godslayer's Greatsword backstab's first hit did 446 instead of 346, ×1.2 before defenses (MV 52
   as 62.4). The second hit was unchanged (1525), presumably because the first hit had alerted the enemy.

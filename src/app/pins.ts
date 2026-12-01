@@ -38,7 +38,7 @@ export const pinSettingKeys = settingKeys(
   "enemyArea",
   "enemyKey",
   "enemyHp",
-  "criticalDamageRate",
+  "criticalEffects",
   "stanceDamageRate",
   "hpBurnDamageRate",
   "enemyRipostes",

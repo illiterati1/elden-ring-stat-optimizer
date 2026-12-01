@@ -75,7 +75,7 @@ function DefenseSettings({
       ...update,
       enemyKey: null,
       enemyInRealmOfShadow: null,
-      criticalDamageRate: 1,
+      criticalEffects: {},
       hpBurnDamageRate: 1,
       stanceDamageRate: (update.enemyTypes ?? enemyTypes).includes("ancientDragon") ? 0.2 : 1,
       enemyRipostes: null,

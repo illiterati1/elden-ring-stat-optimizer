@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { EnemyType } from "../calculator/weapon.ts";
+import type { CriticalEffects } from "../optimizer/build.ts";
 import { debug } from "./uiUtils.ts";
 
 export interface Enemy {
@@ -22,8 +23,11 @@ export interface Enemy {
   boss?: boolean;
   /** True for wildlife, e.g. deer and eagles */
   neutral?: boolean;
-  /** Damage multiplier for critical hits, if not 1 (e.g. 0.7 for Crucible Knights) */
-  criticalDamageRate?: number;
+  /**
+   * What its own animations do to it when critical hits play them, if anything (e.g. Crucible
+   * Knights' ×0.7, flying dragons' 6% of max HP on a large riposte)
+   */
+  criticalEffects?: CriticalEffects;
   /** Stance damage multiplier, if not 1 (e.g. 0.2 for ancient dragons), from its permanent SpEffects */
   stanceDamageRate?: number;
   /** How its stance differs otherwise, e.g. only on some body parts */
@@ -75,6 +79,37 @@ const ngPlusRates = [
 /** @returns "NG", "NG+", "NG+2", etc. */
 export function getNgPlusLabel(ngPlus: number) {
   return ngPlus === 0 ? "NG" : ngPlus === 1 ? "NG+" : `NG+${ngPlus}`;
+}
+
+/**
+ * @returns what an enemy's critical effects do, the attacks with the same effect together, e.g.
+ * "Riposte, Backstab and skills' throws: ×0.7 damage" or "Large Riposte: loses 6% of its max HP"
+ */
+export function describeCriticalEffects(effects: CriticalEffects) {
+  const byDescription = new Map<string, string[]>();
+  // (skills' throws last)
+  const entries = Object.entries(effects).sort(([a], [b]) => +(a === "Throw") - +(b === "Throw"));
+  for (const [attack, effect] of entries) {
+    if (!effect) continue;
+    const description = [
+      effect.damageRate &&
+        `×${effect.damageRate} damage${effect.from != null ? " on its big hit" : ""}`,
+      effect.hpRate && `loses ${Math.round(effect.hpRate * 1000) / 10}% of its max HP`,
+    ]
+      .filter(Boolean)
+      .join(", and ");
+    const name = attack === "Throw" ? "skills' throws" : attack;
+    byDescription.set(description, [...(byDescription.get(description) ?? []), name]);
+  }
+  return [...byDescription]
+    .map(([description, attacks]) => {
+      const names =
+        attacks.length > 1
+          ? `${attacks.slice(0, -1).join(", ")} and ${attacks[attacks.length - 1]}`
+          : attacks[0];
+      return `${names}: ${description}`;
+    })
+    .join(". ");
 }
 
 /**

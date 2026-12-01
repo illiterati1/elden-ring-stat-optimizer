@@ -178,7 +178,7 @@ export interface WeaponRequestContext
     | "chainWeight"
     | "sumChains"
     | "physicalNegation"
-    | "criticalDamageRate"
+    | "criticalEffects"
     | "stanceDamageRate"
     | "hpBurnDamageRate"
     | "enemyTypes"
@@ -301,7 +301,7 @@ export function getWeaponRequestBuilder(context: WeaponRequestContext) {
     limit,
     physicalNegation,
     countedEnemyHp,
-    criticalDamageRate,
+    criticalEffects,
     stanceDamageRate,
     hpBurnDamageRate,
     enemyTypes,
@@ -559,7 +559,7 @@ export function getWeaponRequestBuilder(context: WeaponRequestContext) {
             : upkeptAttackData,
         physicalNegation,
         enemyHp: countedEnemyHp,
-        criticalDamageRate,
+        criticalEffects,
         stanceDamageRate,
         hpBurnDamageRate,
         enemyTypes,

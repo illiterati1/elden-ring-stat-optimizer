@@ -7,6 +7,8 @@ Usage:
 Inputs (all from the base game):
   - <Game>/regulation-bin/*.param, unpacked from regulation.bin with WitchyBND
   - <Game>/msg/engus/item-msgbnd-dcx and item_dlc02-msgbnd-dcx, unpacked with WitchyBND
+  - <Game>/chr/cXXXX.anibnd.dcx, unpacked with WitchyBND, for what enemies' riposted and backstabbed
+    animations do to them (critical_effects.py)
   - The enemy placements .tsv from scripts/extract_msb_enemies.ps1
   - <Paramdex ER dir> is the Paramdex folder bundled with WitchyBND (Assets/Paramdex/ER)
 
@@ -34,6 +36,7 @@ from collections import Counter, defaultdict
 sys.path.insert(0, os.path.dirname(__file__))
 from extract_fmg import read_fmg  # noqa: E402
 from extract_param import read_param  # noqa: E402
+from critical_effects import get_critical_effects  # noqa: E402
 from enemy_curation import apply_edits, drop_unneeded_identifiers, identify, merge_identical, report, where_is, with_identifier  # noqa: E402
 from enemy_curation import base_name as without_boss_tag  # noqa: E402
 
@@ -874,12 +877,10 @@ NOT_BOSS_NAMES = set()
 # game. Unnamed in the Paramdex; 10 is only on 14302. Untested
 STANCE_DELETE_DAMAGE_TYPES = {1: "per hit", 10: "per lightning hit (untested)"}
 
-# Damage multipliers for critical hits (backstabs and ripostes), after defenses: Crucible Knights
-# take 30% less (tested in game: a Longsword riposte does 833 rather than 1190 at +25, and 274 at +0,
-# to the Stormhill Evergaol one), by
-# character model (c2500, including Tanith's Knight) or name (e.g. Crucible Knight Devonia)
-CRITICAL_DAMAGE_RATE_MODELS = {2500: 0.7}
-CRITICAL_DAMAGE_RATE_NAMES = {"Crucible Knight": 0.7}
+# What enemies' riposted and backstabbed animations do to them (critical_effects.py), e.g. Crucible
+# Knights' ×0.7 (c2500 and Devonia's c5800; tested in game: a Longsword riposte does 833 rather than
+# 1190 at +25, and 274 at +0, to the Stormhill Evergaol one) and flying dragons' 6% of max HP (tested
+# on the Small Flying Dragon, 2026-11-30)
 
 # Which ripostes the player can do to each enemy, from the player's critical animations for its
 # character model in ThrowParam: 31700 the normal riposte, 31720 the small riposte (a downward stab),
@@ -1409,12 +1410,7 @@ def main():
             )
         return round(rate, 3), " ".join(notes)
 
-    def get_critical_damage_rate(row, name):
-        model_rate = CRITICAL_DAMAGE_RATE_MODELS.get(row["id"] // 10000)
-        name_rate = next(
-            (rate for prefix, rate in CRITICAL_DAMAGE_RATE_NAMES.items() if name.startswith(prefix)), None
-        )
-        return model_rate or name_rate or 1
+    critical_effects = get_critical_effects(os.path.join(game_dir, "chr"), param("ThrowParam").values(), sp_effects)
 
     def is_boss(row, name):
         if name in NOT_BOSS_NAMES:
@@ -1514,8 +1510,8 @@ def main():
                     **({"boss": True} if not friendly and is_boss(row, name) else {}),
                     **({"neutral": True} if not friendly and name in NEUTRAL_NAMES else {}),
                     **(
-                        {"criticalDamageRate": critical_rate}
-                        if (critical_rate := get_critical_damage_rate(row, name)) != 1
+                        {"criticalEffects": critical_effects[row["id"] // 10000]}
+                        if row["id"] // 10000 in critical_effects
                         else {}
                     ),
                     **({"stanceDamageRate": stance[0]} if stance[0] != 1 else {}),

@@ -40,7 +40,7 @@ import { allDamageTypes, AttackPowerType, type Attributes } from "../src/calcula
 import type { Weapon } from "../src/calculator/weapon.ts";
 import { decodeRegulationData } from "../src/regulationData.ts";
 import { optimizeBuild, maxSpecialUpgradeLevel } from "../src/optimizer/build.ts";
-import type { AttackData, StepTimes } from "../src/optimizer/build.ts";
+import type { AttackData, CriticalEffects, StepTimes } from "../src/optimizer/build.ts";
 import {
   allAttacks,
   getAttackData,
@@ -161,8 +161,8 @@ interface Target {
   name: string;
   defenses: Record<AttackPowerType, { defense: number; negation: number }>;
   physicalNegation: { standard: number; slash: number; strike: number; pierce: number };
-  /** Its damage multiplier for critical hits, if not 1 (e.g. 0.7 for Crucible Knights) */
-  criticalDamageRate?: number;
+  /** What its own animations do to it on critical hits (e.g. Crucible Knights' ×0.7) */
+  criticalEffects?: CriticalEffects;
   /** Its max HP, for percentage of max HP damage (e.g. Poison Moth Flight's poisoned bonus) */
   hp: number;
   hpBurnDamageRate?: number;
@@ -208,7 +208,7 @@ function getTarget(npcParamId: number | undefined): Target {
       [AttackPowerType.HOLY]: { defense: holy, negation: holyN },
     } as Target["defenses"],
     physicalNegation: { standard, slash, strike, pierce },
-    ...(enemy.criticalDamageRate && { criticalDamageRate: enemy.criticalDamageRate }),
+    ...(enemy.criticalEffects && { criticalEffects: enemy.criticalEffects }),
     hp: stats.hp,
     ...(enemy.hpBurnDamageRate && { hpBurnDamageRate: enemy.hpBurnDamageRate }),
     ...(enemy.stanceDamageRate && { stanceDamageRate: enemy.stanceDamageRate }),
@@ -341,7 +341,7 @@ function predict(
     objective: "totalAttack",
     defenses: target.defenses,
     physicalNegation: target.physicalNegation,
-    criticalDamageRate: target.criticalDamageRate,
+    criticalEffects: target.criticalEffects,
     enemyHp: target.hp,
     hpBurnDamageRate: target.hpBurnDamageRate,
     stanceDamageRate: target.stanceDamageRate,
@@ -358,7 +358,7 @@ function predict(
     buffs: [...passiveEffects, ...getAmmoOffhandEffects(weapon, option("--left")), ...buffEffects],
   });
   const steps = (result.attackSteps ?? []).map((hits, i): Step => {
-    const times: StepTimes | undefined = attack.stepTimes?.[i];
+    const times: StepTimes | undefined = (result.attackStepTimes ?? attack.stepTimes)?.[i];
     const lead = frames(times?.lead);
     const cancels: Step["cancels"] = {};
     if (times) {

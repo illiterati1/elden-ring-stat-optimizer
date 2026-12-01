@@ -145,8 +145,11 @@ export interface BuildRequest {
   physicalNegation?: Record<PhysicalType, number>;
   /** The enemy's max HP, for hits that do a percentage of it (e.g. black flame), if known */
   enemyHp?: number;
-  /** The enemy's damage multiplier for critical hits, e.g. 0.7 for Crucible Knights */
-  criticalDamageRate?: number;
+  /**
+   * What the enemy's own animations do to it when critical hits play them, e.g. Crucible Knights'
+   * ×0.7 or flying dragons' 6% of max HP on a large riposte
+   */
+  criticalEffects?: CriticalEffects;
   /** The enemy's stance damage multiplier, e.g. 0.2 for ancient dragons */
   stanceDamageRate?: number;
   /** The enemy's multiplier for burns (HpDamage burn), e.g. 0.5 for Rellana (NpcParam hpBurnDamageRate) */
@@ -518,6 +521,96 @@ function applyStanceBuffs(attack: AttackData, buffs: readonly BuffEffect[]): Att
   };
 }
 
+/**
+ * What an enemy's own animation does to it when a critical hit plays it (scripts/critical_effects.py),
+ * in frames at 60 fps from the animation's start, which the player's critical animation shares
+ */
+export interface CriticalEffect {
+  /** A damage multiplier after defenses, for hits from `from` (the start if unset) to `to` (the end) */
+  damageRate?: number;
+  from?: number;
+  to?: number;
+  /** A fraction of the enemy's max HP it loses at hpAt, e.g. 0.06 for flying dragons */
+  hpRate?: number;
+  hpAt?: number;
+}
+
+/**
+ * Enemies' critical effects by critical attack (AttackData critical), and "Throw" for skills' throws
+ * (AttackDataHit critical, e.g. Lifesteal Fist's: Crucible Knights' ×0.7 tested on it, 2026-11-25)
+ */
+export type CriticalEffects = Partial<Record<string, CriticalEffect>>;
+
+/**
+ * @returns the attack with the enemy's critical effects: damage multipliers on its critical hits that
+ * land in their windows (from the hit's time in its step's animation; a hit with no known time only
+ * gets a multiplier without a window, and a skill's throw's hits get theirs whenever they land), and
+ * a hit taking the max HP percentage, at its time
+ */
+function applyCriticalEffects(
+  attack: AttackData,
+  effects: CriticalEffects | undefined,
+): AttackData {
+  if (!effects) return attack;
+  const stepTimes = attack.stepTimes?.slice();
+  const steps = attack.steps.map((step, stepIndex) => {
+    const times = attack.stepTimes?.[stepIndex];
+    const hitTimes = getStepHitTimes(step, times);
+    const hits = step.map((hit, hitIndex) => {
+      const effect = effects[attack.critical ?? (hit.critical ? "Throw" : "")];
+      if (!effect?.damageRate) return hit;
+      const time = hitTimes?.[hitIndex];
+      // (step times are in seconds)
+      const frame = time != null && times ? (time - times.lead) * 60 : undefined;
+      // A skill's throw doesn't start with its step, so all its hits count (e.g. Lifesteal Fist's
+      // on Crucible Knights: ×0.7 in game)
+      const inWindow =
+        !attack.critical ||
+        (frame == null
+          ? effect.from == null && effect.to == null
+          : frame >= (effect.from ?? 0) && frame <= (effect.to ?? Infinity));
+      if (!inWindow) return hit;
+      return {
+        ...hit,
+        damageRates: allDamageTypes.map(
+          (damageType) => (hit.damageRates?.[damageType] ?? 1) * effect.damageRate!,
+        ),
+      };
+    });
+    const effect = attack.critical ? effects[attack.critical] : undefined;
+    if (!effect?.hpRate || !step.length) return hits;
+    const hpHit: AttackDataHit = {
+      motionValue: 0,
+      statusMotionValue: 0,
+      stanceMotionValue: 0,
+      physicalType: step[0].physicalType,
+      hpDamage: {
+        label: `${attack.critical} (${Math.round(effect.hpRate * 1000) / 10}% of max HP)`,
+        rate: effect.hpRate,
+        ticks: 1,
+      },
+    };
+    // At its time among the step's hits, if they're timed
+    const at = times && effect.hpAt != null ? times.lead + effect.hpAt / 60 : undefined;
+    const index =
+      at != null && hitTimes
+        ? hitTimes.filter((time) => time != null && time <= at).length
+        : hits.length;
+    if (times && stepTimes) {
+      const insert = <T>(list: T[] | undefined, value: T) =>
+        list && [...list.slice(0, index), value, ...list.slice(index)];
+      stepTimes[stepIndex] = {
+        ...times,
+        hits: insert(times.hits, at ?? NaN)!,
+        ...(times.hitTimes && { hitTimes: insert(times.hitTimes, at) }),
+        ...(times.approximate && { approximate: insert(times.approximate, false) }),
+      };
+    }
+    return [...hits.slice(0, index), hpHit, ...hits.slice(index)];
+  });
+  return { ...attack, steps, ...(stepTimes && { stepTimes }) };
+}
+
 export interface HpDamage {
   label: string;
   rate: number;
@@ -826,8 +919,11 @@ export interface AttackData {
    * 0 while any is unmet)
    */
   needsRequirements?: boolean;
-  /** True for critical hits (backstabs and ripostes), which some enemies take less damage from */
-  critical?: boolean;
+  /**
+   * For critical hits, which one it is (e.g. "Large Riposte" or "Backstab"): critical-hit buffs apply
+   * to them, and enemies' criticalEffects
+   */
+  critical?: string;
   /** How much each step counts towards the objective, adding up to 1 (0 for a skill's follow-ups) */
   weights: number[];
   /** Labels for each step, e.g. a skill's name and its follow-ups ("R1", "Charged") */
@@ -1642,7 +1738,7 @@ export function optimizeBuild(
     attack: requestedAttack,
     physicalNegation,
     enemyHp,
-    criticalDamageRate = 1,
+    criticalEffects,
     stanceDamageRate = 1,
     hpBurnDamageRate = 1,
     enemyTypes = [],
@@ -1727,7 +1823,11 @@ export function optimizeBuild(
       )
     : undefined;
   const attack =
-    requestedAttack && applyHpDamageBuffs(applyStanceBuffs(requestedAttack, buffs), buffs);
+    requestedAttack &&
+    applyHpDamageBuffs(
+      applyStanceBuffs(applyCriticalEffects(requestedAttack, criticalEffects), buffs),
+      buffs,
+    );
   const spellScaling = buffs.find((effect) => effect.flat && effect.spellScaling)?.spellScaling;
   const spellBuffWeapon =
     catalyst && spellScaling
@@ -1745,9 +1845,6 @@ export function optimizeBuild(
     : 1;
   const toHit = (hit: AttackDataHit, weight: number): AttackHit => {
     const offhandHit = usesOffhand && !!hit.leftHand;
-    // Some enemies take less damage from critical hits, a skill's throws' too (assumed to apply
-    // after defenses; Crucible Knights' ×0.7 tested on Lifesteal Fist, 2026-11-25)
-    const criticalRate = attack?.critical || hit.critical ? criticalDamageRate : 1;
     // Buffs that apply to this hit: multipliers multiply, and flat attack adds
     const applied = buffs.filter((effect) => buffAppliesTo(effect, hit, attack));
     const attackPowerRates = allDamageTypes.map((damageType) =>
@@ -1759,8 +1856,7 @@ export function optimizeBuild(
         (rate, effect) => rate * (effect.damageRates?.[damageType] ?? 1),
         attackRates[damageType] *
           (hit.damageRates?.[damageType] ?? 1) *
-          (offhandHit ? offhandEnemyRate : 1) *
-          criticalRate,
+          (offhandHit ? offhandEnemyRate : 1),
       ),
     );
     // Weapon buffs only apply to hits with the weapon, not e.g. a skill's projectiles. Spell buffs

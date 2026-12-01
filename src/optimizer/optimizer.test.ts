@@ -131,6 +131,14 @@ function bruteForce(options: OptimizeOptions, maxLevels: number) {
   return best;
 }
 
+/** The Crucible Knights' critical effects (×0.7 from their riposted and backstabbed animations) */
+const crucibleKnightEffects = (
+  JSON.parse(readFileSync(new URL("../../public/enemies.json", import.meta.url), "utf8"))
+    .areas as EnemyArea[]
+)
+  .flatMap((area) => area.enemies)
+  .find((enemy) => enemy.name === "Crucible Knight [Boss]")!.criticalEffects;
+
 describe("getLevelUpCost", () => {
   it("matches known rune costs", () => {
     expect(getLevelUpCost(1)).toBe(673);
@@ -2730,7 +2738,7 @@ describe("attacks", () => {
         physicalNegation: { standard: 35, slash: 35, strike: 35, pierce: 35 },
         limits: { ...noLimits, maxLevels: 0 },
         attack: getAttackData(movesets, longsword, attack, false, 0.5),
-        criticalDamageRate: 0.7,
+        criticalEffects: crucibleKnightEffects,
       });
     expect(Math.floor(crucibleKnight("Riposte").finalValue)).toBe(833);
     expect(Math.floor(crucibleKnight("Riposte", 0).finalValue)).toBe(274);
@@ -9992,7 +10000,7 @@ describe("Ashes of War", () => {
         physicalNegation: crucibleKnight
           ? { standard: 35, slash: 35, strike: 35, pierce: 35 }
           : { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        ...(crucibleKnight && { criticalDamageRate: 0.7 }),
+        ...(crucibleKnight && { criticalEffects: crucibleKnightEffects }),
         limits: { ...noLimits, maxLevels: 0 },
         attack: weaponAsh.attack,
         buffs: getBuffEffects(
@@ -23073,11 +23081,16 @@ describe("Night's Cavalry and human enemies in game", () => {
       physicalNegation: { standard, slash, strike, pierce },
       enemyHp: hp,
       stanceDamageRate: enemy.stanceDamageRate,
+      criticalEffects: enemy.criticalEffects,
       limits: { ...noLimits, maxLevels: 0 },
       attack: getAttackData(movesets, weapon, attackName, twoHanding, 0.5, true)!,
     });
     return result.attackSteps!.map((step) =>
-      step.map((hit) => [hit.damage, Math.round(hit.stance * 10) / 10]),
+      // (a hit taking a percentage of max HP, e.g. a riposted dragon's, as its damage)
+      step.map((hit) => [
+        hit.damage + (hit.hpDamage?.damage ?? 0),
+        Math.round(hit.stance * 10) / 10,
+      ]),
     );
   };
 
@@ -23213,12 +23226,13 @@ describe("Night's Cavalry and human enemies in game", () => {
   // Small Flying Dragon (45050042, Greyoll's Dragonbarrow) at NG+3, 23 Strength, 13 Dexterity, 10 in
   // the rest, +0, no talismans or armor; leg hits unless said. Log 2026-11-30 22-49-09, a Longsword
   // (physical only, so dry or wet alike): one-handed R1 chain 28, 28-29, 29, 30, then 36 with 9
-  // stance; Large Riposte 73 and 290 (and a 470 between them, not modeled). Log 22-32-14, a
-  // Lightning Longsword with the dragon standing in water in the rain: one handed R1 #1 25, #2 26;
-  // two handed R1 #1 27, rolling R1 27, #2 28, #3 29; to the head (×1.5) R1s 41, 42, 43, R2 72,
-  // charged R2 134; Large Riposte 58 and 346 (and 470 again). Lightning ×1.32 (water ×1.1 and rain
-  // ×1.2) fits them all but R1 #3 (28 here); ×1.21 fits none, ×1.331 gives 348 for the riposte.
-  // In game the riposte's hits landed 23 and 77 frames into its animation, not 46 and 164.
+  // stance; Large Riposte 73, 470 and 290 (the 470 is 6% of its max HP, SpEffect 10281 from its
+  // riposted animation, in every riposte logged). Log 22-32-14, a Lightning Longsword with the
+  // dragon standing in water in the rain: one handed R1 #1 25, #2 26; two handed R1 #1 27, rolling
+  // R1 27, #2 28, #3 29; to the head (×1.5) R1s 41, 42, 43, R2 72, charged R2 134; Large Riposte
+  // 58, 470 and 346. Lightning ×1.32 (water ×1.1 and rain ×1.2) fits them all but R1 #3 (28 here);
+  // ×1.21 fits none, ×1.331 gives 348 for the riposte. The logger's frame counts for the riposte's
+  // hits (23 and 77 into its animation) run slow; by wall clock they're about the 46 and 164 here.
   it("matches a Small Flying Dragon in water and rain, NG+3", () => {
     const attributes = { str: 23, dex: 13, int: 10, fai: 10, arc: 10 };
     const dragon = (
@@ -23231,25 +23245,27 @@ describe("Night's Cavalry and human enemies in game", () => {
         step.map(([damage]) => damage),
       );
     expect(dragon("Longsword", "R1", false)).toEqual([[28], [29], [29], [30], [36]]);
-    expect(dragon("Longsword", "Large Riposte", false)).toEqual([[73, 290]]);
+    expect(dragon("Longsword", "Large Riposte", false)).toEqual([[73, 470, 290]]);
     const wet = ["Water", "Rain"];
     expect(dragon("Lightning Longsword", "R1", false, wet).slice(0, 2)).toEqual([[25], [26]]);
     expect(dragon("Lightning Longsword", "R1", true, wet).slice(0, 3)).toEqual([[27], [28], [28]]);
     expect(dragon("Lightning Longsword", "Rolling R1", true, wet)).toEqual([[27]]);
     expect(dragon("Lightning Longsword", "R2", true, wet)[0]).toEqual([48]);
     expect(dragon("Lightning Longsword", "Charged R2", true, wet)[0]).toEqual([89]);
-    expect(dragon("Lightning Longsword", "Large Riposte", true, wet)).toEqual([[58, 346]]);
-    // Log 22-54-15, in the rain only, two handed: R1 #1 26, #2 26, #3 27, #4 28; Large Riposte 55
-    // and 331 (and 470): lightning ×1.2
+    expect(dragon("Lightning Longsword", "Large Riposte", true, wet)).toEqual([[58, 470, 346]]);
+    // Log 22-54-15, in the rain only, two handed: R1 #1 26, #2 26, #3 27, #4 28; Large Riposte 55,
+    // 470 and 331: lightning ×1.2
     expect(dragon("Lightning Longsword", "R1", true, ["Rain"]).slice(0, 4)).toEqual([
       [26],
       [26],
       [27],
       [28],
     ]);
-    expect(dragon("Lightning Longsword", "Large Riposte", true, ["Rain"])).toEqual([[55, 331]]);
+    expect(dragon("Lightning Longsword", "Large Riposte", true, ["Rain"])).toEqual([
+      [55, 470, 331],
+    ]);
     // Log 23-00-10, a Flame Art Longsword, 99 Faith, two handed, the dragon in water and rain (fire
-    // ×0.72): running R1 35; R1 #1 30, #2 31; Large Riposte 62 and 314 (and 470). For a while
+    // ×0.72): running R1 35; R1 #1 30, #2 31; Large Riposte 62, 470 and 314. For a while
     // (f711-861) out of the water, in rain only (fire ×0.8): R1s 32, 33, 33, 34. Stance broken
     // (×1.2): 36, 37
     const faith = { ...attributes, fai: 99 };
@@ -23261,12 +23277,12 @@ describe("Night's Cavalry and human enemies in game", () => {
       }).map((step) => step.map(([damage]) => damage));
     expect(flameArt("Running R1", wet)).toEqual([[35]]);
     expect(flameArt("R1", wet).slice(0, 2)).toEqual([[30], [31]]);
-    expect(flameArt("Large Riposte", wet)).toEqual([[62, 314]]);
+    expect(flameArt("Large Riposte", wet)).toEqual([[62, 470, 314]]);
     expect(flameArt("R1", ["Rain"]).slice(0, 4)).toEqual([[32], [33], [33], [34]]);
     // Log 23-06-53, the same, mostly charged R2s and ripostes: charged R2 88 in water and rain (133
-    // to the head), 94 in rain only; ripostes 62 and 314, or 66 and 328 in rain only
+    // to the head), 94 in rain only; ripostes 62, 470 and 314, or 66, 470 and 328 in rain only
     expect(flameArt("Charged R2", wet)[0]).toEqual([88]);
     expect(flameArt("Charged R2", ["Rain"])[0]).toEqual([94]);
-    expect(flameArt("Large Riposte", ["Rain"])).toEqual([[66, 328]]);
+    expect(flameArt("Large Riposte", ["Rain"])).toEqual([[66, 470, 328]]);
   });
 });
