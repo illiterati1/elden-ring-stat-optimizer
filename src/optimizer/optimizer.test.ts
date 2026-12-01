@@ -23239,5 +23239,14 @@ describe("Night's Cavalry and human enemies in game", () => {
     expect(dragon("Lightning Longsword", "R2", true, wet)[0]).toEqual([48]);
     expect(dragon("Lightning Longsword", "Charged R2", true, wet)[0]).toEqual([89]);
     expect(dragon("Lightning Longsword", "Large Riposte", true, wet)).toEqual([[58, 346]]);
+    // Log 22-54-15, in the rain only, two handed: R1 #1 26, #2 26, #3 27, #4 28; Large Riposte 55
+    // and 331 (and 470): lightning ×1.2
+    expect(dragon("Lightning Longsword", "R1", true, ["Rain"]).slice(0, 4)).toEqual([
+      [26],
+      [26],
+      [27],
+      [28],
+    ]);
+    expect(dragon("Lightning Longsword", "Large Riposte", true, ["Rain"])).toEqual([[55, 331]]);
   });
 });

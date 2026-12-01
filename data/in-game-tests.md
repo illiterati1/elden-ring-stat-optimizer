@@ -427,8 +427,8 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   takes fire ×0.9 and lightning ×1.1 after negation (SpEffect 4010 "Wetting Debuff", refreshed
   every 0.06 s). In water and rain at once, a Small Flying Dragon took lightning ×1.32 = 1.1 × 1.2
   (the test "matches a Small Flying Dragon in water and rain"), so rain is 4602 (×0.8, ×1.2,
-  spCategory 1003). Not tested: rain alone; whether lighter rain is 4600/4601's ×0.9/×1.1; fire
-  while wet in rain (×0.72 with water).
+  spCategory 1003), confirmed in rain alone (log 22-54-15, lightning ×1.2). Not tested: whether
+  lighter rain is 4600/4601's ×0.9/×1.1; fire while wet in rain (×0.72 with water).
   Godslayer's Greatsword +10 two handed (phys 750, fire 324), 99 in every stat, NG+1, Scadutree
   Blessing 7 (×1.5), Boss Arena mod. Rellana (53000082, fire negation 25, so 32.5 wet) on
   2026-11-26 (log 15-03-59), every hit wet; calculated wet × 1.5 in brackets: R1 #1 1078 (1077),

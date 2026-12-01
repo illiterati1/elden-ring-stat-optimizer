@@ -35,8 +35,8 @@
   1.12× lightning damage taken (1.17× charged), boosts its own later casts in game, but its damage
   per second doesn't include that; pick the debuff in the Buffs panel to see it.
 - **Wet enemies:** the Water and Rain checkboxes in Buffs. In water an enemy takes 0.9× fire and
-  1.1× lightning damage; in rain 0.8× and 1.2×; in both, the two multiply (tested in water, and in
-  both at once). Rain alone isn't tested, and lighter rain may be 0.9× and 1.1×.
+  1.1× lightning damage; in rain 0.8× and 1.2×; in both, the two multiply (tested in
+  each alone and both at once). Lighter rain may be 0.9× and 1.1×, which isn't known.
 - **Enemy status resistance:** enemies' status resistances aren't included, so status buildup
   can't be compared against them.
 - **Off by one:** some hits come out 1 lower than in game, mostly with stacked damage buffs or
