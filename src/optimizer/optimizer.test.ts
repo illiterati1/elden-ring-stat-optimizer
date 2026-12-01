@@ -2088,16 +2088,16 @@ describe("attacks", () => {
     expect(blueDancer[0] + blueDancer[1]).toBe(1127);
   });
 
-  it("counts water and rain as one wet effect: fire ×0.9, lightning ×1.1", () => {
+  it("stacks water (fire ×0.9, lightning ×1.1) and rain (×0.8, ×1.2)", () => {
     const wet = (
       JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
         .buffs as Buff[]
     ).filter((buff) => buff.kind === "wet");
     expect(wet.map((buff) => buff.name)).toEqual(["Water", "Rain"]);
-    const rates = [{ damageRates: [1, 1, 0.9, 1.1, 1] }];
-    expect(getBuffEffects(wet.slice(0, 1), 3)).toEqual(rates);
-    expect(getBuffEffects(wet.slice(1), 3)).toEqual(rates);
-    expect(getBuffEffects(wet, 3)).toEqual(rates);
+    expect(getBuffEffects(wet, 3)).toEqual([
+      { damageRates: [1, 1, 0.9, 1.1, 1] },
+      { damageRates: [1, 1, 0.8, 1.2, 1] },
+    ]);
   });
 
   it("scales status buffs with the weapon's Arcane status scaling", () => {
@@ -23039,7 +23039,13 @@ describe("Night's Cavalry and human enemies in game", () => {
     stat = 10,
     ngPlus = 0,
     weaponName = "Broadsword",
-    { upgrade = 0, buffs = [] as string[], name = undefined as string | undefined } = {},
+    {
+      upgrade = 0,
+      buffs = [] as string[],
+      name = undefined as string | undefined,
+      twoHanding = true,
+      attributes = undefined as Attributes | undefined,
+    } = {},
   ) => {
     const weapon = getWeapon(weaponName);
     const enemy = findEnemy(npcParamId, name);
@@ -23048,11 +23054,14 @@ describe("Night's Cavalry and human enemies in game", () => {
     const result = optimizeBuild({
       weapon,
       regularUpgradeLevel: upgrade,
-      twoHanding: true,
+      twoHanding,
       startLevel: 9,
       currentLevel: 9,
-      attributes: { str: stat, dex: stat, int: stat, fai: stat, arc: stat },
-      buffs: buffs.flatMap((buffName) => allBuffs.find((buff) => buff.name === buffName)!.effects),
+      attributes: attributes ?? { str: stat, dex: stat, int: stat, fai: stat, arc: stat },
+      buffs: getBuffEffects(
+        buffs.map((buffName) => allBuffs.find((buff) => buff.name === buffName)!),
+        3,
+      ),
       bonusAttributes: noBonus,
       objective: "totalAttack",
       defenses: Object.fromEntries(
@@ -23065,7 +23074,7 @@ describe("Night's Cavalry and human enemies in game", () => {
       enemyHp: hp,
       stanceDamageRate: enemy.stanceDamageRate,
       limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(movesets, weapon, attackName, true, 0.5, true)!,
+      attack: getAttackData(movesets, weapon, attackName, twoHanding, 0.5, true)!,
     });
     return result.attackSteps!.map((step) =>
       step.map((hit) => [hit.damage, Math.round(hit.stance * 10) / 10]),
@@ -23199,5 +23208,36 @@ describe("Night's Cavalry and human enemies in game", () => {
     expect(codedSword(523610066, "Fia's Champion (Greataxes)", "R1").slice(0, 2)).toEqual([
       367, 372,
     ]);
+  });
+
+  // Small Flying Dragon (45050042, Greyoll's Dragonbarrow) at NG+3, 23 Strength, 13 Dexterity, 10 in
+  // the rest, +0, no talismans or armor; leg hits unless said. Log 2026-11-30 22-49-09, a Longsword
+  // (physical only, so dry or wet alike): one-handed R1 chain 28, 28-29, 29, 30, then 36 with 9
+  // stance; Large Riposte 73 and 290 (and a 470 between them, not modeled). Log 22-32-14, a
+  // Lightning Longsword with the dragon standing in water in the rain: one handed R1 #1 25, #2 26;
+  // two handed R1 #1 27, rolling R1 27, #2 28, #3 29; to the head (×1.5) R1s 41, 42, 43, R2 72,
+  // charged R2 134; Large Riposte 58 and 346 (and 470 again). Lightning ×1.32 (water ×1.1 and rain
+  // ×1.2) fits them all but R1 #3 (28 here); ×1.21 fits none, ×1.331 gives 348 for the riposte.
+  // In game the riposte's hits landed 23 and 77 frames into its animation, not 46 and 164.
+  it("matches a Small Flying Dragon in water and rain, NG+3", () => {
+    const attributes = { str: 23, dex: 13, int: 10, fai: 10, arc: 10 };
+    const dragon = (
+      weaponName: string,
+      attackName: AttackChoice,
+      twoHanding: boolean,
+      buffs: string[] = [],
+    ) =>
+      hits(45050042, attackName, 10, 3, weaponName, { attributes, twoHanding, buffs }).map((step) =>
+        step.map(([damage]) => damage),
+      );
+    expect(dragon("Longsword", "R1", false)).toEqual([[28], [29], [29], [30], [36]]);
+    expect(dragon("Longsword", "Large Riposte", false)).toEqual([[73, 290]]);
+    const wet = ["Water", "Rain"];
+    expect(dragon("Lightning Longsword", "R1", false, wet).slice(0, 2)).toEqual([[25], [26]]);
+    expect(dragon("Lightning Longsword", "R1", true, wet).slice(0, 3)).toEqual([[27], [28], [28]]);
+    expect(dragon("Lightning Longsword", "Rolling R1", true, wet)).toEqual([[27]]);
+    expect(dragon("Lightning Longsword", "R2", true, wet)[0]).toEqual([48]);
+    expect(dragon("Lightning Longsword", "Charged R2", true, wet)[0]).toEqual([89]);
+    expect(dragon("Lightning Longsword", "Large Riposte", true, wet)).toEqual([[58, 346]]);
   });
 });

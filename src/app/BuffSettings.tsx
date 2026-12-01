@@ -284,7 +284,7 @@ function BuffSettings({
 
   const godrick = byKind.get("rune")?.[0];
   const counter = byKind.get("counter")?.[0];
-  // Whether the enemy is in water or rain (one wet effect either way, see getBuffEffects)
+  // Whether the enemy is in water or rain (they stack)
   const wet = buffs.filter((buff) => buff.kind === "wet");
   const stacking = selected.filter(hasStackTiers);
   // Buffs that depend on HP, and the HP percentages that change which of their effects apply

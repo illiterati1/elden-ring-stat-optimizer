@@ -423,11 +423,12 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   Bloodfiend took R1 #1 at 1484 (1235 expected while wet, see below; log 22-35-34). Godslayer's
   Greatsword, Boss Arena mod. Not known yet: whether it's always 1.2, and whether it applies to
   every hit or only the first.
-- Wet enemies (the Water and Rain buffs, scripts/build_buff_data.py WET_EFFECTS): a wet enemy takes
-  fire ×0.9 and lightning ×1.1 after negation, from the wet SpEffects (4010 "Wetting Debuff"
-  refreshed every 0.06 s; 4511/4512/4600/4601 last 30 s, 4512 with wetConditionDepth 2, 4600 named
-  "Wet (Rain)"). Not tested: rain, and whether water and rain together stack (assumed not: 4511 and
-  4600 share spCategory 1003).
+- Wet enemies (the Water and Rain buffs, scripts/build_buff_data.py WET_EFFECTS): in water an enemy
+  takes fire ×0.9 and lightning ×1.1 after negation (SpEffect 4010 "Wetting Debuff", refreshed
+  every 0.06 s). In water and rain at once, a Small Flying Dragon took lightning ×1.32 = 1.1 × 1.2
+  (the test "matches a Small Flying Dragon in water and rain"), so rain is 4602 (×0.8, ×1.2,
+  spCategory 1003). Not tested: rain alone; whether lighter rain is 4600/4601's ×0.9/×1.1; fire
+  while wet in rain (×0.72 with water).
   Godslayer's Greatsword +10 two handed (phys 750, fire 324), 99 in every stat, NG+1, Scadutree
   Blessing 7 (×1.5), Boss Arena mod. Rellana (53000082, fire negation 25, so 32.5 wet) on
   2026-11-26 (log 15-03-59), every hit wet; calculated wet × 1.5 in brackets: R1 #1 1078 (1077),
@@ -438,6 +439,9 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   2352, on and off at any HP. Chief Bloodfiend (50810990, log 22-35-34) was wet throughout: R1 #2
   1265 (1263 wet, 1286 dry). Which wet SpEffect each had wasn't logged; er-logger doesn't read
   SpEffects.
+- Large Riposte on a Small Flying Dragon (log 2026-11-30 22-49-09, Longsword): 73 and 290 as
+  calculated, but 23 and 77 frames into the riposte animation (calculated 46 and 164), and a 470
+  hit between them (also with the Lightning Longsword, 22-32-14), not modeled. What is the 470?
 - Hits on an unaware enemy (stealth), any hit, not only backstabs (in known-issues.md): a
   Godslayer's Greatsword backstab's first hit did 446 instead of 346, ×1.2 before defenses (MV 52
   as 62.4). The second hit was unchanged (1525), presumably because the first hit had alerted the enemy.

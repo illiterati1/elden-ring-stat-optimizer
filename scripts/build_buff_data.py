@@ -274,11 +274,14 @@ EQUIP_WEIGHT_SCALED = {"Blue Dancer Charm"}
 COUNTER_EFFECT = 31
 # Buffs that only apply to pierce counterattacks, not in the data
 PIERCE_COUNTER_ONLY = {"Spear Talisman"}
-# Wet enemies, as the "Water" and "Rain" buffs: fire ×0.9 and lightning ×1.1 after negation. Water's
-# wet effect is 4511 (4512 in deep water, wetConditionDepth 2, the same rates), rain's 4600 ("Wet
-# (Rain)"). They share spCategory 1003, so they replace each other: the app counts one (getBuffEffects).
-# Tested in game in water only (data/in-game-tests.md, "Wet enemies"): ×0.9 fire, once.
-WET_EFFECTS = {"Water": 4511, "Rain": 4600}
+# Wet enemies, as the "Water" and "Rain" buffs, which stack: fire and lightning multipliers after
+# negation. Water is 4010 ("Wetting Debuff", ×0.9 fire, ×1.1 lightning, refreshed every 0.06 s while in
+# it, spCategory 20); rain is 4602 (×0.8, ×1.2; spCategory 1003, like 4600 "Wet (Rain)" and 4601 at
+# ×0.9/×1.1, which may be lighter rain, and water's lingering 4511/4512, which replace each other).
+# Tested in game: in water alone ×1.1 lightning / ×0.9 fire (Chief Bloodfiend, Rellana); a Small
+# Flying Dragon in Greyoll's Dragonbarrow standing in water in the rain took lightning ×1.32 = 1.1 ×
+# 1.2 (log 2026-11-30 22-32-14; ×1.21 and ×1.331 don't fit). Rain alone isn't tested.
+WET_EFFECTS = {"Water": 4010, "Rain": 4602}
 
 # Buffs that only apply to the next attack, all its hits (the skill ends its effect after it). Tested
 # in game (log 2026-11-28 20-31-55): a Quality Messmer Soldier's Spear +25's charged R2 did 1176 and
