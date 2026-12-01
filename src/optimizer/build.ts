@@ -338,6 +338,8 @@ export interface AttackDataHit {
  * with each other's.
  */
 export interface BuffEffect {
+  /** The names of the buffs it's from (several for armor pieces' merged bonuses), shown on hits */
+  sources?: readonly string[];
   /** Attack power multipliers, before defenses */
   attackPowerRates?: readonly number[];
   /**
@@ -477,6 +479,39 @@ function buffAppliesTo(effect: BuffEffect, hit: AttackDataHit, attack: AttackDat
       !!attack.steps.find((step) => step.length)?.includes(hit)) &&
     (!effect.physicalTypes || effect.physicalTypes.includes(hit.physicalType))
   );
+}
+
+/**
+ * @returns the names of the buffs with an effect active on any of the attack's hits: one that
+ * applies to the hit with a multiplier, or with weapon buffs' status, HP damage, or flat attack on a
+ * hit with the weapon (not e.g. a skill's projectile), the flat attack only if the hit gets some
+ * (buffMotionValue)
+ */
+function getActiveBuffNames(buffs: readonly BuffEffect[], attack: AttackData): string[] {
+  const hits = attack.steps.flat();
+  const names = buffs
+    .filter((effect) =>
+      hits.some(
+        (hit) =>
+          buffAppliesTo(effect, hit, attack) &&
+        (!!(
+          effect.attackPowerRates ||
+          effect.attackRates ||
+          effect.damageRates ||
+          effect.stanceRate ||
+          effect.scalingBonus
+        ) ||
+          (hit.motionValue > 0 &&
+            !!(
+              effect.status ||
+              effect.hitStatus ||
+              effect.hpDamage ||
+              (effect.flat && (hit.buffMotionValue ?? 100) > 0)
+            ))),
+      ),
+    )
+    .flatMap((effect) => effect.sources ?? []);
+  return [...new Set(names)];
 }
 
 /**
@@ -1057,6 +1092,8 @@ export interface BuildResult {
   statusBuildup: Partial<Record<AttackPowerType, number>>;
   /** Each step and hit of the chosen attack with the final stats */
   attackSteps?: AttackResultHit[][];
+  /** The names of the buffs active on any of the chosen attack's hits */
+  activeBuffs?: string[];
   /** Stance damage of the chosen attack, weighted across a chain the same way as damage */
   attackStance?: number;
   /** Stamina cost of the chosen attack, weighted across a chain the same way, if known */
@@ -2249,6 +2286,8 @@ export function optimizeBuild(
           hpBurnDamageRate,
         )
       : undefined;
+  const activeBuffs =
+    resultAttack && options.hits ? getActiveBuffNames(buffs, resultAttack) : undefined;
   /**
    * The chosen attack's damage per second with the leveled attributes (see getAttackDps): its buff's
    * cast time depends on Dex, and a skill whose weapon's requirements aren't met does none
@@ -2365,6 +2404,7 @@ export function optimizeBuild(
       ),
     ),
     attackSteps,
+    ...(activeBuffs?.length && { activeBuffs }),
     // A skill whose weapon's requirements aren't met can't be used
     ...(attack?.needsRequirements &&
       objective !== "spellScaling" &&

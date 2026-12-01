@@ -1136,7 +1136,9 @@ const ResultRow = memo(function ResultRow({
                 <Details
                   title={`${name}: ${valueLabel}`}
                   content={
-                    (result.breakdown.length > 0 || valueNotes.length > 0) && (
+                    (result.breakdown.length > 0 ||
+                      valueNotes.length > 0 ||
+                      !!result.activeBuffs) && (
                       <>
                         {valueNotes.map((note) => (
                           <Box key={note} sx={{ maxWidth: 360, px: 1, mb: 1 }}>
@@ -1163,6 +1165,11 @@ const ResultRow = memo(function ResultRow({
                         )}
                         {result.breakdown.length > 0 && (
                           <BreakdownTable rows={result.breakdown} pointLabel={pointLabel} />
+                        )}
+                        {result.activeBuffs && (
+                          <Box sx={{ maxWidth: 360, px: 1, mt: 1 }}>
+                            Buffs: {result.activeBuffs.join("; ")}
+                          </Box>
                         )}
                         {result.menuAttackPower && (
                           <Box sx={{ maxWidth: 360, px: 1, mt: 1 }}>

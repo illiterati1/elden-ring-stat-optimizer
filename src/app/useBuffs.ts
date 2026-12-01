@@ -167,7 +167,7 @@ export function hasStackTiers(buff: Buff) {
 function mergeArmorEffects(effects: BuffEffect[]): BuffEffect[] {
   const groups = new Map<string, BuffEffect[]>();
   for (const [i, effect] of effects.entries()) {
-    const { attackPowerRates, attackRates, damageRates, ...conditions } = effect;
+    const { attackPowerRates, attackRates, damageRates, sources: _sources, ...conditions } = effect;
     if (!conditions.categories) {
       groups.set(String(i), [effect]);
       continue;
@@ -192,6 +192,7 @@ function mergeArmorEffects(effects: BuffEffect[]): BuffEffect[] {
       ...(attackPowerRates && { attackPowerRates }),
       ...(attackRates && { attackRates }),
       ...(damageRates && { damageRates }),
+      sources: group.flatMap((effect) => effect.sources ?? []),
     };
   });
 }
@@ -297,6 +298,7 @@ function getEffects(
           ...(physicalTypes && { physicalTypes }),
           ...(spellScaling && { spellScaling }),
           ...(byEquipWeight && { byEquipWeight }),
+          sources: [buff.name],
         }),
       ),
   );

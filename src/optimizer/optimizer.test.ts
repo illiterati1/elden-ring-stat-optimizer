@@ -2103,8 +2103,8 @@ describe("attacks", () => {
     ).filter((buff) => buff.kind === "wet");
     expect(wet.map((buff) => buff.name)).toEqual(["Water", "Rain"]);
     expect(getBuffEffects(wet, 3)).toEqual([
-      { damageRates: [1, 1, 0.9, 1.1, 1] },
-      { damageRates: [1, 1, 0.8, 1.2, 1] },
+      { damageRates: [1, 1, 0.9, 1.1, 1], sources: ["Water"] },
+      { damageRates: [1, 1, 0.8, 1.2, 1], sources: ["Rain"] },
     ]);
   });
 
@@ -3236,9 +3236,11 @@ describe("Ashes of War", () => {
         ),
     );
     expect(ansbach).toHaveLength(4);
-    const [ansbachSlash, ansbachProjectile] = build("Blood Blade", getBuffEffects(ansbach, 3))
-      .attackSteps![0];
+    const ansbachBuild = build("Blood Blade", getBuffEffects(ansbach, 3));
+    const [ansbachSlash, ansbachProjectile] = ansbachBuild.attackSteps![0];
     expect(Math.floor(ansbachProjectile.damage)).toBe(639);
+    // The active buffs list every piece, though their bonuses are merged
+    expect(ansbachBuild.activeBuffs).toEqual(ansbach.map((buff) => buff.name));
     expect(Math.floor(ansbachSlash.damage) + Math.floor(ansbachProjectile.damage)).toBe(921);
     // Adding the Shard of Alexander (×1.15 for skills): 1058, so it multiplies with the armor's ×1.14
     // (adding them would give about 1042). The calculator gives 1060: the game seems to round each
@@ -3268,12 +3270,15 @@ describe("Ashes of War", () => {
       .attackSteps![0];
     expect(flameSlash.damage).toBeCloseTo(shardSlash.damage);
     expect(flameProjectile.damage).toBeCloseTo(shardProjectile.damage);
-    const r1 = build("Blood Blade", bloodflame, {
+    const r1Build = build("Blood Blade", bloodflame, {
       ...sealOptions,
       twoHanding: true,
       attack: getAttackData(movesets, weapon, "R1", true, 0.5),
-    }).attackSteps![0];
+    });
+    const r1 = r1Build.attackSteps![0];
     expect(r1.map((hit) => Math.floor(hit.damage))).toEqual([514, 514]);
+    // Only the weapon buff is active on the R1: the armor and the Shard are for skills
+    expect(r1Build.activeBuffs).toEqual(["Bloodflame Blade"]);
     // The breakdown shows the buff's attack power before defenses: 40 fire × the seal's 349 Faith
     // scaling, on a weapon with no fire of its own
     const fireRow = build("Blood Blade", bloodflame, sealOptions).breakdown.find(
