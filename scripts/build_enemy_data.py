@@ -888,22 +888,15 @@ STANCE_DELETE_DAMAGE_TYPES = {1: "per hit", 10: "per lightning hit (untested)"}
 # Mini Midra, and the Putrid Avatar). Models with none can't be riposted. Human characters (c0000)
 # use the default rows (model 0).
 RIPOSTE_ANIMATIONS = {31700: "Riposte", 31720: "Small Riposte", 31750: "Large Riposte"}
-# Models whose animations don't say which, by hand: those with a large riposte and another only get
-# the large one (e.g. Mad Pumpkin Heads); these get one or more specific ones (tested in game: a
-# Quality Longsword +25 does the small riposte's 2219 to the Dragonbarrow Night's Cavalry), with
-# notes on when a riposte applies
-RIPOSTE_OVERRIDES = {
-    3150: ["Riposte", "Small Riposte"],  # Night's Cavalry
-    5840: ["Riposte", "Small Riposte"],  # Black Knights
-    5810: ["Small Riposte"],  # Demi-Human Swordmaster Onze
-    3300: ["Riposte", "Small Riposte"],  # Nox Priest and Swordstress: not known which
-}
+# Every riposte ThrowParam has for the model is offered (tested in game: a Quality Longsword +25 does
+# the small riposte's 2219 to the Dragonbarrow Night's Cavalry). Models with mounted variants (you
+# said, 2026-12-01) get the small riposte when knocked off their horse; the others with it (the
+# Demi-Human Swordmasters, Vulgar and Shadow Militia) and the Oracle Envoys' normal riposte with
+# their large one aren't known to apply when.
+HORSE_FALL_NOTE = {"Small Riposte": "when they fall from their horse"}
+MOUNTED_MODELS = {3150, 3200, 3300, 4000, 4050, 4351, 4352, 4353, 4354, 4355, 4356, 5840}
 # Named enemies that don't ride horses, unlike others of their model
-RIPOSTE_NAME_OVERRIDES = {"Black Knight Edredd": ["Riposte"], "Black Knight Garrew": ["Riposte"]}
-RIPOSTE_NOTES = {
-    3150: {"Small Riposte": "when they fall from their horse"},
-    5840: {"Small Riposte": "when they fall from their horse"},
-}
+UNMOUNTED_NAMES = {"Black Knight Edredd", "Black Knight Garrew"}
 
 # Sections of each area's enemies, in order
 CATEGORY_ORDER = ["boss", "enemy", "neutral", "friendly"]
@@ -1061,11 +1054,7 @@ def main():
             model_ripostes[throw["DefChrId"]].add(RIPOSTE_ANIMATIONS[throw["atkAnimId"]])
 
     def get_ripostes(model):
-        if model in RIPOSTE_OVERRIDES:
-            return RIPOSTE_OVERRIDES[model]
         ripostes = model_ripostes.get(model, set())
-        if "Large Riposte" in ripostes:
-            return ["Large Riposte"]
         return [riposte for riposte in RIPOSTE_ANIMATIONS.values() if riposte in ripostes]
     chara_inits = param("CharaInitParam")
     armor = param("EquipParamProtector")
@@ -1488,10 +1477,8 @@ def main():
                 name, tuple(defense), tuple(negation), hp, friendly, tuple(types), appearance, stance,
                 weak_part_rate, hp_burn_rate, json.dumps(ng_plus),
             )
-            riposte_override = next(
-                (ripostes for prefix, ripostes in RIPOSTE_NAME_OVERRIDES.items() if name.startswith(prefix)),
-                None,
-            )
+            model_id = int(model[1:]) if re.fullmatch(r"c\d{4}", model) else -1
+            ripostes = get_ripostes(model_id)
             enemy = area["enemies"].setdefault(
                 key,
                 {
@@ -1518,11 +1505,12 @@ def main():
                     **({"stanceNote": stance[1]} if stance[1] else {}),
                     **({"weakPartDamageRate": round(weak_part_rate, 2)} if weak_part_rate != 1 else {}),
                     **({"hpBurnDamageRate": hp_burn_rate} if hp_burn_rate != 1 else {}),
-                    "ripostes": riposte_override
-                    or get_ripostes(model_id := int(model[1:]) if re.fullmatch(r"c\d{4}", model) else -1),
+                    "ripostes": ripostes,
                     **(
-                        {"riposteNotes": RIPOSTE_NOTES[model_id]}
-                        if not riposte_override and model_id in RIPOSTE_NOTES
+                        {"riposteNotes": HORSE_FALL_NOTE}
+                        if model_id in MOUNTED_MODELS
+                        and "Small Riposte" in ripostes
+                        and not any(name.startswith(prefix) for prefix in UNMOUNTED_NAMES)
                         else {}
                     ),
                 },
