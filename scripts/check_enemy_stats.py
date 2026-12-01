@@ -46,15 +46,15 @@ def parse_number(text):
 
 
 def read_tab(path):
-    """@returns each NpcParam ID's HP, HP after beating Radahn, and defenses (the first row for it)"""
+    """@returns each NpcParam ID's rows' HP, HP after beating Radahn, and defenses (several rows share an
+    NpcParam ID when only their CharaInitParam differs, e.g. Fia's Champions)"""
     with open(path, encoding="utf-8") as f:
         rows = list(csv.reader(f))[2:]
     stats = {}
     for row in rows:
         if len(row) <= DEFENSES[-1] or not row[NPC_ID].strip().isdigit():
             continue
-        stats.setdefault(
-            int(row[NPC_ID]),
+        stats.setdefault(int(row[NPC_ID]), []).append(
             {
                 "location": row[0],
                 "hp": parse_number(row[HEALTH]),
@@ -104,9 +104,13 @@ def main():
         for area in areas:
             for enemy in area["enemies"]:
                 for npc_param_id in enemy["npcParamIds"]:
-                    row = sheet.get(npc_param_id)
-                    if not row or row["hp"] is None:
+                    hp, defense = get_enemy_stats(enemy, ng_plus, False, rates)
+                    # enemies.json doesn't keep CharaInitParam IDs, so compare with the row whose HP
+                    # matches, if any
+                    rows = [row for row in sheet.get(npc_param_id, []) if row["hp"] is not None]
+                    if not rows:
                         continue
+                    row = next((row for row in rows if int(row["hp"]) == hp), rows[0])
 
                     def check(field, ours, theirs, ok=None):
                         checked[(label, field)] += 1
@@ -116,7 +120,6 @@ def main():
                                 [label, area["name"], enemy["name"], npc_param_id, field, ours, theirs]
                             )
 
-                    hp, defense = get_enemy_stats(enemy, ng_plus, False, rates)
                     check("hp", hp, int(row["hp"]))
                     # The spreadsheet rounds defenses down, and enemies.json rounds them to one decimal
                     # (e.g. 102.97 is 102 in the spreadsheet, 103.0 in enemies.json)
