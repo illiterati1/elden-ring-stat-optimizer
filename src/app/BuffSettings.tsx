@@ -520,57 +520,59 @@ function BuffSettings({
             ))}
           </TextField>
         )}
-        {wet.map((buff) => (
-          <FormControlLabel
-            key={buff.name}
-            label={buff.name}
-            sx={{ mt: -0.5 }}
-            control={
-              <Checkbox
-                size="small"
-                checked={selected.includes(buff)}
-                onChange={(evt) =>
-                  setSelected(
-                    ["wet"],
-                    evt.currentTarget.checked
-                      ? [...selectedOf(["wet"]), buff]
-                      : selectedOf(["wet"]).filter((other) => other !== buff),
-                  )
-                }
-              />
-            }
-          />
-        ))}
-        {counter && (
-          <FormControlLabel
-            label="Counterattack"
-            sx={{ mt: -0.5 }}
-            control={
-              <Checkbox
-                size="small"
-                checked={selected.includes(counter)}
-                onChange={(evt) =>
-                  setSelected(["counter"], evt.currentTarget.checked ? [counter] : [])
-                }
-              />
-            }
-          />
-        )}
-        {godrick && (
-          <FormControlLabel
-            label="Godrick's Great Rune"
-            sx={{ mt: -0.5 }}
-            control={
-              <Checkbox
-                size="small"
-                checked={selected.includes(godrick)}
-                onChange={(evt) =>
-                  setSelected(["rune"], evt.currentTarget.checked ? [godrick] : [])
-                }
-              />
-            }
-          />
-        )}
+        <Box display="flex" flexWrap="wrap" columnGap={2}>
+          {wet.map((buff) => (
+            <FormControlLabel
+              key={buff.name}
+              label={buff.name}
+              sx={{ mt: -0.5 }}
+              control={
+                <Checkbox
+                  size="small"
+                  checked={selected.includes(buff)}
+                  onChange={(evt) =>
+                    setSelected(
+                      ["wet"],
+                      evt.currentTarget.checked
+                        ? [...selectedOf(["wet"]), buff]
+                        : selectedOf(["wet"]).filter((other) => other !== buff),
+                    )
+                  }
+                />
+              }
+            />
+          ))}
+          {counter && (
+            <FormControlLabel
+              label="Counterattack"
+              sx={{ mt: -0.5 }}
+              control={
+                <Checkbox
+                  size="small"
+                  checked={selected.includes(counter)}
+                  onChange={(evt) =>
+                    setSelected(["counter"], evt.currentTarget.checked ? [counter] : [])
+                  }
+                />
+              }
+            />
+          )}
+          {godrick && (
+            <FormControlLabel
+              label="Godrick's Great Rune"
+              sx={{ mt: -0.5 }}
+              control={
+                <Checkbox
+                  size="small"
+                  checked={selected.includes(godrick)}
+                  onChange={(evt) =>
+                    setSelected(["rune"], evt.currentTarget.checked ? [godrick] : [])
+                  }
+                />
+              }
+            />
+          )}
+        </Box>
       </Box>
       <DismissableNote
         id="buffsNote"
