@@ -78,8 +78,7 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
     attacking (151030505, 39030000), so not guarding. A 23032300 R1 did 228.
   - Greataxes champion: R1 #1 208 unbuffed (the first buff had run out), during its attack
     31034400; calculated 220.
-  - Staff champion: one R1 84 with the buff on, calculated 312 (blocked? no animation change
-    logged).
+  - Staff champion: one R1 84 with the buff on, calculated 312; probably blocked (see below).
   - Flaming Strike #1 (663040000): calculated 366. First cast (buff not on yet): 189 on the
     Staff champion and 330 on Lionel, same swing. Later casts: 331 on the Staff champion and
     329 on the Greataxes one (same swing), then 329 twice on the Greataxes one.
@@ -88,9 +87,10 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   Retest with a Coded Sword +10, 99 in every stat, NG+1 (log 2026-11-30 20-23-29, same order):
   every champion matched within 1, Lionel and the third wave included (pinned), so their data
   holds; the gaps above are something about that fight or the Flame Art Longsword's buff. Two
-  low hits, both R1 #2 during the champion's dodge-like animation: the Twinblade one 259 in
-  13019000 (calculated 370) and the Staff one 196 in 19000 (344). Maybe those animations cut
-  damage (not checked in their TAE); the Staff one was also in 19000 around the 84 above.
+  low hits, both R1 #2, probably blocked (you, 2026-11-30): the Twinblade one 259 in 13019000
+  (calculated 370, 30% cut) and the Staff one 196 in 19000 (344, 43% cut). Their weapons
+  (CharaInitParam wepParamType 1, IDs 3610/3611, 3710/3711) aren't in EquipParamWeapon, so
+  their guard cut rates are unchecked. Hits on guarding enemies aren't modeled.
 
 - Patches (log 2026-11-30 20-00-00, same setup): R1 #2 did 370 (calculated 294) while he was in
   339090202 after 98250, likely his begging; R1 #1 matched twice (pinned). Possibly the unaware
