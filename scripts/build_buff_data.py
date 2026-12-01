@@ -255,7 +255,6 @@ NOTES = {
     "Aged One's Exultation": "After madness nearby",
     "St. Trina's Smile": "After sleep nearby",
     "White Mask": "After blood loss nearby",
-    "Sacred Bloody Flesh": "First stage",
     "Crusade Insignia": "After defeating an enemy",
     "Dried Bouquet": "After a summoned spirit dies",
     "Blade of Mercy": "After a critical hit",
