@@ -483,6 +483,8 @@ ENEMY_LABELS = {
     # Ancient Ruins of Rauh's Bloodfiends, by HP
     **{("Ancient Ruins of Rauh", i): "4,552 HP" for i in [50800094, 50801094, 50802094]},
     ("Ancient Ruins of Rauh", 50800194): "7,236 HP",
+    ("Ancient Ruins of Rauh", 55270094): "2,131 HP",  # Bloodied Dog
+    ("Ancient Ruins of Rauh", 55260094): "4,446 HP",
     # Its two Mimic Tears share an NpcParam row, so they're labeled by their CharaInitParam builds
     ("Ainsel River Main", "chara", 23682): "Greatsword",
     ("Ainsel River Main", "chara", 23683): "Spear/Shield",

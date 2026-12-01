@@ -4,31 +4,6 @@ Entries that share a name in their area, numbered as types until they're identif
 area lists its types, then where they're placed, by the nearest site of grace. Directions are
 16-point compass directions (+x east, +z north, on every map). Distances are horizontal.
 
-## Ancient Ruins of Rauh
-
-- **Blistered Dog (Type 1)**: 2131 HP (NG+ 2246), NpcParam 55270094, parts shown 0
-- **Blistered Dog (Type 2)**: 4446 HP (NG+ 4687), NpcParam 55260094, parts shown 0
-
-### Church of the Bud, Main Entrance
-
-- 191 m NNE, 60 m down: Blistered Dog (Type 2)
-- 207 m NNE, 60 m down: Blistered Dog (Type 1)
-- 214 m NNE, 60 m down: Blistered Dog (Type 1)
-- 241 m ENE, 60 m down: Blistered Dog (Type 1)
-
-### Rauh Ancient Ruins, East
-
-- 266 m WSW: Blistered Dog (Type 1)
-
-### Rauh Ancient Ruins, West
-
-- 248 m NNW, 9 m up: Blistered Dog (Type 1)
-- 255 m NNW, 9 m up: Blistered Dog (Type 2)
-
-### Viaduct Minor Tower
-
-- 114 m S, 53 m down: Blistered Dog (Type 1)
-
 ## Cerulean Coast
 
 - **Demi-Human (Type 1)**: 823 HP (NG+ 887), NpcParam 57100083, parts shown 0, 10
