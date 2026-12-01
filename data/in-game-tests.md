@@ -446,6 +446,8 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   and Guardian Golems ×8.5 on the large riposte's big hit; ancient dragons ×3 on the whole large
   riposte; Furnace Golem 40% of max HP; Smith Golem ×5 and Hornsent Shaman 100% on a backstab;
   whether flying dragons' other riposted animation (11050, without the 6%) is ever played.
+- Golden Crux's grab on a Crucible Knight: whether it grabs one at all (doubtful), and if so whether
+  it does ×0.7 like Lifesteal Fist (ThrowParam has a 40090 grab row for c2500, which both skills use).
 - Hits on an unaware enemy (stealth), any hit, not only backstabs (in known-issues.md): a
   Godslayer's Greatsword backstab's first hit did 446 instead of 346, ×1.2 before defenses (MV 52
   as 62.4). The second hit was unchanged (1525), presumably because the first hit had alerted the enemy.
