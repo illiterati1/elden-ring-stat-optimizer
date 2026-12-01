@@ -23116,4 +23116,17 @@ describe("Night's Cavalry in game", () => {
     ]);
     expect(hits(31600010, "Charged R2", 99, 1, "Giant-Crusher")[0]).toEqual([[417, 9.2]]);
   });
+
+  // Log 2026-11-30 19-35-49: a Flame Art Broadsword +0, two handed, 10 in every stat, NG. Charged
+  // R2s 120 / 163 (rider / horse) with 6.6 stance, R1 #1 49 / 67, rolling R1 38 / 51 (37 / 51
+  // here), as calculated, during the rider's attacks too (3003010 22 and 47 frames in). The thrown
+  // rider took 144 = 120 × 1.2 twice, the second 36 frames into its 9500
+  it("matches a Flame Art Broadsword at 10 in every stat, NG", () => {
+    expect(hits(31500010, "Charged R2", 10, 0, "Flame Art Broadsword")[0]).toEqual([[120, 6.6]]);
+    expect(hits(31600010, "Charged R2", 10, 0, "Flame Art Broadsword")[0]).toEqual([[163, 6.6]]);
+    expect(hits(31500010, "R1", 10, 0, "Flame Art Broadsword")[0]).toEqual([[49, 1.3]]);
+    expect(hits(31600010, "R1", 10, 0, "Flame Art Broadsword")[0]).toEqual([[67, 1.3]]);
+    expect(hits(31500010, "Rolling R1", 10, 0, "Flame Art Broadsword")).toEqual([[[37, 1.3]]]);
+    expect(hits(31600010, "Rolling R1", 10, 0, "Flame Art Broadsword")).toEqual([[[51, 1.3]]]);
+  });
 });
