@@ -488,6 +488,8 @@ ENEMY_LABELS = {
     ("Cerulean Coast", 57100083): "Knife",  # Demi-Human
     **{("Cerulean Coast", i): "" for i in [57000083, 57001083, 57002083]},
     ("Cerulean Coast", 57010083): "Spiked Club",
+    ("Charo's Hidden Grave", 59301084): "Glaive",  # Large Skeleton
+    ("Charo's Hidden Grave", 59300084): "Greataxe",
     # Its two Mimic Tears share an NpcParam row, so they're labeled by their CharaInitParam builds
     ("Ainsel River Main", "chara", 23682): "Greatsword",
     ("Ainsel River Main", "chara", 23683): "Spear/Shield",

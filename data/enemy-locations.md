@@ -4,21 +4,6 @@ Entries that share a name in their area, numbered as types until they're identif
 area lists its types, then where they're placed, by the nearest site of grace. Directions are
 16-point compass directions (+x east, +z north, on every map). Distances are horizontal.
 
-## Charo's Hidden Grave
-
-- **Large Skeleton (Type 1)**: 6589 HP (NG+ 7096), NpcParam 59301084, parts shown 0, 9, 10
-- **Large Skeleton (Type 2)**: 7213 HP (NG+ 7767), NpcParam 59300084, parts shown 1, 10
-
-### Cerulean Coast
-
-- 159 m W, 35 m up: Large Skeleton (Type 1)
-
-### Charo's Hidden Grave
-
-- 82 m ENE, 6 m down: Large Skeleton (Type 2)
-- 123 m W, 14 m up: Large Skeleton (Type 2)
-- 212 m E, 8 m up: Large Skeleton (Type 2)
-
 ## Gravesite Plain
 
 - **Shadow Stray Dog (Type 1)**: 1141 HP (NG+ 1253), NpcParam 55210080, parts shown 0
