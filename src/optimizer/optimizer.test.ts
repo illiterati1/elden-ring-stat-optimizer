@@ -22991,7 +22991,11 @@ describe("NG+ enemy stats", () => {
 // before Poise Break"). Both have 80 stance (superArmorDurability), which starts refilling 6.0 s after
 // the last hit and refills at about 13 a second. Damage: R1 #1 45 / 63 (rider / horse), R1 #2 46 /
 // 64, rolling R1 37 / 52 and R2 67 / 94, all as calculated. The charged R2 did 106 / 147, 1.10× the
-// calculated 96 / 133 (its one hit in the log, during the rider's attack 3003010; not explained)
+// calculated 96 / 133 (its one hit in the log, during the rider's attack 3003010; not explained).
+// Retested at 99 in every stat, NG+1 (log 2026-11-30 18-46-42; 18-45-28 checked the same charged R2
+// on the dummy: 244 and 33 stance, as calculated): 13 charged R2s (#1 and #2) did 164 / 228 with 6.6
+// stance each, idle or during the rider's attacks (3003000, 3003004, 3003006, 3003010-12), so no
+// counter bonus; the 1.10× didn't come back. The last one did 141 to the horse, its last 142 HP.
 describe("Night's Cavalry in game", () => {
   const areas: EnemyArea[] = JSON.parse(
     readFileSync(new URL("../../public/enemies.json", import.meta.url), "utf8"),
@@ -23002,9 +23006,9 @@ describe("Night's Cavalry in game", () => {
   const findEnemy = (npcParamId: number) =>
     areas.flatMap((area) => area.enemies).find((enemy) => enemy.npcParamIds.includes(npcParamId))!;
   const weapon = getWeapon("Broadsword");
-  const hits = (npcParamId: number, attackName: AttackChoice) => {
+  const hits = (npcParamId: number, attackName: AttackChoice, stat = 10, ngPlus = 0) => {
     const enemy = findEnemy(npcParamId);
-    const { hp, defense } = getEnemyStats(enemy, 0, false);
+    const { hp, defense } = getEnemyStats(enemy, ngPlus, false);
     const [standard, slash, strike, pierce, ...elemental] = enemy.negation;
     const result = optimizeBuild({
       weapon,
@@ -23012,7 +23016,7 @@ describe("Night's Cavalry in game", () => {
       twoHanding: true,
       startLevel: 9,
       currentLevel: 9,
-      attributes: { str: 10, dex: 10, int: 10, fai: 10, arc: 10 },
+      attributes: { str: stat, dex: stat, int: stat, fai: stat, arc: stat },
       bonusAttributes: noBonus,
       objective: "totalAttack",
       defenses: Object.fromEntries(
@@ -23046,5 +23050,12 @@ describe("Night's Cavalry in game", () => {
     // 106 and 147 in game
     expect(hits(31500010, "Charged R2")[0]).toEqual([[96, 6.6]]);
     expect(hits(31600010, "Charged R2")[0]).toEqual([[133, 6.6]]);
+  });
+
+  it("matches charged R2s at 99 in every stat, NG+1", () => {
+    // 164 / 228 in game, #1 and #2 (the rider's 165 here is about 164.7: the horse's 228 before its
+    // 10% negation is about 253.3, and the rider's 35% leaves about 164.7)
+    expect(hits(31500010, "Charged R2", 99, 1)).toEqual([[[165, 6.6]], [[165, 6.6]]]);
+    expect(hits(31600010, "Charged R2", 99, 1)).toEqual([[[228, 6.6]], [[228, 6.6]]]);
   });
 });

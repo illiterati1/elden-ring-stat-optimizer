@@ -56,7 +56,10 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   16-47-04): its one hit did 106 to the rider and 147 to the horse, 1.10× the calculated 96 and 133,
   where every R1, rolling R1 and R2 matched (and both took the 0.2× stance, 6.6). It landed during
   the rider's attack 3003010, but R1s during that attack matched, and counters only boost pierce.
-  To settle: a few fully charged R2s on Night's Cavalry and on the dummy at the same stats.
+  Retested at 99 in every stat, NG+1 (logs 2026-11-30 18-45-28 and 18-46-42): 13 charged R2s
+  matched, 164 / 228 (165 / 228 here), idle or during its attacks (3003010 among them), and 244 on
+  the dummy. The 10 Str and Dex were inferred from the damage. To settle: charged R2s at known low
+  stats (10 Str and Dex), if it matters.
 
 - Minor: Uncharged releases' cancels 2 frames late in game: in a tapped skill's release, cancels came 2
   frames after the calculator's, which counts them from the release's start without the 2 frames
@@ -329,7 +332,9 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   frames into its animation (calculated ~50; log 2026-11-27 17-58-00); Chilling Mist mashed
   recasts 145 apart (calculated 149; 2026-11-26 17-19-19); Divine Beast Frost Stomp charged's
   shatter 217 both casts (calculated 216; 2026-11-26 17-33-54); Wing Stance's R1's third hit 74
-  (72; 2026-11-28 17-15-47); Repeating Thrust's third hit 76–77 frames in (74; 2026-11-28 17-24-48).
+  (72; 2026-11-28 17-15-47); Repeating Thrust's third hit 76–77 frames in (74; 2026-11-28 17-24-48);
+  a two handed Broadsword's charged R2 #1 hits 79 frames in, four casts, its stamina at 76 (76), and
+  #2 72–73 (72; 2026-11-30 18-45-28).
 
 ## Not modeled
 
