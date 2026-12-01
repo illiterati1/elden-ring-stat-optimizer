@@ -61,6 +61,14 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   the dummy. The 10 Str and Dex were inferred from the damage. To settle: charged R2s at known low
   stats (10 Str and Dex), if it matters.
 
+- Night's Cavalry's horse after its rider died (Iron Ball +0 two handed, 99, NG+1; log 2026-11-30
+  19-18-09): the riderless horse (10200, from 3020) took a jumping R2's two hits as 286 with 5.76
+  stance, 2 frames after the rider's death; calculated 216 (2 × 108) and 4.8. The stance is ×1.2,
+  the damage ×1.32 (1.2 × 1.1; a ×1.2 to the attack before defense gives the same ratio on the rider
+  as on the horse, since both see the same attack, and the thrown rider's 188 for 156 in the same log
+  is ×1.2). The ×1.1 may be the Broadsword's charged R2 one above. To settle: more hits on the horse
+  right after killing the rider.
+
 - Minor: Uncharged releases' cancels 2 frames late in game: in a tapped skill's release, cancels came 2
   frames after the calculator's, which counts them from the release's start without the 2 frames
   it adds for a step's own animation. Thundercloud Form's release (a826 40001; log 2026-11-28
@@ -255,7 +263,10 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   (202000) with R2 pressed 5-9 frames into it, 51-54 with R2 at 15-16: about 50 from an unbuffered
   jump press, more the later R2 comes. The one jump in 202020 (out of an R2's recovery) landed 47
   frames in and missed. So the hit's time depends on when R2 is pressed in the air; the calculator
-  assumes a fixed 48. On Night's Cavalry's ground (202020 again) it landed at 39.
+  assumes a fixed 48. On Night's Cavalry's ground (202020 again) it landed at 39. A moving jump
+  (202020) is shorter: 38 jumping R2s on Night's Cavalry (log 2026-11-30 19-18-09) landed 37-48
+  frames into it, mostly 38-45 with R2 5-11 frames in, 48-50 with R2 14-18 in. The calculator
+  doesn't tell standing jumps (202000) from moving ones.
 
 - Thrusting shields' mounted R2 (Magic Carian Thrusting Shield +25 on Tree Sentinel, log 2026-11-25
   22-10-52): held, it raises the shield (anim 57038100), then does the charged hit at anim +140.5:
