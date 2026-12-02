@@ -319,8 +319,9 @@ const categoryLabels: Record<number, string> = {
   110: "charged spells",
   111: "charged skills",
   112: "skills",
-  // Radahn's Spears' shots have it too, which is what the Lion Greatbow's passive is for
-  113: "ranged skills and Radahn's Spears",
+  // Only Radahn's Spears' shots have it, fired normally or by bow skills (AtkParam_Pc 5104300,
+  // 5104850-5104885, 5199997), though Paramdex calls it Ranged Skill Attack
+  113: "Radahn's Spears",
   118: "arrow and bolt effects",
   119: "thrown items",
   120: "two handed attacks",
