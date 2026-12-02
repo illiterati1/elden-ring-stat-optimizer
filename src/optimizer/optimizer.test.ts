@@ -22732,22 +22732,33 @@ describe("timing coverage", () => {
     expect(backstep.cycleTimes![0] * 60).toBeCloseTo(78, 0);
     const crouching = getAttackData(movesets, getWeapon("Greatsword"), "Crouching R1", true, 0.5)!;
     expect(crouching.steps).toEqual(rolling.steps);
-    // (from the crouch press: 51 frames in game, from standing)
-    expect(crouching.stepTimes![0].hits[0] * 60).toBeCloseTo(34.6 + 17, 0);
-    expect(crouching.cycleTimes![0] * 60).toBeCloseTo(87.6, 0);
+    // (from the crouch press: 51 frames in game, from standing; 88 apart. A frame later here, from
+    // the crouch's attack flag at 16, which presser.exe confirmed on a one handed Queelign's
+    // Greatsword: the crouch 2 frames after the press, the attack 18 into it, every 81)
+    expect(crouching.stepTimes![0].hits[0] * 60).toBeCloseTo(34.6 + 18, 0);
+    expect(crouching.cycleTimes![0] * 60).toBeCloseTo(88.6, 0);
+    const queelign = getAttackData(
+      movesets,
+      getWeapon("Queelign's Greatsword"),
+      "Crouching R1",
+      false,
+      0.5,
+    )!;
+    expect(queelign.stepTimes![0].lead * 60).toBeCloseTo(2 + 18, 0);
+    expect(queelign.cycleTimes![0] * 60).toBeCloseTo(80.6, 0);
     // Weapons without a crouching animation of their own (most) are assumed to play the rolling one.
     // One handed Dagger, crouching R1, crouch, crouching R1 (stamina taken 385, 441, 499): 56 and 58
-    // apart; here it crouches at its flag 32, 38 after the press, and attacks 15 into the crouch, 55
-    // (not fitted: the Greatsword's fit, 1 to 3 frames early here). Crouching R1 from a crouch (press
-    // 368, stamina taken 385, hit 387): 19 after the press, 18 here; at +25 with 99 in every stat on
+    // apart; here it crouches at its flag 32, 38 after the press, and attacks 16 into the crouch, 56.
+    // Crouching R1 from a crouch (press
+    // 368, stamina taken 385, hit 387): 19 after the press, 19 here; at +25 with 99 in every stat on
     // the training dummy, 297 damage and 3 stance, as its rolling R1 here
     const dagger = (attack: AttackChoice) =>
       getAttackData(movesets, getWeapon("Dagger"), attack, false, 0.5)!.stepTimes![0].hits;
     // (the same hits after their animations start, after the crouch or roll)
-    expect(dagger("Crouching R1").map((time) => time - 17 / 60)).toEqual(
-      dagger("Rolling R1").map((time) => time - 38 / 60),
+    expect(dagger("Crouching R1").map((time) => Math.round((time - 18 / 60) * 6000))).toEqual(
+      dagger("Rolling R1").map((time) => Math.round((time - 38 / 60) * 6000)),
     );
-    expect(dagger("Crouching R1")[0] * 60).toBeCloseTo(18 + 17, 0);
+    expect(dagger("Crouching R1")[0] * 60).toBeCloseTo(18 + 18, 0);
     const daggerBuild = optimizeBuild({
       weapon: getWeapon("Dagger"),
       regularUpgradeLevel: 25,
@@ -22769,15 +22780,15 @@ describe("timing coverage", () => {
     ]);
     expect(
       getAttackData(movesets, getWeapon("Dagger"), "Crouching R1", false, 0.5)!.cycleTimes![0] * 60,
-    ).toBeCloseTo(55, 0);
+    ).toBeCloseTo(56, 0);
     // One handed Longsword, its own crouching animation (030310): crouching R1, crouch, crouching R1
     // (press 942, stamina taken 966 and 1037): the hit 24 after the press, as here, and the next one
-    // 71 after the first; here it crouches at its flag 32, 52 after the press, and attacks 15 into
-    // the crouch, 69 (2 early, as the Dagger's). At +25 with 99 in every stat on the training dummy,
+    // 71 after the first; here it crouches at its flag 32, 52 after the press, and attacks 16 into
+    // the crouch, 70 (1 early). At +25 with 99 in every stat on the training dummy,
     // 429 damage and 5 stance, as here
     const longsword = getAttackData(movesets, getWeapon("Longsword"), "Crouching R1", false, 0.5)!;
-    expect(longsword.stepTimes![0].hits[0] * 60).toBeCloseTo(24 + 17, 0);
-    expect(longsword.cycleTimes![0] * 60).toBeCloseTo(69, 0);
+    expect(longsword.stepTimes![0].hits[0] * 60).toBeCloseTo(24 + 18, 0);
+    expect(longsword.cycleTimes![0] * 60).toBeCloseTo(70, 0);
     const longswordBuild = optimizeBuild({
       weapon: getWeapon("Longsword"),
       regularUpgradeLevel: 25,
@@ -22798,8 +22809,8 @@ describe("timing coverage", () => {
       longswordBuild.attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance]),
     ).toEqual([[429, 5]]);
     // Two Daggers, powerstance crouching L1, crouch, crouching L1 (press 576, stamina taken 598 and
-    // 665): the hits 22 after the press and the next ones 67 after the first, as here (its rolling
-    // L1). At +25 (both) with 99 in every stat on the training dummy, 544 damage and 3.6 stance, the
+    // 665): the hits 22 after the press and the next ones 67 after the first (68 here, attacking at
+    // the crouch's flag 16, which presser.exe confirmed for the crouching R1; its rolling L1's hits). At +25 (both) with 99 in every stat on the training dummy, 544 damage and 3.6 stance, the
     // two daggers' 272 and 1.8 each here
     const pairedCrouching = getAttackData(
       movesets,
@@ -22808,8 +22819,8 @@ describe("timing coverage", () => {
       false,
       0.5,
     )!;
-    expect(pairedCrouching.stepTimes![0].hits[0] * 60).toBeCloseTo(22 + 17, 0);
-    expect(pairedCrouching.cycleTimes![0] * 60).toBeCloseTo(67, 0);
+    expect(pairedCrouching.stepTimes![0].hits[0] * 60).toBeCloseTo(22 + 18, 0);
+    expect(pairedCrouching.cycleTimes![0] * 60).toBeCloseTo(68, 0);
     const pairedBuild = optimizeBuild({
       weapon: getWeapon("Dagger"),
       regularUpgradeLevel: 25,
@@ -22896,8 +22907,8 @@ describe("timing coverage", () => {
     // One handed Broadsword, its own rolling R1 too (its class's crouching R1 would hit at 24):
     // crouching R1, crouch, crouching R1 (press 720, stamina taken 739, L3 753, press 796, stamina
     // taken 815): 19 after the press, 20 here, and 76 apart; here it crouches at its flag 32, 56
-    // after the press, and attacks 15 into the crouch, 73 (3 early, as the Dagger's and Longsword's
-    // 1 to 3; maybe pressed late: the window is tight, as too early cancels the crouch)
+    // after the press, and attacks 16 into the crouch, 74 (2 early; maybe pressed late: the window
+    // is tight, as too early cancels the crouch)
     const broadsword = getAttackData(
       movesets,
       getWeapon("Broadsword"),
@@ -22905,8 +22916,8 @@ describe("timing coverage", () => {
       false,
       0.5,
     )!;
-    expect(broadsword.stepTimes![0].hits[0] * 60).toBeCloseTo(20 + 17, 0);
-    expect(broadsword.cycleTimes![0] * 60).toBeCloseTo(73, 0);
+    expect(broadsword.stepTimes![0].hits[0] * 60).toBeCloseTo(20 + 18, 0);
+    expect(broadsword.cycleTimes![0] * 60).toBeCloseTo(74, 0);
   });
 
   it("leaves out catalysts' jumping R1s (a jumping cast)", () => {

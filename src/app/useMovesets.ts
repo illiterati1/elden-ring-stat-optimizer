@@ -217,11 +217,15 @@ const rollButtonAttackStarts: Partial<Record<AttackName, number>> = {
 /**
  * Crouching attacks (the rolling attack's hits, in their own animation where the weapon has one),
  * repeated by crouching at their jump (or crouch) cancel and attacking again this long after the
- * crouch starts, fitted: tested in game on 60 fps recordings, two handed Greatsword, crouching R1s
- * hit 88, 87, 88 and 88 frames apart (this gives 88), and from standing, 51 frames from the crouch
- * press to the hit (this gives 52). Assumed the same for the powerstance crouching L1.
+ * crouch starts: the crouch's (a003 390000) attack flags (4 and 16). Timed in game with presser.exe
+ * (2026-12-01, one handed Queelign's Greatsword): the crouch started 2 frames after the press (not
+ * the release), an R1 0 to 16 frames into it started the crouching R1 18 frames in, and crouching
+ * again from 50 frames into the crouching R1 started the crouch at 63 (its jump cancel at 60.6):
+ * crouching R1s 81 frames apart (this gives 80.6). Earlier 60 fps recordings (two handed Greatsword:
+ * 88, 87, 88 and 88 apart, 51 from the crouch press to the hit) are a frame under this (88.6, 53).
+ * Assumed the same for the powerstance crouching L1.
  */
-const crouchingAttackStart = 15 / 60;
+const crouchingAttackStart = 16 / 60;
 /**
  * Crouching attacks and the rolling attacks whose hits they copy. Where a weapon's crouching attack
  * hits differently (e.g. the Falx's two handed one), the data leaves it out.
