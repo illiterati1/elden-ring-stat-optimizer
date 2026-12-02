@@ -51,6 +51,12 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   78 frames apart). Untested: the powerstance backstep L1 (assumed the same as the R1, 18 frames in
   at a medium load; its flag 16). To settle: `presser.exe` with an L1 mode, on a powerstance.
 
+- Running attacks repeated (holding the dash through the attack: the next one at its move cancel):
+  tested on a one handed Queelign's Greatsword's running R1 and R2 (presser.exe run, 2026-12-02).
+  Untested: the powerstance running L1 (assumed the same: 24 frames of dash, then its move cancel),
+  and other equip loads (the dash's 24 frames may depend on it). To settle: `presser.exe run` with
+  an L1 mode, on a powerstance.
+
 ## Discrepancies to look into
 
 "Minor:" marks ones that are only a frame difference of 4 or fewer.
@@ -409,8 +415,15 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   (72; 2026-11-28 17-15-47); Repeating Thrust's third hit 76–77 frames in (74; 2026-11-28 17-24-48);
   a two handed Broadsword's charged R2 #1 hits 79 frames in, four casts, its stamina at 76 (76), and
   #2 72–73 (72; 2026-11-30 18-45-28).
+- Minor: running attacks (presser.exe run, 2026-12-02, one handed Queelign's Greatsword) start 1.5
+  to 3 frames after the attack press (26.5–27.8 from the dash press, calculated 26), and repeat 83–85
+  frames apart for the R1 (82: its move cancel's early window at 80) and 91–93 for the R2 (90).
 
 ## Not modeled
+
+- An R1 or R2 during a running attack, before its move cancel, goes on to the chain's second step
+  (running R1 → R1 2 030010 at its R1 cancel; running R2 → 030501, then from ~75 frames in a plain
+  R2 030500), not another running attack (presser.exe run, 2026-12-02). Not a separate attack.
 
 - Jumping attacks pressed late (presser.exe jump, logs 2026-12-02 00-23-09 and the next one, on the
   dummy, flat ground; frames from the jump animation's start, ~2 after the press; hit = stamina

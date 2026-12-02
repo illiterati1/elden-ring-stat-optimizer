@@ -77,19 +77,16 @@ export const riposteAttacks: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Attacks done once from a run, a block, or a critical hit: the hits tooltip leaves out when the
- * same attack could start again, and their values per second last until the earliest attack, roll,
+ * Attacks done once from a block or a critical hit: the hits tooltip leaves out when the same
+ * attack could start again, and their values per second last until the earliest attack, roll,
  * block, or movement can start
  */
 export const oneOffAttacks: ReadonlySet<string> = new Set([
-  "Running R1",
-  "Running R2",
   "Guard Counter",
   "Backstab",
   "Riposte",
   "Large Riposte",
   "Small Riposte",
-  "Powerstance Running L1",
 ]);
 
 /**
@@ -231,6 +228,28 @@ const rollButtonAttackStarts: Partial<Record<AttackName, number>> = {
 };
 
 /**
+ * Running attacks, timed from the press of the dash (the roll button, held with a direction): the
+ * attack can start this long after it (an earlier one is a plain attack), and repeated by holding
+ * the dash through the attack, which runs again at its move cancel (flag 11), where the next
+ * running attack can start at once (so its cycle leaves out the dash). Timed in game with
+ * presser.exe (2026-12-02, one handed Queelign's Greatsword, holding W and Shift together): an R1
+ * pressed 24 or more frames after the press started the running R1 (030200) 1.5 to 3 frames after
+ * it (26 here), earlier a plain R1 (030000); the same for R2 (running R2 030210, earlier an R2
+ * 030500). Holding them through, an R1 pressed 80.6 or more frames into the running R1 started
+ * another 83 to 85 frames after the first (its move cancel's early window at 80, flag at 84: 82
+ * here), earlier R1 2 (from its R1 cancel, not modeled); an R2 88 or more frames into the running
+ * R2, 91 to 93 after (early window 88, flag 92: 90 here), earlier an R2 (030500 from 75 frames in,
+ * before that 030501). So a frame or two quicker here than in game. Assumed the same for the
+ * powerstance running L1.
+ */
+const runningAttackStart = 24 / 60;
+const runningAttacks: ReadonlySet<AttackName> = new Set([
+  "Running R1",
+  "Running R2",
+  "Powerstance Running L1",
+]);
+
+/**
  * Crouching attacks (the rolling attack's hits, in their own animation where the weapon has one),
  * repeated by crouching at their jump (or crouch) cancel and attacking again this long after the
  * crouch starts: the crouch's (a003 390000) attack flags (4 and 16). Timed in game with presser.exe
@@ -261,6 +280,9 @@ const movementNote = (movement: string, start: number) =>
   `${+(stepStartDelay + start).toFixed(2)}s until the attack can be pressed`;
 const crouchingNote = movementNote("crouch", crouchingAttackStart);
 const jumpingNote = "Timed from the jump press, not the attack press";
+const runningNote =
+  "Timed from the dash press, not the attack press: the dash takes " +
+  `${+runningAttackStart.toFixed(2)}s until a running attack can be pressed`;
 export const attackTimingNotes: Partial<Record<string, string>> = {
   "Rolling R1": movementNote("roll", rollButtonAttackStarts["Rolling R1"]!),
   "Powerstance Rolling L1": movementNote("roll", rollButtonAttackStarts["Powerstance Rolling L1"]!),
@@ -271,6 +293,9 @@ export const attackTimingNotes: Partial<Record<string, string>> = {
   "Jumping R1": jumpingNote,
   "Jumping R2": jumpingNote,
   "Powerstance Jumping L1": jumpingNote,
+  "Running R1": runningNote,
+  "Running R2": runningNote,
+  "Powerstance Running L1": runningNote,
 };
 
 /** Why an attack is left out with a time to dodge set: a roll can't start in time after it */
@@ -325,12 +350,17 @@ function getStepTimes(
     // A rolling, backstep or crouching attack's from the roll, backstep or crouch press: the
     // movement starts after the step start delay, the attack is pressed once it can start, and its
     // animation starts after the step start delay again; repeated by rolling or backstepping again
-    // at its roll cancel, or crouching at its jump (crouch) cancel
+    // at its roll cancel, or crouching at its jump (crouch) cancel. A running attack's from the dash
+    // press, pressed once it can start (no movement animation to wait for: the dash's time is from
+    // the press); repeated by dashing on through it, at its move cancel
     const rollingStart = !mounted ? rollButtonAttackStarts[attack] : undefined;
     const crouchingStart = crouchingAttacks[attack] != null ? crouchingAttackStart : undefined;
     const movementStart = rollingStart ?? crouchingStart;
+    const running = runningAttacks.has(attack);
     const lead =
-      (step.start ?? stepStartDelay) + (movementStart != null ? stepStartDelay + movementStart : 0);
+      (step.start ?? stepStartDelay) +
+      (movementStart != null ? stepStartDelay + movementStart : 0) +
+      (running ? runningAttackStart : 0);
     const cut = cutShort != null && i === stepCount - 1;
     // Its own button's cancel, or for R1 and R2, the right hand attack cancel if that comes first (tested in game:
     // the Miséricorde's and the Pike's two handed R2 chains go on at the right hand attack cancel, long before their
@@ -388,6 +418,8 @@ function getStepTimes(
       ? step.roll
       : crouchingStart != null
       ? step.jump
+      : running
+      ? step.move
       : undefined;
     const repeat = freed ?? moved ?? own ?? rightHand ?? step.end;
     return {
@@ -403,7 +435,8 @@ function getStepTimes(
       ...(step.block != null && !mounted && { block: lead + step.block }),
       ...(step.move != null && !mounted && { move: lead + step.move }),
       ...(step.jump != null && !mounted && { jump: lead + step.jump }),
-      ...(repeat != null && { cycle: lead + repeat }),
+      // (a running attack's dash is only before the first: the next one runs on from the last)
+      ...(repeat != null && { cycle: lead + repeat - (running ? runningAttackStart : 0) }),
       ...(cut && { cutShort: true as const }),
     };
   });

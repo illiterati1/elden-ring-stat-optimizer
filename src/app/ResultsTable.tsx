@@ -85,7 +85,7 @@ export interface RowAttack {
   /** The attack is a skill (Ash of War) */
   skill: boolean;
   /**
-   * The attack is done once from a run, a block, or a critical hit (oneOffAttacks): its
+   * The attack is done once from a block or a critical hit (oneOffAttacks): its
    * values per second only count the attack itself, not setting it up again
    */
   oneOffAttack: boolean;
@@ -214,7 +214,7 @@ interface Props {
   /** Show the chosen attack's damage per second */
   showDps: boolean;
   /**
-   * Every row's attack is done once from a run, a block, or a critical hit
+   * Every row's attack is done once from a block or a critical hit
    * (oneOffAttacks): its values per second only count the attack itself, not setting it up again
    */
   oneOffAttack: boolean;

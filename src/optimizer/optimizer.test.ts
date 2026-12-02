@@ -2405,10 +2405,10 @@ describe("attacks", () => {
     const r2 = dps("R2", true);
     expect(r2.dps).toBeCloseTo(r2.damage / 2.3, 0);
     expect(r2.stancePerSecond).toBeCloseTo(r2.stance / 2.3, 1);
-    // One-off attacks (e.g. running ones) last until anything can follow them: the running R1 until
-    // its roll at 0.996s (before its right hand attack at 1.03s), and the step start delay
+    // Running attacks are repeated by dashing on through them: the running R1 at its move cancel,
+    // and the step start delay (the dash before the first isn't repeated)
     const running = dps("Running R1", false);
-    expect(running.dps).toBeCloseTo(running.damage / (0.996 + 1 / 30), 0);
+    expect(running.dps).toBeCloseTo(running.damage / (1.23 + 1 / 30), 0);
   });
 
   it("gives the damage per second at each level of the curve, for the chart", () => {
@@ -22749,6 +22749,18 @@ describe("timing coverage", () => {
     // 46): R1 47-49 in, the roll again 57.4-60.3 in, 107.8, 106.8, 104.9, 106.5 and 109.1 apart (106
     // on 027120)
     expect(queelignRoll.cycleTimes![0] * 60).toBeCloseTo(100, 0);
+    // Its running attacks (presser.exe run, 2026-12-02), holding W and Shift: the running R1
+    // (030200) started 26.5-27.8 frames after the press (pressed 24 in; earlier, a plain R1), its
+    // stamina taken 33 later; holding them through, the next running R1 started 83-85 after it
+    // (move cancel 84, early window 80). The running R2 (030210) the same from the press; the next
+    // 91-93 after (move cancel 92, early window 88)
+    const queelignRunning = (attack: "Running R1" | "Running R2") =>
+      getAttackData(movesets, getWeapon("Queelign's Greatsword"), attack, false, 0.5)!;
+    expect(queelignRunning("Running R1").stepTimes![0].lead * 60).toBeCloseTo(26, 0);
+    expect(queelignRunning("Running R1").stepTimes![0].hits[0] * 60).toBeCloseTo(60, 0);
+    expect(queelignRunning("Running R1").cycleTimes![0] * 60).toBeCloseTo(82, 0);
+    expect(queelignRunning("Running R2").stepTimes![0].hits[0] * 60).toBeCloseTo(60, 0);
+    expect(queelignRunning("Running R2").cycleTimes![0] * 60).toBeCloseTo(90, 0);
     const crouching = getAttackData(movesets, getWeapon("Greatsword"), "Crouching R1", true, 0.5)!;
     expect(crouching.steps).toEqual(rolling.steps);
     // (from the crouch press: 51 frames in game, from standing; 88 apart. A frame later here, from

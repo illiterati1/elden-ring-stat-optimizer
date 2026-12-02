@@ -29,8 +29,16 @@
 // = its hit window opening) in frames from the jump's start, which give the hit and the landing.
 //   presser.exe jump r2 0 40 --reps 2        R2 at 0..40 frames into a standing jump, twice each
 //   presser.exe jump r1 5 30 --moving        R1 into a forward jump
+//
+// Running attacks: holds forward (W) and the dash (Shift) together, R1 or R2 k frames after, and
+// lists the attack animations (0302x0 running, 0300x0 plain) and stamina drops (each attack's) in
+// frames from that press. With --next, it keeps
+// both held and presses again n frames after the first attack's stamina drop: the drop-to-drop gap
+// is the chain's cycle.
+//   presser.exe run r1 0 40                 R1 at 0..40 frames into the dash press
+//   presser.exe run r2 30 30 --next 0 20    R2 at 30, again 0..20 frames after its stamina drop
 // Bindings: L2 = F, R1 = left click, R2 = Ctrl+left click, switch right weapon = right arrow, roll
-// (backstep) = Shift, forward = W, crouch = C, jump = Space (2026-12-02).
+// (backstep, dash) = Shift, forward = W, crouch = C, jump = Space (2026-12-02).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -255,6 +263,68 @@ public static class Presser {
     static bool IsJump(int anim) { int x = anim % 1000000; return x >= 202000 && x < 203000; }
     static long StaminaRaw() { return m.I32(m.Ptr(m.Ptr(Player() + 0x190)) + 0x154); }
 
+    // One try: holds forward (W) and the dash (Shift) together, R1 or R2 k frames after, and keeps
+    // them held, so the dash comes back once the attack can be moved out of. The animation ID shows
+    // only attacks (not the walk or dash) and stays on a running attack's after it, so each attack is
+    // told by its stamina drop (5 or more at once: its first window opening). With next >= 0,
+    // presses again next frames after the first attack's drop. Lists the animation changes (0302x0 a
+    // running attack, 0300x0 a plain one) and drops in frames from the press of W and Shift, until a
+    // second after the last press. Returns the result line, or null to stop
+    static string RunTry(string button, int k, int next) {
+        if (!WaitSettled()) { Console.WriteLine("never settled; stopping"); return null; }
+        if (!GameFocused()) { Console.WriteLine("game lost focus; stopping"); return null; }
+        int anim = Anim(); long sp = StaminaRaw();
+        var times = new List<double>(); var texts = new List<string>(); var drops = new List<double>();
+        Action sample = () => {
+            int a = Anim(); long s = StaminaRaw(); double now = Now();
+            if (a != anim) { times.Add(now); texts.Add("anim " + a); anim = a; }
+            if (sp - s >= 5) { times.Add(now); texts.Add("-" + (sp - s)); drops.Add(now); }
+            sp = s;
+        };
+        Func<Func<bool>, double, bool> waitSampling = (cond, ms) => WaitFor(() => { sample(); return cond(); }, ms);
+        // presses the button; returns the time of the attack's stamina drop, NaN if none within 1.5 s
+        Func<double> attack = () => {
+            int before = drops.Count;
+            if (button == "r2") Key(SCAN_CTRL, true);
+            Click(true); waitSampling(() => false, 40); Click(false);
+            if (button == "r2") Key(SCAN_CTRL, false);
+            return waitSampling(() => drops.Count > before, 1500) ? drops[before] : double.NaN;
+        };
+        double origin = Now(); Key(SCAN_W, true); Key(SCAN_SHIFT, true);
+        double at = origin + k * FRAME_MS; while (Now() < at) sample();
+        double press1 = Now(), a1 = attack(), press2 = double.NaN, a2 = double.NaN;
+        if (!double.IsNaN(a1) && next >= 0) {
+            at = a1 + next * FRAME_MS; while (Now() < at) sample();
+            press2 = Now(); a2 = attack();
+        }
+        waitSampling(() => false, 1000);
+        Key(SCAN_SHIFT, false); Key(SCAN_W, false);
+        var line = new System.Text.StringBuilder();
+        line.AppendFormat("{0} at {1,2}", button, k);
+        if (next >= 0) line.AppendFormat(", again {0,2} after", next);
+        line.AppendFormat(": pressed at {0:F1}", Frames(press1 - origin));
+        if (!double.IsNaN(press2)) line.AppendFormat(" and {0:F1}", Frames(press2 - origin));
+        line.Append(":");
+        for (int i = 0; i < times.Count; i++) line.AppendFormat(" {0}@{1:F1}", texts[i], Frames(times[i] - origin));
+        if (double.IsNaN(a1)) line.Append("; no attack");
+        else if (next >= 0) line.Append(double.IsNaN(a2) ? "; no second attack"
+            : string.Format("; drops {0:F1} frames apart", Frames(a2 - a1)));
+        Console.WriteLine(line); Thread.Sleep(300);
+        return line.ToString();
+    }
+
+    static void RunMain(string button, int from, int to, int nextFrom, int nextTo, int reps) {
+        var results = new List<string>();
+        for (int k = from; k <= to; k++)
+            for (int n = nextFrom; n <= nextTo; n++)
+                for (int r = 0; r < reps; r++) {
+                    string line = RunTry(button, k, n);
+                    if (line == null) { k = to; n = nextTo; break; }
+                    results.Add(line);
+                }
+        Console.WriteLine("--- summary"); foreach (var r in results) Console.WriteLine(r);
+    }
+
     static void JumpMain(string button, int from, int to, bool moving, int reps) {
         var results = new List<string>();
         for (int k = from; k <= to; k++)
@@ -299,13 +369,18 @@ public static class Presser {
         if (ri >= 0 && ri + 1 < args.Count) { reps = int.Parse(args[ri + 1]); args.RemoveRange(ri, 2); }
         bool jump = args.Count >= 2 && args[0] == "jump" && (args[1] == "r1" || args[1] == "r2") && (args.Count == 2 || args.Count == 4);
         bool move = args.Count > 0 && (args[0] == "backstep" || args[0] == "roll" || args[0] == "crouch");
+        // run r1|r2 [<from> <to>] [--next <from> <to>]: ParseMove on the arguments after "run"
+        bool run = args.Count >= 2 && args[0] == "run" && (args[1] == "r1" || args[1] == "r2");
+        var runArgs = run ? args.GetRange(1, args.Count - 1) : null;
         int mFrom = 0, mTo = 0, nFrom = 0, nTo = 0;
-        bool ok = jump || (move ? ParseMove(args, out mFrom, out mTo, out nFrom, out nTo)
+        bool ok = jump || (run ? ParseMove(runArgs, out mFrom, out mTo, out nFrom, out nTo)
+                       : move ? ParseMove(args, out mFrom, out mTo, out nFrom, out nTo)
                        : (args.Count == 1 || args.Count == 3) && (args[0] == "r1" || args[0] == "r2"));
         if (!ok) {
             Console.WriteLine("usage: presser.exe r1|r2 [<from frame> <to frame>] [--weapons N]");
             Console.WriteLine("       presser.exe backstep|roll|crouch [<from frame> <to frame>] [--next <from> <to>]");
-            Console.WriteLine("       presser.exe jump r1|r2 [<from frame> <to frame>] [--moving] [--reps N]"); return;
+            Console.WriteLine("       presser.exe jump r1|r2 [<from frame> <to frame>] [--moving] [--reps N]");
+            Console.WriteLine("       presser.exe run r1|r2 [<from frame> <to frame>] [--next <from> <to>] [--reps N]"); return;
         }
         string button = args[0];
         timeBeginPeriod(1);
@@ -321,6 +396,7 @@ public static class Presser {
             int jf = 0, jt = 40; if (args.Count == 4) { jf = int.Parse(args[2]); jt = int.Parse(args[3]); }
             JumpMain(args[1], jf, jt, moving, reps); return;
         }
+        if (run) { RunMain(runArgs[0], mFrom, mTo, nFrom, nTo, reps); return; }
         if (move) { MoveMain(args[0], mFrom, mTo, nFrom, nTo); return; }
         var results = new List<string>();
         for (int w = 0; w < weapons; w++) {

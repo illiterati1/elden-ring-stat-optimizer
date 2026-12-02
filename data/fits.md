@@ -62,6 +62,9 @@ land on a human-sized enemy:
   attacks' 18 is the medium load backstep's (027010) attack flags, measured with presser.exe
   (2026-12-01; a light load's backstep, 027000, starts them at its flag, 28, also measured). Equip
   load isn't a setting, so the medium load's is used, as for rolls.
+- `runningAttackStart` (src/app/useMovesets.ts): 24 frames from the dash press until a running
+  attack can be pressed, measured with presser.exe (2026-12-02, R1 and R2; earlier gives a plain
+  attack). Not a TAE value: the dash's own timing.
 
 ## Stamina
 
