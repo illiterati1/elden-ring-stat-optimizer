@@ -1,4 +1,5 @@
 import {
+  allAttributes,
   allDamageTypes,
   WeaponType,
   type Attribute,
@@ -7,6 +8,7 @@ import {
 import type { Weapon } from "../calculator/weapon.ts";
 import { getWeaponUpgradeLevel, type BuffEffect, type BuildRequest } from "../optimizer/build.ts";
 import type { Limits } from "../optimizer/limits.ts";
+import { getCharacterLevel, type Stats } from "../optimizer/startingClasses.ts";
 import type { AmmoGroup } from "./useAmmo.ts";
 import { getAmmoKey, weaponTypeAmmoClasses, withAmmo } from "./useAmmo.ts";
 import { minEquipWeight, type AppState, type Grip } from "./useAppState.ts";
@@ -36,6 +38,18 @@ import {
 } from "./useMovesets.ts";
 import { getPinKey, type RowChoice } from "./pins.ts";
 import { catalystTypes, uniqueAffinityId } from "./uiUtils.ts";
+
+/** A request worked out with these stats instead of optimized */
+export function withAssumedStats(request: BuildRequest, stats: Stats): BuildRequest {
+  return {
+    ...request,
+    startLevel: getCharacterLevel(stats),
+    attributes: Object.fromEntries(
+      allAttributes.map((attribute) => [attribute, stats[attribute]]),
+    ) as Attributes,
+    fixedAttributes: true,
+  };
+}
 
 /*
  * Building the optimizer's requests from the settings: a weapon's rows (one per attack, skill,

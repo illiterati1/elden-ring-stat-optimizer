@@ -95,8 +95,8 @@ function afterPaint(callback: () => void) {
  * @param context anything the results are shown with that comes from the same settings as the
  * requests (e.g. the starting stats), returned with the results so it changes when they do
  * @returns the results, the requests they're for (without top N, in the same order), and the
- * context to show them with, which are behind the latest ones until they're worked out, and the
- * latest run's progress
+ * context to show them with, which are behind the latest ones until they're worked out (current
+ * once they're for the latest requests), and the latest run's progress
  */
 export default function useBuildResults<Context = undefined>(
   requests: BuildRequest[],
@@ -106,9 +106,10 @@ export default function useBuildResults<Context = undefined>(
 ) {
   const poolRef = useRef<WorkerPool>();
   const latestIdRef = useRef(0);
-  const [{ results, resultRequests, resultContext }, setResults] = useState<{
+  const [{ results, resultRequests, resultTopN, resultContext }, setResults] = useState<{
     results: BuildResult[];
     resultRequests: BuildRequest[];
+    resultTopN?: TopN;
     resultContext?: Context;
   }>({ results: [], resultRequests: [] });
   const contextRef = useRef(context);
@@ -155,6 +156,7 @@ export default function useBuildResults<Context = undefined>(
           setResults({
             results: newResults,
             resultRequests: requests,
+            resultTopN: topN,
             resultContext: contextRef.current,
           });
           setPending(false);
@@ -178,7 +180,11 @@ export default function useBuildResults<Context = undefined>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [context]);
 
-  return { results, resultRequests, resultContext, pending, poolRef, progress };
+  // (with top N too, since it decides which results there are, and no requests have no results)
+  const current = requests.length
+    ? resultRequests === requests && resultTopN === topN
+    : !results.length;
+  return { results, resultRequests, resultContext, current, pending, poolRef, progress };
 }
 
 /**

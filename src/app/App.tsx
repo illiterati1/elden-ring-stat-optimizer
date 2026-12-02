@@ -72,6 +72,7 @@ import CharacterSettings from "./CharacterSettings.tsx";
 import SaveImport from "./SaveImport.tsx";
 import { toScenario } from "./scenario.ts";
 import { getScenarioLink, useScenarioLink } from "./scenarioLink.ts";
+import { useWebMcp } from "./webMcp.ts";
 import useEnemies from "./useEnemies.ts";
 import BuildSettings from "./BuildSettings.tsx";
 import TimingSettings from "./TimingSettings.tsx";
@@ -102,7 +103,7 @@ import {
   unpinAll,
 } from "./pinActions.ts";
 import ValueChart from "./ValueChart.tsx";
-import { getResultStatus, sortResults } from "./results.ts";
+import { getRequestKey, getResultKey, getResultStatus, sortResults } from "./results.ts";
 import { defaultWeaponFilters, passesFilters } from "./filters.ts";
 import {
   compareWeaponTypes,
@@ -118,34 +119,16 @@ import {
   getTableRequests,
   getWeaponRequestBuilder,
   labelSeparator,
+  withAssumedStats,
   withGrip,
   withUpgradeLevel,
 } from "./weaponRequests.ts";
-
-/**
- * Identifies a request's result: its row (the weapon, which version of its fixed skill, the attack,
- * and the upgrade level)
- */
-const getRequestKey = (request: BuildRequest) => request.row?.id ?? request.weapon.name;
-const getResultKey = (result: BuildResult) => result.row?.id ?? result.weaponName;
 
 /** A row's final stats assumed for every other row (see App's assumed) */
 interface AssumedStats {
   /** The row's: a table row's result key, or "pin:" and a pinned row's pin ID */
   key: string;
   stats: Stats;
-}
-
-/** A request worked out with the assumed stats instead of optimized */
-function withAssumedStats(request: BuildRequest, stats: Stats): BuildRequest {
-  return {
-    ...request,
-    startLevel: getCharacterLevel(stats),
-    attributes: Object.fromEntries(
-      allAttributes.map((attribute) => [attribute, stats[attribute]]),
-    ) as Attributes,
-    fixedAttributes: true,
-  };
 }
 
 export default function App() {
@@ -786,6 +769,7 @@ export default function App() {
   const {
     results: optimizedResults,
     resultContext: resultTableContext = tableContext,
+    current: optimizedResultsCurrent,
     pending: mainPending,
     poolRef,
     progress,
@@ -991,6 +975,33 @@ export default function App() {
   const sortedOptimizedResults = useMemo(
     () => (assumedShown ? sortForTable(optimizedResults) : sortedResults),
     [assumedShown, sortForTable, optimizedResults, sortedResults],
+  );
+
+  // Agents' tools (WebMCP), once all the game data the settings use has loaded
+  const scenarioData = useMemo(
+    () =>
+      weapons.length &&
+      allBuffs.length &&
+      ammo.length &&
+      ashes.ashes.length &&
+      enemyAreas.length &&
+      Object.keys(movesets).length &&
+      Object.keys(buffable).length
+        ? { weapons, buffs: allBuffs, ammo, ashes, enemyAreas }
+        : undefined,
+    [weapons, allBuffs, ammo, ashes, enemyAreas, movesets, buffable],
+  );
+  useWebMcp(
+    scenarioData && {
+      appState,
+      data: scenarioData,
+      requests,
+      results: sortedOptimizedResults,
+      resultsCurrent: optimizedResultsCurrent,
+      plan,
+      perSecond: showDps,
+    },
+    updateAppState,
   );
 
   // Each pinned row with what it's shown with: its own attack's, and a frozen one's settings.

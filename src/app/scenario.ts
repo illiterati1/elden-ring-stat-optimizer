@@ -4,6 +4,7 @@
  * part of it.
  */
 import { AttackPowerType } from "../calculator/attackPowerTypes.ts";
+import { allAttributes } from "../calculator/attributes.ts";
 import { allEnemyTypes, type EnemyType, type Weapon } from "../calculator/weapon.ts";
 import type { Objective } from "../optimizer/optimizer.ts";
 import {
@@ -172,11 +173,14 @@ export type ScenarioNames = Pick<ScenarioData, "buffs" | "enemyAreas">;
 
 const afterColon = (key: string) => key.slice(key.indexOf(":") + 1);
 
-/** @returns names several buffs share, which are written with their kind */
-function getSharedBuffNames(buffs: readonly Buff[]) {
+/**
+ * @returns a function that gives a buff key's name in a scenario: the buff's name, or its key
+ * ("kind:name") for the few names several kinds of buff share
+ */
+export function getBuffNamer(buffs: readonly Buff[]) {
   const counts = new Map<string, number>();
   for (const { name } of buffs) counts.set(name, (counts.get(name) ?? 0) + 1);
-  return new Set([...counts].filter(([, count]) => count > 1).map(([name]) => name));
+  return (key: string) => ((counts.get(afterColon(key)) ?? 0) > 1 ? key : afterColon(key));
 }
 
 /** The enemy settings without an area or enemy */
@@ -196,6 +200,16 @@ const defaultEnemySettings: EnemySettings = {
 
 const withoutBossTag = (name: string) => name.replace(" [Boss]", "");
 
+/**
+ * @returns an enemy's name in a scenario: as the picker shows it, without "[Boss]", or its key if
+ * another enemy in the area has that name
+ */
+export function getEnemyScenarioName(area: EnemyArea | undefined, enemyKey: string) {
+  const name = withoutBossTag(enemyKey.split("|")[0]);
+  const shared = area?.enemies.filter((other) => withoutBossTag(other.name) === name).length !== 1;
+  return shared ? enemyKey : name;
+}
+
 function getEnemyFields(state: AppState, data: ScenarioNames): Scenario["enemy"] {
   const area = data.enemyAreas.find(({ name }) => name === state.enemyArea);
   const enemy: Scenario["enemy"] = {
@@ -205,11 +219,7 @@ function getEnemyFields(state: AppState, data: ScenarioNames): Scenario["enemy"]
     radahnBeaten: state.radahnBeaten,
   };
   if (state.enemyKey != null) {
-    // As the picker shows it, without "[Boss]", if no other enemy in the area has that name
-    const name = withoutBossTag(state.enemyKey.split("|")[0]);
-    const shared =
-      area?.enemies.filter((other) => withoutBossTag(other.name) === name).length !== 1;
-    return { ...enemy, name: shared ? state.enemyKey : name };
+    return { ...enemy, name: getEnemyScenarioName(area, state.enemyKey) };
   }
 
   // Edited by hand, or the area's
@@ -244,8 +254,7 @@ const objectiveLabel = (objective: Objective) =>
 
 /** @returns the scenario of the app's settings */
 export function toScenario(state: AppState, data: ScenarioNames): Scenario {
-  const sharedBuffNames = getSharedBuffNames(data.buffs);
-  const buffName = (key: string) => (sharedBuffNames.has(afterColon(key)) ? key : afterColon(key));
+  const buffName = getBuffNamer(data.buffs);
   const affinityName = (id: number) => affinityOptions.get(id)?.text ?? String(id);
   return {
     class: state.startingClass,
@@ -334,7 +343,7 @@ export const scenarioSchema: Scenario = {
   },
 };
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
+export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** @returns "number" for lists like the schema's upgradeLevels, otherwise "string" */
@@ -352,7 +361,12 @@ const describeType = (schemaValue: unknown) =>
  * @returns the input's settings that the schema has, with its types (finite numbers), reporting the
  * others
  */
-function pickValid(schema: unknown, input: unknown, path: string, errors: string[]): unknown {
+export function pickValid(
+  schema: unknown,
+  input: unknown,
+  path: string,
+  errors: string[],
+): unknown {
   const valid = Array.isArray(schema)
     ? Array.isArray(input) &&
       input.every((item) =>
@@ -383,7 +397,7 @@ function pickValid(schema: unknown, input: unknown, path: string, errors: string
 }
 
 /** @returns the base with the values of the settings over it, objects merged */
-function mergeSettings<T>(base: T, over: unknown): T {
+export function mergeSettings<T>(base: T, over: unknown): T {
   if (!isObject(base) || !isObject(over)) return (over ?? base) as T;
   const result: Record<string, unknown> = { ...base };
   for (const [key, value] of Object.entries(over)) result[key] = mergeSettings(result[key], value);
@@ -391,7 +405,7 @@ function mergeSettings<T>(base: T, over: unknown): T {
 }
 
 /** Ignores case, accents, apostrophes and extra spaces */
-const looseName = (name: string) =>
+export const looseName = (name: string) =>
   name
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
@@ -407,7 +421,7 @@ const maxAmbiguousShown = 5;
  * @returns a function that finds the value with a name, an exact match first, reporting names that
  * match none or several
  */
-function nameLookup<T>(
+export function nameLookup<T>(
   what: string,
   entries: Iterable<readonly [name: string, value: T]>,
   errors: string[],
@@ -761,4 +775,99 @@ export function fromScenario(
   };
   if (!isSortBy(sortBy)) errors.push(`Unknown sort column: ${scenario.sortBy}`);
   return { settings, errors };
+}
+
+/** The sort columns a scenario can have, with statuses by name */
+function getSortByNames() {
+  return [
+    "total",
+    "name",
+    "level",
+    "stance",
+    "stamina",
+    "damagePerStamina",
+    "stancePerStamina",
+    "potential",
+    "repeatTime",
+    ...[...statusTypes.values()].map(({ label }) => `status:${label}`),
+    ...["scaling", "requirement"].flatMap((kind) =>
+      allAttributes.map((attribute) => `${kind}:${attribute}`),
+    ),
+  ];
+}
+
+/** What some settings are, for agents: what can't be told from their names and values */
+const scenarioDescriptions: Record<string, string> = {
+  stats: "The character's current stats",
+  plannedStats: "Stats to respec into or level towards before optimizing (0 or left out: as now)",
+  weapons: "Base weapon names, without an affinity (see list_weapons)",
+  weaponTypes: "Every weapon of these types is included, as well as the weapons",
+  upgradeLevels: "Upgrade levels to compare, on the regular scale (0 to 25)",
+  buffs: "By name (see list_buffs)",
+  catalyst: "The staff or seal weapon buff spells are cast with",
+  "offhand.weapon": 'For powerstance attacks: a base weapon name, or "" for the same weapon',
+  "enemy.area": "See list_enemies",
+  "enemy.name": "See list_enemies. Its defenses and HP are filled in.",
+  "enemy.hp": "Without an enemy: its max HP (0 if unknown)",
+  "enemy.defense": "Without an enemy: defenses that differ from the area's (or the defaults)",
+  "enemy.negation": "Without an enemy: negations (percent) that differ from the area's",
+  equipWeight: "Equip weight besides the weapons', for the Blue Dancer Charm",
+  health: "HP percentage, for buffs that depend on it",
+  chainWeight: "How much each step of a chain counts relative to the one before it",
+  sumChains: "Add up a chain's steps rather than taking their weighted average",
+  showDps: "Damage and the rest per second, repeating the attack as fast as possible",
+  reverse: "Reverse the sort column's order",
+};
+
+/**
+ * @returns a JSON Schema of a scenario, or part of one: each setting's type, and the names it can
+ * have where there are few enough to list
+ */
+export function getScenarioJsonSchema(data: Pick<ScenarioData, "ashes" | "ammo">) {
+  const affinities = [...affinityOptions.values()].map(({ text }) => text);
+  const enums: Record<string, readonly (string | number)[]> = {
+    class: Object.keys(startingClasses),
+    objective: objectiveOptions.map(([, label]) => label),
+    "weaponFilters.damageTypes": [...damageTypeLabels.values()],
+    "weaponFilters.statusTypes": [...statusTypes.values()].map(({ label }) => label),
+    "weaponFilters.scalesWith": allAttributes,
+    "weaponFilters.physicalTypes": allPhysicalTypes,
+    "limits.maxLevels.mode": ["additional", "absolute", "runes"],
+    weaponTypes: [...weaponTypeLabels.values()],
+    affinities,
+    ammo: data.ammo.map((group) => group.names.join("/")),
+    grips: ["1h", "2h"],
+    attacks: allAttacks,
+    ashesOfWar: [fixedSkillsName, ...getAshChoices(data.ashes).map(({ value }) => value)],
+    "offhand.affinity": ["", ...affinities],
+    stackTier: stackTiers,
+    "enemy.types": allEnemyTypes,
+    "chainLimit.mode": ["none", "steps", "seconds"],
+    sortBy: getSortByNames(),
+  };
+  const toJsonSchema = (value: unknown, path: string): Record<string, unknown> => {
+    const names = enums[path];
+    const description = scenarioDescriptions[path];
+    const schema: Record<string, unknown> = Array.isArray(value)
+      ? {
+          type: "array",
+          items: names ? { enum: names } : { type: listItemType(value) },
+        }
+      : isObject(value)
+      ? {
+          type: "object",
+          properties: Object.fromEntries(
+            Object.entries(value).map(([key, child]) => [
+              key,
+              toJsonSchema(child, path ? `${path}.${key}` : key),
+            ]),
+          ),
+          additionalProperties: false,
+        }
+      : names
+      ? { enum: names }
+      : { type: typeof value };
+    return description ? { description, ...schema } : schema;
+  };
+  return toJsonSchema(scenarioSchema, "");
 }
