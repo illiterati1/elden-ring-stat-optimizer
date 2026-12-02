@@ -16715,7 +16715,8 @@ describe("Ashes of War", () => {
     // Its powerstance jumping L1 (twice): 621 and 618 with 7.5 stance, 12 stamina each and 9-10 for
     // the jump; its jumping R1 648 with 7.5, 12 and 10 for the jump; its powerstance rolling L1
     // (a36 34300), #1's two as one, 970 with 6 stance, 24 stamina and 12 for the roll, 69 frames
-    // after the roll started (70 here, from its press)
+    // after the roll started (72 here, from its press, timed on the medium roll; 70 on the light roll,
+    // which this was probably at)
     const shortSpear = (attack: AttackChoice) =>
       loggedOnNg1Dummy(
         "Short Spear",
@@ -16745,7 +16746,7 @@ describe("Ashes of War", () => {
           [486, 3],
         ],
       ],
-      hitFrames: [[70, 70]],
+      hitFrames: [[72, 72]],
       stamina: [36],
     });
     // A Lance with a Serpent-Hunter +0 (15-06-15, #1 twice): #1's two as one, 809 with 12.21 stance,
@@ -22685,21 +22686,23 @@ describe("timing coverage", () => {
     // stamina was taken 3 frames before its hit, when its AttackBehavior window opens (the time used
     // for hits here): the swing reaches the dummy a few frames into the window.
     // Rolling R1, roll, rolling R1 (b 1857, hits 1932 and 2032): 100 frames apart; here it rolls at
-    // 64 and attacks from the roll 36 frames into it, 102. (b to the hit, 75, includes waiting for B's
-    // release: a roll starts on it.)
+    // 64 and attacks from the roll 40 frames into the medium roll, 106 (102 from the light roll's 36,
+    // which this was probably at). (b to the hit, 75, includes waiting for B's release: a roll starts
+    // on it.)
     // A crouching R1 (032310) is the rolling R1's animation slowed to 0.86 for its first 28 frames:
     // hit 33 after the press, the next R1's (#2) 111 (about 32.6 and 108.6 from the animations).
     // Crouching R1, crouch, crouching R1 (L3 2209, hits 2260, 2348, 2435, 2523): 88, 87, 88 apart; its
     // crouch cancel (flag 32) is at 70.6, and the next one starts 15 into the crouch (fitted), 88
     const rolling = getAttackData(movesets, getWeapon("Greatsword"), "Rolling R1", true, 0.5)!;
-    // (Timed from the roll press: the roll starts 2 frames after it, the attack is pressed 36 into
-    // the roll, and its animation starts 2 frames after that, 40 before the attack's own times)
-    expect(rolling.stepTimes![0].hits[0] * 60).toBeCloseTo(30 + 38, 0);
-    expect(rolling.stepTimes![0].earliest!.time * 60).toBeCloseTo(62 + 38, 0);
-    expect(rolling.cycleTimes![0] * 60).toBeCloseTo(102, 0);
+    // (Timed from the roll press: the roll starts 2 frames after it, the attack is pressed 40 into
+    // the roll, and its animation starts 2 frames after that, 44 before the attack's own times)
+    expect(rolling.stepTimes![0].hits[0] * 60).toBeCloseTo(30 + 42, 0);
+    expect(rolling.stepTimes![0].earliest!.time * 60).toBeCloseTo(62 + 42, 0);
+    expect(rolling.cycleTimes![0] * 60).toBeCloseTo(106, 0);
     // Two Daggers, powerstance rolling L1, roll, rolling L1 (b 1031, stamina taken 1099 and 1183): 84
-    // frames apart; here it rolls at 44 and attacks from the roll at its left hand attack cancel, 38
-    // frames into it, 84. (b to the first, 68 here 62, includes waiting for B's release.)
+    // frames apart; here it rolls at 44 and attacks from the roll at its left hand attack cancel, 40
+    // frames into the medium roll, 86 (84 from the light roll's 38, which this was probably at). (b to
+    // the first, 68 here 64, includes waiting for B's release.)
     const paired = getAttackData(
       movesets,
       getWeapon("Dagger"),
@@ -22707,17 +22710,18 @@ describe("timing coverage", () => {
       false,
       0.5,
     )!;
-    expect(paired.stepTimes![0].hits[0] * 60).toBeCloseTo(62, 0);
-    expect(paired.cycleTimes![0] * 60).toBeCloseTo(84, 0);
+    expect(paired.stepTimes![0].hits[0] * 60).toBeCloseTo(64, 0);
+    expect(paired.cycleTimes![0] * 60).toBeCloseTo(86, 0);
     // One handed Dagger, rolling R1, roll, rolling R1, stamina taken (roll, attack, roll, attack):
     // tapping B, 566, 620, 636, 690: the roll 16 after the attack, the attack 54 after the roll, 70
-    // apart, as here (its roll cancel 0.567 s in, 0.5 s in real time: the animation plays at 1.25x
+    // apart (74 here from the medium roll, 70 from the light roll's, which this was probably at; its
+    // roll cancel 0.567 s in, 0.5 s in real time: the animation plays at 1.25x
     // until 0.333 s). A roll also takes its stamina as it starts. Holding B first gave 1320, 1376,
     // 1395, 1450: the roll 19 after, as a roll waits for B's release
     const dagger1h = getAttackData(movesets, getWeapon("Dagger"), "Rolling R1", false, 0.5)!;
-    expect(dagger1h.stepTimes![0].hits[0] * 60).toBeCloseTo(18 + 38, 0);
-    expect(dagger1h.stepTimes![0].roll! * 60).toBeCloseTo(32 + 38, 0);
-    expect(dagger1h.cycleTimes![0] * 60).toBeCloseTo(70, 0);
+    expect(dagger1h.stepTimes![0].hits[0] * 60).toBeCloseTo(18 + 42, 0);
+    expect(dagger1h.stepTimes![0].roll! * 60).toBeCloseTo(32 + 42, 0);
+    expect(dagger1h.cycleTimes![0] * 60).toBeCloseTo(74, 0);
     // One handed Queelign's Greatsword (presser.exe): the backstep (027010) starts 2 frames after the
     // button's release, the backstep R1 (030400, window at 30) 20 frames into it, and backstepping
     // again from its roll cancel (56) the next backstep R1 starts 78 frames after the first
@@ -22737,11 +22741,12 @@ describe("timing coverage", () => {
       false,
       0.5,
     )!;
-    // Its rolling R1 at a light load (presser.exe roll, 2026-12-01): the roll is 027100 (so the
-    // light roll, which rollButtonAttackStarts times), the rolling R1 (030300) 38-39
-    // frames into it (flag 4 at 36), and rolling again 40-43 into the attack started the roll 56.5-60
-    // in (its roll cancel 60, early window 56): rolling R1s 94.4, 96.3, 98.2 and 98.3 apart (96 here)
-    expect(queelignRoll.cycleTimes![0] * 60).toBeCloseTo(96, 0);
+    // Its rolling R1 (presser.exe roll, 2026-12-01). At a medium load the roll is 027110, the rolling
+    // R1 (030300) started 41-43 frames into it (flag 4 at 40), and rolling again 40-44 into the attack
+    // started the roll 57.7-60.4 in (its roll cancel 60, early window 56): rolling R1s 99.5, 100.5,
+    // 102.4, 99.6 and 103.1 apart (100 here). At a light load (roll 027100, flag 36): R1 38-39 in,
+    // the roll again 56.5-60 in, 94.4, 96.3, 98.2 and 98.3 apart
+    expect(queelignRoll.cycleTimes![0] * 60).toBeCloseTo(100, 0);
     const crouching = getAttackData(movesets, getWeapon("Greatsword"), "Crouching R1", true, 0.5)!;
     expect(crouching.steps).toEqual(rolling.steps);
     // (from the crouch press: 51 frames in game, from standing; 88 apart. A frame later here, from
@@ -22768,7 +22773,7 @@ describe("timing coverage", () => {
       getAttackData(movesets, getWeapon("Dagger"), attack, false, 0.5)!.stepTimes![0].hits;
     // (the same hits after their animations start, after the crouch or roll)
     expect(dagger("Crouching R1").map((time) => Math.round((time - 18 / 60) * 6000))).toEqual(
-      dagger("Rolling R1").map((time) => Math.round((time - 38 / 60) * 6000)),
+      dagger("Rolling R1").map((time) => Math.round((time - 42 / 60) * 6000)),
     );
     expect(dagger("Crouching R1")[0] * 60).toBeCloseTo(18 + 18, 0);
     const daggerBuild = optimizeBuild({
