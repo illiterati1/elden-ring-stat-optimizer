@@ -22730,6 +22730,18 @@ describe("timing coverage", () => {
     )!;
     expect(backstep.stepTimes![0].hits[0] * 60).toBeCloseTo(2 + 20 + 30, 0);
     expect(backstep.cycleTimes![0] * 60).toBeCloseTo(78, 0);
+    const queelignRoll = getAttackData(
+      movesets,
+      getWeapon("Queelign's Greatsword"),
+      "Rolling R1",
+      false,
+      0.5,
+    )!;
+    // Its rolling R1 at a light load (presser.exe roll, 2026-12-01): the roll is 027100 (so the
+    // light roll, which rollButtonAttackStarts times), the rolling R1 (030300) 38-39
+    // frames into it (flag 4 at 36), and rolling again 40-43 into the attack started the roll 56.5-60
+    // in (its roll cancel 60, early window 56): rolling R1s 94.4, 96.3, 98.2 and 98.3 apart (96 here)
+    expect(queelignRoll.cycleTimes![0] * 60).toBeCloseTo(96, 0);
     const crouching = getAttackData(movesets, getWeapon("Greatsword"), "Crouching R1", true, 0.5)!;
     expect(crouching.steps).toEqual(rolling.steps);
     // (from the crouch press: 51 frames in game, from standing; 88 apart. A frame later here, from

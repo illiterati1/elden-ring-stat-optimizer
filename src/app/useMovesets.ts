@@ -189,14 +189,14 @@ function withMoveStamina(attack: AttackChoice, data: AttackData): AttackData {
 /**
  * Rolling attacks, repeated by rolling at their roll cancel and attacking again from the roll (an R1
  * at the rolling R1's R1 cancel is R1 #2 instead, tested in game). The rolling attack can start this
- * long into the roll: its right hand attack cancel (flag 4), 36 frames into the medium roll (027100;
+ * long into the roll: its right hand attack cancel (flag 4), 36 frames into the light roll (027100;
  * its left hand attack cancel is 38, for the powerstance rolling L1). Tested in game on 60 fps
  * recordings, two handed Greatsword: rolling R1 → roll → rolling R1 hits 100 frames apart (this gives
  * 102), and Two Daggers: powerstance rolling L1 → roll → rolling L1 84 apart (this gives 84). From
  * standing, a roll press took 75 frames to the hit: the roll starts on releasing the button.
  *
  * Backstep attacks the same way, from the backstep (the roll button): their attack cancels' flags,
- * 18 frames into the medium load's backstep (027010, as rolls assume the medium roll), not its
+ * 18 frames into the medium load's backstep (027010; rolls are the light load's), not its
  * early windows at 14 (judged by equip load, but not taken at either load tested). Timed in game
  * with presser.exe (2026-12-01, one handed Queelign's Greatsword, equip load 69.1%): the backstep
  * started 2 frames after the button's release, an R1 4 to 20 frames into it started the backstep R1
