@@ -11,8 +11,17 @@
 //   presser.exe r2 65 72             R2 (Ctrl+left click) at 65, 66, ... 72 frames into the stance
 //   presser.exe r1 15 22             R1 (left click)
 //   presser.exe r2 --weapons 3       around each of the 3 right-hand weapons' own ready frame
-// Bindings: L2 = F, R1 = left click, R2 = Ctrl+left click, switch right weapon = right arrow
-// (2026-12-01).
+//
+// Backstep and crouching attacks: taps the backstep (Shift, no direction) or crouch (C), presses R1
+// k frames after its animation starts, and reports when the backstep or crouch started after the
+// press and release, and which attack started when (030400 backstep R1, 0303x0 crouching R1, 030000 a
+// plain R1: too late). With --next, it then backsteps or crouches again n frames after the attack
+// starts and R1s k frames into that: when the second backstep or crouch started (never: too early,
+// and not buffered) and the attack-to-attack gap, the chain's cycle.
+//   presser.exe backstep 0 20                 R1 at 0..20 frames into the backstep
+//   presser.exe crouch 12 12 --next 20 40     R1 at 12, then crouch again 20..40 frames into the attack
+// Bindings: L2 = F, R1 = left click, R2 = Ctrl+left click, switch right weapon = right arrow, roll
+// (backstep) = Shift, crouch = C (2026-12-01).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -30,6 +39,7 @@ public static class Presser {
     [StructLayout(LayoutKind.Explicit)] struct INPUT { [FieldOffset(0)] public uint type; [FieldOffset(8)] public MOUSEINPUT mi; [FieldOffset(8)] public KEYBDINPUT ki; }
     const uint KEY_EXTENDED = 0x1, KEY_SCANCODE = 0x8, KEY_UP = 0x2, MOUSE_LEFTDOWN = 0x2, MOUSE_LEFTUP = 0x4;
     const ushort SCAN_L2 = 0x21, SCAN_CTRL = 0x1D, SCAN_RIGHT = 0x4D; // right arrow: extended
+    const ushort SCAN_SHIFT = 0x2A, SCAN_C = 0x2E;
     const double FRAME_MS = 1000.0 / 60;
 
     static void Key(ushort scan, bool down) { Key(scan, down, false); }
@@ -48,6 +58,10 @@ public static class Presser {
     // the right hand's weapon: PlayerGameData ([GameDataMan]+8) +32C slot, +39C + slot * 8 its ID
     static int RightWeapon() { long pgd = m.Ptr(m.Ptr(gdm) + 8); int slot = m.I32(pgd + 0x32C); return slot < 0 || slot > 2 ? -1 : m.I32(pgd + 0x39C + slot * 8); }
     static int Anim() { return m.I32(m.Ptr(m.Ptr(Player() + 0x190) + 0x18) + 0xD0); }
+    // stamina and max stamina (the data module, [ChrIns+190]+0: +154, +158)
+    static bool StaminaFull() { long d = m.Ptr(m.Ptr(Player() + 0x190)); return m.I32(d + 0x154) >= m.I32(d + 0x158); }
+    // a ground attack's animation: 03xxxx
+    static bool IsAttack(int anim) { return anim % 1000000 / 10000 == 3; }
     // the player's active SpEffect IDs ([ChrIns+178]+8 list: ID +8, next +30)
     static HashSet<int> Effects() {
         var ids = new HashSet<int>(); var seen = new HashSet<long>();
@@ -121,12 +135,99 @@ public static class Presser {
         return line;
     }
 
+    static double Now() { return clock.Elapsed.TotalMilliseconds; }
+    // settled: full stamina and the same animation for half a second (the animation ID stays on the
+    // last one when idle, so it alone can't tell)
+    static bool WaitSettled() {
+        return WaitFor(() => { int x = Anim(); return StaminaFull() && !WaitFor(() => Anim() != x || !StaminaFull(), 500); }, 15000);
+    }
+    // Presses (for up to 40 ms, letting go as soon as it starts) and returns when started() came true,
+    // NaN if not within timeoutMs; down and up are when the button went down and up
+    static double Tap(Action<bool> press, Func<bool> started, double timeoutMs, out double down, out double up) {
+        down = Now(); press(true);
+        double t = WaitFor(started, 40) ? Now() : double.NaN;
+        press(false); up = Now();
+        if (double.IsNaN(t) && WaitFor(started, timeoutMs)) t = Now();
+        return t;
+    }
+    static double Frames(double ms) { return ms / FRAME_MS; }
+
+    // One try: backstep or crouch, R1 k frames into it; with next >= 0, backstep or crouch again next
+    // frames into the attack and R1 k frames into that. Returns the result line, or null to stop
+    static string MoveTry(string move, int k, int next) {
+        ushort scan = move == "backstep" ? SCAN_SHIFT : SCAN_C;
+        if (!WaitSettled()) { Console.WriteLine("never settled; stopping"); return null; }
+        if (!GameFocused()) { Console.WriteLine("game lost focus; stopping"); return null; }
+        double down, up;
+        int before = Anim();
+        double t0 = Tap(b => Key(scan, b), () => Anim() != before, 1000, out down, out up);
+        if (double.IsNaN(t0)) { Console.WriteLine("no " + move + " animation; stopping"); return null; }
+        int moveAnim = Anim();
+        string line = string.Format("R1 at {0,2} frames: {1} {2} started {3:F1} frames after the press ({4:F1} after the release)",
+            k, move, moveAnim, Frames(t0 - down), Frames(t0 - up));
+        // R1 k frames into it: when the attack (03xxxx) starts
+        Func<double, Tuple<double, int>> attack = start => {
+            double at = start + k * FRAME_MS; while (Now() < at) { }
+            double d, u;
+            double t = Tap(b => Click(b), () => IsAttack(Anim()), 2000, out d, out u);
+            return Tuple.Create(t, Anim());
+        };
+        var a1 = attack(t0);
+        if (double.IsNaN(a1.Item1)) { Console.WriteLine(line + ", no attack"); Thread.Sleep(800); return line + ", no attack"; }
+        line += string.Format(", attack {0} {1:F1} frames in", a1.Item2, Frames(a1.Item1 - t0));
+        if (next >= 0) {
+            double at = a1.Item1 + next * FRAME_MS; while (Now() < at) { }
+            // the same animation as the first backstep or crouch, which the attack can't be
+            double t1 = Tap(b => Key(scan, b), () => Anim() == moveAnim, 3000, out down, out up);
+            line += string.Format("; {0} again at {1} frames into the attack: ", move, next);
+            if (double.IsNaN(t1)) line += "never started";
+            else {
+                line += string.Format("started {0:F1} frames in ({1:F1} after the press)", Frames(t1 - a1.Item1), Frames(t1 - down));
+                var a2 = attack(t1);
+                line += double.IsNaN(a2.Item1) ? ", no attack"
+                    : string.Format(", attack {0} {1:F1} frames in, {2:F1} frames after the first attack", a2.Item2, Frames(a2.Item1 - t1), Frames(a2.Item1 - a1.Item1));
+            }
+        }
+        Console.WriteLine(line);
+        Thread.Sleep(800);
+        return line;
+    }
+
+    // backstep|crouch [<from> <to>] [--next <from> <to>]: R1 at from..to (0..20 without them), then
+    // each of the next frames (-1: none); false if the arguments aren't that
+    static bool ParseMove(List<string> args, out int from, out int to, out int nextFrom, out int nextTo) {
+        from = 0; to = 20; nextFrom = nextTo = -1;
+        int ni = args.IndexOf("--next");
+        if (ni >= 0) {
+            if (ni + 2 >= args.Count) return false;
+            nextFrom = int.Parse(args[ni + 1]); nextTo = int.Parse(args[ni + 2]); args.RemoveRange(ni, 3);
+        }
+        if (args.Count == 3) { from = int.Parse(args[1]); to = int.Parse(args[2]); }
+        return args.Count == 1 || args.Count == 3;
+    }
+
+    static void MoveMain(string move, int from, int to, int nextFrom, int nextTo) {
+        var results = new List<string>();
+        for (int k = from; k <= to; k++)
+            for (int n = nextFrom; n <= nextTo; n++) {
+                string line = MoveTry(move, k, n);
+                if (line == null) { k = to; break; }
+                results.Add(line);
+            }
+        Console.WriteLine("--- summary"); foreach (var r in results) Console.WriteLine(r);
+    }
+
     public static void Main(string[] a) {
         var args = new List<string>(a); int weapons = 1;
         int wi = args.IndexOf("--weapons");
         if (wi >= 0 && wi + 1 < args.Count) { weapons = int.Parse(args[wi + 1]); args.RemoveRange(wi, 2); }
-        if ((args.Count != 1 && args.Count != 3) || (args[0] != "r1" && args[0] != "r2")) {
-            Console.WriteLine("usage: presser.exe r1|r2 [<from frame> <to frame>] [--weapons N]"); return;
+        bool move = args.Count > 0 && (args[0] == "backstep" || args[0] == "crouch");
+        int mFrom = 0, mTo = 0, nFrom = 0, nTo = 0;
+        bool ok = move ? ParseMove(args, out mFrom, out mTo, out nFrom, out nTo)
+                       : (args.Count == 1 || args.Count == 3) && (args[0] == "r1" || args[0] == "r2");
+        if (!ok) {
+            Console.WriteLine("usage: presser.exe r1|r2 [<from frame> <to frame>] [--weapons N]");
+            Console.WriteLine("       presser.exe backstep|crouch [<from frame> <to frame>] [--next <from> <to>]"); return;
         }
         string button = args[0];
         timeBeginPeriod(1);
@@ -138,6 +239,7 @@ public static class Presser {
         if (!GameFocused()) { Console.WriteLine("focus the game window..."); while (!GameFocused()) Thread.Sleep(100); }
         Console.WriteLine("game focused: starting in 2 s");
         Thread.Sleep(2000);
+        if (move) { MoveMain(args[0], mFrom, mTo, nFrom, nTo); return; }
         var results = new List<string>();
         for (int w = 0; w < weapons; w++) {
             if (w > 0) {
