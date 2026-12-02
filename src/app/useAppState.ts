@@ -263,7 +263,7 @@ export type SortBy =
 
 export const statusSortBy = (statusType: AttackPowerType): SortBy => `status:${statusType}`;
 
-function isSortBy(value: unknown): value is SortBy {
+export function isSortBy(value: unknown): value is SortBy {
   return (
     value === "total" ||
     value === "name" ||
@@ -373,7 +373,7 @@ export const defaultAppState: AppState = {
 const storageKey = "statCalculatorState";
 
 /** Attacks saved under an earlier name: mounted attacks are named with both sides' buttons */
-const renamedAttacks: Record<string, AttackChoice> = {
+export const renamedAttacks: Record<string, AttackChoice> = {
   "Mounted R1": "Mounted R1/L1",
   "Mounted R2": "Mounted R2/L2",
   "Mounted Charged R2": "Mounted Charged R2/L2",
@@ -407,7 +407,7 @@ function getStoredLevelLimit(stored: Record<string, unknown> | undefined): Level
 }
 
 /** Buff keys saved under an earlier kind */
-const renamedBuffs: Record<string, string> = {
+export const renamedBuffs: Record<string, string> = {
   "weaponEffect:Twinbird Kite Shield": "offhand:Twinbird Kite Shield",
 };
 

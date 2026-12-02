@@ -12,14 +12,13 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { AttackPowerType } from "../calculator/calculator.ts";
 import type { AppState, UpdateAppState } from "./useAppState.ts";
 import useEnemies, {
   describeCriticalEffects,
-  getAreaDefense,
+  getAreaSettings,
   getEnemyCategory,
   getEnemyKey,
-  getEnemyStats,
+  getEnemySettings,
   getNgPlusLabel,
   maxNgPlus,
   type Enemy,
@@ -62,61 +61,20 @@ function EnemyPicker({ enemyArea, enemyKey, ngPlus, radahnBeaten, onChange }: Pr
 
   // An area without an enemy gets the defenses most of its enemies have, without negation
   function selectArea(newArea: EnemyArea | null, newNgPlus = ngPlus) {
-    if (!newArea) {
-      onChange({ enemyArea: null, enemyKey: null, enemyInRealmOfShadow: null });
-      return;
-    }
-    const [phys, mag, fire, lightning, holy] = getAreaDefense(newArea, newNgPlus).map(Math.round);
-    onChange({
-      enemyArea: newArea.name,
-      enemyKey: null,
-      enemyInRealmOfShadow: null,
-      enemyHp: 0,
-      criticalEffects: {},
-      stanceDamageRate: 1,
-      hpBurnDamageRate: 1,
-      enemyRipostes: null,
-      enemyTypes: [],
-      defenses: {
-        [AttackPowerType.PHYSICAL]: { defense: phys, negation: 0 },
-        [AttackPowerType.MAGIC]: { defense: mag, negation: 0 },
-        [AttackPowerType.FIRE]: { defense: fire, negation: 0 },
-        [AttackPowerType.LIGHTNING]: { defense: lightning, negation: 0 },
-        [AttackPowerType.HOLY]: { defense: holy, negation: 0 },
-      },
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-    });
+    onChange(
+      newArea
+        ? getAreaSettings(newArea, newNgPlus)
+        : { enemyArea: null, enemyKey: null, enemyInRealmOfShadow: null },
+    );
   }
 
   function selectEnemy(newEnemy: Enemy | null, newNgPlus = ngPlus, newRadahnBeaten = radahnBeaten) {
     // Clearing the enemy goes back to the area's defaults
-    if (!newEnemy) {
+    if (!newEnemy || !area) {
       selectArea(area, newNgPlus);
       return;
     }
-    const stats = getEnemyStats(newEnemy, newNgPlus, newRadahnBeaten);
-    const [phys, mag, fire, lightning, holy] = stats.defense.map(Math.round);
-    const [standard, slash, strike, pierce, magN, fireN, lightningN, holyN] = newEnemy.negation.map(
-      Math.round,
-    );
-    onChange({
-      enemyKey: getEnemyKey(newEnemy),
-      enemyInRealmOfShadow: !!area?.dlc,
-      enemyHp: stats.hp,
-      criticalEffects: newEnemy.criticalEffects ?? {},
-      stanceDamageRate: newEnemy.stanceDamageRate ?? 1,
-      hpBurnDamageRate: newEnemy.hpBurnDamageRate ?? 1,
-      enemyRipostes: newEnemy.ripostes,
-      enemyTypes: newEnemy.types ?? [],
-      defenses: {
-        [AttackPowerType.PHYSICAL]: { defense: phys, negation: 0 },
-        [AttackPowerType.MAGIC]: { defense: mag, negation: magN },
-        [AttackPowerType.FIRE]: { defense: fire, negation: fireN },
-        [AttackPowerType.LIGHTNING]: { defense: lightning, negation: lightningN },
-        [AttackPowerType.HOLY]: { defense: holy, negation: holyN },
-      },
-      physicalNegation: { standard, slash, strike, pierce },
-    });
+    onChange(getEnemySettings(area, newEnemy, newNgPlus, newRadahnBeaten));
   }
 
   if (error) {

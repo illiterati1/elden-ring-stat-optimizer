@@ -10,6 +10,7 @@ import {
   Fab,
   IconButton,
   Link,
+  Snackbar,
   Stack,
   SvgIcon,
   ThemeProvider,
@@ -69,6 +70,9 @@ import useBuildResults, { useDpsCurves } from "./useBuildResults.ts";
 import useStableArray from "./useStableArray.ts";
 import CharacterSettings from "./CharacterSettings.tsx";
 import SaveImport from "./SaveImport.tsx";
+import { toScenario } from "./scenario.ts";
+import { getScenarioLink, useScenarioLink } from "./scenarioLink.ts";
+import useEnemies from "./useEnemies.ts";
 import BuildSettings from "./BuildSettings.tsx";
 import TimingSettings from "./TimingSettings.tsx";
 import LimitSettings from "./LimitSettings.tsx";
@@ -147,6 +151,8 @@ function withAssumedStats(request: BuildRequest, stats: Stats): BuildRequest {
 export default function App() {
   countRender("App");
   const [appState, updateAppState] = useAppState();
+  const link = useScenarioLink(updateAppState);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [featureRequestOpen, setFeatureRequestOpen] = useState(false);
   // On touch devices, the settings are in a drawer opened from a menu button, closed with the back
@@ -245,6 +251,16 @@ export default function App() {
   const buffable = useBuffable();
   // Buffs give bonus stats (not counted towards level) and damage multipliers
   const allBuffs = useBuffs();
+  const { areas: enemyAreas } = useEnemies();
+
+  function copyLink() {
+    const url = getScenarioLink(toScenario(appState, { buffs: allBuffs, enemyAreas }));
+    navigator.clipboard
+      .writeText(url)
+      .then(() => setLinkCopied(true))
+      // e.g. without clipboard access: the link to copy by hand
+      .catch(() => window.prompt("Copy this link:", url));
+  }
   const selectedBuffs = useMemo(
     () => allBuffs.filter((buff) => selectedBuffKeys.includes(getBuffKey(buff))),
     [allBuffs, selectedBuffKeys],
@@ -1453,9 +1469,24 @@ export default function App() {
       <CssBaseline />
       {/* Room at the bottom for the settings button on touch devices */}
       <Box sx={{ maxWidth: 1600, mx: "auto", px: 2, pt: 3, pb: touch ? 10 : 3 }}>
-        <Typography variant="h1" component="h1" sx={{ mb: 0.5 }}>
-          Elden&nbsp;Ring Stat&nbsp;Optimizer
-        </Typography>
+        <Box display="flex" alignItems="baseline" flexWrap="wrap" columnGap={2} sx={{ mb: 0.5 }}>
+          <Typography variant="h1" component="h1">
+            Elden&nbsp;Ring Stat&nbsp;Optimizer
+          </Typography>
+          <Button
+            size="small"
+            title="Copy a link to these settings (not the columns, chart, or pins shown)"
+            onClick={copyLink}
+          >
+            Copy link
+          </Button>
+        </Box>
+        <Snackbar
+          open={linkCopied}
+          autoHideDuration={3000}
+          onClose={() => setLinkCopied(false)}
+          message="Link copied"
+        />
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
           Enter your current stats and the weapons you're considering to see where your next levels
           should go. Patch 1.17.2.
@@ -1470,6 +1501,17 @@ export default function App() {
           </Link>
           .
         </Typography>
+        {link.errors.length > 0 && (
+          <Alert severity="warning" onClose={link.dismissErrors} sx={{ mb: 3 }}>
+            Some of the link&apos;s settings couldn&apos;t be read, so they were left out or kept at
+            their defaults:
+            <ul style={{ margin: 0 }}>
+              {link.errors.map((error) => (
+                <li key={error}>{error}</li>
+              ))}
+            </ul>
+          </Alert>
+        )}
         {!closedAlerts.includes("levels") && (
           <Alert severity="warning" onClose={() => closeAlert("levels")} sx={{ mb: 3 }}>
             The best allocation at each level is found separately, so levels don&apos;t necessarily

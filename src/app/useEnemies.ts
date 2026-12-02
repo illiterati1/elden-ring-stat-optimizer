@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { EnemyType } from "../calculator/weapon.ts";
+import { AttackPowerType } from "../calculator/attackPowerTypes.ts";
 import type { CriticalEffects } from "../optimizer/build.ts";
+import type { AppState } from "./useAppState.ts";
 import { debug } from "./uiUtils.ts";
 
 export interface Enemy {
@@ -178,18 +180,95 @@ export function getEnemyCategory(enemy: Enemy) {
   return "Enemies";
 }
 
+export function loadEnemyAreas() {
+  enemyAreasPromise ??= fetch("/enemies.json")
+    .then((res) => res.json())
+    .then((data: { areas: EnemyArea[] }) =>
+      debug ? [...data.areas, trainingDummyArea] : data.areas,
+    );
+  return enemyAreasPromise;
+}
+
 export default function useEnemies() {
   const [areas, setAreas] = useState<EnemyArea[]>([]);
   const [error, setError] = useState<Error>();
 
   useEffect(() => {
-    enemyAreasPromise ??= fetch("/enemies.json")
-      .then((res) => res.json())
-      .then((data: { areas: EnemyArea[] }) =>
-        debug ? [...data.areas, trainingDummyArea] : data.areas,
-      );
-    enemyAreasPromise.then(setAreas).catch(setError);
+    loadEnemyAreas().then(setAreas).catch(setError);
   }, []);
 
   return { areas, error };
+}
+
+/** The settings an area's enemies fill in */
+export type EnemySettings = Pick<
+  AppState,
+  | "enemyArea"
+  | "enemyKey"
+  | "enemyInRealmOfShadow"
+  | "enemyHp"
+  | "criticalEffects"
+  | "stanceDamageRate"
+  | "hpBurnDamageRate"
+  | "enemyRipostes"
+  | "enemyTypes"
+  | "defenses"
+  | "physicalNegation"
+>;
+
+/** @returns the settings for an area without an enemy: the defenses most of its enemies have, without negation */
+export function getAreaSettings(area: EnemyArea, ngPlus: number): EnemySettings {
+  const [phys, mag, fire, lightning, holy] = getAreaDefense(area, ngPlus).map(Math.round);
+  return {
+    enemyArea: area.name,
+    enemyKey: null,
+    enemyInRealmOfShadow: null,
+    enemyHp: 0,
+    criticalEffects: {},
+    stanceDamageRate: 1,
+    hpBurnDamageRate: 1,
+    enemyRipostes: null,
+    enemyTypes: [],
+    defenses: {
+      [AttackPowerType.PHYSICAL]: { defense: phys, negation: 0 },
+      [AttackPowerType.MAGIC]: { defense: mag, negation: 0 },
+      [AttackPowerType.FIRE]: { defense: fire, negation: 0 },
+      [AttackPowerType.LIGHTNING]: { defense: lightning, negation: 0 },
+      [AttackPowerType.HOLY]: { defense: holy, negation: 0 },
+    },
+    physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+  };
+}
+
+/** @returns the settings for an enemy in an area, at an NG+ level */
+export function getEnemySettings(
+  area: EnemyArea,
+  enemy: Enemy,
+  ngPlus: number,
+  radahnBeaten: boolean,
+): EnemySettings {
+  const stats = getEnemyStats(enemy, ngPlus, radahnBeaten);
+  const [phys, mag, fire, lightning, holy] = stats.defense.map(Math.round);
+  const [standard, slash, strike, pierce, magN, fireN, lightningN, holyN] = enemy.negation.map(
+    Math.round,
+  );
+  return {
+    enemyArea: area.name,
+    enemyKey: getEnemyKey(enemy),
+    enemyInRealmOfShadow: !!area.dlc,
+    enemyHp: stats.hp,
+    criticalEffects: enemy.criticalEffects ?? {},
+    stanceDamageRate: enemy.stanceDamageRate ?? 1,
+    hpBurnDamageRate: enemy.hpBurnDamageRate ?? 1,
+    enemyRipostes: enemy.ripostes,
+    enemyTypes: enemy.types ?? [],
+    defenses: {
+      [AttackPowerType.PHYSICAL]: { defense: phys, negation: 0 },
+      [AttackPowerType.MAGIC]: { defense: mag, negation: magN },
+      [AttackPowerType.FIRE]: { defense: fire, negation: fireN },
+      [AttackPowerType.LIGHTNING]: { defense: lightning, negation: lightningN },
+      [AttackPowerType.HOLY]: { defense: holy, negation: holyN },
+    },
+    physicalNegation: { standard, slash, strike, pierce },
+  };
 }

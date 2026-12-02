@@ -1,0 +1,764 @@
+/**
+ * A scenario: the settings that decide the results, with things named as the game names them rather
+ * than by ID, for share links and agents. Display preferences (columns, chart, pins, tooltips) aren't
+ * part of it.
+ */
+import { AttackPowerType } from "../calculator/attackPowerTypes.ts";
+import { allEnemyTypes, type EnemyType, type Weapon } from "../calculator/weapon.ts";
+import type { Objective } from "../optimizer/optimizer.ts";
+import {
+  allStats,
+  startingClasses,
+  type StartingClassName,
+  type Stats,
+} from "../optimizer/startingClasses.ts";
+import type { WeaponFilters } from "./filters.ts";
+import {
+  affinityOptions,
+  damageTypeLabels,
+  objectiveOptions,
+  statusTypes,
+  weaponTypeLabels,
+} from "./uiUtils.ts";
+import { getAmmoKey, type AmmoGroup } from "./useAmmo.ts";
+import {
+  allPhysicalTypes,
+  defaultAppState,
+  isSortBy,
+  renamedAttacks,
+  renamedBuffs,
+  type AppState,
+  type ChainLimitSetting,
+  type Grip,
+  type LimitSettings,
+  type PhysicalType,
+  type SortBy,
+} from "./useAppState.ts";
+import { fixedSkillsChoice, getAshChoices, type Ashes } from "./useAshes.ts";
+import { getBuffKey, stackTiers, type Buff, type StackTier } from "./useBuffs.ts";
+import {
+  getAreaSettings,
+  getEnemyKey,
+  getEnemySettings,
+  maxNgPlus,
+  type Enemy,
+  type EnemyArea,
+  type EnemySettings,
+} from "./useEnemies.ts";
+import { allAttacks, type AttackChoice } from "./useMovesets.ts";
+
+const damageTypeKeys = {
+  physical: AttackPowerType.PHYSICAL,
+  magic: AttackPowerType.MAGIC,
+  fire: AttackPowerType.FIRE,
+  lightning: AttackPowerType.LIGHTNING,
+  holy: AttackPowerType.HOLY,
+} as const;
+type DamageTypeKey = keyof typeof damageTypeKeys;
+const elementalTypeKeys = ["magic", "fire", "lightning", "holy"] as const;
+type NegationKey = PhysicalType | typeof elementalTypeKeys[number];
+
+/** The name ashesOfWar gives fixedSkillsChoice, as the picker labels it */
+const fixedSkillsName = "Fixed skills";
+
+export interface Scenario {
+  class: string;
+  stats: Stats;
+  plannedStats: Partial<Stats>;
+  limits: LimitSettings;
+  /** "Total damage", "Spell scaling" or "<damage type> damage" */
+  objective: string;
+  meetRequirements: boolean;
+  onlyBuffable: boolean;
+  /** As in the app, but with damage types and statuses by name */
+  weaponFilters: Omit<WeaponFilters, "damageTypes" | "statusTypes"> & {
+    damageTypes: string[];
+    statusTypes: string[];
+  };
+  /** Base weapon names, without an affinity */
+  weapons: string[];
+  weaponTypes: string[];
+  affinities: string[];
+  /** Ammunition, each a group's names joined by "/" (one of them is enough when reading) */
+  ammo: string[];
+  upgradeLevels: number[];
+  grips: Grip[];
+  attacks: string[];
+  /** Ash of War picker choices, and "Fixed skills" for weapons' own skills */
+  ashesOfWar: string[];
+  /** The off hand weapon for powerstance attacks ("" for the same weapon), its affinity and buff */
+  offhand: { weapon: string; upgradeLevel: number; affinity: string; buff: string };
+  /** By name, or "kind:name" for the few names several kinds of buff share */
+  buffs: string[];
+  stackTier: number;
+  catalyst: { weapon: string; upgradeLevel: number };
+  equipWeight: number;
+  health: number;
+  enemy: {
+    area: string;
+    /** By name, or by key (name|NpcParam ID) where several in the area share it */
+    name: string;
+    ngPlus: number;
+    radahnBeaten: boolean;
+    // Without an enemy, only those that differ from the area's (or the defaults, without an area)
+    hp?: number;
+    types?: string[];
+    defense?: Partial<Record<DamageTypeKey, number>>;
+    negation?: Partial<Record<NegationKey, number>>;
+  };
+  blessing: { enabled: boolean; level: number };
+  chainWeight: number;
+  sumChains: boolean;
+  chainLimit: ChainLimitSetting;
+  /** As in the app, but with statuses by name, e.g. "status:Bleed" */
+  sortBy: string;
+  reverse: boolean;
+  showDps: boolean;
+}
+
+/** The app settings a scenario sets: opening one replaces these and keeps the rest */
+export type ScenarioSettings = Pick<
+  AppState,
+  | "startingClass"
+  | "stats"
+  | "plannedStats"
+  | "limits"
+  | "objective"
+  | "meetRequirements"
+  | "onlyBuffable"
+  | "weaponFilters"
+  | "selectedWeapons"
+  | "weaponTypes"
+  | "affinityIds"
+  | "selectedAmmo"
+  | "upgradeLevels"
+  | "grips"
+  | "attacks"
+  | "ashesOfWar"
+  | "offhandWeapon"
+  | "offhandUpgradeLevel"
+  | "offhandAffinityId"
+  | "offhandBuff"
+  | "buffs"
+  | "stackTier"
+  | "catalyst"
+  | "catalystUpgradeLevel"
+  | "equipWeight"
+  | "health"
+  | "ngPlus"
+  | "radahnBeaten"
+  | "scadutreeBlessing"
+  | "scadutreeBlessingLevel"
+  | "chainWeight"
+  | "sumChains"
+  | "chainLimit"
+  | "sortBy"
+  | "reverse"
+  | "showDps"
+  | keyof EnemySettings
+>;
+
+/** The game data names are looked up in */
+export interface ScenarioData {
+  weapons: readonly Weapon[];
+  buffs: readonly Buff[];
+  ammo: readonly AmmoGroup[];
+  ashes: Ashes;
+  enemyAreas: readonly EnemyArea[];
+}
+
+/** The game data writing a scenario needs: names that need more than a name to tell them apart */
+export type ScenarioNames = Pick<ScenarioData, "buffs" | "enemyAreas">;
+
+const afterColon = (key: string) => key.slice(key.indexOf(":") + 1);
+
+/** @returns names several buffs share, which are written with their kind */
+function getSharedBuffNames(buffs: readonly Buff[]) {
+  const counts = new Map<string, number>();
+  for (const { name } of buffs) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return new Set([...counts].filter(([, count]) => count > 1).map(([name]) => name));
+}
+
+/** The enemy settings without an area or enemy */
+const defaultEnemySettings: EnemySettings = {
+  enemyArea: defaultAppState.enemyArea,
+  enemyKey: defaultAppState.enemyKey,
+  enemyInRealmOfShadow: defaultAppState.enemyInRealmOfShadow,
+  enemyHp: defaultAppState.enemyHp,
+  criticalEffects: defaultAppState.criticalEffects,
+  stanceDamageRate: defaultAppState.stanceDamageRate,
+  hpBurnDamageRate: defaultAppState.hpBurnDamageRate,
+  enemyRipostes: defaultAppState.enemyRipostes,
+  enemyTypes: defaultAppState.enemyTypes,
+  defenses: defaultAppState.defenses,
+  physicalNegation: defaultAppState.physicalNegation,
+};
+
+const withoutBossTag = (name: string) => name.replace(" [Boss]", "");
+
+function getEnemyFields(state: AppState, data: ScenarioNames): Scenario["enemy"] {
+  const area = data.enemyAreas.find(({ name }) => name === state.enemyArea);
+  const enemy: Scenario["enemy"] = {
+    area: state.enemyArea ?? "",
+    name: "",
+    ngPlus: state.ngPlus,
+    radahnBeaten: state.radahnBeaten,
+  };
+  if (state.enemyKey != null) {
+    // As the picker shows it, without "[Boss]", if no other enemy in the area has that name
+    const name = withoutBossTag(state.enemyKey.split("|")[0]);
+    const shared =
+      area?.enemies.filter((other) => withoutBossTag(other.name) === name).length !== 1;
+    return { ...enemy, name: shared ? state.enemyKey : name };
+  }
+
+  // Edited by hand, or the area's
+  const base = area ? getAreaSettings(area, state.ngPlus) : defaultEnemySettings;
+  const defense: Partial<Record<DamageTypeKey, number>> = {};
+  for (const [key, type] of Object.entries(damageTypeKeys) as [DamageTypeKey, AttackPowerType][]) {
+    const value = state.defenses[type as keyof AppState["defenses"]].defense;
+    if (value !== base.defenses[type as keyof AppState["defenses"]].defense) defense[key] = value;
+  }
+  const negation: Partial<Record<NegationKey, number>> = {};
+  for (const type of allPhysicalTypes) {
+    if (state.physicalNegation[type] !== base.physicalNegation[type]) {
+      negation[type] = state.physicalNegation[type];
+    }
+  }
+  for (const key of elementalTypeKeys) {
+    const type = damageTypeKeys[key];
+    const value = state.defenses[type].negation;
+    if (value !== base.defenses[type].negation) negation[key] = value;
+  }
+  return {
+    ...enemy,
+    ...(state.enemyHp !== base.enemyHp && { hp: state.enemyHp }),
+    ...(state.enemyTypes.join() !== base.enemyTypes.join() && { types: [...state.enemyTypes] }),
+    ...(Object.keys(defense).length > 0 && { defense }),
+    ...(Object.keys(negation).length > 0 && { negation }),
+  };
+}
+
+const objectiveLabel = (objective: Objective) =>
+  objectiveOptions.find(([value]) => value === objective)?.[1] ?? "";
+
+/** @returns the scenario of the app's settings */
+export function toScenario(state: AppState, data: ScenarioNames): Scenario {
+  const sharedBuffNames = getSharedBuffNames(data.buffs);
+  const buffName = (key: string) => (sharedBuffNames.has(afterColon(key)) ? key : afterColon(key));
+  const affinityName = (id: number) => affinityOptions.get(id)?.text ?? String(id);
+  return {
+    class: state.startingClass,
+    stats: { ...state.stats },
+    plannedStats: { ...state.plannedStats },
+    limits: state.limits,
+    objective: objectiveLabel(state.objective),
+    meetRequirements: state.meetRequirements,
+    onlyBuffable: state.onlyBuffable,
+    weaponFilters: {
+      ...state.weaponFilters,
+      damageTypes: state.weaponFilters.damageTypes.map((type) => damageTypeLabels.get(type) ?? ""),
+      statusTypes: state.weaponFilters.statusTypes.map(
+        (type) => statusTypes.get(type)?.label ?? "",
+      ),
+    },
+    weapons: [...state.selectedWeapons],
+    weaponTypes: state.weaponTypes.map((type) => weaponTypeLabels.get(type) ?? String(type)),
+    affinities: state.affinityIds.map(affinityName),
+    ammo: state.selectedAmmo.map(afterColon),
+    upgradeLevels: [...state.upgradeLevels],
+    grips: [...state.grips],
+    attacks: [...state.attacks],
+    ashesOfWar: state.ashesOfWar.map((choice) =>
+      choice === fixedSkillsChoice ? fixedSkillsName : choice,
+    ),
+    offhand: {
+      weapon: state.offhandWeapon ?? "",
+      upgradeLevel: state.offhandUpgradeLevel,
+      affinity: state.offhandAffinityId == null ? "" : affinityName(state.offhandAffinityId),
+      buff: state.offhandBuff == null ? "" : buffName(state.offhandBuff),
+    },
+    buffs: state.buffs.map(buffName),
+    stackTier: state.stackTier,
+    catalyst: { weapon: state.catalyst, upgradeLevel: state.catalystUpgradeLevel },
+    equipWeight: state.equipWeight,
+    health: state.health,
+    enemy: getEnemyFields(state, data),
+    blessing: { enabled: state.scadutreeBlessing, level: state.scadutreeBlessingLevel },
+    chainWeight: state.chainWeight,
+    sumChains: state.sumChains,
+    chainLimit: state.chainLimit,
+    sortBy: state.sortBy.replace(
+      /^status:(\d+)$/,
+      (match, type) => `status:${statusTypes.get(Number(type) as AttackPowerType)?.label ?? type}`,
+    ),
+    reverse: state.reverse,
+    showDps: state.showDps,
+  };
+}
+
+/** The scenario of the default settings: what a scenario's missing settings are */
+export const defaultScenario: Scenario = toScenario(defaultAppState, { buffs: [], enemyAreas: [] });
+
+/**
+ * @returns the settings a scenario with a class has when it leaves them out: the defaults, with the
+ * class's starting stats
+ */
+export function getScenarioDefaults(startingClass: string | undefined): Scenario {
+  const stats = startingClasses[startingClass as StartingClassName];
+  return stats ? { ...defaultScenario, stats } : defaultScenario;
+}
+
+/**
+ * Every setting a scenario can have, with a value of its type: the defaults, and the settings only
+ * some scenarios have. Lists of numbers have a number in them.
+ */
+export const scenarioSchema: Scenario = {
+  ...defaultScenario,
+  plannedStats: defaultScenario.stats,
+  enemy: {
+    ...defaultScenario.enemy,
+    hp: 0,
+    types: [],
+    defense: { physical: 0, magic: 0, fire: 0, lightning: 0, holy: 0 },
+    negation: {
+      standard: 0,
+      slash: 0,
+      strike: 0,
+      pierce: 0,
+      magic: 0,
+      fire: 0,
+      lightning: 0,
+      holy: 0,
+    },
+  },
+};
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** @returns "number" for lists like the schema's upgradeLevels, otherwise "string" */
+export const listItemType = (schemaList: readonly unknown[]) =>
+  typeof schemaList[0] === "number" ? "number" : "string";
+
+const describeType = (schemaValue: unknown) =>
+  Array.isArray(schemaValue)
+    ? `a list of ${listItemType(schemaValue)}s`
+    : isObject(schemaValue)
+    ? "an object"
+    : `a ${typeof schemaValue}`;
+
+/**
+ * @returns the input's settings that the schema has, with its types (finite numbers), reporting the
+ * others
+ */
+function pickValid(schema: unknown, input: unknown, path: string, errors: string[]): unknown {
+  const valid = Array.isArray(schema)
+    ? Array.isArray(input) &&
+      input.every((item) =>
+        listItemType(schema) === "number" ? Number.isFinite(item) : typeof item === "string",
+      )
+    : isObject(schema)
+    ? isObject(input)
+    : typeof schema === "number"
+    ? Number.isFinite(input)
+    : typeof input === typeof schema;
+  if (!valid) {
+    errors.push(`${path} should be ${describeType(schema)}`);
+    return undefined;
+  }
+  if (!isObject(schema)) return Array.isArray(input) ? [...input] : input;
+
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
+    const keyPath = path ? `${path}.${key}` : key;
+    if (!Object.hasOwn(schema, key)) {
+      errors.push(`Unknown setting: ${keyPath}`);
+      continue;
+    }
+    const picked = pickValid(schema[key], value, keyPath, errors);
+    if (picked !== undefined) result[key] = picked;
+  }
+  return result;
+}
+
+/** @returns the base with the values of the settings over it, objects merged */
+function mergeSettings<T>(base: T, over: unknown): T {
+  if (!isObject(base) || !isObject(over)) return (over ?? base) as T;
+  const result: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(over)) result[key] = mergeSettings(result[key], value);
+  return result as T;
+}
+
+/** Ignores case, accents, apostrophes and extra spaces */
+const looseName = (name: string) =>
+  name
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .replace(/['‘’`]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+
+/** The most of the values an ambiguous name could be that its error lists */
+const maxAmbiguousShown = 5;
+
+/**
+ * @returns a function that finds the value with a name, an exact match first, reporting names that
+ * match none or several
+ */
+function nameLookup<T>(
+  what: string,
+  entries: Iterable<readonly [name: string, value: T]>,
+  errors: string[],
+  describe: (value: T) => string = String,
+) {
+  const exact = new Map<string, T[]>();
+  const loose = new Map<string, T[]>();
+  const add = (map: Map<string, T[]>, name: string, value: T) => {
+    const values = map.get(name) ?? [];
+    if (!values.includes(value)) values.push(value);
+    map.set(name, values);
+  };
+  for (const [name, value] of entries) {
+    add(exact, name, value);
+    add(loose, looseName(name), value);
+  }
+  return (name: string): T | undefined => {
+    const values = exact.get(name) ?? loose.get(looseName(name));
+    if (!values) errors.push(`Unknown ${what}: ${name}`);
+    else if (values.length > 1) {
+      const shown = values.slice(0, maxAmbiguousShown).map(describe).join(", ");
+      const more = values.length - maxAmbiguousShown;
+      errors.push(
+        `Ambiguous ${what}: ${name} (one of ${shown}${more > 0 ? ` and ${more} more` : ""})`,
+      );
+    } else return values[0];
+    return undefined;
+  };
+}
+
+/** @returns the values of the names found, each once */
+function lookUpAll<T>(names: readonly string[], lookup: (name: string) => T | undefined): T[] {
+  return [...new Set(names.flatMap((name) => lookup(name) ?? []))];
+}
+
+/** @returns the value if it's an integer from min to max, otherwise reports it and returns undefined */
+function checkRange(
+  what: string,
+  value: number,
+  min: number,
+  max: number,
+  errors: string[],
+): number | undefined {
+  if (Number.isInteger(value) && value >= min && value <= max) return value;
+  errors.push(`${what} should be a whole number from ${min} to ${max}: ${value}`);
+  return undefined;
+}
+
+function getEnemySettingsOf(
+  enemy: Scenario["enemy"],
+  data: ScenarioData,
+  errors: string[],
+): EnemySettings {
+  const area = enemy.area
+    ? nameLookup(
+        "area",
+        data.enemyAreas.map((area) => [area.name, area] as const),
+        errors,
+        (area) => area.name,
+      )(enemy.area)
+    : undefined;
+
+  if (enemy.name) {
+    const candidates = (area ? [area] : data.enemyAreas).flatMap((area) =>
+      area.enemies.map((enemy) => ({ area, enemy })),
+    );
+    // The same enemy in several areas is one enemy, in the first of them
+    const byKey = new Map<string, { area: EnemyArea; enemy: Enemy }>();
+    for (const candidate of candidates) {
+      const key = getEnemyKey(candidate.enemy);
+      if (!byKey.has(key)) byKey.set(key, candidate);
+    }
+    const found = nameLookup(
+      "enemy",
+      [...byKey].flatMap(([key, candidate]) => [
+        [key, candidate] as const,
+        [candidate.enemy.name, candidate] as const,
+        [withoutBossTag(candidate.enemy.name), candidate] as const,
+      ]),
+      errors,
+      ({ area, enemy }) => `${getEnemyKey(enemy)} in ${area.name}`,
+    )(enemy.name);
+    if (found) return getEnemySettings(found.area, found.enemy, enemy.ngPlus, enemy.radahnBeaten);
+  }
+
+  // Without an enemy: the area's defenses (or the defaults), and any edited
+  const base = area ? getAreaSettings(area, enemy.ngPlus) : defaultEnemySettings;
+  const defenses = { ...base.defenses };
+  for (const [key, value] of Object.entries(enemy.defense ?? {}) as [DamageTypeKey, number][]) {
+    const type = damageTypeKeys[key];
+    defenses[type] = { ...defenses[type], defense: value };
+  }
+  const physicalNegation = { ...base.physicalNegation };
+  for (const [key, value] of Object.entries(enemy.negation ?? {}) as [NegationKey, number][]) {
+    if (key in physicalNegation) physicalNegation[key as PhysicalType] = value;
+    else {
+      const type = damageTypeKeys[key as DamageTypeKey];
+      defenses[type] = { ...defenses[type], negation: value };
+    }
+  }
+  const enemyTypes = enemy.types
+    ? lookUpAll(
+        enemy.types,
+        nameLookup(
+          "enemy type",
+          allEnemyTypes.map((type) => [type, type] as const),
+          errors,
+        ),
+      )
+    : base.enemyTypes;
+  return {
+    ...base,
+    defenses,
+    physicalNegation,
+    enemyHp: enemy.hp ?? base.enemyHp,
+    enemyTypes,
+    // As when editing defenses by hand: every ancient dragon takes 0.2x stance damage
+    stanceDamageRate: (enemyTypes as readonly EnemyType[]).includes("ancientDragon") ? 0.2 : 1,
+  };
+}
+
+/**
+ * @param input a scenario, or part of one (the rest are the defaults), e.g. from JSON
+ * @returns the app settings the scenario sets, and what in it couldn't be read (left out, or the
+ * default in its place)
+ */
+export function fromScenario(
+  input: unknown,
+  data: ScenarioData,
+): { settings: ScenarioSettings; errors: string[] } {
+  const errors: string[] = [];
+  const valid = pickValid(scenarioSchema, input, "", errors) as Partial<Scenario> | undefined;
+  const startingClass = nameLookup(
+    "class",
+    Object.keys(startingClasses).map((name) => [name, name as StartingClassName] as const),
+    errors,
+  )(valid?.class ?? defaultScenario.class);
+  const scenario = mergeSettings(getScenarioDefaults(startingClass), valid);
+  const defaults = defaultAppState;
+
+  const weaponNames = [...new Set(data.weapons.map(({ weaponName }) => weaponName))];
+  const findWeapon = nameLookup(
+    "weapon",
+    weaponNames.map((name) => [name, name] as const),
+    errors,
+  );
+  const findCatalyst = nameLookup(
+    "catalyst",
+    data.weapons
+      .filter((weapon) => weapon.sorceryTool || weapon.incantationTool)
+      .map(({ weaponName }) => [weaponName, weaponName] as const),
+    errors,
+  );
+  const findAffinity = nameLookup(
+    "affinity",
+    [...affinityOptions].map(([id, { text }]) => [text, id] as const),
+    errors,
+  );
+  const findBuff = nameLookup(
+    "buff",
+    [
+      ...data.buffs.flatMap((buff) => [
+        [getBuffKey(buff), getBuffKey(buff)] as const,
+        // (a name several kinds share is ambiguous without its kind)
+        [buff.name, getBuffKey(buff)] as const,
+      ]),
+      ...Object.entries(renamedBuffs),
+    ],
+    errors,
+  );
+  const findStatus = nameLookup(
+    "status",
+    [...statusTypes].map(([type, { label }]) => [label, type] as const),
+    errors,
+  );
+
+  const classStats = startingClasses[startingClass ?? defaults.startingClass];
+  const stats = { ...classStats };
+  for (const stat of allStats) {
+    stats[stat] = checkRange(stat, scenario.stats[stat], 1, 99, errors) ?? classStats[stat];
+  }
+  const plannedStats: Partial<Stats> = {};
+  for (const stat of allStats) {
+    const value = scenario.plannedStats[stat];
+    // (0 is not planned)
+    const planned = value ? checkRange(`Planned ${stat}`, value, 1, 99, errors) : undefined;
+    if (planned) plannedStats[stat] = planned;
+  }
+  const upgradeLevel = (what: string, value: number, fallback: number) =>
+    checkRange(what, value, 0, 25, errors) ?? fallback;
+
+  const objective =
+    nameLookup(
+      "objective",
+      objectiveOptions.flatMap(([value, label]) => [
+        [label, value] as const,
+        [String(value), value] as const,
+      ]),
+      errors,
+    )(scenario.objective) ?? defaults.objective;
+
+  const sortBy = scenario.sortBy.replace(/^status:(.+)$/, (match, name: string) =>
+    /^\d+$/.test(name) ? match : `status:${findStatus(name) ?? name}`,
+  );
+
+  const offhandWeapon = scenario.offhand.weapon
+    ? findWeapon(scenario.offhand.weapon) ?? null
+    : null;
+  const offhandBuff = scenario.offhand.buff ? findBuff(scenario.offhand.buff) ?? null : null;
+  const catalyst = scenario.catalyst.weapon ? findCatalyst(scenario.catalyst.weapon) ?? "" : "";
+
+  const settings: ScenarioSettings = {
+    startingClass: startingClass ?? defaults.startingClass,
+    stats,
+    plannedStats,
+    limits: {
+      ...scenario.limits,
+      maxLevels: {
+        ...scenario.limits.maxLevels,
+        mode: (["additional", "absolute", "runes"] as const).includes(
+          scenario.limits.maxLevels.mode,
+        )
+          ? scenario.limits.maxLevels.mode
+          : defaults.limits.maxLevels.mode,
+      },
+    },
+    objective,
+    meetRequirements: scenario.meetRequirements,
+    onlyBuffable: scenario.onlyBuffable,
+    weaponFilters: {
+      ...scenario.weaponFilters,
+      damageTypes: lookUpAll(
+        scenario.weaponFilters.damageTypes,
+        nameLookup(
+          "damage type",
+          [...damageTypeLabels].map(([type, label]) => [label, type] as const),
+          errors,
+        ),
+      ),
+      statusTypes: lookUpAll(scenario.weaponFilters.statusTypes, findStatus),
+      scalesWith: scenario.weaponFilters.scalesWith.filter((attribute) =>
+        ["str", "dex", "int", "fai", "arc"].includes(attribute),
+      ),
+      physicalTypes: scenario.weaponFilters.physicalTypes.filter((type) =>
+        allPhysicalTypes.includes(type),
+      ),
+    },
+    selectedWeapons: lookUpAll(scenario.weapons, findWeapon),
+    weaponTypes: lookUpAll(
+      scenario.weaponTypes,
+      nameLookup(
+        "weapon type",
+        [...weaponTypeLabels].map(([type, label]) => [label, type] as const),
+        errors,
+      ),
+    ),
+    affinityIds: lookUpAll(scenario.affinities, findAffinity),
+    selectedAmmo: lookUpAll(
+      scenario.ammo,
+      nameLookup(
+        "ammunition",
+        data.ammo.flatMap((group) => [
+          [group.names.join("/"), getAmmoKey(group)] as const,
+          ...group.names.map((name) => [name, getAmmoKey(group)] as const),
+        ]),
+        errors,
+      ),
+    ),
+    upgradeLevels: [
+      ...new Set(
+        scenario.upgradeLevels.flatMap(
+          (level) => checkRange("Upgrade level", level, 0, 25, errors) ?? [],
+        ),
+      ),
+    ],
+    grips: lookUpAll(
+      scenario.grips,
+      nameLookup(
+        "grip",
+        (["1h", "2h"] as const).map((grip) => [grip, grip] as const),
+        errors,
+      ),
+    ),
+    attacks: lookUpAll(
+      scenario.attacks,
+      nameLookup(
+        "attack",
+        [
+          ...allAttacks.map((attack) => [attack, attack] as const),
+          ...Object.entries(renamedAttacks),
+        ] as [string, AttackChoice][],
+        errors,
+      ),
+    ),
+    ashesOfWar: lookUpAll(
+      scenario.ashesOfWar,
+      nameLookup(
+        "Ash of War",
+        [
+          [fixedSkillsName, fixedSkillsChoice] as const,
+          [fixedSkillsChoice, fixedSkillsChoice] as const,
+          ...getAshChoices(data.ashes).flatMap(({ value, label }) => [
+            [value, value] as const,
+            [label, value] as const,
+          ]),
+        ],
+        errors,
+      ),
+    ),
+    offhandWeapon,
+    offhandUpgradeLevel: upgradeLevel(
+      "Off hand upgrade level",
+      scenario.offhand.upgradeLevel,
+      defaults.offhandUpgradeLevel,
+    ),
+    offhandAffinityId:
+      offhandWeapon && scenario.offhand.affinity
+        ? findAffinity(scenario.offhand.affinity) ?? null
+        : null,
+    offhandBuff,
+    buffs: lookUpAll(scenario.buffs, findBuff),
+    stackTier: stackTiers.includes(scenario.stackTier as StackTier)
+      ? (scenario.stackTier as StackTier)
+      : defaults.stackTier,
+    catalyst,
+    catalystUpgradeLevel: upgradeLevel(
+      "Catalyst upgrade level",
+      scenario.catalyst.upgradeLevel,
+      defaults.catalystUpgradeLevel,
+    ),
+    equipWeight: scenario.equipWeight,
+    health: checkRange("Health", scenario.health, 0, 100, errors) ?? defaults.health,
+    ngPlus: checkRange("NG+", scenario.enemy.ngPlus, 0, maxNgPlus, errors) ?? defaults.ngPlus,
+    radahnBeaten: scenario.enemy.radahnBeaten,
+    ...getEnemySettingsOf(scenario.enemy, data, errors),
+    scadutreeBlessing: scenario.blessing.enabled,
+    scadutreeBlessingLevel:
+      checkRange("Blessing level", scenario.blessing.level, 0, 20, errors) ??
+      defaults.scadutreeBlessingLevel,
+    chainWeight: scenario.chainWeight,
+    sumChains: scenario.sumChains,
+    chainLimit: {
+      ...scenario.chainLimit,
+      mode: (["none", "steps", "seconds"] as const).includes(scenario.chainLimit.mode)
+        ? scenario.chainLimit.mode
+        : defaults.chainLimit.mode,
+    },
+    sortBy: isSortBy(sortBy) ? (sortBy as SortBy) : defaults.sortBy,
+    reverse: scenario.reverse,
+    showDps: scenario.showDps,
+  };
+  if (!isSortBy(sortBy)) errors.push(`Unknown sort column: ${scenario.sortBy}`);
+  return { settings, errors };
+}

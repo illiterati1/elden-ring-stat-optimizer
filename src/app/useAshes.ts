@@ -1516,11 +1516,15 @@ let ashesPromise: Promise<Ashes> | undefined;
 /**
  * Loads the Ash of War data
  */
+export function loadAshes() {
+  ashesPromise ??= fetch("/ashes.json").then((res) => res.json());
+  return ashesPromise;
+}
+
 export default function useAshes() {
   const [ashes, setAshes] = useState<Ashes>(emptyAshes);
   useEffect(() => {
-    ashesPromise ??= fetch("/ashes.json").then((res) => res.json());
-    ashesPromise.then(setAshes).catch(() => setAshes(emptyAshes));
+    loadAshes().then(setAshes).catch(() => setAshes(emptyAshes));
   }, []);
   return ashes;
 }

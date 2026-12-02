@@ -136,11 +136,15 @@ let ammoPromise: Promise<AmmoGroup[]> | undefined;
 /**
  * Loads the ammunition data
  */
+export function loadAmmo() {
+  ammoPromise ??= fetch("/ammo.json").then((res) => res.json());
+  return ammoPromise;
+}
+
 export default function useAmmo() {
   const [ammo, setAmmo] = useState<AmmoGroup[]>([]);
   useEffect(() => {
-    ammoPromise ??= fetch("/ammo.json").then((res) => res.json());
-    ammoPromise.then(setAmmo).catch(() => setAmmo([]));
+    loadAmmo().then(setAmmo).catch(() => setAmmo([]));
   }, []);
   return ammo;
 }
