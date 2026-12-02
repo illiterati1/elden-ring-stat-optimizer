@@ -319,7 +319,7 @@ function getStepTimes(
     // Without a right hand attack cancel, an attack that isn't repeated with its own button goes on at
     // its R1 or R2 cancel, whichever's first (e.g. the Greatsword's rolling R1 and guard counter,
     // which only have those); a chain waits for its own (or the animation's end: the Backhand
-    // Blade's R2 2 can go on to an R1 sooner, but not an R2)
+    // Blade's R2 2 can go on to an R1 sooner, but not an R2, tested in game)
     const rightHand =
       step.rightHandAttack ??
       (button

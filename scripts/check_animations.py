@@ -305,6 +305,13 @@ EARLY_JUMP_TABLE_EVENT = 300
 # at 60 fps (257.5 with the speeds, 272 without), and a Dagger's powerstance L1 chain 192 and 194.
 ANIM_SPEED_EVENT = 608
 CANCEL_BUTTONS = ["R1", "R2", "L1"]
+# Cancels the game allows that no TAE flag has, in seconds from the animation's start, by (file,
+# animation). Fitted (data/fits.md). The Ruins Greatsword's one handed R2 #2 (a138 30515) has no R2
+# or right hand attack cancel, yet mashed R2 started the next chain about 115 frames in, every time
+# (log 2026-12-01 19-47-34), not at its 162-frame end. Not a rule: a Backhand Blade's R2 #2
+# (a58 30515), also without one, waited for its 114-frame end (log 2026-12-01 19-53-47). Unexplained;
+# a lead: only the Ruins Greatsword's has SpEffect 172 in a window from 116, where its block opens
+CANCEL_FITS = {(138, 30515): {"R2": 113 / 60}}
 # A jumping attack's landing is a separate animation: this many after the attack's, the lighter of
 # its landings (+42 is a slower one), e.g. the Longsword's one handed jumping R1 31030 lands in 31071
 JUMP_LANDING_OFFSET = 41
@@ -1062,6 +1069,7 @@ def get_timings(steps, param, moveset):
                     return steps.animations.to_real_time(file_number, anim_id, time)
 
                 cancels = {name: real(time) for name, time in cancels.items()}
+                cancels.update(CANCEL_FITS.get((file_number, anim_id), {}))
                 # A mounted charged attack's charging hit (a hit while it charges) repeats, and the
                 # moveset may leave it out: its hits are the last window, the charged hit, after the
                 # first if it has two, as main compares them (tested in game: a Magic Carian Thrusting

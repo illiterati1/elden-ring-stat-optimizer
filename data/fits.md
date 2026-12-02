@@ -46,6 +46,9 @@ land on a human-sized enemy:
 - `CANCEL_FITS` (scripts/build_ash_data.py): cancels that come earlier or later than their TAE
   flags say (e.g. Darkness and Light 8-10 frames early; Sorcery of the Crozier, Sacred Phalanx
   and Eruption recast only after their animations end, not at their L2 cancels).
+- `CANCEL_FITS` (scripts/check_animations.py): weapon attacks' cancels no TAE flag has (the Ruins
+  Greatsword's one handed R2 #2 goes on to R2 about 115 frames in, not at its 162-frame end, though
+  a Backhand Blade's waits for its end; a lead: SpEffect 172 from 116).
 - `LOOP_FITS` (scripts/build_ash_data.py): looping skills' openings and passes (e.g. Spinning
   Wheel).
 - `LANDING_TIMES` (scripts/build_ash_data.py): leaping skills' jumps, which no animation times.

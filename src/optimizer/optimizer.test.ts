@@ -22381,6 +22381,22 @@ describe("powerstance off hand weapons", () => {
     ]);
   });
 
+  it("waits for the animation's end without an R2 cancel, but not on the Ruins Greatsword", () => {
+    // With er-logger on the NG+1 dummy, one handed R2 chains, frames by wall clock. A Backhand
+    // Blade +25's (log 2026-12-01 19-53-47): 736 with 10 stance and 22 stamina each; #2 (a58 30515,
+    // no R2 or right hand attack cancel) ran to its 114-frame end, chains 187, 191 and 196 frames
+    // apart. A Ruins Greatsword +10's (log 2026-12-01 19-47-34): 977 and 1024, 14.4 stance and 32
+    // stamina each; #2 started about 83 frames after #1's press, the next chain 139 after #2's
+    // animation started (about 115 frames into a138 30515, no cancel either, its end 162), 221-224
+    // apart (CANCEL_FITS in check_animations.py)
+    const cycle = (weapon: string) =>
+      getAttackData(movesets, getWeapon(weapon), "R2", false, 0.5)!.cycleTimes!.map((time) =>
+        Math.round(time * 60),
+      );
+    expect(cycle("Backhand Blade")).toEqual([56, 134]);
+    expect(cycle("Ruins Greatsword")).toEqual([82, 141]);
+  });
+
   it("matches the Longsword's mounted R1 chain in game", () => {
     // In game (one handed), with Torrent standing still: hits 27, 67, and 105 frames after the
     // press, as its R1 cancels (0.633s, 0.6s) say. Logged moving, at both speeds, its steps start as
