@@ -408,18 +408,24 @@ function BuildSettings({
   onChange,
 }: Props) {
   const spellScaling = objective === "spellScaling";
+  // The picker offers one entry per skill, merging its versions (e.g. "Unsheathe (R1)" and
+  // "Unsheathe (R2)" into "Unsheathe"); picking it picks every version, each a row of its own
+  const ashGroups = useMemo(() => {
+    const groups = new Map<string, string[]>([[fixedSkillsChoice, [fixedSkillsChoice]]]);
+    for (const { value, label } of ashChoices) {
+      const name = label.replace(/ \(.*\)$/, "");
+      groups.set(name, [...(groups.get(name) ?? []), value]);
+    }
+    return groups;
+  }, [ashChoices]);
   // Weapons' fixed skills first, then the Ashes of War
-  const ashOptions = useMemo(
-    () => [fixedSkillsChoice, ...ashChoices.map(({ value }) => value)],
-    [ashChoices],
-  );
-  const ashLabels = useMemo(
+  const ashOptions = useMemo(() => [...ashGroups.keys()], [ashGroups]);
+  const pickedAshGroups = useMemo(
     () =>
-      new Map([
-        [fixedSkillsChoice, "Fixed skills"],
-        ...ashChoices.map(({ value, label }): [string, string] => [value, label]),
-      ]),
-    [ashChoices],
+      ashOptions.filter((name) =>
+        ashGroups.get(name)!.some((value) => ashesOfWar.includes(value)),
+      ),
+    [ashOptions, ashGroups, ashesOfWar],
   );
   return (
     <Section id="weapon" title="Weapon">
@@ -480,14 +486,23 @@ function BuildSettings({
               label="Ashes of War"
               placeholder="Add a skill"
               options={ashOptions}
-              value={ashesOfWar}
-              getOptionLabel={(choice) => ashLabels.get(choice) ?? choice}
-              getOptionTitle={(choice) =>
-                choice === fixedSkillsChoice
+              value={pickedAshGroups}
+              getOptionLabel={(name) => (name === fixedSkillsChoice ? "Fixed skills" : name)}
+              getOptionTitle={(name) =>
+                name === fixedSkillsChoice
                   ? "Weapons' own skills, for weapons that can't take an Ash of War"
                   : undefined
               }
-              onChange={(newAshes) => onChange({ ashesOfWar: newAshes })}
+              // A skill already picked keeps the versions it had (saved before versions merged)
+              onChange={(names) =>
+                onChange({
+                  ashesOfWar: names.flatMap((name) => {
+                    const values = ashGroups.get(name)!;
+                    const kept = values.filter((value) => ashesOfWar.includes(value));
+                    return kept.length ? kept : values;
+                  }),
+                })
+              }
             />
           </>
         )}
