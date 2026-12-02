@@ -28,14 +28,22 @@ The game data is built from the param CSVs in `data/` by the Python scripts in `
 ## MCP server
 
 Agents can use the calculator through a local MCP server (stdio), with the same tools the page
-offers through WebMCP (but the display's) and a damage calculator for one weapon:
+offers through WebMCP (but the display's) and a damage calculator for one weapon. It's the npm
+package `elden-ring-stat-optimizer-mcp` ([mcp/README.md](mcp/README.md)):
 
 ```sh
-npm run build:mcp   # builds mcp/dist/
+claude mcp add elden-ring -- npx -y elden-ring-stat-optimizer-mcp
+```
+
+From the source instead:
+
+```sh
+npm run build:mcp   # builds mcp/dist/, with the game data
 claude mcp add elden-ring -- node "$PWD/mcp/dist/server.js"
 ```
 
-Its settings start from the page's defaults each time it starts, and are kept in memory.
+To publish a new version: raise `version` in `mcp/package.json`, then `npm publish ./mcp` (which
+builds it first).
 
 ## License
 

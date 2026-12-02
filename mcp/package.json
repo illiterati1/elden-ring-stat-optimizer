@@ -1,0 +1,31 @@
+{
+  "name": "elden-ring-stat-optimizer-mcp",
+  "version": "0.1.0",
+  "description": "Elden Ring Stat Optimizer as a local MCP server: optimize stats for weapons and attacks against enemies, and calculate damage",
+  "keywords": [
+    "elden-ring",
+    "mcp",
+    "mcp-server",
+    "calculator"
+  ],
+  "homepage": "https://elden-ring-stat-optimizer.pages.dev/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/illiterati1/elden-ring-stat-optimizer.git",
+    "directory": "mcp"
+  },
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "elden-ring-stat-optimizer-mcp": "dist/server.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepack": "npm --prefix .. run build:mcp"
+  }
+}

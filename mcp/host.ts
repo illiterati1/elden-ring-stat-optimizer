@@ -33,19 +33,20 @@ import {
   type WebMcpPage,
 } from "../src/app/webMcp.ts";
 import { withAssumedStats } from "../src/app/weaponRequests.ts";
+import { gameDataFiles } from "./gameDataFiles.ts";
 import WorkerPool, { getDefaultPoolSize, type OptimizerWorker } from "../src/app/workerPool.ts";
 
-/** @returns the game data the page loads, read from its public folder */
-export function loadGameData(publicFolder: URL): GameData {
-  const read = (file: string) => JSON.parse(readFileSync(new URL(file, publicFolder), "utf8"));
+/** @returns the game data the page loads, read from its public folder or a copy of it */
+export function loadGameData(folder: URL): GameData {
+  const read = (file: string) => JSON.parse(readFileSync(new URL(file, folder), "utf8"));
   return {
-    weapons: decodeRegulationData(read("regulation-vanilla-v1.17.js")),
-    buffs: read("buffs.json").buffs,
-    ammo: read("ammo.json"),
-    ashes: read("ashes.json"),
-    enemyAreas: read("enemies.json").areas,
-    movesets: read("movesets.json"),
-    buffable: read("buffable.json"),
+    weapons: decodeRegulationData(read(gameDataFiles.weapons)),
+    buffs: read(gameDataFiles.buffs).buffs,
+    ammo: read(gameDataFiles.ammo),
+    ashes: read(gameDataFiles.ashes),
+    enemyAreas: read(gameDataFiles.enemyAreas).areas,
+    movesets: read(gameDataFiles.movesets),
+    buffable: read(gameDataFiles.buffable),
   };
 }
 

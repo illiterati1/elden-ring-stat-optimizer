@@ -1,22 +1,21 @@
 /**
  * The calculator as a local MCP server (stdio), for agents without a browser: the page's WebMCP
- * tools, besides the view's, and a damage calculator. Build it with `npm run build:mcp`, then run
- * `node mcp/dist/server.js` (e.g. `claude mcp add elden-ring -- node <repo>/mcp/dist/server.js`).
- * The settings are held in memory, starting from the page's defaults each time.
+ * tools, besides the view's, and a damage calculator. Built with `npm run build:mcp` into
+ * mcp/dist, with the game data in mcp/dist/data, and published from mcp/ as the npm package
+ * elden-ring-stat-optimizer-mcp (see mcp/README.md). The settings are held in memory, starting from
+ * the page's defaults each time.
  */
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { createServerTools, loadGameData, McpHost } from "./host.ts";
 import { createNodeWorker } from "./nodeWorker.ts";
+import { name, version } from "./package.json";
 
-const host = new McpHost(loadGameData(new URL("../../public/", import.meta.url)), createNodeWorker);
+const host = new McpHost(loadGameData(new URL("./data/", import.meta.url)), createNodeWorker);
 const tools = createServerTools(host);
 
-const server = new Server(
-  { name: "elden-ring-stat-calculator", version: "1.0.0" },
-  { capabilities: { tools: {} } },
-);
+const server = new Server({ name, version }, { capabilities: { tools: {} } });
 server.setRequestHandler(ListToolsRequestSchema, () => ({
   tools: tools.map(({ name, title, description, inputSchema, annotations }) => ({
     name,
