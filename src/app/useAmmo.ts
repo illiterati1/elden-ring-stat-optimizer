@@ -144,7 +144,9 @@ export function loadAmmo() {
 export default function useAmmo() {
   const [ammo, setAmmo] = useState<AmmoGroup[]>([]);
   useEffect(() => {
-    loadAmmo().then(setAmmo).catch(() => setAmmo([]));
+    loadAmmo()
+      .then(setAmmo)
+      .catch(() => setAmmo([]));
   }, []);
   return ammo;
 }

@@ -505,7 +505,9 @@ export function loadBuffs() {
 export default function useBuffs() {
   const [buffs, setBuffs] = useState<Buff[]>([]);
   useEffect(() => {
-    loadBuffs().then(setBuffs).catch(() => setBuffs([]));
+    loadBuffs()
+      .then(setBuffs)
+      .catch(() => setBuffs([]));
   }, []);
   return buffs;
 }

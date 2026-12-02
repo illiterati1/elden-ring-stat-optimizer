@@ -1524,7 +1524,9 @@ export function loadAshes() {
 export default function useAshes() {
   const [ashes, setAshes] = useState<Ashes>(emptyAshes);
   useEffect(() => {
-    loadAshes().then(setAshes).catch(() => setAshes(emptyAshes));
+    loadAshes()
+      .then(setAshes)
+      .catch(() => setAshes(emptyAshes));
   }, []);
   return ashes;
 }
