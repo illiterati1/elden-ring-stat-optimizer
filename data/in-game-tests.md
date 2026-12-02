@@ -239,7 +239,7 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   charged R2 apply. It lasted through a chained R2/charged R2 chain for 10s (a hit 511 frames after
   the attack got it, one 707 after didn't), but the calculator gives it to every step of a chain
   that doesn't go back through the stance (Muleta's, Wing Stance's R1), however long. An R1 recast
-  through the hold for 2 frames (L2 held) lost it. Untested: whether a plain R1 (no 20382206) gets it.
+  through the hold for 2 frames (L2 held) lost it. A plain R1 (no 20382206) doesn't get it (you, 2026-12-01).
 - Muleta's R1 recast with L2 held (log 2026-11-28 20-56-25, Leontiel's Greatsword +10): the R1
   (972040060) goes straight into the hold (972040051) at its L2 cancel, 84-85 frames in, and the
   next R1 starts 2 frames later: 86-87 frames a cast. The calculator recasts it through the
