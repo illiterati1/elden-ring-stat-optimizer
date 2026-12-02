@@ -212,8 +212,10 @@ function withMoveStamina(attack: AttackChoice, data: AttackData): AttackData {
  * 48 frames into the backstep R1 started the backstep at 58 (its roll's early window at 56):
  * backstep R1s 78 frames apart (this gives 78). At a light load (7.5) the backstep is 027000, whose
  * R1 flag is at 28 (no early window): R1s 7 to 20 frames in started it 30 frames in (flag 87 at 8).
- * L1s are at 32 (light), 18 (medium) and 50 (heavy). Assumed the same as the R1 for the powerstance
- * backstep L1.
+ * At an overloaded load (027030) there's no backstep attack: an R1 pressed 90 frames in started a
+ * plain R1 (030000) 101.6 to 102.4 in, from flag 66 at 100 (a plain attack, as late in the other
+ * backsteps: 90 medium, 82 heavy), before its R1 flag at 106. L1s are at 32 (light), 18 (medium)
+ * and 50 (heavy). Assumed the same as the R1 for the powerstance backstep L1.
  */
 const rollButtonAttackStarts: Partial<Record<AttackName, number>> = {
   "Rolling R1": 40 / 60,
