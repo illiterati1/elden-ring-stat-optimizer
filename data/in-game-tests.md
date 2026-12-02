@@ -239,8 +239,11 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 - Rellana's Cameo's 10s (log 2026-11-28 20-56-25): its 20382204 works only while the attack's own
   20382206 is on (invocationConditionsStateChange1 502), which Muleta's R1, R2s (both steps) and
   charged R2 apply. It lasted through a chained R2/charged R2 chain for 10s (a hit 511 frames after
-  the attack got it, one 707 after didn't), but the calculator gives it to every step of a chain
-  that doesn't go back through the stance (Muleta's, Wing Stance's R1), however long. An R1 recast
+  the attack got it, one 707 after didn't). Settled (log 2026-12-01 20-45-29, Muleta's R2 chain
+  for 21 s): 20382204 came on 2 frames after the first R2 started and went off 10.05 s later; hits
+  up to 9.9 s in did ×1.45 (1962/2192), from 12.1 s on 1353/1511. So a chain that doesn't go back
+  through the stance (Muleta's, Wing Stance's R1) goes back through it every 10 s with the Cameo
+  (build.ts withStanceHold, stanceUpkeep). An R1 recast
   through the hold for 2 frames (L2 held) lost it. A plain R1 (no 20382206) doesn't get it (you, 2026-12-01).
 - Muleta's R1 recast with L2 held (log 2026-11-28 20-56-25, Leontiel's Greatsword +10): the R1
   (972040060) goes straight into the hold (972040051) at its L2 cancel, 84-85 frames in, and the

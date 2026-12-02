@@ -494,20 +494,20 @@ function getActiveBuffNames(buffs: readonly BuffEffect[], attack: AttackData): s
       hits.some(
         (hit) =>
           buffAppliesTo(effect, hit, attack) &&
-        (!!(
-          effect.attackPowerRates ||
-          effect.attackRates ||
-          effect.damageRates ||
-          effect.stanceRate ||
-          effect.scalingBonus
-        ) ||
-          (hit.motionValue > 0 &&
-            !!(
-              effect.status ||
-              effect.hitStatus ||
-              effect.hpDamage ||
-              (effect.flat && (hit.buffMotionValue ?? 100) > 0)
-            ))),
+          (!!(
+            effect.attackPowerRates ||
+            effect.attackRates ||
+            effect.damageRates ||
+            effect.stanceRate ||
+            effect.scalingBonus
+          ) ||
+            (hit.motionValue > 0 &&
+              !!(
+                effect.status ||
+                effect.hitStatus ||
+                effect.hpDamage ||
+                (effect.flat && (hit.buffMotionValue ?? 100) > 0)
+              ))),
       ),
     )
     .flatMap((effect) => effect.sources ?? []);
@@ -1016,6 +1016,11 @@ export interface AttackData {
   upkeep?: SkillUpkeep;
   /** A weapon buff spell cast again when it runs out (e.g. Black Flame Blade), like upkeep */
   buffUpkeep?: SkillUpkeep;
+  /**
+   * For a stance's chain that doesn't go back through the stance, with Rellana's Cameo: going back
+   * through it when the bonus runs out, like upkeep (see withStanceHold)
+   */
+  stanceUpkeep?: SkillUpkeep;
 }
 
 export interface SkillUpkeep {
@@ -1422,6 +1427,13 @@ export function getUpkeepAtDex(upkeep: SkillUpkeep, dex: number): SkillUpkeep {
 const STANCE_ATTACK_CATEGORY = 1000;
 
 /**
+ * How long Rellana's Cameo's bonus (SpEffect 20382204) lasts from a stance attack, in seconds. Tested
+ * in game (er-logger 2026-12-01 20-45-29, Muleta's R2 chain on Leontiel's Greatsword): on 2 frames
+ * after the first R2 started, off 10.05 s later; hits 9.9 s in got ×1.45, ones 12.1 s in didn't
+ */
+const STANCE_BONUS_DURATION = 10;
+
+/**
  * @returns the attack timed with a buff for stance attacks only (Rellana's Cameo), whose bonus only
  * starts in the stance's hold: each stance attack waits for it (StepTimes holdWait)
  */
@@ -1439,17 +1451,23 @@ function withStanceHold(attack: AttackData, buffs: readonly BuffEffect[]): Attac
       ? { ...step, opening: step.opening + step.holdWait }
       : shiftStepTimes(step, step.holdWait),
   );
+  // A chain that doesn't go back through the stance (Muleta's R2s, Wing Stance's R1s) only keeps the
+  // bonus for its duration, so it goes back through the stance then: its opening each time
+  const opening = stepTimes[0].holdWait ? stepTimes[0].opening : undefined;
   return {
     ...attack,
     stepTimes,
+    ...(opening != null && {
+      stanceUpkeep: { cast: opening, duration: opening + STANCE_BONUS_DURATION },
+    }),
     ...(attack.cycleTimes && { cycleTimes: stepTimes.map((step) => step.cycle!) }),
   };
 }
 
 /**
  * @returns the steps an attack repeats (from its repeatFrom step, or all of them) and how long they
- * take (with any time spent casting its buff again, AttackData upkeep), or undefined if the timing
- * isn't known
+ * take (with any time spent casting its buff again, AttackData upkeep, or going back through a
+ * stance, stanceUpkeep), or undefined if the timing isn't known
  */
 function getRepeatedSteps(attack: AttackData) {
   if (!attack.cycleTimes) return undefined;
@@ -1457,7 +1475,7 @@ function getRepeatedSteps(attack: AttackData) {
   const steps = attack.cycleTimes.slice(from).reduce((sum, stepTime) => sum + stepTime, 0);
   // With a buff cast again whenever it runs out, the steps only take up the time it's on (with
   // two, each the part of the other's)
-  const time = [attack.upkeep, attack.buffUpkeep].reduce(
+  const time = [attack.upkeep, attack.buffUpkeep, attack.stanceUpkeep].reduce(
     (total, upkeep) =>
       upkeep && upkeep.duration > upkeep.cast
         ? (total * upkeep.duration) / (upkeep.duration - upkeep.cast)

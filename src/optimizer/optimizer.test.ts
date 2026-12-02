@@ -9350,11 +9350,14 @@ describe("Ashes of War", () => {
         dps: Math.round(attackDps!),
       };
     };
+    // The R1 repeats without going back through the stance, but the bonus only lasts 10s (Muleta's R2
+    // chain, er-logger 2026-12-01 20-45-29: 20382204 off 10.05s after it came on, hits 9.9s in got
+    // ×1.45, 12.1s in didn't), so it goes back through the stance (55 frames) every 10s
     expect(timedWithCameo("R1")).toEqual({
       opening: 55,
       hits: [36, 52, 72],
       cycle: 104,
-      dps: Math.round(((665 + 675 + 705) * 60) / 104),
+      dps: Math.round((((665 + 675 + 705) * 60) / 104) * (10 / (10 + 55 / 60))),
     });
     expect(timedWithCameo("R2")).toMatchObject({ hits: [101], cycle: 153 });
     expect(timedWithCameo("R2").dps).toBe(Math.round((2963 * 60) / 153));
