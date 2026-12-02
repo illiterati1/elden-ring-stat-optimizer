@@ -4,8 +4,6 @@
   when it lands depends on the swing and the distance to the enemy. Hits are assumed to land as
   they did on the training dummy, where tested. Untested hits that may land just before the sweet
   spot (mounted R1 #2, mounted R2, mounted charged R2) are counted without it.
-- **Attacks that need extra movement:** time-scaled numbers are questionable for any attack that
-  needs another action first, such as jumping, rolling, backstepping, running, or buffing.
 - **Charging hits:** hits during a charged attack's charge, such as a thrusting shield's held
   mounted R2, aren't included.
 - **Feint attacks:** the attacks that follow a cancelled charged R2 aren't included. The motion
@@ -18,12 +16,11 @@
   untested). Two handed, L2 does the
   torch's R2 chain instead (tested), but in game its second step goes back to the first about 5
   frames later than calculated.
-- **Rellana's Cameo:** its 1.45× starts a little after a stance skill's hold begins, about 57
-  frames after L2 for Wing Stance and 73 for Muleta (both tested), so with it stance attacks wait
-  until then. Each other stance skill's start is from its animations, untested. Its bonus lasts
-  10 s after the stance attack through the skill's chained attacks (tested on Muleta), but the
-  calculator counts it on every step of a chain that doesn't go back through the stance, however
-  long it goes on. Whether it helps other attacks, counted without it, is untested.
+- **Rellana's Cameo:** its 1.45× starts a little after a stance skill's hold begins, so with it
+  stance attacks wait until then (tested for all seven stance skills, within about a frame). Its
+  bonus lasts 10 s after the stance attack through the skill's chained attacks (tested on Muleta),
+  so a chain that doesn't go back through the stance goes back through it every 10 s. Plain
+  attacks don't get it (tested).
 - **Stance-broken enemies:** hits on a stance-broken enemy do 1.2× damage, which isn't included.
   The same goes for a rider just thrown from their dead horse (Night's Cavalry), whose stance also
   takes no damage for a couple of seconds.
@@ -34,9 +31,6 @@
 - **Skills' own debuffs:** a skill that leaves a debuff on the enemy, such as Flower Dragonbolt's
   1.12× lightning damage taken (1.17× charged), boosts its own later casts in game, but its damage
   per second doesn't include that; pick the debuff in the Buffs panel to see it.
-- **Wet enemies:** the Water and Rain checkboxes in Buffs. In water an enemy takes 0.9× fire and
-  1.1× lightning damage; in rain 0.8× and 1.2×; in both, the two multiply (tested in
-  each alone and both at once). Lighter rain may be 0.9× and 1.1×, which isn't known.
 - **Enemy status resistance:** enemies' status resistances aren't included, so status buildup
   can't be compared against them.
 - **Off by one:** some hits come out 1 lower than in game, mostly with stacked damage buffs or

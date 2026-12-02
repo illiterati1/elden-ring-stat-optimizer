@@ -258,7 +258,7 @@ NOTES = {
     "Crusade Insignia": "After defeating an enemy",
     "Dried Bouquet": "After a summoned spirit dies",
     "Blade of Mercy": "After a critical hit",
-    "Rellana's Cameo": "After holding the stance for 1s",
+    "Rellana's Cameo": "Stance attacks after about 1s in the stance, for 10s",
     "Sharpshot Talisman": "Aimed shots only",
 }
 CRITICAL_ONLY = {"Dagger Talisman"}
