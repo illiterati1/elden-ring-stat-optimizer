@@ -4,7 +4,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 
 export default tseslint.config(
-  { ignores: ["build/", "prototype/", "public/", "**/*.d.ts", "vite.config.js"] },
+  { ignores: ["build/", "mcp/dist/", "prototype/", "public/", "**/*.d.ts", "vite.config.js"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

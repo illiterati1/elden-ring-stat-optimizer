@@ -1,5 +1,6 @@
 /node_modules
 /build
+/mcp/dist
 /coverage
 .DS_Store
 *.local

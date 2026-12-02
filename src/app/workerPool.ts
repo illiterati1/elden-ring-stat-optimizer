@@ -33,6 +33,16 @@ export function getDefaultPoolSize() {
   return Math.max(1, Math.min(cores - 1, 8));
 }
 
+/** What WorkerPool uses of a worker running src/optimizer/worker.ts */
+export interface OptimizerWorker {
+  onmessage: ((evt: MessageEvent<WorkerResponse | DpsCurveResponse>) => void) | null;
+  postMessage(message: WorkerRequest | DpsCurveRequest): void;
+  terminate(): void;
+}
+
+const createWebWorker = (): OptimizerWorker =>
+  new Worker(new URL("../optimizer/worker.ts", import.meta.url), { type: "module" });
+
 /** How many chunks each worker is sent ahead, so it doesn't wait between them */
 const chunksAhead = 2;
 
@@ -96,7 +106,7 @@ interface PendingDps {
  * becomes their weapons' home, so the slowest weapons don't hold everything up.
  */
 export default class WorkerPool {
-  private readonly workers: Worker[];
+  private readonly workers: OptimizerWorker[];
   /** The worker whose cache each weapon's curves are in (by weapon name) */
   private readonly homes = new Map<string, number>();
   private batch: Batch | undefined;
@@ -108,12 +118,14 @@ export default class WorkerPool {
   /** Called whenever the latest run gets further (from the start of each pass) */
   onProgress: ((progress: RunProgress) => void) | undefined;
 
-  constructor(size: number) {
+  /**
+   * @param createWorker starts an optimizer worker (src/optimizer/worker.ts): a web worker, or the
+   * MCP server's Node one
+   */
+  constructor(size: number, createWorker: () => OptimizerWorker = createWebWorker) {
     this.workers = Array.from({ length: size }, (_, shard) => {
-      const worker = new Worker(new URL("../optimizer/worker.ts", import.meta.url), {
-        type: "module",
-      });
-      worker.onmessage = (evt: MessageEvent<WorkerResponse | DpsCurveResponse>) => {
+      const worker = createWorker();
+      worker.onmessage = (evt) => {
         if ("dpsId" in evt.data) {
           this.handleDpsResponse(shard, evt.data);
         } else {

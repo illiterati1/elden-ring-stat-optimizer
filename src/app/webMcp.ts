@@ -219,13 +219,45 @@ const withoutEmpty = (values: Record<string, unknown>) =>
 /** A row's name as the table shows it, with plain spaces */
 const getRowName = (name: string) => name.replace(/\u00a0/g, " ");
 
-/** @returns one of the results, with what the table shows of it */
-function describeResult(result: BuildResult, { plan, perSecond }: WebMcpPage) {
-  const roundOrUndefined = (value: number | undefined) =>
-    value == null ? undefined : round(value);
-  return withoutEmpty({
-    name: getRowName(result.row?.name ?? result.weaponName),
-    key: getResultKey(result),
+const roundOrUndefined = (value: number | undefined) => (value == null ? undefined : round(value));
+
+/** What optimize can return of each row, besides its name and key */
+const metricNames = [
+  "weapon",
+  "unavailable",
+  "value",
+  "damagePerSecond",
+  "level",
+  "levelsGained",
+  "runes",
+  "stoppedBy",
+  "stats",
+  "unmetRequirements",
+  "stance",
+  "stancePerSecond",
+  "stamina",
+  "staminaPerSecond",
+  "damagePerStamina",
+  "stancePerStamina",
+  "status",
+  "statusPerSecond",
+  "potential",
+  "requirements",
+  "scaling",
+  "activeBuffs",
+  "notes",
+] as const;
+
+/**
+ * @param metrics what to return besides its name and key (default all)
+ * @returns one of the results, with what the table shows of it
+ */
+function describeResult(
+  result: BuildResult,
+  { plan, perSecond }: WebMcpPage,
+  metrics: readonly string[] = metricNames,
+) {
+  const values: Record<typeof metricNames[number], unknown> = {
     weapon: result.weaponName,
     unavailable: !result.applicable && (result.unavailableReason ?? "Not applicable"),
     value: round(result.finalValue),
@@ -249,11 +281,44 @@ function describeResult(result: BuildResult, { plan, perSecond }: WebMcpPage) {
     scaling: roundValues(result.scaling),
     activeBuffs: result.activeBuffs,
     notes: [result.buffNote, result.attackNote].filter(Boolean),
+  };
+  return withoutEmpty({
+    name: getRowName(result.row?.name ?? result.weaponName),
+    key: getResultKey(result),
+    ...Object.fromEntries(metrics.map((metric) => [metric, values[metric as keyof typeof values]])),
+  });
+}
+
+/**
+ * @returns a result worked out with fixed stats, broken down by damage type: base attack power,
+ * what each stat adds, buffs', the total attack power, and the damage after the enemy's defenses
+ */
+export function describeDamage(result: BuildResult, stats: Stats) {
+  return withoutEmpty({
+    name: getRowName(result.row?.name ?? result.weaponName),
+    stats,
+    unavailable: !result.applicable && (result.unavailableReason ?? "Not applicable"),
+    value: round(result.finalValue),
+    damagePerSecond: roundOrUndefined(result.attackDps),
+    unmetRequirements: result.ineffectiveAttributes,
+    damageTypes: result.breakdown.map((row) =>
+      withoutEmpty({
+        type: damageTypeLabels.get(row.damageType),
+        base: round(row.base),
+        fromStats: roundValues(row.attributes),
+        buff: roundOrUndefined(row.buff),
+        attackPower: round(row.total),
+        damage: roundOrUndefined(row.damage),
+        penalized: row.penalized,
+        onlyFromTheAttack: row.flatOnly,
+      }),
+    ),
+    notes: [result.buffNote, result.attackNote].filter(Boolean),
   });
 }
 
 /** @returns the stats in the input, over the base, reporting any that aren't stats from 1 to 99 */
-function readStats(input: unknown, base: Stats) {
+export function readStats(input: unknown, base: Stats) {
   if (input === undefined) return base;
   if (!isObject(input)) throw new Error("stats should be an object");
   const stats = { ...base };
@@ -276,7 +341,7 @@ const matches = (name: string, query: unknown) =>
 /** The most matching enemies list_enemies lists */
 const maxEnemiesListed = 100;
 
-const statsSchema = {
+export const statsSchema = {
   type: "object",
   properties: Object.fromEntries(
     allStats.map((stat) => [stat, { type: "integer", minimum: 1, maximum: 99 }]),
@@ -284,8 +349,66 @@ const statsSchema = {
   additionalProperties: false,
 };
 
-/** @returns the page's WebMCP tools */
-export function createTools(host: WebMcpHost): ModelContextTool[] {
+/** The tool that changes the page's view */
+const setViewTool = (host: WebMcpHost): ModelContextTool => ({
+  name: "set_view",
+  title: "Change display",
+  description:
+    "Changes what the page shows without changing the results: columns (show*), the hits " +
+    "tooltip's timings, the weapons charted (chartWeapons: result keys from optimize), the " +
+    "chart's level range (null for automatic), and the pins (their IDs, to keep and reorder).",
+  inputSchema: {
+    type: "object",
+    properties: {
+      view: {
+        type: "object",
+        properties: {
+          ...Object.fromEntries(
+            viewSettings.map((key) => [
+              key,
+              key === "chartWeapons"
+                ? { type: "array", items: { type: "string" } }
+                : key === "tooltipTimings"
+                ? {
+                    type: "object",
+                    properties: Object.fromEntries(
+                      Object.keys(defaultAppState.tooltipTimings).map((timing) => [
+                        timing,
+                        { type: "boolean" },
+                      ]),
+                    ),
+                    additionalProperties: false,
+                  }
+                : { type: "boolean" },
+            ]),
+          ),
+          chartRange: {
+            type: "object",
+            properties: {
+              min: { type: ["integer", "null"] },
+              max: { type: ["integer", "null"] },
+            },
+            additionalProperties: false,
+          },
+          pins: { type: "array", items: { type: "string" } },
+        },
+        additionalProperties: false,
+      },
+    },
+    required: ["view"],
+  },
+  execute: async ({ view }) => {
+    const { settings, errors } = fromView(view, host.page().appState);
+    await host.update(settings);
+    return { view: toView(host.page().appState), errors };
+  },
+});
+
+/**
+ * @param page whether there's a page, with a view (the MCP server has none)
+ * @returns the WebMCP tools (or the MCP server's)
+ */
+export function createTools(host: WebMcpHost, { page = true } = {}): ModelContextTool[] {
   const { data } = host.page();
   const scenarioJsonSchema = getScenarioJsonSchema(data);
   const namedScenario = () => {
@@ -299,12 +422,13 @@ export function createTools(host: WebMcpHost): ModelContextTool[] {
       title: "Get settings",
       description:
         "Returns the calculator's settings: the scenario (inputs that decide the results, the same " +
-        "shape set_scenario takes) and the view (columns shown, chart and pins).",
+        "shape set_scenario takes)" +
+        (page ? " and the view (columns shown, chart and pins)." : "."),
       inputSchema: { type: "object", properties: {} },
       annotations: { readOnlyHint: true },
       execute: async () => {
         const { appState } = host.page();
-        return { scenario: namedScenario(), view: toView(appState) };
+        return { scenario: namedScenario(), ...(page && { view: toView(appState) }) };
       },
     },
     {
@@ -340,59 +464,7 @@ export function createTools(host: WebMcpHost): ModelContextTool[] {
         return { scenario: namedScenario(), errors: [...errors, ...nameErrors] };
       },
     },
-    {
-      name: "set_view",
-      title: "Change display",
-      description:
-        "Changes what the page shows without changing the results: columns (show*), the hits " +
-        "tooltip's timings, the weapons charted (chartWeapons: result keys from optimize), the " +
-        "chart's level range (null for automatic), and the pins (their IDs, to keep and reorder).",
-      inputSchema: {
-        type: "object",
-        properties: {
-          view: {
-            type: "object",
-            properties: {
-              ...Object.fromEntries(
-                viewSettings.map((key) => [
-                  key,
-                  key === "chartWeapons"
-                    ? { type: "array", items: { type: "string" } }
-                    : key === "tooltipTimings"
-                    ? {
-                        type: "object",
-                        properties: Object.fromEntries(
-                          Object.keys(defaultAppState.tooltipTimings).map((timing) => [
-                            timing,
-                            { type: "boolean" },
-                          ]),
-                        ),
-                        additionalProperties: false,
-                      }
-                    : { type: "boolean" },
-                ]),
-              ),
-              chartRange: {
-                type: "object",
-                properties: {
-                  min: { type: ["integer", "null"] },
-                  max: { type: ["integer", "null"] },
-                },
-                additionalProperties: false,
-              },
-              pins: { type: "array", items: { type: "string" } },
-            },
-            additionalProperties: false,
-          },
-        },
-        required: ["view"],
-      },
-      execute: async ({ view }) => {
-        const { settings, errors } = fromView(view, host.page().appState);
-        await host.update(settings);
-        return { view: toView(host.page().appState), errors };
-      },
-    },
+    ...(page ? [setViewTool(host)] : []),
     {
       name: "optimize",
       title: "Get results",
@@ -410,15 +482,30 @@ export function createTools(host: WebMcpHost): ModelContextTool[] {
             minimum: 1,
             description: "How many rows to return, from the top (default 10)",
           },
+          metrics: {
+            type: "array",
+            items: { enum: metricNames },
+            description: "What to return of each row besides its name and key (default all)",
+          },
         },
       },
       annotations: { readOnlyHint: true },
-      execute: async ({ limit }, options) => {
+      execute: async ({ limit, metrics }, options) => {
         const page = await host.waitForResults(options?.signal);
         const count = Number.isInteger(limit) && +limit! > 0 ? +limit! : 10;
+        if (metrics !== undefined) {
+          const unknown = Array.isArray(metrics)
+            ? metrics.filter((metric) => !(metricNames as readonly unknown[]).includes(metric))
+            : [metrics];
+          if (unknown.length) {
+            throw new Error(`Unknown metrics: ${unknown.join(", ")} (${metricNames.join(", ")})`);
+          }
+        }
         return {
           total: page.results.length,
-          rows: page.results.slice(0, count).map((result) => describeResult(result, page)),
+          rows: page.results
+            .slice(0, count)
+            .map((result) => describeResult(result, page, metrics as string[] | undefined)),
         };
       },
     },
@@ -453,28 +540,7 @@ export function createTools(host: WebMcpHost): ModelContextTool[] {
           (result) => getResultKey(result) === getRequestKey(request),
         );
         const stats = readStats(statsInput, { ...page.plan, ...optimized?.attributes });
-        const result = await host.evaluate(withAssumedStats(request, stats));
-        return withoutEmpty({
-          name: getRowName(result.row?.name ?? result.weaponName),
-          stats,
-          unavailable: !result.applicable && (result.unavailableReason ?? "Not applicable"),
-          value: round(result.finalValue),
-          damagePerSecond: result.attackDps == null ? undefined : round(result.attackDps),
-          unmetRequirements: result.ineffectiveAttributes,
-          damageTypes: result.breakdown.map((row) =>
-            withoutEmpty({
-              type: damageTypeLabels.get(row.damageType),
-              base: round(row.base),
-              fromStats: roundValues(row.attributes),
-              buff: row.buff == null ? undefined : round(row.buff),
-              attackPower: round(row.total),
-              damage: row.damage == null ? undefined : round(row.damage),
-              penalized: row.penalized,
-              onlyFromTheAttack: row.flatOnly,
-            }),
-          ),
-          notes: [result.buffNote, result.attackNote].filter(Boolean),
-        });
+        return describeDamage(await host.evaluate(withAssumedStats(request, stats)), stats);
       },
     },
     {

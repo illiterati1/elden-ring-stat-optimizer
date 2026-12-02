@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+import { optimizeBuild } from "../src/optimizer/build.ts";
+import type { OptimizerWorker } from "../src/app/workerPool.ts";
+import type { WorkerRequest } from "../src/optimizer/worker.ts";
+import { createServerTools, loadGameData, McpHost } from "./host.ts";
+
+const data = loadGameData(new URL("../public/", import.meta.url));
+
+/** The optimizer's worker, on this thread */
+function createWorker(): OptimizerWorker {
+  const worker: OptimizerWorker = {
+    onmessage: null,
+    postMessage: (message) => {
+      const { chunk, requests } = message as WorkerRequest;
+      const data = { chunk, results: requests.map((request) => optimizeBuild(request)) };
+      setTimeout(() => worker.onmessage?.({ data } as MessageEvent));
+    },
+    terminate: () => {},
+  };
+  return worker;
+}
+
+function setUp() {
+  const host = new McpHost(data, createWorker);
+  const tools = createServerTools(host);
+  const call = (name: string, input: Record<string, unknown> = {}, signal?: AbortSignal) =>
+    tools.find((tool) => tool.name === name)!.execute(input, { signal }) as Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  return { host, tools, call };
+}
+
+describe("MCP server", () => {
+  it("has the WebMCP tools but the view's, and the damage calculator", () => {
+    const { tools, call } = setUp();
+    const names = tools.map(({ name }) => name);
+    expect(names).not.toContain("set_view");
+    expect(names).toContain("calculate_damage");
+    return expect(call("get_state")).resolves.not.toHaveProperty("view");
+  });
+
+  it("optimizes the scenario's weapons, sorted like the table", async () => {
+    const { call } = setUp();
+    await call("set_scenario", {
+      scenario: { weapons: ["Uchigatana", "Moonveil"], affinities: ["Keen", "Unique"] },
+    });
+    const { total, rows } = await call("optimize", { metrics: ["value"] });
+    expect(total).toBe(2);
+    expect(rows.map(({ name }: { name: string }) => name).sort()).toEqual([
+      "Keen Uchigatana +25 · R1",
+      "Moonveil +10 · R1",
+    ]);
+    expect(rows[0].value).toBeGreaterThan(rows[1].value);
+    await call("set_scenario", { scenario: { reverse: true } });
+    expect((await call("optimize")).rows.map(({ key }: { key: string }) => key)).toEqual(
+      rows.map(({ key }: { key: string }) => key).reverse(),
+    );
+    expect(Object.keys(rows[0])).toEqual(["name", "key", "value"]);
+  });
+
+  it("answers with the latest settings when they change while it optimizes", async () => {
+    const { call } = setUp();
+    const first = call("optimize");
+    await call("set_scenario", { scenario: { weapons: ["Moonveil"] } });
+    const second = call("optimize");
+    const [a, b] = await Promise.all([first, second]);
+    expect(a.rows.map(({ weapon }: { weapon: string }) => weapon)).toEqual(["Moonveil"]);
+    expect(b).toEqual(a);
+  });
+
+  it("stops waiting when the call is cancelled", async () => {
+    const { call } = setUp();
+    const controller = new AbortController();
+    const optimizing = call("optimize", {}, controller.signal);
+    controller.abort(new Error("Cancelled"));
+    await expect(optimizing).rejects.toThrow("Cancelled");
+  });
+
+  it("calculates a weapon's damage with the stats given, as explain_damage does its row", async () => {
+    const { call } = setUp();
+    const stats = { str: 20, dex: 40, arc: 30 };
+    await call("set_scenario", { scenario: { weapons: ["Uchigatana"], affinities: ["Blood"] } });
+    const [row] = (await call("optimize")).rows;
+    const explained = await call("explain_damage", { row: row.name, stats });
+    const { rows } = await call("calculate_damage", {
+      weapon: "Uchigatana",
+      affinity: "Blood",
+      stats: { ...row.stats, ...stats },
+    });
+    expect(rows).toEqual([explained]);
+    expect(rows[0].damageTypes.map(({ type }: { type: string }) => type)).toEqual(["Physical"]);
+  });
+
+  it("calculates a weapon's own skill, and says what it couldn't read", async () => {
+    const { call } = setUp();
+    const { rows } = await call("calculate_damage", {
+      weapon: "moonveil",
+      ashOfWar: "Fixed skills",
+      grip: "2h",
+    });
+    expect(rows.map(({ name }: { name: string }) => name)).toEqual([
+      "Moonveil +10 · Transient Moonlight (R1)",
+      "Moonveil +10 · Transient Moonlight (R2)",
+    ]);
+    await expect(call("calculate_damage", { weapon: "Nope" })).rejects.toThrow(
+      "Unknown weapon: Nope",
+    );
+  });
+});

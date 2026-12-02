@@ -2,7 +2,8 @@ import type { AttackPowerType } from "../calculator/calculator.ts";
 import type { Attribute } from "../calculator/attributes.ts";
 import { getAllocation, getAllocationCount } from "../optimizer/allocations.ts";
 import type { BuildRequest, BuildResult, StepTimes, ValueCurve } from "../optimizer/build.ts";
-import type { SortBy } from "./useAppState.ts";
+import type { AppState, SortBy } from "./useAppState.ts";
+import type { TopN } from "./workerPool.ts";
 
 /**
  * Identifies a request's result: its row (the weapon, which version of its fixed skill, the attack,
@@ -153,4 +154,55 @@ export function sortResults(
     if (keyA !== keyB) return reverse ? keyA - keyB : keyB - keyA;
     return b.finalValue - a.finalValue;
   });
+}
+
+/** The columns whose being hidden decides how results are sorted */
+type SortColumns = Pick<
+  AppState,
+  | "sortBy"
+  | "showStance"
+  | "showStamina"
+  | "showDamagePerStamina"
+  | "showStancePerStamina"
+  | "showPotential"
+>;
+
+/**
+ * Whether the sort column is hidden: then results are sorted by the highest total first
+ * @param statusShown whether a status column (by its sortBy) is shown
+ */
+export function isSortHidden(
+  { sortBy, ...shown }: SortColumns,
+  statusShown: (sortBy: SortBy) => boolean,
+) {
+  return (
+    (sortBy === "stance" && !shown.showStance) ||
+    (sortBy === "stamina" && !shown.showStamina) ||
+    (sortBy === "damagePerStamina" && !shown.showDamagePerStamina) ||
+    (sortBy === "stancePerStamina" && !shown.showStancePerStamina) ||
+    (sortBy === "potential" && !shown.showPotential) ||
+    (sortBy.startsWith("status:") && !statusShown(sortBy))
+  );
+}
+
+/** The table's sort: by the sort column, unless it's hidden */
+export const getTableSort = (
+  { sortBy, reverse }: Pick<AppState, "sortBy" | "reverse">,
+  hidden: boolean,
+  showDps: boolean,
+): Omit<TopN, "count"> =>
+  hidden
+    ? { sortBy: "total", reverse: false, perSecond: false }
+    : { sortBy, reverse, perSecond: showDps };
+
+/** @returns the results as the table has them: sorted, and with top N, only the first applicable */
+export function getTableResults(
+  results: BuildResult[],
+  { sortBy, reverse, perSecond }: Omit<TopN, "count">,
+  topN: AppState["weaponFilters"]["topN"],
+) {
+  const sorted = sortResults(results, sortBy, reverse, perSecond);
+  return topN.enabled
+    ? sorted.filter((result) => result.applicable).slice(0, Math.max(topN.value, 1))
+    : sorted;
 }

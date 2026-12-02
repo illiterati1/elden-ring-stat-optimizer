@@ -69,7 +69,11 @@ function findCurve(options: OptimizeOptions) {
 function yieldToMessages() {
   return new Promise<void>((resolve) => {
     const channel = new MessageChannel();
-    channel.port1.onmessage = () => resolve();
+    // (closed after, or Node keeps every channel open: the MCP server's workers run there)
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      resolve();
+    };
     channel.port2.postMessage(null);
   });
 }

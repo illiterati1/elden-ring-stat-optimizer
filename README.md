@@ -25,6 +25,18 @@ counts are exact; its timings are only comparable on the machine the baseline wa
 
 The game data is built from the param CSVs in `data/` by the Python scripts in `scripts/`.
 
+## MCP server
+
+Agents can use the calculator through a local MCP server (stdio), with the same tools the page
+offers through WebMCP (but the display's) and a damage calculator for one weapon:
+
+```sh
+npm run build:mcp   # builds mcp/dist/
+claude mcp add elden-ring -- node "$PWD/mcp/dist/server.js"
+```
+
+Its settings start from the page's defaults each time it starts, and are kept in memory.
+
 ## License
 
 MIT; see [LICENSE](LICENSE).

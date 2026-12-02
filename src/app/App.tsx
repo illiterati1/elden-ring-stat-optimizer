@@ -16,19 +16,8 @@ import {
   ThemeProvider,
   Typography,
 } from "@mui/material";
-import {
-  allAttributes,
-  AttackPowerType,
-  WeaponType,
-  type Attribute,
-  type Attributes,
-} from "../calculator/calculator.ts";
-import {
-  maxRegularUpgradeLevel,
-  scadutreeBlessingRates,
-  type BuildRequest,
-  type BuildResult,
-} from "../optimizer/build.ts";
+import { allAttributes, AttackPowerType, type Attributes } from "../calculator/calculator.ts";
+import type { BuildRequest, BuildResult } from "../optimizer/build.ts";
 import {
   getCharacterLevel,
   getPlannedStats,
@@ -37,34 +26,15 @@ import {
 } from "../optimizer/startingClasses.ts";
 import theme from "./theme.ts";
 import { CloseIcon, useBackClosable, useTouch } from "./Details.tsx";
-import useAppState, { defaultAppState, statusSortBy, type AppState } from "./useAppState.ts";
+import useAppState, { defaultAppState, statusSortBy } from "./useAppState.ts";
 import useWeapons from "./useWeapons.ts";
 import type { Weapon } from "../calculator/weapon.ts";
-import useBuffable, { isBuffable } from "./useBuffable.ts";
-import useBuffs, {
-  getBuffEffects,
-  isWeaponOnlyBuff,
-  getBuffKey,
-  getBuffStats,
-  getSpellScalingAttribute,
-} from "./useBuffs.ts";
+import useBuffable from "./useBuffable.ts";
+import useBuffs, { getBuffStats } from "./useBuffs.ts";
 import BuffSettings from "./BuffSettings.tsx";
 import ReportIssueDialog from "./ReportIssueDialog.tsx";
-import useAshes, {
-  ashAttack,
-  fixedSkillsChoice,
-  getAshChoices,
-  parseAshChoice,
-} from "./useAshes.ts";
-import useMovesets, {
-  allAttacks,
-  attackTimingNotes,
-  getAttackData,
-  mountedAttacks,
-  oneOffAttacks,
-  riposteAttacks,
-  type ChainLimit,
-} from "./useMovesets.ts";
+import useAshes, { ashAttack, getAshChoices } from "./useAshes.ts";
+import useMovesets, { attackTimingNotes, mountedAttacks, oneOffAttacks } from "./useMovesets.ts";
 import useAmmo, { getAmmoLabel, weaponTypeAmmoClasses, withAmmo } from "./useAmmo.ts";
 import useBuildResults, { useDpsCurves } from "./useBuildResults.ts";
 import useStableArray from "./useStableArray.ts";
@@ -73,6 +43,29 @@ import SaveImport from "./SaveImport.tsx";
 import { toScenario } from "./scenario.ts";
 import { getScenarioLink, useScenarioLink } from "./scenarioLink.ts";
 import { useWebMcp } from "./webMcp.ts";
+import {
+  getAttackChoices,
+  getAttributes,
+  getCasting,
+  getCatalysts,
+  getChainLimit,
+  getChosenAshes,
+  getChosenAttacks,
+  getEnemyDefenses,
+  getOffhandBuffChoices,
+  getOffhandBuffEffects,
+  getOffhandWeaponData,
+  getPassives,
+  getPickedWeaponList,
+  getPickedWeapons,
+  getPlan,
+  getScadutreeBlessing,
+  getScadutreeBlessingRate,
+  getSelectedBuffs,
+  getUpgradeLevels,
+  getUsableAshChoices,
+  getValidSelectedWeapons,
+} from "./appRequests.ts";
 import useEnemies from "./useEnemies.ts";
 import BuildSettings from "./BuildSettings.tsx";
 import TimingSettings from "./TimingSettings.tsx";
@@ -103,7 +96,15 @@ import {
   unpinAll,
 } from "./pinActions.ts";
 import ValueChart from "./ValueChart.tsx";
-import { getRequestKey, getResultKey, getResultStatus, sortResults } from "./results.ts";
+import {
+  getRequestKey,
+  getResultKey,
+  getResultStatus,
+  getTableResults,
+  getTableSort,
+  isSortHidden,
+  sortResults,
+} from "./results.ts";
 import { defaultWeaponFilters, passesFilters } from "./filters.ts";
 import {
   compareWeaponTypes,
@@ -223,14 +224,12 @@ export default function App() {
   const closeAlert = (id: string) => updateAppState({ closedAlerts: [...closedAlerts, id] });
   // The enemy's HP, for damage that's a percentage of it, if known
   const countedEnemyHp = enemyHp > 0 ? enemyHp : undefined;
-  // A picked enemy decides whether the Scadutree Blessing applies: only in the Realm of Shadow
-  const scadutreeBlessing =
-    enemyKey != null && enemyInRealmOfShadow != null
-      ? enemyInRealmOfShadow
-      : savedScadutreeBlessing;
-  const scadutreeBlessingRate = scadutreeBlessing
-    ? scadutreeBlessingRates[scadutreeBlessingLevel] ?? 1
-    : 1;
+  const scadutreeBlessing = getScadutreeBlessing({
+    enemyKey,
+    enemyInRealmOfShadow,
+    scadutreeBlessing: savedScadutreeBlessing,
+  });
+  const scadutreeBlessingRate = getScadutreeBlessingRate(scadutreeBlessing, scadutreeBlessingLevel);
   const buffable = useBuffable();
   // Buffs give bonus stats (not counted towards level) and damage multipliers
   const allBuffs = useBuffs();
@@ -245,22 +244,14 @@ export default function App() {
       .catch(() => window.prompt("Copy this link:", url));
   }
   const selectedBuffs = useMemo(
-    () => allBuffs.filter((buff) => selectedBuffKeys.includes(getBuffKey(buff))),
+    () => getSelectedBuffs(allBuffs, selectedBuffKeys),
     [allBuffs, selectedBuffKeys],
   );
   const bonusAttributes = useMemo(() => getBuffStats(selectedBuffs), [selectedBuffs]);
   // Weapon buffs only apply to weapons that can be buffed (greases and spells) or can take the Ash
   // of War (skills, which include affinities that can't be buffed, e.g. Cold), and unique skills'
   // only to their own weapons
-  // A weapon's passive (e.g. Freyja's Greatsword's for Redmane skills) applies in either hand, so
-  // to the weapon itself too, but not twice when the off-hand weapon is the same one. Ones with a
-  // condition (e.g. the Madding Hand's, after madness nearby) are active weapon effects, picked
-  // separately like other buffs.
-  const passives = useMemo(
-    () =>
-      new Map(allBuffs.filter((buff) => buff.kind === "offhand").map((buff) => [buff.name, buff])),
-    [allBuffs],
-  );
+  const passives = useMemo(() => getPassives(allBuffs), [allBuffs]);
   const { buffEffects, offhandBuff, weaponBuff, weaponBuffEffects, uniqueSkills, oneHandedBuffs } =
     useMemo(
       () => getBuffSelection(selectedBuffs, stackTier, health),
@@ -269,32 +260,11 @@ export default function App() {
 
   // Staves and seals for weapon buff spells that scale with them (one of each), and the chosen one
   // if it can cast the weapon buff
-  const catalysts = useMemo(
-    () =>
-      weapons.filter(
-        (weapon, index) =>
-          (weapon.sorceryTool || weapon.incantationTool) &&
-          weapons.findIndex((other) => other.weaponName === weapon.weaponName) === index,
-      ),
-    [weapons],
+  const catalysts = useMemo(() => getCatalysts(weapons), [weapons]);
+  const { catalyst, castingRequirements } = useMemo(
+    () => getCasting(catalysts, catalystName, weaponBuff),
+    [catalysts, catalystName, weaponBuff],
   );
-  const { catalyst, castingRequirements } = useMemo(() => {
-    const spellScaling = weaponBuff && getSpellScalingAttribute([weaponBuff]);
-    if (!spellScaling) return {};
-    const catalyst = catalysts.find(
-      (weapon) =>
-        weapon.weaponName === catalystName &&
-        (spellScaling === "int" ? weapon.sorceryTool : weapon.incantationTool),
-    );
-    // The catalyst's and spell's requirements, whichever is higher
-    const castingRequirements: Partial<Record<Attribute, number>> = {};
-    for (const requirements of [catalyst?.requirements ?? {}, weaponBuff.requirements ?? {}]) {
-      for (const [attribute, value] of Object.entries(requirements) as [Attribute, number][]) {
-        castingRequirements[attribute] = Math.max(castingRequirements[attribute] ?? 0, value);
-      }
-    }
-    return { catalyst, castingRequirements };
-  }, [catalysts, catalystName, weaponBuff]);
 
   // The moveset data lists weapons in the game's order
   const weaponOrder = useMemo(
@@ -303,118 +273,40 @@ export default function App() {
   );
 
   // The class's base damage stats, the lowest they can go
-  const classAttributes = useMemo(() => {
-    const attributes = {} as Attributes;
-    for (const attribute of allAttributes) {
-      attributes[attribute] = startingClasses[startingClass][attribute];
-    }
-    return attributes;
-  }, [startingClass]);
-
-  const startAttributes = useMemo(() => {
-    const attributes = {} as Attributes;
-    for (const attribute of allAttributes) attributes[attribute] = stats[attribute];
-    return attributes;
-  }, [stats]);
-
-  // Ignore any saved selections that aren't valid weapon names
-  const validSelectedWeapons = useMemo(() => {
-    const weaponNames = new Set(weapons.map((weapon) => weapon.weaponName));
-    return selectedWeapons.filter((name) => weaponNames.has(name));
-  }, [weapons, selectedWeapons]);
-
-  // Weapons picked by name or type, for buffs only some weapons get (their own skills'). Weapons
-  // that can cast count as staves or seals, like in the weapon selection.
-  const pickedWeapons = useMemo(() => {
-    const types = new Set(weaponTypes);
-    return new Set([
-      ...validSelectedWeapons,
-      ...weapons
-        .filter(
-          (weapon) =>
-            types.has(weapon.weaponType) ||
-            (weapon.sorceryTool && types.has(WeaponType.GLINTSTONE_STAFF)) ||
-            (weapon.incantationTool && types.has(WeaponType.SACRED_SEAL)),
-        )
-        .map((weapon) => weapon.weaponName),
-    ]);
-  }, [weapons, validSelectedWeapons, weaponTypes]);
-  // One version of each picked weapon, for which attacks and skills they can use
-  const pickedWeaponList = useMemo(() => {
-    const byName = new Map<string, Weapon>();
-    for (const weapon of weapons) {
-      if (pickedWeapons.has(weapon.weaponName) && !byName.has(weapon.weaponName)) {
-        byName.set(weapon.weaponName, weapon);
-      }
-    }
-    return [...byName.values()];
-  }, [weapons, pickedWeapons]);
-
-  // Attacks some picked weapon has (all of them with none picked). With an enemy picked, only the
-  // ripostes it can take are offered.
+  const classAttributes = useMemo(
+    () => getAttributes(startingClasses[startingClass]),
+    [startingClass],
+  );
+  const startAttributes = useMemo(() => getAttributes(stats), [stats]);
+  const validSelectedWeapons = useMemo(
+    () => getValidSelectedWeapons(weapons, selectedWeapons),
+    [weapons, selectedWeapons],
+  );
+  const pickedWeapons = useMemo(
+    () => getPickedWeapons(weapons, validSelectedWeapons, weaponTypes),
+    [weapons, validSelectedWeapons, weaponTypes],
+  );
+  const pickedWeaponList = useMemo(
+    () => getPickedWeaponList(weapons, pickedWeapons),
+    [weapons, pickedWeapons],
+  );
   const attackChoices = useMemo(
-    () =>
-      allAttacks.filter(
-        (attackName) =>
-          (!enemyRipostes ||
-            !riposteAttacks.has(attackName) ||
-            enemyRipostes.includes(attackName)) &&
-          (!pickedWeaponList.length ||
-            pickedWeaponList.some(
-              (weapon) =>
-                !!getAttackData(movesets, weapon, attackName, false, 0.5) ||
-                !!getAttackData(movesets, weapon, attackName, true, 0.5),
-            )),
-      ),
+    () => getAttackChoices(enemyRipostes, pickedWeaponList, movesets),
     [enemyRipostes, pickedWeaponList, movesets],
   );
   // Spell scaling doesn't use an attack
   const attackActive = objective !== "spellScaling";
-  // The picked attacks that are choices: a riposte the picked enemy can't take becomes one it can
   const attacks = useMemo(
-    (): AppState["attacks"] => [
-      ...new Set(
-        savedAttacks.flatMap((attackName): AppState["attacks"][number][] =>
-          (attackChoices as readonly string[]).includes(attackName)
-            ? [attackName]
-            : riposteAttacks.has(attackName)
-            ? attackChoices.filter((choice) => riposteAttacks.has(choice)).slice(0, 1)
-            : [],
-        ),
-      ),
-    ],
+    () => getChosenAttacks(savedAttacks, attackChoices),
     [savedAttacks, attackChoices],
   );
-  // (each once, lowest first)
-  const upgradeLevels = useMemo(
-    () =>
-      [...new Set(savedUpgradeLevels)]
-        .filter((level) => level >= 0 && level <= maxRegularUpgradeLevel)
-        .sort((a, b) => a - b),
-    [savedUpgradeLevels],
+  const upgradeLevels = useMemo(() => getUpgradeLevels(savedUpgradeLevels), [savedUpgradeLevels]);
+  const ashChoices = useMemo(
+    () => getUsableAshChoices(allAshChoices, pickedWeaponList, ashes),
+    [allAshChoices, pickedWeaponList, ashes],
   );
-  // Skills some picked weapon can use: an Ash of War it can take, or its own built-in skill (all
-  // of them with none picked). Weapons with a fixed skill use it whichever is picked.
-  const ashChoices = useMemo(() => {
-    if (!pickedWeaponList.length) return allAshChoices;
-    const usable = new Set<string>();
-    for (const weapon of pickedWeaponList) {
-      const info = ashes.weapons[weapon.weaponName];
-      if (!info?.canChange) continue;
-      usable.add(info.skill);
-      for (const ash of ashes.ashes) {
-        if (ash.mounts.includes(weapon.weaponType)) usable.add(ash.name);
-      }
-    }
-    return allAshChoices.filter(({ value }) => usable.has(parseAshChoice(value)[0]));
-  }, [allAshChoices, pickedWeaponList, ashes]);
-  // The picked skills that are choices
   const ashesOfWar = useMemo(
-    () =>
-      savedAshesOfWar.filter(
-        (choice) =>
-          choice === fixedSkillsChoice || ashChoices.some(({ value }) => value === choice),
-      ),
+    () => getChosenAshes(savedAshesOfWar, ashChoices),
     [savedAshesOfWar, ashChoices],
   );
   const ashLabels = useMemo(
@@ -424,32 +316,17 @@ export default function App() {
   // Each row's name says which attack or skill it is
   const showRowLabels = attackActive && attacks.length + ashesOfWar.length > 0;
 
-  // Each hit's physical damage type picks which physical negation applies. Standard is only
-  // used for a weapon without attack data.
   const enemyDefenses = useMemo(
-    () => ({
-      ...defenses,
-      [AttackPowerType.PHYSICAL]: {
-        defense: defenses[AttackPowerType.PHYSICAL].defense,
-        negation: physicalNegation.standard,
-      },
-    }),
+    () => getEnemyDefenses({ defenses, physicalNegation }),
     [defenses, physicalNegation],
   );
-
-  // The optimizer starts from the planned stats, which may be above the current level (levels
-  // to gain first) or below it (a respec, freeing levels that cost no runes)
   const startLevel = getCharacterLevel(stats);
   const plan = useMemo(
-    () => getPlannedStats(stats, plannedStats, startingClasses[startingClass]),
+    () => getPlan({ stats, plannedStats, startingClass }),
     [stats, plannedStats, startingClass],
   );
   const planLevel = getCharacterLevel(plan);
-  const planAttributes = useMemo(() => {
-    const attributes = {} as Attributes;
-    for (const attribute of allAttributes) attributes[attribute] = plan[attribute];
-    return attributes;
-  }, [plan]);
+  const planAttributes = useMemo(() => getAttributes(plan), [plan]);
 
   // A powerstance attack's off hand weapon, if one is picked: any weapon (by base name) with
   // powerstance attacks that isn't paired, in one affinity, with an optional weapon buff
@@ -491,53 +368,24 @@ export default function App() {
     () => weapons.filter((weapon) => weapon.weaponName === offhandWeaponName),
     [weapons, offhandWeaponName],
   );
+  const offhandWeaponData = useMemo(
+    () => getOffhandWeaponData(offhandVersions, offhandWeaponName, offhandAffinityId),
+    [offhandVersions, offhandWeaponName, offhandAffinityId],
+  );
   const offhandAffinityChoices = useMemo(
     () => offhandVersions.map((weapon) => weapon.affinityId),
     [offhandVersions],
   );
-  const offhandWeaponData =
-    offhandVersions.find((weapon) => weapon.affinityId === offhandAffinityId) ??
-    offhandVersions.find((weapon) => weapon.affinityId === 0) ??
-    offhandVersions[0];
-  // Weapon buffs it can take: greases and spells if it can be buffed, Ashes of War's if it can take
-  // the Ash of War
   const offhandBuffChoices = useMemo(
-    () =>
-      offhandWeaponData
-        ? allBuffs.filter((buff) => {
-            if (buff.type !== "weapon" || isWeaponOnlyBuff(buff)) return false;
-            if (buff.kind !== "skill") return isBuffable(buffable, offhandWeaponData);
-            const ash = ashes.ashes.find((candidate) => candidate.name === buff.name);
-            return (
-              !!ashes.weapons[offhandWeaponData.weaponName]?.canChange &&
-              !!ash &&
-              ash.mounts.includes(offhandWeaponData.weaponType) &&
-              ash.affinities.includes(offhandWeaponData.affinityId)
-            );
-          })
-        : [],
+    () => getOffhandBuffChoices(offhandWeaponData, { buffs: allBuffs, buffable, ashes }),
     [offhandWeaponData, allBuffs, buffable, ashes],
   );
-  const offhandBuffEffects = useMemo(() => {
-    const buff = offhandBuffChoices.find((choice) => getBuffKey(choice) === offhandBuffKey);
-    return buff
-      ? getBuffEffects([buff], stackTier, health).map((effect) => ({
-          ...effect,
-          hand: "off" as const,
-        }))
-      : [];
-  }, [offhandBuffChoices, offhandBuffKey, stackTier, health]);
-
-  // Chains cut short, if set
-  const limit = useMemo<ChainLimit | undefined>(
+  const offhandBuffEffects = useMemo(
     () =>
-      chainLimit.mode === "steps"
-        ? { steps: chainLimit.steps }
-        : chainLimit.mode === "seconds"
-        ? { seconds: chainLimit.seconds }
-        : undefined,
-    [chainLimit],
+      getOffhandBuffEffects(offhandBuffChoices, { offhandBuff: offhandBuffKey, stackTier, health }),
+    [offhandBuffChoices, offhandBuffKey, stackTier, health],
   );
+  const limit = useMemo(() => getChainLimit({ chainLimit }), [chainLimit]);
 
   /**
    * The requests for one weapon with an attack (each version of a fixed skill that has several is its
@@ -744,21 +592,21 @@ export default function App() {
   // below. A status column it can't know is hidden yet (no weapon builds that status up) sorts
   // every weapon the same, so they fall back to the total like the table.
   const { topN } = weaponFilters;
-  const workerSortHidden =
-    (sortBy === "stance" && !showStance) ||
-    (sortBy === "stamina" && !showStamina) ||
-    (sortBy === "damagePerStamina" && !showDamagePerStamina) ||
-    (sortBy === "stancePerStamina" && !showStancePerStamina) ||
-    (sortBy === "potential" && !showPotential) ||
-    (sortBy.startsWith("status:") && !showStatus);
+  const sortColumns = {
+    sortBy,
+    showStance,
+    showStamina,
+    showDamagePerStamina,
+    showStancePerStamina,
+    showPotential,
+  };
+  const workerSortHidden = isSortHidden(sortColumns, () => showStatus);
   const workerTopN = useMemo(
     () =>
       topN.enabled
         ? {
             count: Math.max(topN.value, 1),
-            sortBy: workerSortHidden ? ("total" as const) : sortBy,
-            reverse: !workerSortHidden && reverse,
-            perSecond: !workerSortHidden && showDps,
+            ...getTableSort({ sortBy, reverse }, workerSortHidden, showDps),
           }
         : undefined,
     [topN, workerSortHidden, sortBy, reverse, showDps],
@@ -945,30 +793,18 @@ export default function App() {
   );
 
   // Sorting by a hidden column falls back to the highest total first
-  const sortHidden =
-    (sortBy === "stance" && !showStance) ||
-    (sortBy === "stamina" && !showStamina) ||
-    (sortBy === "damagePerStamina" && !showDamagePerStamina) ||
-    (sortBy === "stancePerStamina" && !showStancePerStamina) ||
-    (sortBy === "potential" && !showPotential) ||
-    (sortBy.startsWith("status:") &&
-      !statusTypesShown.some((statusType) => statusSortBy(statusType) === sortBy));
-  const effectiveSortBy = sortHidden ? "total" : sortBy;
-  const effectiveReverse = sortHidden ? false : reverse;
+  const sortHidden = isSortHidden(sortColumns, (sortBy) =>
+    statusTypesShown.some((statusType) => statusSortBy(statusType) === sortBy),
+  );
+  const { sortBy: effectiveSortBy, reverse: effectiveReverse } = getTableSort(
+    { sortBy, reverse },
+    sortHidden,
+    showDps,
+  );
   const sortForTable = useCallback(
-    (unsorted: BuildResult[]) => {
-      const sorted = sortResults(
-        unsorted,
-        effectiveSortBy,
-        effectiveReverse,
-        !sortHidden && showDps,
-      );
-      // Top N keeps the first weapons in the table's order, leaving out ones that aren't applicable
-      return topN.enabled
-        ? sorted.filter((result) => result.applicable).slice(0, Math.max(topN.value, 1))
-        : sorted;
-    },
-    [effectiveSortBy, effectiveReverse, sortHidden, showDps, topN],
+    (unsorted: BuildResult[]) =>
+      getTableResults(unsorted, getTableSort({ sortBy, reverse }, sortHidden, showDps), topN),
+    [sortBy, reverse, sortHidden, showDps, topN],
   );
   const sortedResults = useMemo(() => sortForTable(results), [sortForTable, results]);
   // (the chart's, which are the optimized ones with stats assumed too)
