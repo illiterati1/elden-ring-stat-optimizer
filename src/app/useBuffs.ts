@@ -319,7 +319,8 @@ const categoryLabels: Record<number, string> = {
   110: "charged spells",
   111: "charged skills",
   112: "skills",
-  113: "ranged skills",
+  // Radahn's Spears' shots have it too, which is what the Lion Greatbow's passive is for
+  113: "ranged skills and Radahn's Spears",
   118: "arrow and bolt effects",
   119: "thrown items",
   120: "two handed attacks",
@@ -338,6 +339,8 @@ const categoryLabels: Record<number, string> = {
   132: "dynastic skills",
   133: "dragon cult skills",
   134: "Redmane skills",
+  // Igon's Harpoons' shots (the Igon's Greatbow's passive)
+  135: "Igon's Harpoons",
   // Not the game's: attacks out of a held stance (scripts/build_ash_data.py)
   1000: "stance skill attacks",
 };
