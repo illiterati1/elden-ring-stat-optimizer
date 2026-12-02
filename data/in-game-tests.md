@@ -241,7 +241,7 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   did; Square Off (Longsword +25) on at 55.5, 54.4-56.5 didn't, 58.6-61.5 did. So like Muleta's,
   an attack's animation has to start about 2 frames after 20382202. The calculator starts them
   at 53, 53 and 57: Square Off agrees, Unsheathe and Overhead Stance may be 1 frame early.
-  The rest (log 2026-12-01 21-17-17, the same way): Wing Stance (Milady +25, hold at 44.3) on at
+  The rest (log 2026-12-01 21-52-29, the same way): Wing Stance (Milady +25, hold at 44.3) on at
   55.0, R2s starting 53.9-55.5 didn't, 56.5-61.5 did (calculator 55); Night-and-Flame Stance (Sword
   of Night and Flame +10) on at 55.4, 53.5-56.5 didn't, 58.6-61.8 did (calculator 57);
   Moon-and-Fire Stance (Rellana's Twin Blades +10) on at 62.8, 61.5-63.5 didn't, 65.7-69.5 did
