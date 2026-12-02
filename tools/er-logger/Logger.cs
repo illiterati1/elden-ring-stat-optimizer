@@ -27,6 +27,7 @@ public static class Logger {
         public long Ins, Data, Resist, SA, Tough, Anim; public string Name; public int Param;
         public Dictionary<string, double> Prev = new Dictionary<string, double>();
         public Dictionary<string, int> Trend = new Dictionary<string, int>(); // -1 dropping, +1 rising, 0 full
+        public HashSet<int> Effects;
     }
 
     static Mem m; static long wcm, gdm, gaitem, chrSetVt;
@@ -194,6 +195,7 @@ public static class Logger {
         if (isPlayer) {
             Field(c, "fp", BitConverter.ToInt32(d, 0x10), BitConverter.ToInt32(d, 0x18), true, init);
             Field(c, "stamina", BitConverter.ToInt32(d, 0x1C), BitConverter.ToInt32(d, 0x20), true, init);
+            PollEffects(c, init);
         } else {
             if (hp <= 0 && !init && c.Prev.ContainsKey("hp") && c.Prev["hp"] <= 0) return; // dead: nothing more to watch
             var r = m.Read(c.Resist + 0x10, 0x38);
@@ -210,6 +212,26 @@ public static class Logger {
             if (!init && c.Prev.ContainsKey("anim") && (isPlayer || c.Prev.ContainsKey("active"))) Emit(c.Name, "anim", pa.ToString(), anim.ToString(), "");
             c.Prev["anim"] = anim;
         }
+    }
+
+    // active SpEffects: [ChrIns+178]+8 is the first entry of a linked list, each with its
+    // SpEffectParam ID at +8 and the next entry at +30 (found with SpProbe.cs on 2026-12-01).
+    // Logged as speffect rows, new = the ID with "on" or "off" in the note; the IDs at the start
+    // are logged once, noted "start"
+    static void PollEffects(Chr c, bool init) {
+        long sp = m.Ptr(c.Ins + 0x178); if (sp == 0) return;
+        var now = new HashSet<int>(); var seen = new HashSet<long>();
+        for (long e = m.Ptr(sp + 8); e != 0 && now.Count < 500 && seen.Add(e); e = m.Ptr(e + 0x30)) {
+            int id = m.I32(e + 8); if (id == int.MinValue) return; // freed mid-walk: try next poll
+            now.Add(id);
+        }
+        if (c.Effects == null) {
+            foreach (int id in now) Emit(c.Name, "speffect", "", id.ToString(), "start");
+        } else {
+            foreach (int id in now) if (!c.Effects.Contains(id)) Emit(c.Name, "speffect", "", id.ToString(), "on");
+            foreach (int id in c.Effects) if (!now.Contains(id)) Emit(c.Name, "speffect", id.ToString(), "", "off");
+        }
+        c.Effects = now;
     }
 
     // meter: drops always logged; for regenerating meters only the first rise and reaching max

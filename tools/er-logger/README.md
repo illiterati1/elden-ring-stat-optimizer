@@ -30,7 +30,8 @@ It was written to check this calculator's attack timings and damage against the 
     node summarize.mjs [log.csv]                 # default: newest log in that folder
 
 Log columns: `frame,ms,gametime,who,field,old,new,note`. Regenerating meters log drops, the first
-rise ("recovering"), and "full".
+rise ("recovering"), and "full". `speffect` rows are the player's active SpEffects (SpEffectParam
+IDs) turning on or off (the note says which; the ones active at the start are noted "start").
 
 The summary prints one line per player animation: the press, the animation start, the stamina drop
 and each hit (damage, stance, buildup), checked against the animation's TAE hit windows
