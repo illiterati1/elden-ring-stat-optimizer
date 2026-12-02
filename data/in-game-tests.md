@@ -305,6 +305,10 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   each, 13 + 14 stamina), but the hits land 45–49 frames after the jump press (R2 pressed 6–14
   frames after it, five tries), where the calculator gives 42 for both. The two hits also land 1–2
   frames apart (+45/+47, +45/+46), not together. Jumping R1 matched: 476 + 476, +36 and +37 (calculated 36).
+  Rechecked 2026-12-02 with presser.exe jump (log 2026-12-02 00-52): both windows open (13 + 14
+  stamina) on one frame ~43 after the jump press for R2 at 0–12 frames into the jump (42
+  calculated), later for later presses (see Not modeled: jumping attacks pressed late). So the
+  45–49 above were HP drops, 1–4 frames after the windows: no discrepancy.
   An Iron Ball +0's two handed jumping R2 (log 2026-11-30 19-08-30, on Night's Cavalry, R2 6
   frames after the jump) went the other way: both hits on one frame 40 after the jump press, where
   the calculator gives 48; its damage, stance and 34 stamina (10 at the jump, 24 at the hit) match.
@@ -412,7 +416,7 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   dummy, flat ground; frames from the jump animation's start, ~2 after the press; hit = stamina
   drop). hit = max(press, ~12.5) + windup, for R1 and R2, standing (202000) and moving (202020)
   alike. Rapier +25 1h: R1 35.0 (windup ~22.5), R2 49.5 (~37); Iron Ball +0 2h: R1 41.0 (~28.5),
-  R2 47.0 (~34; both hits on one frame). Landing ~51 (53 from the press = jumpAirTime) whatever the
+  R2 47.0 (~34; both hits on one frame); Keen Backhand Blade +25 2h: R2 ~41 (~28). Landing ~51 (53 from the press = jumpAirTime) whatever the
   press; pressed late enough the hit comes after it, in the landing animation (0310x0/0312x0 =
   0330x0/0332x0 by weapon), its recovery (xx1) ~10 after the hit as usual; from ~35 in, a falling
   attack (031030/031230/031240) starts ~2 after the press, same windup. From the press, the early
