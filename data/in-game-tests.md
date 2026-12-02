@@ -231,11 +231,17 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   Muleta (log 2026-12-01 20-42-03, presser.exe pressing R2 15-22 frames into the hold, Leontiel's
   Greatsword with the Cameo): 20382202 comes on 18-19 frames into the hold; R2s pressed 15-18 in
   (charge animation 17.6-20.6 in) didn't get it, ones pressed 19-22 in (21.5-24.7) did. So an
-  attack's animation has to start 3 frames after the window, as the calculator has it. Untested for the other stance skills, from their animations: Unsheathe and
-  Overhead Stance 55 frames after L2, Square Off and Night-and-Flame Stance 59, Moon-and-Fire
-  Stance 65. Unsheathe agrees but doesn't narrow it (Nagakiba +25 with Rellana's Cameo worn, log
+  attack's animation has to start 3 frames after the window, as the calculator has it. Untested for Night-and-Flame Stance (59 frames after L2 from its animations) and Moon-and-Fire
+  Stance (65); Unsheathe and Overhead Stance (55) and Square Off (59) are settled below. Unsheathe agrees but doesn't narrow it (Nagakiba +25 with Rellana's Cameo worn, log
   2026-11-29 15-24-28): an R1 26 frames after L2 did
   1189 (without), R1s and R2s 59-286 after L2 (6-10 frames into its hold, 40051) 1725 and 2224.
+  Settled for three (log 2026-12-01 21-00-02, presser.exe pressing R2 around each one's ready
+  frame; frames from the stance's start, 040050, which the calculator puts 2 after L2): Unsheathe
+  (Nagakiba +25) 20382202 on at 51.8, R2 charge animations starting 50.8-53.4 in didn't get the
+  bonus, 53.9-58.5 did; Overhead Stance (Great Katana +25) on at 51.5, 50.5-52.5 didn't, 54.7-58.5
+  did; Square Off (Longsword +25) on at 55.5, 54.4-56.5 didn't, 58.6-61.5 did. So like Muleta's,
+  an attack's animation has to start about 2 frames after 20382202. The calculator starts them
+  at 53, 53 and 57: Square Off agrees, Unsheathe and Overhead Stance may be 1 frame early.
 - Rellana's Cameo's 10s (log 2026-11-28 20-56-25): its 20382204 works only while the attack's own
   20382206 is on (invocationConditionsStateChange1 502), which Muleta's R1, R2s (both steps) and
   charged R2 apply. It lasted through a chained R2/charged R2 chain for 10s (a hit 511 frames after
