@@ -22745,7 +22745,9 @@ describe("timing coverage", () => {
     // R1 (030300) started 41-43 frames into it (flag 4 at 40), and rolling again 40-44 into the attack
     // started the roll 57.7-60.4 in (its roll cancel 60, early window 56): rolling R1s 99.5, 100.5,
     // 102.4, 99.6 and 103.1 apart (100 here). At a light load (roll 027100, flag 36): R1 38-39 in,
-    // the roll again 56.5-60 in, 94.4, 96.3, 98.2 and 98.3 apart
+    // the roll again 56.5-60 in, 94.4, 96.3, 98.2 and 98.3 apart. At a heavy load (roll 027120, flag
+    // 46): R1 47-49 in, the roll again 57.4-60.3 in, 107.8, 106.8, 104.9, 106.5 and 109.1 apart (106
+    // on 027120)
     expect(queelignRoll.cycleTimes![0] * 60).toBeCloseTo(100, 0);
     const crouching = getAttackData(movesets, getWeapon("Greatsword"), "Crouching R1", true, 0.5)!;
     expect(crouching.steps).toEqual(rolling.steps);
