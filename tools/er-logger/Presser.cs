@@ -1,4 +1,4 @@
-// Times a stance attack exactly, for Rellana's Cameo tests: holds L2 (the U key), waits for the
+// Times a stance attack exactly, for Rellana's Cameo tests: holds L2 (the F key), waits for the
 // stance's hold animation (xxx040051), presses R1 or R2 a set number of frames into it, and reports
 // whether the attack got the Cameo's bonus (SpEffect 20382204 while the attack's 20382206 is on).
 // One try per frame offset, from..to. Inputs go to the focused window through SendInput, so the game
@@ -6,7 +6,7 @@
 //
 //   presser.exe r2 15 22        R2 (Ctrl+left click) at 15, 16, ... 22 frames into the hold
 //   presser.exe r1 15 22        R1 (left click)
-// Bindings: L2 = U, R1 = left click, R2 = Ctrl+left click (2026-12-01).
+// Bindings: L2 = F, R1 = left click, R2 = Ctrl+left click (2026-12-01).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -16,16 +16,19 @@ using System.Threading;
 public static class Presser {
     [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms);
     [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] inputs, int size);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w, out uint pid);
+    static bool GameFocused() { uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); return Process.GetProcessesByName("eldenring").Length > 0 && pid == Process.GetProcessesByName("eldenring")[0].Id; }
     [StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int dx, dy; public uint data, flags, time; public IntPtr extra; }
     [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort vk, scan; public uint flags, time; public IntPtr extra; }
     [StructLayout(LayoutKind.Explicit)] struct INPUT { [FieldOffset(0)] public uint type; [FieldOffset(8)] public MOUSEINPUT mi; [FieldOffset(8)] public KEYBDINPUT ki; }
     const uint KEY_SCANCODE = 0x8, KEY_UP = 0x2, MOUSE_LEFTDOWN = 0x2, MOUSE_LEFTUP = 0x4;
-    const ushort SCAN_U = 0x16, SCAN_CTRL = 0x1D;
+    const ushort SCAN_L2 = 0x21, SCAN_CTRL = 0x1D;
     const double FRAME_MS = 1000.0 / 60;
 
     static void Key(ushort scan, bool down) {
         var i = new INPUT { type = 1 }; i.ki.scan = scan; i.ki.flags = KEY_SCANCODE | (down ? 0 : KEY_UP);
-        SendInput(1, new[] { i }, Marshal.SizeOf(typeof(INPUT)));
+        if (SendInput(1, new[] { i }, Marshal.SizeOf(typeof(INPUT))) != 1) Console.WriteLine("SendInput failed: " + Marshal.GetLastWin32Error());
     }
     static void Click(bool down) {
         var i = new INPUT { type = 0 }; i.mi.flags = down ? MOUSE_LEFTDOWN : MOUSE_LEFTUP;
@@ -57,16 +60,19 @@ public static class Presser {
         Thread.CurrentThread.Priority = ThreadPriority.Highest;
         m = Mem.Attach(); if (m == null) { Console.WriteLine("game not running"); return; }
         wcm = m.Rip(m.Scan("48 8B 05 ?? ?? ?? ?? 48 85 C0 74 0F 48 39 88"), 3, 7);
-        Console.WriteLine("focus the game: starting in 5 s");
-        Thread.Sleep(5000);
+        // Inputs go to the focused window: wait for the game's, then a moment to let go of the mouse
+        if (!GameFocused()) { Console.WriteLine("focus the game window..."); while (!GameFocused()) Thread.Sleep(100); }
+        Console.WriteLine("game focused: starting in 2 s");
+        Thread.Sleep(2000);
         var results = new List<string>();
         for (int k = from; k <= to; k++) {
             // idle, out of the stance, for half a second
             if (!WaitFor(() => !InStance(Anim()) && WaitFor(() => InStance(Anim()), 500) == false, 15000)) { Console.WriteLine("never idle; stopping"); break; }
-            Key(SCAN_U, true);
+            if (!GameFocused()) { Console.WriteLine("game lost focus; stopping"); break; }
+            Key(SCAN_L2, true);
             bool held = WaitFor(() => Anim() % 1000000 == 40051, 5000);
             double t0 = clock.Elapsed.TotalMilliseconds;
-            if (!held) { Key(SCAN_U, false); Console.WriteLine("no hold animation (40051) after L2; is the stance skill equipped?"); break; }
+            if (!held) { Key(SCAN_L2, false); Console.WriteLine("no hold animation (40051) after L2; is the stance skill equipped?"); break; }
             double at = t0 + k * FRAME_MS;
             while (clock.Elapsed.TotalMilliseconds < at) { }
             double pressed = clock.Elapsed.TotalMilliseconds;
@@ -78,7 +84,7 @@ public static class Presser {
             bool left = WaitFor(() => Anim() % 1000000 != 40051, 1000);
             double attackStart = clock.Elapsed.TotalMilliseconds;
             int attackAnim = Anim();
-            Key(SCAN_U, false);
+            Key(SCAN_L2, false);
             // through the attack: did 20382204 come on while its 20382206 was on?
             bool bonus = false, own = false;
             WaitFor(() => {
@@ -94,7 +100,7 @@ public static class Presser {
             Console.WriteLine(line); results.Add(line);
             Thread.Sleep(800);
         }
-        Key(SCAN_U, false);
+        Key(SCAN_L2, false);
         Console.WriteLine("--- summary"); foreach (var r in results) Console.WriteLine(r);
     }
 }

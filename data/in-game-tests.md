@@ -227,9 +227,11 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   frames after the window (holdWait in build_ash_data.py): Wing Stance's R1 and R2 57 frames after
   L2, Muleta's 73. Transient Moonlight's (Moonveil +10, log 21-36-31; its window 48-56 frames
   into the stance, which ends at 50) agree but don't narrow it: attacks 18-19 frames into its hold
-  (70-74 after L2) got it, ones 19-39 into the stance didn't; the calculator says 55. To settle the
-  exact frame: press R2 0-5 frames after the window (Muleta's hold 20-24 frames in, Transient
-  Moonlight's 0-5). Untested for the other stance skills, from their animations: Unsheathe and
+  (70-74 after L2) got it, ones 19-39 into the stance didn't; the calculator says 55. Settled for
+  Muleta (log 2026-12-01 20-42-03, presser.exe pressing R2 15-22 frames into the hold, Leontiel's
+  Greatsword with the Cameo): 20382202 comes on 18-19 frames into the hold; R2s pressed 15-18 in
+  (charge animation 17.6-20.6 in) didn't get it, ones pressed 19-22 in (21.5-24.7) did. So an
+  attack's animation has to start 3 frames after the window, as the calculator has it. Untested for the other stance skills, from their animations: Unsheathe and
   Overhead Stance 55 frames after L2, Square Off and Night-and-Flame Stance 59, Moon-and-Fire
   Stance 65. Unsheathe agrees but doesn't narrow it (Nagakiba +25 with Rellana's Cameo worn, log
   2026-11-29 15-24-28): an R1 26 frames after L2 did
