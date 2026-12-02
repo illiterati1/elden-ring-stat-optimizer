@@ -322,7 +322,9 @@ const categoryLabels: Record<number, string> = {
   // Only Radahn's Spears' shots have it, fired normally or by bow skills (AtkParam_Pc 5104300,
   // 5104850-5104885, 5199997), though Paramdex calls it Ranged Skill Attack
   113: "Radahn's Spears",
-  118: "arrow and bolt effects",
+  // Only Golden Arrows' shots have it, fired normally or by bow skills (AtkParam_Pc 5009300,
+  // 5009811-5009850)
+  118: "Golden Arrows",
   119: "thrown items",
   120: "two handed attacks",
   121: "rolling, crouching, and backstep attacks",
@@ -459,6 +461,12 @@ export function describeBuff(buff: Buff) {
         // Charged skills are skills, so "skills" covers both
         ...(effect.categories ?? [])
           .filter((category) => category !== 111 || !effect.categories!.includes(112))
+          // Radahn's Spears and Golden Arrows are arrows to a player, though the game gives their
+          // shots their own categories instead of 105's, so "arrows and bolts" covers them
+          .filter(
+            (category) =>
+              (category !== 113 && category !== 118) || !effect.categories!.includes(105),
+          )
           .map((category) => categoryLabels[category] ?? "some attacks"),
         ...(effect.critical ? ["critical hits"] : []),
         ...(effect.firstAttackOnly ? ["first attack"] : []),
