@@ -37,7 +37,7 @@ import { countActiveFilters, type WeaponFilters } from "./filters.ts";
 import WeaponTypePicker from "./WeaponTypePicker.tsx";
 import NumberTextField from "./NumberTextField.tsx";
 import { chainAttacks, type AttackName } from "./useMovesets.ts";
-import { fixedSkillsChoice } from "./useAshes.ts";
+import { fixedSkillsChoice, parseAshChoice } from "./useAshes.ts";
 import AffinityPicker from "./AffinityPicker.tsx";
 import AmmoPicker from "./AmmoPicker.tsx";
 import type { AmmoGroup } from "./useAmmo.ts";
@@ -412,8 +412,9 @@ function BuildSettings({
   // "Unsheathe (R2)" into "Unsheathe"); picking it picks every version, each a row of its own
   const ashGroups = useMemo(() => {
     const groups = new Map<string, string[]>([[fixedSkillsChoice, [fixedSkillsChoice]]]);
-    for (const { value, label } of ashChoices) {
-      const name = label.replace(/ \(.*\)$/, "");
+    for (const { value } of ashChoices) {
+      // The skill itself, so separate Ashes of War like Stamp (Sweep) stay apart
+      const [name] = parseAshChoice(value);
       groups.set(name, [...(groups.get(name) ?? []), value]);
     }
     return groups;
