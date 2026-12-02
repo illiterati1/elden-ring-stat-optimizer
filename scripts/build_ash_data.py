@@ -193,15 +193,17 @@ STANCE_ATTACK_CATEGORY = 1000
 # into 972040051) was too soon for an R2 whose charge animation (972040070, which ends the hold)
 # started 19 into it, 72 frames after L2 (er-logger 2026-11-28 20-56-25, Leontiel's Greatsword +10
 # with the Cameo: 1353, as without it), but not for ones 41, 43 and 68 into the hold (×1.45). So a
-# stance's first attacks' animations wait until 3 frames after 20382201's window ends (holdWait),
-# when the Cameo is on (confirmed for Muleta 2026-12-01 with presser.exe: charge animations
-# starting 21.5+ frames into the hold got it, 20.6 or fewer didn't). The bonus (20382204, invocationConditionsStateChange1 502) only works while
+# stance's first attacks' animations wait until 4 frames after 20382201's window ends (holdWait),
+# when the Cameo is on. Fitted 2026-12-01 with presser.exe (data/in-game-tests.md): the game wants
+# an attack's animation to start about 2 frames after 20382202 comes on, which comes 0-3 frames
+# after the window's end by the TAE; 3 frames put every stance skill's attacks 0-2 frames early
+# (Moon-and-Fire Stance's most), 4 within about a frame, though Muleta's 1 frame late. The bonus (20382204, invocationConditionsStateChange1 502) only works while
 # the attacks' own 20382206 (stateInfo 502, from their frame 0) is on: in the same log it lasted
 # through Muleta's chained R2s, its R2 #2 (40010) and an R1 out of it, for up to 10s from the
 # attack, but an R1 that went back through the hold for 2 frames (L2 held) didn't get it
 STANCE_HOLD_ANIMATIONS = (40050, 40051)
 STANCE_HOLD_SPEFFECT = 20382201
-STANCE_HOLD_BONUS_DELAY = 3 / 60
+STANCE_HOLD_BONUS_DELAY = 4 / 60
 
 # Physical types relative to the weapon (AtkParam atkAttribute 253 and 252)
 WEAPON_TYPE = 4

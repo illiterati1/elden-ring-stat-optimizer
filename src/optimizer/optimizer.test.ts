@@ -9332,10 +9332,10 @@ describe("Ashes of War", () => {
       ).build.attackSteps!.map((step) => step.map((hit) => hit.damage));
     expect(withCameo("R1")).toEqual([[665, 675, 705]]);
     expect(withCameo("R2")).toEqual([[2963]]);
-    // So with it, the R1 and R2 wait for it (holdWait): they start 57 frames after L2, 3 after the
-    // hold's 20382201 window ends (its frames 2-10; Muleta's R2 1 frame after its window didn't get
-    // the bonus), not 34 and 36; the R1 pressed at 55, the R2 hitting 101 frames after L2 and
-    // repeating every 153 (the R1's recasts, from the R1, aren't slower)
+    // So with it, the R1 and R2 wait for it (holdWait): they start 58 frames after L2, 4 after the
+    // hold's 20382201 window ends (its frames 2-10; fitted to every stance skill with presser.exe,
+    // STANCE_HOLD_BONUS_DELAY), not 34 and 36; the R1 pressed at 56, the R2 hitting 102 frames after L2 and
+    // repeating every 154 (the R1's recasts, from the R1, aren't slower)
     const timedWithCameo = (followUp: string) => {
       const { attackStepTimes, attackDps } = onNg1Dummy(
         "Quality Milady",
@@ -9352,15 +9352,15 @@ describe("Ashes of War", () => {
     };
     // The R1 repeats without going back through the stance, but the bonus only lasts 10s (Muleta's R2
     // chain, er-logger 2026-12-01 20-45-29: 20382204 off 10.05s after it came on, hits 9.9s in got
-    // ×1.45, 12.1s in didn't), so it goes back through the stance (55 frames) every 10s
+    // ×1.45, 12.1s in didn't), so it goes back through the stance (56 frames) every 10s
     expect(timedWithCameo("R1")).toEqual({
-      opening: 55,
+      opening: 56,
       hits: [36, 52, 72],
       cycle: 104,
-      dps: Math.round((((665 + 675 + 705) * 60) / 104) * (10 / (10 + 55 / 60))),
+      dps: Math.round((((665 + 675 + 705) * 60) / 104) * (10 / (10 + 56 / 60))),
     });
-    expect(timedWithCameo("R2")).toMatchObject({ hits: [101], cycle: 153 });
-    expect(timedWithCameo("R2").dps).toBe(Math.round((2963 * 60) / 153));
+    expect(timedWithCameo("R2")).toMatchObject({ hits: [102], cycle: 154 });
+    expect(timedWithCameo("R2").dps).toBe(Math.round((2963 * 60) / 154));
     // (without it, as before)
     expect(
       frames(
@@ -12559,7 +12559,7 @@ describe("Ashes of War", () => {
     // start) 1937, an R2 402 and 1767, twice. Attacks 19-39 frames into the stance, before the hold,
     // didn't get it (the numbers above), even 4s after one that did (the R2 that went back through
     // the stance). The hold's 20382201 is in the stance from 48 frames, which ends at 50, so the
-    // calculator starts its attacks 55 frames after L2 (3 frames after the hold starts)
+    // calculator starts its attacks 56 frames after L2 (4 frames after the hold starts)
     const cameo = (
       JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
         .buffs as Buff[]
@@ -12576,8 +12576,8 @@ describe("Ashes of War", () => {
         start: frames(build.attackStepTimes![0].lead),
       };
     };
-    expect(withCameo("R1")).toEqual({ damage: [[341, 1596]], start: 55 });
-    expect(withCameo("R2")).toEqual({ damage: [[402, 1767]], start: 55 });
+    expect(withCameo("R1")).toEqual({ damage: [[341, 1596]], start: 56 });
+    expect(withCameo("R2")).toEqual({ damage: [[402, 1767]], start: 56 });
   });
 
   it("matches Corpse Piler in game", () => {
@@ -19950,14 +19950,14 @@ describe("Ashes of War", () => {
       const [first] = build.attackStepTimes!;
       return {
         damage: build.attackSteps!.map((step) => step.map((hit) => hit.damage)),
-        // When its first animation starts, from L2: 3 frames after 20382201's window
+        // When its first animation starts, from L2: 4 frames after 20382201's window
         start: frames(first.opening != null ? first.opening + 2 / 60 : first.lead),
       };
     };
-    expect(withCameo("R1")).toEqual({ damage: [[1460]], start: 73 });
+    expect(withCameo("R1")).toEqual({ damage: [[1460]], start: 74 });
     // (R2 #1 waits for it too, though its tapped 071 started after it: its 070 ends the hold)
-    expect(withCameo("R2 chain")).toEqual({ damage: [[1962], [2192]], start: 73 });
-    expect(withCameo("Charged R2 chain")).toEqual({ damage: [[2870], [2192]], start: 73 });
+    expect(withCameo("R2 chain")).toEqual({ damage: [[1962], [2192]], start: 74 });
+    expect(withCameo("Charged R2 chain")).toEqual({ damage: [[2870], [2192]], start: 74 });
   });
 
   it("matches Taker's Flames in game", () => {

@@ -245,7 +245,8 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   55.0, R2s starting 53.9-55.5 didn't, 56.5-61.5 did (calculator 55); Night-and-Flame Stance (Sword
   of Night and Flame +10) on at 55.4, 53.5-56.5 didn't, 58.6-61.8 did (calculator 57);
   Moon-and-Fire Stance (Rellana's Twin Blades +10) on at 62.8, 61.5-63.5 didn't, 65.7-69.5 did
-  (calculator 63). So the calculator is 0-2 frames early for all of them, Moon-and-Fire the most.
+  (calculator 63). So the calculator is 0-2 frames early for all of them, Moon-and-Fire the most. Now
+  4 frames after the window (STANCE_HOLD_BONUS_DELAY, 2026-12-01), 1 later than all the numbers above.
 - Rellana's Cameo's 10s (log 2026-11-28 20-56-25): its 20382204 works only while the attack's own
   20382206 is on (invocationConditionsStateChange1 502), which Muleta's R1, R2s (both steps) and
   charged R2 apply. It lasted through a chained R2/charged R2 chain for 10s (a hit 511 frames after

@@ -53,6 +53,10 @@ land on a human-sized enemy:
   Wheel).
 - `LANDING_TIMES` (scripts/build_ash_data.py): leaping skills' jumps, which no animation times.
 - `JUMP_PLAYED_OFFSET` (scripts/build_ash_data.py).
+- `STANCE_HOLD_BONUS_DELAY` (scripts/build_ash_data.py): with Rellana's Cameo, stance attacks start
+  4 frames after the hold's 20382201 window ends, fitted to all seven stance skills (presser.exe,
+  2026-12-01). A lead: the game's rule seems to be about 2 frames after 20382202 comes on, which
+  the TAE window's end predicts only to within 0-3 frames.
 - `rollingAttackStarts` and `crouchingAttackStart` (src/app/useMovesets.ts).
 
 ## Stamina
