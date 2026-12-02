@@ -1,0 +1,53 @@
+# Elden Ring Stat Optimizer
+
+> Finds where an Elden Ring character's next levels should go: for each weapon, affinity, upgrade level, grip and attack compared, the stats that give the most damage (after an enemy's defenses) within a level or rune budget. Patch 1.17.2, including Shadow of the Erdtree. Damage, stance damage, stamina, status buildup and damage per second where the attack's timing is known.
+
+The calculator is one page: https://elden-ring-stat-optimizer.pages.dev/
+
+It runs in the browser, so fetching the page gives no results. To show someone a calculation, build a share link (below) and give it to them: opening it sets up the calculator with those settings and works out the results.
+
+## Share links
+
+A link is the page's address with `v=1` and the settings that differ from the defaults, as query parameters:
+
+- Nested settings have dotted names: `stats.dex=40`, `enemy.ngPlus=2`.
+- Lists are joined with `;`: `weapons=Uchigatana;Moonveil`. A list replaces the default list.
+- Spaces can be `+`. Names are matched ignoring case and apostrophes. Use names, never game IDs.
+- A class without stats gets its starting stats.
+- Anything that can't be read is shown to the person who opens the link, and left at its default.
+
+Examples:
+
+- Uchigatana and Moonveil for a Samurai with 40 dexterity: https://elden-ring-stat-optimizer.pages.dev/?v=1&class=Samurai&stats.dex=40&weapons=Uchigatana;Moonveil
+- Every katana in Keen, Blood or its unique affinity, two handed, against Margit in NG+: https://elden-ring-stat-optimizer.pages.dev/?v=1&weapons=&weaponTypes=Katana&affinities=Keen;Blood;Unique&grips=2h&enemy.area=Stormveil+Castle&enemy.name=Margit,+the+Fell+Omen&enemy.ngPlus=1
+- Rivers of Blood's skill with two buffs, as damage per second: https://elden-ring-stat-optimizer.pages.dev/?v=1&weapons=Rivers+of+Blood&affinities=Unique&attacks=&ashesOfWar=Fixed+skills&buffs=Shard+of+Alexander;spell:Golden+Vow&showDps=true
+
+The main settings (defaults in brackets):
+
+- `class` [Vagabond]: Vagabond, Warrior, Hero, Bandit, Astrologer, Prophet, Samurai, Prisoner, Confessor, Wretch, Idus Knight, Heavy Knight
+- `stats.vig`, `stats.min`, `stats.end`, `stats.str`, `stats.dex`, `stats.int`, `stats.fai`, `stats.arc` [the class's]: the current stats, 1 to 99
+- `plannedStats.<stat>`: stats to respec into or level towards before optimizing
+- `limits.maxLevels.values.additional` [50]: levels to spend
+- `weapons` [Uchigatana]: base weapon names, without an affinity
+- `weaponTypes` []: every weapon of these types, e.g. Katana, Straight Sword, Greatsword, Colossal Weapon, Sacred Seal
+- `affinities` [Standard;Heavy;Keen;Quality;Unique]: Standard, Heavy, Keen, Quality, Magic, Fire, Flame Art, Lightning, Sacred, Cold, Poison, Blood, Occult, Unique (a weapon's own)
+- `upgradeLevels` [25]: on the +25 scale; somber weapons' +10 is 25
+- `grips` [1h]: 1h, 2h
+- `attacks` [R1]: e.g. R1, R2, Charged R2, Running R1, Jumping R2, Guard Counter, Backstab, Riposte, Powerstance L1, Mounted R1/L1
+- `ashesOfWar` []: skills to compare, by name, or `Fixed skills` for weapons' own skills that can't be changed
+- `buffs` []: talismans, armor, spells, greases and consumables by name (a name several kinds share is written `kind:name`)
+- `enemy.area`, `enemy.name` [none]: an enemy's defenses and HP; without one, every defense is 125 with no negation
+- `enemy.ngPlus` [0]: 0 to 7
+- `objective` [Total damage]: Total damage, Spell scaling, or one damage type, e.g. Fire damage
+- `weaponFilters.topN.enabled`, `weaponFilters.topN.value` [false, 10]: only the best rows
+- `sortBy` [total]: total, stance, stamina, damagePerStamina, potential, status:Bleed, scaling:dex, requirement:str, …
+- `showDps` [false]: damage per second, repeating the attack as fast as possible
+
+## Tools for agents
+
+- WebMCP: in a browser with WebMCP (Chrome, behind a flag), the page offers tools to read and change every setting, get the results, and break a row's damage down: get_state, set_scenario, set_view, optimize, explain_damage, list_weapons, list_enemies, list_buffs. They list the exact names the settings take.
+- MCP server: the same tools (but the display's) and a damage calculator for one weapon, run locally from the source: https://github.com/illiterati1/elden-ring-stat-optimizer#mcp-server
+
+## Notes
+
+- [Known issues](https://github.com/illiterati1/elden-ring-stat-optimizer/blob/main/known-issues.md): where the calculator is known to differ from the game
