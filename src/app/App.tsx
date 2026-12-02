@@ -1285,7 +1285,7 @@ export default function App() {
     (objective !== "spellScaling" &&
       sortedResults.some((result) => (result.attackSteps?.flat().length ?? 0) > 1));
   const objectiveLabel = objectiveOptions.find(([value]) => value === objective)![1];
-  // One-off attacks (running, backstep, guard counters, critical hits) don't say when they could
+  // One-off attacks (running, guard counters, critical hits) don't say when they could
   // start again
   const oneOffTimings = useMemo(() => ({ ...tooltipTimings, nextChain: false }), [tooltipTimings]);
   // What each row's attack is shown with

@@ -22718,6 +22718,18 @@ describe("timing coverage", () => {
     expect(dagger1h.stepTimes![0].hits[0] * 60).toBeCloseTo(18 + 38, 0);
     expect(dagger1h.stepTimes![0].roll! * 60).toBeCloseTo(32 + 38, 0);
     expect(dagger1h.cycleTimes![0] * 60).toBeCloseTo(70, 0);
+    // One handed Queelign's Greatsword (presser.exe): the backstep (027010) starts 2 frames after the
+    // button's release, the backstep R1 (030400, window at 30) 20 frames into it, and backstepping
+    // again from its roll cancel (56) the next backstep R1 starts 78 frames after the first
+    const backstep = getAttackData(
+      movesets,
+      getWeapon("Queelign's Greatsword"),
+      "Backstep R1",
+      false,
+      0.5,
+    )!;
+    expect(backstep.stepTimes![0].hits[0] * 60).toBeCloseTo(2 + 20 + 30, 0);
+    expect(backstep.cycleTimes![0] * 60).toBeCloseTo(78, 0);
     const crouching = getAttackData(movesets, getWeapon("Greatsword"), "Crouching R1", true, 0.5)!;
     expect(crouching.steps).toEqual(rolling.steps);
     // (from the crouch press: 51 frames in game, from standing)

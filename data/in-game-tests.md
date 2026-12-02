@@ -46,6 +46,11 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   after L2 here. Rolls out of its ends (40053, 40054) and a pass's end are tested (log 2026-11-28
   21-20-23). To settle: hold L2 and mash B from the press.
 
+- Backstep attacks repeated (backstep at the attack's roll cancel, attack 18 frames into the
+  backstep): tested on a one handed Queelign's Greatsword's backstep R1 (presser.exe, 2026-12-01,
+  78 frames apart). Untested: the powerstance backstep L1 (assumed the same as the R1, 18 frames in
+  at a medium load; its flag 16). To settle: `presser.exe` with an L1 mode, on a powerstance.
+
 ## Discrepancies to look into
 
 "Minor:" marks ones that are only a frame difference of 4 or fewer.

@@ -77,21 +77,19 @@ export const riposteAttacks: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Attacks done once from a run, a backstep, a block, or a critical hit: the hits tooltip leaves out
- * when the same attack could start again, and their values per second last until the earliest
- * attack, roll, block, or movement can start
+ * Attacks done once from a run, a block, or a critical hit: the hits tooltip leaves out when the
+ * same attack could start again, and their values per second last until the earliest attack, roll,
+ * block, or movement can start
  */
 export const oneOffAttacks: ReadonlySet<string> = new Set([
   "Running R1",
   "Running R2",
-  "Backstep R1",
   "Guard Counter",
   "Backstab",
   "Riposte",
   "Large Riposte",
   "Small Riposte",
   "Powerstance Running L1",
-  "Powerstance Backstep L1",
 ]);
 
 /**
@@ -196,10 +194,24 @@ function withMoveStamina(attack: AttackChoice, data: AttackData): AttackData {
  * recordings, two handed Greatsword: rolling R1 → roll → rolling R1 hits 100 frames apart (this gives
  * 102), and Two Daggers: powerstance rolling L1 → roll → rolling L1 84 apart (this gives 84). From
  * standing, a roll press took 75 frames to the hit: the roll starts on releasing the button.
+ *
+ * Backstep attacks the same way, from the backstep (the roll button): their attack cancels' flags,
+ * 18 frames into the medium load's backstep (027010, as rolls assume the medium roll), not its
+ * early windows at 14 (judged by equip load, but not taken at either load tested). Timed in game
+ * with presser.exe (2026-12-01, one handed Queelign's Greatsword, equip load 69.1%): the backstep
+ * started 2 frames after the button's release, an R1 4 to 20 frames into it started the backstep R1
+ * 20 frames in (earlier was ignored: flag 87 opens at 4), and backstepping again from 48 frames into
+ * the backstep R1 started the backstep at 58 (its roll's early window at 56): backstep R1s 78
+ * frames apart (this gives 78). At a light load (7.5) the backstep is 027000, whose R1 flag is at
+ * 28 (no early window): R1s 7 to 20 frames in started it 30 frames in (flag 87 at 8). The heavy
+ * load's (027020) R1 is at 30; L1s are at 32 (light), 18 (medium) and 50 (heavy). Assumed the same
+ * as the R1 for the powerstance backstep L1.
  */
-const rollingAttackStarts: Partial<Record<AttackName, number>> = {
+const rollButtonAttackStarts: Partial<Record<AttackName, number>> = {
   "Rolling R1": 36 / 60,
   "Powerstance Rolling L1": 38 / 60,
+  "Backstep R1": 18 / 60,
+  "Powerstance Backstep L1": 18 / 60,
 };
 
 /**
@@ -230,8 +242,10 @@ const movementNote = (movement: string, start: number) =>
 const crouchingNote = movementNote("crouch", crouchingAttackStart);
 const jumpingNote = "Timed from the jump press, not the attack press";
 export const attackTimingNotes: Partial<Record<string, string>> = {
-  "Rolling R1": movementNote("roll", rollingAttackStarts["Rolling R1"]!),
-  "Powerstance Rolling L1": movementNote("roll", rollingAttackStarts["Powerstance Rolling L1"]!),
+  "Rolling R1": movementNote("roll", rollButtonAttackStarts["Rolling R1"]!),
+  "Powerstance Rolling L1": movementNote("roll", rollButtonAttackStarts["Powerstance Rolling L1"]!),
+  "Backstep R1": movementNote("backstep", rollButtonAttackStarts["Backstep R1"]!),
+  "Powerstance Backstep L1": movementNote("backstep", rollButtonAttackStarts["Powerstance Backstep L1"]!),
   "Crouching R1": crouchingNote,
   "Powerstance Crouching L1": crouchingNote,
   "Jumping R1": jumpingNote,
@@ -288,11 +302,11 @@ function getStepTimes(
         ...(repeat != null && { cycle: jumpAirTime + repeat }),
       };
     }
-    // A rolling or crouching attack's from the roll or crouch press: the roll or crouch starts
-    // after the step start delay, the attack is pressed once it can start, and its animation starts
-    // after the step start delay again; repeated by rolling or crouching again at its roll or jump
-    // (crouch) cancel
-    const rollingStart = !mounted ? rollingAttackStarts[attack] : undefined;
+    // A rolling, backstep or crouching attack's from the roll, backstep or crouch press: the
+    // movement starts after the step start delay, the attack is pressed once it can start, and its
+    // animation starts after the step start delay again; repeated by rolling or backstepping again
+    // at its roll cancel, or crouching at its jump (crouch) cancel
+    const rollingStart = !mounted ? rollButtonAttackStarts[attack] : undefined;
     const crouchingStart = crouchingAttacks[attack] != null ? crouchingAttackStart : undefined;
     const movementStart = rollingStart ?? crouchingStart;
     const lead =

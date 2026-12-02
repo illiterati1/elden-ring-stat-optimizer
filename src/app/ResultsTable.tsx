@@ -85,7 +85,7 @@ export interface RowAttack {
   /** The attack is a skill (Ash of War) */
   skill: boolean;
   /**
-   * The attack is done once from a run, a backstep, a block, or a critical hit (oneOffAttacks): its
+   * The attack is done once from a run, a block, or a critical hit (oneOffAttacks): its
    * values per second only count the attack itself, not setting it up again
    */
   oneOffAttack: boolean;
@@ -214,7 +214,7 @@ interface Props {
   /** Show the chosen attack's damage per second */
   showDps: boolean;
   /**
-   * Every row's attack is done once from a run, a backstep, a block, or a critical hit
+   * Every row's attack is done once from a run, a block, or a critical hit
    * (oneOffAttacks): its values per second only count the attack itself, not setting it up again
    */
   oneOffAttack: boolean;
@@ -832,7 +832,7 @@ const oneOffNote = "Per second without the time to repeat it";
 
 /** A one-off attack's DPS, noted on the value (marked with an asterisk) */
 const oneOffDpsNote =
-  "This DPS isn't comparable to other attack types': it only counts the attack itself, not the time to run, backstep, block, or land a critical hit again";
+  "This DPS isn't comparable to other attack types': it only counts the attack itself, not the time to run, block, or land a critical hit again";
 
 /**
  * Each attribute column group gets a border on its left, and the last group also gets one on its

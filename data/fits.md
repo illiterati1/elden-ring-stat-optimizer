@@ -57,7 +57,10 @@ land on a human-sized enemy:
   4 frames after the hold's 20382201 window ends, fitted to all seven stance skills (presser.exe,
   2026-12-01). A lead: the game's rule seems to be about 2 frames after 20382202 comes on, which
   the TAE window's end predicts only to within 0-3 frames.
-- `rollingAttackStarts` and `crouchingAttackStart` (src/app/useMovesets.ts).
+- `rollButtonAttackStarts` and `crouchingAttackStart` (src/app/useMovesets.ts). The backstep
+  attacks' 18 is the medium load backstep's (027010) attack flags, measured with presser.exe
+  (2026-12-01; a light load's backstep, 027000, starts them at its flag, 28, also measured). Equip
+  load isn't a setting, so the medium load's is used, as for rolls.
 
 ## Stamina
 
