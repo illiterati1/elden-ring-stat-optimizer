@@ -1,12 +1,17 @@
 // Times a stance attack exactly, for Rellana's Cameo tests: holds L2 (the F key), waits for the
 // stance's hold animation (xxx040051), presses R1 or R2 a set number of frames into it, and reports
 // whether the attack got the Cameo's bonus (SpEffect 20382204 while the attack's 20382206 is on).
-// One try per frame offset, from..to. Inputs go to the focused window through SendInput, so the game
-// must have focus; run the logger alongside for the hits. Reads memory only.
+// One try per frame offset, from..to; without them, it first holds the stance once to see when
+// 20382202 (the bonus being ready) comes on, T frames into the hold, and tries T-4..T+4. With
+// --weapons N it then switches the right weapon (right arrow) and does the same, N weapons in all.
+// Inputs go to the focused window through SendInput, so the game must have focus; run the logger
+// alongside for the hits. Reads memory only.
 //
-//   presser.exe r2 15 22        R2 (Ctrl+left click) at 15, 16, ... 22 frames into the hold
-//   presser.exe r1 15 22        R1 (left click)
-// Bindings: L2 = F, R1 = left click, R2 = Ctrl+left click (2026-12-01).
+//   presser.exe r2 15 22             R2 (Ctrl+left click) at 15, 16, ... 22 frames into the hold
+//   presser.exe r1 15 22             R1 (left click)
+//   presser.exe r2 --weapons 3       around each of the 3 right-hand weapons' own ready frame
+// Bindings: L2 = F, R1 = left click, R2 = Ctrl+left click, switch right weapon = right arrow
+// (2026-12-01).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -22,12 +27,13 @@ public static class Presser {
     [StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int dx, dy; public uint data, flags, time; public IntPtr extra; }
     [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort vk, scan; public uint flags, time; public IntPtr extra; }
     [StructLayout(LayoutKind.Explicit)] struct INPUT { [FieldOffset(0)] public uint type; [FieldOffset(8)] public MOUSEINPUT mi; [FieldOffset(8)] public KEYBDINPUT ki; }
-    const uint KEY_SCANCODE = 0x8, KEY_UP = 0x2, MOUSE_LEFTDOWN = 0x2, MOUSE_LEFTUP = 0x4;
-    const ushort SCAN_L2 = 0x21, SCAN_CTRL = 0x1D;
+    const uint KEY_EXTENDED = 0x1, KEY_SCANCODE = 0x8, KEY_UP = 0x2, MOUSE_LEFTDOWN = 0x2, MOUSE_LEFTUP = 0x4;
+    const ushort SCAN_L2 = 0x21, SCAN_CTRL = 0x1D, SCAN_RIGHT = 0x4D; // right arrow: extended
     const double FRAME_MS = 1000.0 / 60;
 
-    static void Key(ushort scan, bool down) {
-        var i = new INPUT { type = 1 }; i.ki.scan = scan; i.ki.flags = KEY_SCANCODE | (down ? 0 : KEY_UP);
+    static void Key(ushort scan, bool down) { Key(scan, down, false); }
+    static void Key(ushort scan, bool down, bool extended) {
+        var i = new INPUT { type = 1 }; i.ki.scan = scan; i.ki.flags = KEY_SCANCODE | (down ? 0 : KEY_UP) | (extended ? KEY_EXTENDED : 0);
         if (SendInput(1, new[] { i }, Marshal.SizeOf(typeof(INPUT))) != 1) Console.WriteLine("SendInput failed: " + Marshal.GetLastWin32Error());
     }
     static void Click(bool down) {
@@ -35,9 +41,11 @@ public static class Presser {
         SendInput(1, new[] { i }, Marshal.SizeOf(typeof(INPUT)));
     }
 
-    static Mem m; static long wcm;
+    static Mem m; static long wcm, gdm;
     static Stopwatch clock = Stopwatch.StartNew();
     static long Player() { return m.Ptr(m.Ptr(wcm) + 0x1E508); }
+    // the right hand's weapon: PlayerGameData ([GameDataMan]+8) +32C slot, +39C + slot * 8 its ID
+    static int RightWeapon() { long pgd = m.Ptr(m.Ptr(gdm) + 8); int slot = m.I32(pgd + 0x32C); return slot < 0 || slot > 2 ? -1 : m.I32(pgd + 0x39C + slot * 8); }
     static int Anim() { return m.I32(m.Ptr(m.Ptr(Player() + 0x190) + 0x18) + 0xD0); }
     // the player's active SpEffect IDs ([ChrIns+178]+8 list: ID +8, next +30)
     static HashSet<int> Effects() {
@@ -53,52 +61,103 @@ public static class Presser {
     }
     static bool InStance(int anim) { int a = anim % 1000000; return a >= 40050 && a <= 40069; }
 
+    // idle, out of the stance, for half a second
+    static bool WaitIdle() { return WaitFor(() => !InStance(Anim()) && !WaitFor(() => InStance(Anim()), 500), 15000); }
+
+    // Holds the stance without attacking: when 20382202 comes on, in frames from the hold's start
+    // (negative if before it), or NaN if it doesn't
+    static double ReadyFrame() {
+        Key(SCAN_L2, true);
+        double hold = double.NaN, ready = double.NaN;
+        WaitFor(() => {
+            double now = clock.Elapsed.TotalMilliseconds;
+            if (double.IsNaN(hold) && Anim() % 1000000 == 40051) hold = now;
+            if (double.IsNaN(ready) && Effects().Contains(20382202)) ready = now;
+            return !double.IsNaN(hold) && !double.IsNaN(ready);
+        }, 4000);
+        Key(SCAN_L2, false);
+        return (ready - hold) / FRAME_MS;
+    }
+
+    // One try: R1/R2 k frames into the hold. Returns the result line, or null to stop
+    static string Try(string button, int k) {
+        bool r2 = button == "r2";
+        if (!WaitIdle()) { Console.WriteLine("never idle; stopping"); return null; }
+        if (!GameFocused()) { Console.WriteLine("game lost focus; stopping"); return null; }
+        Key(SCAN_L2, true);
+        bool held = WaitFor(() => Anim() % 1000000 == 40051, 5000);
+        double t0 = clock.Elapsed.TotalMilliseconds;
+        if (!held) { Key(SCAN_L2, false); Console.WriteLine("no hold animation (40051) after L2; is a stance skill equipped?"); return null; }
+        double at = t0 + k * FRAME_MS;
+        while (clock.Elapsed.TotalMilliseconds < at) { }
+        double pressed = clock.Elapsed.TotalMilliseconds;
+        if (r2) Key(SCAN_CTRL, true);
+        Click(true);
+        Thread.Sleep(40);
+        Click(false);
+        if (r2) Key(SCAN_CTRL, false);
+        bool left = WaitFor(() => Anim() % 1000000 != 40051, 1000);
+        double attackStart = clock.Elapsed.TotalMilliseconds;
+        int attackAnim = Anim();
+        Key(SCAN_L2, false);
+        // through the attack: did 20382204 come on while its 20382206 was on?
+        bool bonus = false, own = false;
+        WaitFor(() => {
+            var fx = Effects();
+            if (fx.Contains(20382206)) own = true;
+            if (fx.Contains(20382204) && fx.Contains(20382206)) bonus = true;
+            return Anim() != attackAnim;
+        }, 6000);
+        string line = string.Format("{0} at {1,2} frames: pressed {2:F1} ms into the hold, attack {3} started {4}, {5}",
+            button, k, pressed - t0, attackAnim,
+            left ? string.Format("{0:F1} ms ({1:F1} frames) in", attackStart - t0, (attackStart - t0) / FRAME_MS) : "never",
+            bonus ? "BONUS" : own ? "no bonus" : "no 20382206 (not a stance attack?)");
+        Console.WriteLine(line);
+        Thread.Sleep(800);
+        return line;
+    }
+
     public static void Main(string[] a) {
-        if (a.Length != 3 || (a[0] != "r1" && a[0] != "r2")) { Console.WriteLine("usage: presser.exe r1|r2 <from frame> <to frame>"); return; }
-        bool r2 = a[0] == "r2"; int from = int.Parse(a[1]), to = int.Parse(a[2]);
+        var args = new List<string>(a); int weapons = 1;
+        int wi = args.IndexOf("--weapons");
+        if (wi >= 0 && wi + 1 < args.Count) { weapons = int.Parse(args[wi + 1]); args.RemoveRange(wi, 2); }
+        if ((args.Count != 1 && args.Count != 3) || (args[0] != "r1" && args[0] != "r2")) {
+            Console.WriteLine("usage: presser.exe r1|r2 [<from frame> <to frame>] [--weapons N]"); return;
+        }
+        string button = args[0];
         timeBeginPeriod(1);
         Thread.CurrentThread.Priority = ThreadPriority.Highest;
         m = Mem.Attach(); if (m == null) { Console.WriteLine("game not running"); return; }
         wcm = m.Rip(m.Scan("48 8B 05 ?? ?? ?? ?? 48 85 C0 74 0F 48 39 88"), 3, 7);
+        gdm = m.Rip(m.Scan("48 8B 05 ?? ?? ?? ?? 48 85 C0 74 05 48 8B 40 58 C3 C3"), 3, 7);
         // Inputs go to the focused window: wait for the game's, then a moment to let go of the mouse
         if (!GameFocused()) { Console.WriteLine("focus the game window..."); while (!GameFocused()) Thread.Sleep(100); }
         Console.WriteLine("game focused: starting in 2 s");
         Thread.Sleep(2000);
         var results = new List<string>();
-        for (int k = from; k <= to; k++) {
-            // idle, out of the stance, for half a second
-            if (!WaitFor(() => !InStance(Anim()) && WaitFor(() => InStance(Anim()), 500) == false, 15000)) { Console.WriteLine("never idle; stopping"); break; }
-            if (!GameFocused()) { Console.WriteLine("game lost focus; stopping"); break; }
-            Key(SCAN_L2, true);
-            bool held = WaitFor(() => Anim() % 1000000 == 40051, 5000);
-            double t0 = clock.Elapsed.TotalMilliseconds;
-            if (!held) { Key(SCAN_L2, false); Console.WriteLine("no hold animation (40051) after L2; is the stance skill equipped?"); break; }
-            double at = t0 + k * FRAME_MS;
-            while (clock.Elapsed.TotalMilliseconds < at) { }
-            double pressed = clock.Elapsed.TotalMilliseconds;
-            if (r2) Key(SCAN_CTRL, true);
-            Click(true);
-            Thread.Sleep(40);
-            Click(false);
-            if (r2) Key(SCAN_CTRL, false);
-            bool left = WaitFor(() => Anim() % 1000000 != 40051, 1000);
-            double attackStart = clock.Elapsed.TotalMilliseconds;
-            int attackAnim = Anim();
-            Key(SCAN_L2, false);
-            // through the attack: did 20382204 come on while its 20382206 was on?
-            bool bonus = false, own = false;
-            WaitFor(() => {
-                var fx = Effects();
-                if (fx.Contains(20382206)) own = true;
-                if (fx.Contains(20382204) && fx.Contains(20382206)) bonus = true;
-                return Anim() != attackAnim;
-            }, 6000);
-            string line = string.Format("{0} at {1,2} frames: pressed {2:F1} ms into the hold, attack {3} started {4}, {5}",
-                a[0], k, pressed - t0, attackAnim,
-                left ? string.Format("{0:F1} ms ({1:F1} frames) in", attackStart - t0, (attackStart - t0) / FRAME_MS) : "never",
-                bonus ? "BONUS" : own ? "no bonus" : "no 20382206 (not a stance attack?)");
-            Console.WriteLine(line); results.Add(line);
-            Thread.Sleep(800);
+        for (int w = 0; w < weapons; w++) {
+            if (w > 0) {
+                int before = RightWeapon();
+                if (!WaitIdle()) { Console.WriteLine("never idle; stopping"); break; }
+                Key(SCAN_RIGHT, true, true); Thread.Sleep(60); Key(SCAN_RIGHT, false, true);
+                if (!WaitFor(() => RightWeapon() != before, 3000)) { Console.WriteLine("right weapon didn't change; stopping"); break; }
+                Thread.Sleep(1500); // the switch animation
+            }
+            string header = "--- right weapon " + RightWeapon();
+            int from, to;
+            if (args.Count == 3) { from = int.Parse(args[1]); to = int.Parse(args[2]); }
+            else {
+                if (!WaitIdle()) { Console.WriteLine("never idle; stopping"); break; }
+                double t = ReadyFrame();
+                if (double.IsNaN(t)) { Console.WriteLine(header + ": 20382202 never came on (no Cameo, or no hold?); next weapon"); results.Add(header + ": no 20382202"); continue; }
+                header += string.Format(": 20382202 on {0:F1} frames into the hold", t);
+                from = Math.Max(0, (int)Math.Round(t) - 4); to = (int)Math.Round(t) + 4;
+                Thread.Sleep(800);
+            }
+            Console.WriteLine(header); results.Add(header);
+            bool stop = false;
+            for (int k = from; k <= to && !stop; k++) { string line = Try(button, k); if (line == null) stop = true; else results.Add(line); }
+            if (stop) break;
         }
         Key(SCAN_L2, false);
         Console.WriteLine("--- summary"); foreach (var r in results) Console.WriteLine(r);
