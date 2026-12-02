@@ -204,21 +204,22 @@ function withMoveStamina(attack: AttackChoice, data: AttackData): AttackData {
  *
  * Backstep attacks the same way, from the backstep (the roll button): their attack cancels' flags,
  * 18 frames into the medium load's backstep (027010), not its early windows at 14 (judged by equip
- * load: TAE 300 judge 1, 0.0 to 1.0), which weren't taken at 43.1%. At a heavy load they open
- * partway: the backstep R1 (027020: early window 24 to 30) started 27.7 to 28.6 frames in at 80.3%
- * and 31.3 to 32.5 at 99.3%, as far into the window as the load is into the heavy band (26.1 and
- * 29.9, + 2), though that would put the medium one at 15.3 at 43.1%. Backstepping again from it
- * started the backstep 57 to 58 in either way, so backstep R1s 85 to 86 and 90 to 91 frames apart.
- * All timed in game with presser.exe (2026-12-01, one handed Queelign's Greatsword). At 43.1%: the
- * backstep started 2 frames after the button's release, an R1 4 to 20 frames into it started the
- * backstep R1 20 frames in (earlier was ignored: flag 87 opens at 4), and backstepping again from
- * 48 frames into the backstep R1 started the backstep at 58 (its roll's early window at 56):
- * backstep R1s 78 frames apart (this gives 78). At a light load (7.5) the backstep is 027000, whose
- * R1 flag is at 28 (no early window): R1s 7 to 20 frames in started it 30 frames in (flag 87 at 8).
- * At an overloaded load (027030) there's no backstep attack: an R1 pressed 90 frames in started a
- * plain R1 (030000) 101.6 to 102.4 in, from flag 66 at 100 (a plain attack, as late in the other
- * backsteps: 90 medium, 82 heavy), before its R1 flag at 106. L1s are at 32 (light), 18 (medium)
- * and 50 (heavy). Assumed the same as the R1 for the powerstance backstep L1.
+ * load: TAE 300 judge 1, 0.0 to 1.0), which weren't taken at 30.5% or 43.1% (the R1 20 frames in
+ * either way). Only heavy ones open early, as far into the window as the load is into the heavy
+ * band (70 to 100%), as if they judged (load - 70%) / 30% and were skipped outside 0 to 1: the
+ * heavy backstep R1 (027020: early window 24 to 30) started 27.7 to 28.6 frames in at 80.3% and
+ * 31.3 to 32.5 at 99.3% (26.1 and 29.9, + 2). Backstepping again from it started the backstep 57 to
+ * 58 in either way, so backstep R1s 85 to 86 and 90 to 91 frames apart. All timed in game with
+ * presser.exe (2026-12-01, one handed Queelign's Greatsword). At 43.1%: the backstep started 2
+ * frames after the button's release, an R1 4 to 20 frames into it started the backstep R1 20 frames
+ * in (earlier was ignored: flag 87 opens at 4), and backstepping again from 48 frames into the
+ * backstep R1 started the backstep at 58 (its roll's early window at 56): backstep R1s 78 frames
+ * apart (this gives 78). At a light load (7.5) the backstep is 027000, whose R1 flag is at 28 (no
+ * early window): R1s 7 to 20 frames in started it 30 frames in (flag 87 at 8). At an overloaded
+ * load (027030) there's no backstep attack: an R1 pressed 90 frames in started a plain R1 (030000)
+ * 101.6 to 102.4 in, from flag 66 at 100 (a plain attack, as late in the other backsteps: 90
+ * medium, 82 heavy), before its R1 flag at 106. L1s are at 32 (light), 18 (medium) and 50 (heavy).
+ * Assumed the same as the R1 for the powerstance backstep L1.
  */
 const rollButtonAttackStarts: Partial<Record<AttackName, number>> = {
   "Rolling R1": 40 / 60,
