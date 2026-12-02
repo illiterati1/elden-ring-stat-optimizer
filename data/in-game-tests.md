@@ -408,6 +408,17 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 
 ## Not modeled
 
+- Jumping attacks pressed late (presser.exe jump, logs 2026-12-02 00-23-09 and the next one, on the
+  dummy, flat ground; frames from the jump animation's start, ~2 after the press; hit = stamina
+  drop). hit = max(press, ~12.5) + windup, for R1 and R2, standing (202000) and moving (202020)
+  alike. Rapier +25 1h: R1 35.0 (windup ~22.5), R2 49.5 (~37); Iron Ball +0 2h: R1 41.0 (~28.5),
+  R2 47.0 (~34; both hits on one frame). Landing ~51 (53 from the press = jumpAirTime) whatever the
+  press; pressed late enough the hit comes after it, in the landing animation (0310x0/0312x0 =
+  0330x0/0332x0 by weapon), its recovery (xx1) ~10 after the hit as usual; from ~35 in, a falling
+  attack (031030/031230/031240) starts ~2 after the press, same windup. From the press, the early
+  hits are 1–1.5 frames after the calculator's (Rapier 37/51.5 vs 36/50, Iron Ball 43/49 vs 42/48).
+  Moving jumps were no shorter here, unlike the Iron Ball's on Night's Cavalry (above).
+
 - Charged skills released early (the sheet's "Early Release", left out except Charge Forth's).
   Shield Crash on a Beastman's Jar-Shield +25 (log 2026-11-29 14-45-14): released before its full
   charge, its release (a698 40001) starts at the next charging window, 72, 86 or 106 frames into
