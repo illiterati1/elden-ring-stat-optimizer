@@ -37,8 +37,8 @@
 // is the chain's cycle.
 //   presser.exe run r1 0 40                 R1 at 0..40 frames into the dash press
 //   presser.exe run r2 30 30 --next 0 20    R2 at 30, again 0..20 frames after its stamina drop
-// Enemy attacks: waits for any enemy to start an animation (a001_003011 or 1003011), presses R1 or
-// R2 k frames after it starts, and lists that enemy's animation changes and HP drops and your
+// Enemy attacks: waits for any enemy to start an animation (a001_003011 or 1003011), presses R1, R2
+// or L2 (a skill: its 04xxxx counts as your attack) k frames after it starts, and lists that enemy's animation changes and HP drops and your
 // attack's start, in frames from the enemy animation's start. Each try waits for the next time it
 // starts (up to 15 minutes), so stand in range and let the enemy attack.
 //   presser.exe enemy a001_003011 r1 40 95 --step 5   R1 at 40, 45, ... 95 frames into it
@@ -374,14 +374,14 @@ public static class Presser {
             int a = ChrAnim(who), h = ChrHp(who), p = Anim(); double now = Now();
             if (a != anim) { times.Add(now); texts.Add("anim " + a); anim = a; }
             if (h < hp) { times.Add(now); texts.Add("hit -" + (hp - h)); }
-            if (p != pAnim && IsAttack(p)) { times.Add(now); texts.Add("attack " + p); }
+            if (p != pAnim && (IsAttack(p) || p % 1000000 / 10000 == 4)) { times.Add(now); texts.Add("attack " + p); }
             hp = h; pAnim = p;
         };
         double at = origin + k * FRAME_MS; while (Now() < at) sample();
         double pressT = Now();
-        if (button == "r2") Key(SCAN_CTRL, true);
-        Click(true); WaitFor(() => { sample(); return false; }, hold); Click(false);
-        if (button == "r2") Key(SCAN_CTRL, false);
+        // L2 (F) is a key; R1 and R2 (Ctrl+) are the left click
+        Action<bool> press = b => { if (button == "l2") Key(SCAN_L2, b); else { if (button == "r2" && b) Key(SCAN_CTRL, true); Click(b); if (button == "r2" && !b) Key(SCAN_CTRL, false); } };
+        press(true); WaitFor(() => { sample(); return false; }, hold); press(false);
         WaitFor(() => { sample(); return false; }, 2500);
         var line = new System.Text.StringBuilder();
         line.AppendFormat("{0} at {1,3} (pressed {2:F1}) into npc {3} {4}:", button, k, Frames(pressT - origin),
@@ -466,7 +466,7 @@ public static class Presser {
         if (hi >= 0 && hi + 1 < args.Count) { hold = int.Parse(args[hi + 1]); args.RemoveRange(hi, 2); }
         int step = 1, si = args.IndexOf("--step");
         if (si >= 0 && si + 1 < args.Count) { step = Math.Max(1, int.Parse(args[si + 1])); args.RemoveRange(si, 2); }
-        if (args.Count >= 3 && args[0] == "enemy" && (args[2] == "r1" || args[2] == "r2") && (args.Count == 3 || args.Count == 5)) {
+        if (args.Count >= 3 && args[0] == "enemy" && (args[2] == "r1" || args[2] == "r2" || args[2] == "l2") && (args.Count == 3 || args.Count == 5)) {
             int target = ParseAnim(args[1]), ef = 0, et = 100;
             if (args.Count == 5) { ef = int.Parse(args[3]); et = int.Parse(args[4]); }
             timeBeginPeriod(1);
@@ -491,7 +491,7 @@ public static class Presser {
             Console.WriteLine("       presser.exe backstep|roll|crouch [<from frame> <to frame>] [--next <from> <to>]");
             Console.WriteLine("       presser.exe jump r1|r2 [<from frame> <to frame>] [--moving] [--reps N]");
             Console.WriteLine("       presser.exe run r1|r2 [<from frame> <to frame>] [--next <from> <to>] [--reps N]");
-            Console.WriteLine("       presser.exe enemy <anim, e.g. a001_003011> r1|r2 [<from frame> <to frame>] [--step N] [--reps N] [--hold ms]"); return;
+            Console.WriteLine("       presser.exe enemy <anim, e.g. a001_003011> r1|r2|l2 [<from frame> <to frame>] [--step N] [--reps N] [--hold ms]"); return;
         }
         string button = args[0];
         timeBeginPeriod(1);
