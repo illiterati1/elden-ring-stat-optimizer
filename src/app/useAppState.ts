@@ -172,6 +172,8 @@ export interface AppState {
   readonly pins: readonly Pin[];
   /** Character levels shown at the left and right of the chart, or null for automatic */
   readonly chartRange: { min: number | null; max: number | null };
+  /** Chart the charted weapons' status buildup by Arcane, instead of the value by level */
+  readonly chartStatus: boolean;
   /** Reverse the default order for sortBy (highest total, lowest level, highest value per level) */
   readonly reverse: boolean;
   readonly objective: Objective;
@@ -320,6 +322,7 @@ export const defaultAppState: AppState = {
   chartWeapons: [],
   pins: [],
   chartRange: { min: null, max: null },
+  chartStatus: false,
   reverse: false,
   objective: "totalAttack",
   limits: {

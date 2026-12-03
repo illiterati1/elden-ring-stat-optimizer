@@ -176,6 +176,7 @@ export default function App() {
     pins,
     fastMode,
     chartRange,
+    chartStatus,
     objective,
     limits,
     plannedStats,
@@ -1399,6 +1400,8 @@ export default function App() {
                           startLevel={planLevel}
                           valueLabel={chartValueLabel}
                           range={chartRange}
+                          status={chartStatus}
+                          perSecond={showDps}
                           onChange={updateAppState}
                         />
                       </Collapse>

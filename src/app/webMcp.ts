@@ -78,6 +78,7 @@ const viewSettings = [
   "showRequirements",
   "tooltipTimings",
   "chartWeapons",
+  "chartStatus",
 ] as const;
 
 /** Display preferences: the columns shown, the hits tooltip's timings, the chart, and the pins */
@@ -355,7 +356,8 @@ const setViewTool = (host: WebMcpHost): ModelContextTool => ({
   title: "Change display",
   description:
     "Changes what the page shows without changing the results: columns (show*), the hits " +
-    "tooltip's timings, the weapons charted (chartWeapons: result keys from optimize), the " +
+    "tooltip's timings, the weapons charted (chartWeapons: result keys from optimize), whether the chart shows " +
+    "status buildup by Arcane (chartStatus) instead of the value by level, the " +
     "chart's level range (null for automatic), and the pins (their IDs, to keep and reorder).",
   inputSchema: {
     type: "object",
