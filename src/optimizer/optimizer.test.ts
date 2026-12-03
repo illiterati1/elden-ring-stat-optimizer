@@ -1012,7 +1012,7 @@ describe("bows", () => {
     expect(poison("Arrow")).toBeCloseTo(40, -1);
   });
 
-  it("points out status that only scales with Arcane", () => {
+  it("gives status at the Arcane values where it bends", () => {
     const build = (bowName: string, arrowName: string) =>
       optimizeBuild({
         weapon: withAmmo(
@@ -1030,11 +1030,18 @@ describe("bows", () => {
       });
     const serpent = build("Serpent Bow", "Serpent Arrow");
     expect(serpent.attributes.arc).toBe(11);
-    expect(serpent.statusAtMaxArcane![AttackPowerType.POISON]).toBeCloseTo(
+    // From its Arcane requirement (below it the status is penalized), at its own curve's
+    // breakpoints (CalcCorrectGraph 5), to 99
+    const { arcane, buildup } = serpent.statusByArcane!;
+    expect(arcane).toEqual([11, 20, 40, 80, 99]);
+    expect(Object.keys(buildup).map(Number)).toEqual([AttackPowerType.POISON]);
+    const poison = buildup[AttackPowerType.POISON]!;
+    expect(poison[0]).toBeCloseTo(serpent.statusBuildup[AttackPowerType.POISON]!);
+    expect(poison.at(-1)).toBeCloseTo(
       shoot("Serpent Bow", "Serpent Arrow").attackPower[AttackPowerType.POISON]!,
     );
     // No status, or none that scales with Arcane
-    expect(build("Longbow", "Arrow").statusAtMaxArcane).toBeUndefined();
+    expect(build("Longbow", "Arrow").statusByArcane).toBeUndefined();
   });
 
   it("uses the ammunition's stance", () => {
@@ -22617,6 +22624,32 @@ describe("powerstance off hand weapons", () => {
       .reduce((sum, hit) => sum + (hit.status[AttackPowerType.BLEED] ?? 0), 0);
     expect(blood).toBeGreaterThan(0);
     expect(result.attackStatusPerSecond![AttackPowerType.BLEED]).toBeCloseTo(blood / time);
+  });
+
+  it("gives the attack's status and per second at the Arcane values where it bends", () => {
+    const weapon = getWeapon("Occult Uchigatana");
+    const result = optimizeBuild({
+      weapon,
+      regularUpgradeLevel: 25,
+      twoHanding: false,
+      startLevel: 30,
+      currentLevel: 30,
+      attributes: { str: 12, dex: 15, int: 9, fai: 9, arc: 30 },
+      classAttributes: { str: 11, dex: 13, int: 9, fai: 9, arc: 7 },
+      bonusAttributes: noBonus,
+      objective: "totalAttack",
+      limits: { ...noLimits, maxLevels: 0 },
+      attack: getAttackData(movesets, weapon, "R1", false, 0.5)!,
+    });
+    const { arcane, buildup, perSecond } = result.statusByArcane!;
+    expect(arcane).toEqual([7, 25, 45, 60, 99]);
+    const bleed = buildup[AttackPowerType.BLEED]!;
+    expect(bleed[0]).toBeLessThan(bleed[1]);
+    expect(bleed[1]).toBeLessThan(result.attackStatus![AttackPowerType.BLEED]!);
+    expect(bleed[2]).toBeGreaterThan(result.attackStatus![AttackPowerType.BLEED]!);
+    expect(perSecond![AttackPowerType.BLEED]!.at(-1)).toBeGreaterThan(
+      result.attackStatusPerSecond![AttackPowerType.BLEED]!,
+    );
   });
 
   it("shows each hand's stamina on its own hits", () => {

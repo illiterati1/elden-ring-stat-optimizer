@@ -1143,10 +1143,17 @@ export interface BuildResult {
   /** Status buildup of the chosen attack, weighted across a chain the same way as damage */
   attackStatus?: Partial<Record<AttackPowerType, number>>;
   /**
-   * Status buildup at 99 Arcane, for status that scales with Arcane on a weapon whose damage doesn't
-   * (so the optimizer never raises Arcane for it), unless Arcane is already 99
+   * The shown status (attackStatus or statusBuildup, and attackStatusPerSecond) at the leveled
+   * Arcane values where it bends, the other final attributes as they are, for the statuses that
+   * change with Arcane: the class's Arcane or the requirement (below it the status is penalized),
+   * the status curves' breakpoints (CalcCorrectGraph, usually 25, 45, and 60), and 99. Between them
+   * it's linear.
    */
-  statusAtMaxArcane?: Partial<Record<AttackPowerType, number>>;
+  statusByArcane?: {
+    arcane: number[];
+    buildup: Partial<Record<AttackPowerType, number[]>>;
+    perSecond?: Partial<Record<AttackPowerType, number[]>>;
+  };
   /**
    * Where the final value sits between the value with each damage stat at the higher of the
    * weapon's requirement and the class's base (0) and with 99 in each (1). If those are the
@@ -1163,55 +1170,69 @@ export interface BuildResult {
   mixedScaling?: Partial<Record<Attribute, ScalingSource[]>>;
 }
 
-/**
- * Status buildup with Arcane raised to 99, if the weapon's status scales with Arcane but none of its
- * damage does, so leveling Arcane is up to the user
- */
-function getStatusAtMaxArcane(
-  weapon: Weapon,
-  upgradeLevel: number,
-  twoHanding: boolean,
-  attributes: Attributes,
-  bonusAttributes: Attributes,
-  attack: AttackData | undefined,
-  buffs: readonly BuffEffect[],
-  getHitStatusOf: (leveled: Attributes) => (hit: AttackDataHit) => StatusBuildup,
-): Partial<Record<AttackPowerType, number>> | undefined {
-  const baseAttack = weapon.attack[upgradeLevel];
-  const scalesWithArcane = (types: readonly AttackPowerType[]) =>
-    types.some(
-      (type) => baseAttack[type] && getAttributeScaling(weapon, upgradeLevel, type, "arc") > 0,
-    );
-  if (
-    attributes.arc >= maxAttributeValue ||
-    !scalesWithArcane(allStatusTypes) ||
-    scalesWithArcane(allDamageTypes)
-  ) {
-    return undefined;
-  }
-  const { attackPower } = getWeaponAttack({
-    weapon,
-    attributes: getEffectiveAttributes({ ...attributes, arc: maxAttributeValue }, bonusAttributes),
-    twoHanding,
-    upgradeLevel,
-  });
-  const status = attack
-    ? getAttackStatus(
-        attack,
-        attackPower,
-        getHitStatusOf({ ...attributes, arc: maxAttributeValue }),
-      )
-    : getStatusBuildup(
-        addStatus(
-          attackPower,
-          buffs.map((effect) => effect.hitStatus ?? {}),
-        ),
-      );
-  return Object.fromEntries(
-    allStatusTypes
-      .filter((type) => getAttributeScaling(weapon, upgradeLevel, type, "arc") > 0 && status[type])
-      .map((type) => [type, status[type]]),
+/** Attribute values from 2 to 98 where a CalcCorrectGraph's slope changes */
+function getGraphBreakpoints(graph: readonly number[]) {
+  return Array.from({ length: maxAttributeValue - 3 }, (_, i) => i + 2).filter(
+    (value) => Math.abs(graph[value + 1] - 2 * graph[value] + graph[value - 1]) > 1e-9,
   );
+}
+
+interface StatusAtArcane {
+  buildup: StatusBuildup;
+  /** The chosen attack's status buildup per second, if its timing is known */
+  perSecond?: StatusBuildup;
+}
+
+/**
+ * BuildResult statusByArcane
+ *
+ * @param weapons the weapons whose status is shown (an off hand weapon's hits use its own)
+ * @param classArcane the lowest leveled Arcane
+ * @param statusAt the shown status with a leveled Arcane
+ */
+function getStatusByArcane(
+  weapons: readonly Weapon[],
+  classArcane: number,
+  bonusArcane: number,
+  statusAt: (arc: number) => StatusAtArcane,
+): BuildResult["statusByArcane"] {
+  // Requirements and the curves count bonus Arcane
+  const from = Math.max(
+    classArcane,
+    ...weapons.map((weapon) => (weapon.requirements.arc ?? 0) - bonusArcane),
+  );
+  if (from >= maxAttributeValue) return undefined;
+  // Most weapons' status doesn't scale, so the ends are checked before working out the rest
+  const [first, last] = [statusAt(from), statusAt(maxAttributeValue)];
+  const changing = (key: keyof StatusAtArcane) =>
+    allStatusTypes.filter((type) => (first[key]?.[type] ?? 0) !== (last[key]?.[type] ?? 0));
+  const buildupTypes = changing("buildup");
+  const perSecondTypes = changing("perSecond");
+  if (!buildupTypes.length && !perSecondTypes.length) return undefined;
+  const breakpoints = weapons.flatMap((weapon) =>
+    [...buildupTypes, ...perSecondTypes].flatMap((type) =>
+      getGraphBreakpoints(weapon.calcCorrectGraphs[type]).map((value) => value - bonusArcane),
+    ),
+  );
+  const arcane = [
+    ...new Set([
+      from,
+      ...breakpoints.filter((value) => value > from && value < maxAttributeValue),
+      maxAttributeValue,
+    ]),
+  ].sort((a, b) => a - b);
+  const statuses = arcane.map((arc) =>
+    arc === from ? first : arc === maxAttributeValue ? last : statusAt(arc),
+  );
+  const values = (key: keyof StatusAtArcane, types: AttackPowerType[]) =>
+    Object.fromEntries(
+      types.map((type) => [type, statuses.map((status) => status[key]?.[type] ?? 0)]),
+    );
+  return {
+    arcane,
+    buildup: values("buildup", buildupTypes),
+    ...(perSecondTypes.length && { perSecond: values("perSecond", perSecondTypes) }),
+  };
 }
 
 /**
@@ -2209,15 +2230,18 @@ export function optimizeBuild(
   };
   const hitStatusOf = getHitStatusOf(finalAttributes);
   // An off hand weapon's hits' status attack power and stance are its own
-  const offhandStatusPower =
+  const offhandStatusWeapon =
     offhandWeapon &&
+    withBuffStatus(
+      offhandWeapon,
+      options.upgradeLevel,
+      buffs.filter((effect) => effect.hand !== "main"),
+    );
+  const getOffhandStatusPower = (leveled: Attributes) =>
+    offhandStatusWeapon &&
     getWeaponAttack({
-      weapon: withBuffStatus(
-        offhandWeapon,
-        options.upgradeLevel,
-        buffs.filter((effect) => effect.hand !== "main"),
-      ),
-      attributes: getEffectiveAttributes(finalAttributes, bonusAttributes),
+      weapon: offhandStatusWeapon,
+      attributes: getEffectiveAttributes(leveled, bonusAttributes),
       upgradeLevel: options.upgradeLevel,
     }).attackPower;
   const heldAttack = attack && withStanceHold(attack, buffs);
@@ -2228,23 +2252,21 @@ export function optimizeBuild(
           buffUpkeep: getUpkeepAtDex(heldAttack.buffUpkeep, castingAttributes.dex),
         }
       : heldAttack;
-  const resultAttack =
-    castAttack && offhandWeapon
-      ? {
-          ...castAttack,
-          steps: castAttack.steps.map((step) =>
-            step.map((hit) =>
-              hit.leftHand
-                ? {
-                    ...hit,
-                    stanceBase: offhand!.stanceBase,
-                    statusAttackPower: offhandStatusPower,
-                  }
-                : hit,
-            ),
-          ),
-        }
-      : castAttack;
+  const getResultAttack = (leveled: Attributes) => {
+    if (!castAttack || !offhandWeapon) return castAttack;
+    const offhandStatusPower = getOffhandStatusPower(leveled);
+    return {
+      ...castAttack,
+      steps: castAttack.steps.map((step) =>
+        step.map((hit) =>
+          hit.leftHand
+            ? { ...hit, stanceBase: offhand!.stanceBase, statusAttackPower: offhandStatusPower }
+            : hit,
+        ),
+      ),
+    };
+  };
+  const resultAttack = getResultAttack(finalAttributes);
   // Weapon buffs' attack power, as the game's menu shows it: the skill's own and the chosen ones' flat
   // attack, and spells' times the catalyst's spell scaling (hits get a percentage of it,
   // buffMotionValue)
@@ -2461,15 +2483,35 @@ export function optimizeBuild(
     attackStatus: resultAttack
       ? getAttackStatus(resultAttack, attackPower, hitStatusOf)
       : undefined,
-    statusAtMaxArcane: getStatusAtMaxArcane(
-      statusWeapon,
-      options.upgradeLevel,
-      twoHanding,
-      finalAttributes,
-      bonusAttributes,
-      attack,
-      buffs,
-      getHitStatusOf,
+    statusByArcane: getStatusByArcane(
+      offhandStatusWeapon ? [statusWeapon, offhandStatusWeapon] : [statusWeapon],
+      classAttributes?.arc ?? 1,
+      bonusAttributes.arc,
+      (arc) => {
+        const leveled = { ...finalAttributes, arc };
+        const power = getWeaponAttack({
+          weapon: statusWeapon,
+          attributes: getEffectiveAttributes(leveled, bonusAttributes),
+          twoHanding,
+          upgradeLevel: options.upgradeLevel,
+        }).attackPower;
+        const leveledAttack = getResultAttack(leveled);
+        if (!leveledAttack) {
+          return {
+            buildup: getStatusBuildup(
+              addStatus(
+                power,
+                buffs.map((effect) => effect.hitStatus ?? {}),
+              ),
+            ),
+          };
+        }
+        const hitStatus = getHitStatusOf(leveled);
+        return {
+          buildup: getAttackStatus(leveledAttack, power, hitStatus),
+          perSecond: getAttackStatusPerSecond(leveledAttack, power, hitStatus),
+        };
+      },
     ),
     potential,
   };

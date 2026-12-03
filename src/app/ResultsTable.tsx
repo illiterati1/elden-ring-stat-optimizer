@@ -1251,18 +1251,23 @@ const ResultRow = memo(function ResultRow({
           )}
           {statusColumns.map((statusType) => {
             const buildup = getResultStatus(result, showDps)[statusType];
-            // Status that scales with Arcane when damage doesn't is left to the user (noted
-            // per hit, not per second)
-            const atMaxArcane = showDps ? undefined : result.statusAtMaxArcane?.[statusType];
+            const byArcane = result.statusByArcane;
+            const atArcane = (showDps ? byArcane?.perSecond : byArcane?.buildup)?.[statusType];
             return (
               <TableCell key={statusType} align="right" sx={statusCellSx}>
-                {buildup && atMaxArcane ? (
+                {buildup && atArcane ? (
                   <Tooltip
-                    title={`${
-                      statusTypes.get(statusType)!.label
-                    } buildup scales with Arcane, but this weapon's damage doesn't, so Arcane isn't raised for it. At 99 Arcane: ${formatValue(
-                      atMaxArcane,
-                    )}`}
+                    title={
+                      <>
+                        {statusTypes.get(statusType)!.label}
+                        {showDps ? " per second" : ""} by Arcane (linear between):
+                        {byArcane!.arcane.map((arc, i) => (
+                          <div key={arc}>
+                            {arc}: {formatValue(atArcane[i])}
+                          </div>
+                        ))}
+                      </>
+                    }
                   >
                     <Box component="span" sx={tooltipCueSx}>
                       {formatValue(buildup)}
