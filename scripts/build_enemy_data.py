@@ -37,7 +37,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from extract_fmg import read_fmg  # noqa: E402
 from extract_param import read_param  # noqa: E402
 from critical_effects import get_critical_effects  # noqa: E402
-from enemy_curation import apply_edits, drop_unneeded_identifiers, identify, merge_identical, report, where_is, with_identifier  # noqa: E402
+from enemy_curation import apply_edits, drop_unneeded_identifiers, identify, mark_stances, merge_identical, report, where_is, with_identifier  # noqa: E402
 from enemy_curation import base_name as without_boss_tag  # noqa: E402
 
 REGULATION_VERSION = 11730034
@@ -298,10 +298,13 @@ ENEMY_LABELS = {
         34701552, 34701652, 34702552, 34704352, 34700352, 34700452,
     ]},
     # Crumbling Farum Azula
-    **{("Crumbling Farum Azula", i): "" for i in [  # Beastman of Farum Azula (the Cleaver one's named)
-        39700072, 39700272, 39700472, 39700172, 39700372, 39703172, 39702072, 39702272, 39701272,
+    **{("Crumbling Farum Azula", i): "" for i in [  # Beastman of Farum Azula (the Cleaver ones are named)
+        39700072, 39700272, 39700472, 39700172, 39700372, 39703172, 39702072, 39702272,
         39702172, 39702372, 39703072,
     ]},
+    # (by HP: one Cleaver one by the Great Bridge has the others' HP, and the Cleaver ones' 65 stance)
+    ("Crumbling Farum Azula", 39701272): "1,640 HP",
+    **{("Crumbling Farum Azula", i): "4,075 HP" for i in [39701072, 39701172]},
     # Ancient Dragons, by HP (four can be fought, of five spots)
     **{("Crumbling Farum Azula", i): "12,312 HP" for i in [45100572, 45100072, 45100272, 45100172]},
     **{("Crumbling Farum Azula", i): "20,529 HP" for i in [45102272, 45101272]},
@@ -1394,8 +1397,7 @@ def main():
                 for kind, points in sorted(per_hit)
             )
             notes.append(
-                f"Attacks do no stance damage; each hit takes a fixed amount instead: {amounts} "
-                f"({row['superArmorDurability']:g} stance)"
+                f"Attacks do no stance damage; each hit takes a fixed amount instead: {amounts}"
             )
         return round(rate, 3), " ".join(notes)
 
@@ -1474,7 +1476,8 @@ def main():
             # Flame ticked 22 on Rellana (50), 17 on Chief Bloodfiend (50) and Promised Consort Radahn (35)
             hp_burn_rate = row["hpBurnDamageRate"] / 100
             key = (
-                name, tuple(defense), tuple(negation), hp, friendly, tuple(types), appearance, stance,
+                name, tuple(defense), tuple(negation), hp, row["superArmorDurability"], friendly, tuple(types),
+                appearance, stance,
                 weak_part_rate, hp_burn_rate, json.dumps(ng_plus),
             )
             model_id = int(model[1:]) if re.fullmatch(r"c\d{4}", model) else -1
@@ -1485,6 +1488,9 @@ def main():
                     "name": name,
                     "npcParamIds": [],
                     "hp": hp,
+                    # How much stance damage breaks its stance (NpcParam superArmorDurability; the
+                    # same in NG+)
+                    "stance": round(row["superArmorDurability"], 1),
                     # (for the enemy locations list only, not output)
                     **({"ngPlusHp": ng_plus_hp} if ng_plus_hp else {}),
                     "appearance": appearance,
@@ -1590,6 +1596,7 @@ def main():
         identify(area["name"], area["enemies"], placements_by_enemy, labels, unresolved)
         add_shattered(area["enemies"])
         drop_unneeded_identifiers(area["enemies"], PLACE_IDENTIFIERS)
+        mark_stances(area["enemies"])
         # (by section: the picker lists friendly characters, bosses, etc. separately)
         names = Counter(
             (enemy_category(enemy), enemy["name"]) for enemy in area["enemies"].values()

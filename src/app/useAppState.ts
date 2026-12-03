@@ -135,6 +135,8 @@ export interface AppState {
   readonly showDamagePerStamina: boolean;
   /** Show the chosen attack's stance damage per point of stamina */
   readonly showStancePerStamina: boolean;
+  /** Show how many of the chosen attack it takes to break the enemy's stance */
+  readonly showStanceBreak: boolean;
   /**
    * Show where each weapon's value sits between its value with each damage stat at the higher of
    * the weapon's requirement and the class's base, and with 99 in each
@@ -185,6 +187,8 @@ export interface AppState {
   readonly enemyKey: string | null;
   /** The enemy's max HP, for damage that's a percentage of it (e.g. black flame), or 0 if unknown */
   readonly enemyHp: number;
+  /** How much stance damage breaks the enemy's stance, or 0 if unknown (or it has none) */
+  readonly enemyStance: number;
   /** What the picked enemy's own animations do to it on critical hits (none for most) */
   readonly criticalEffects: CriticalEffects;
   /** The picked enemy's stance damage multiplier (1 for most, e.g. 0.2 for ancient dragons) */
@@ -299,6 +303,7 @@ export const defaultAppState: AppState = {
   showStamina: false,
   showDamagePerStamina: false,
   showStancePerStamina: false,
+  showStanceBreak: false,
   showPotential: false,
   showDps: false,
   tooltipTimings: {
@@ -345,6 +350,7 @@ export const defaultAppState: AppState = {
   enemyArea: null,
   enemyKey: null,
   enemyHp: 0,
+  enemyStance: 0,
   criticalEffects: {},
   stanceDamageRate: 1,
   hpBurnDamageRate: 1,

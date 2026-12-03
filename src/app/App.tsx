@@ -66,7 +66,7 @@ import {
   getUsableAshChoices,
   getValidSelectedWeapons,
 } from "./appRequests.ts";
-import useEnemies from "./useEnemies.ts";
+import useEnemies, { getNgPlusStanceRate } from "./useEnemies.ts";
 import BuildSettings from "./BuildSettings.tsx";
 import TimingSettings from "./TimingSettings.tsx";
 import LimitSettings from "./LimitSettings.tsx";
@@ -161,6 +161,7 @@ export default function App() {
     showStamina: savedShowStamina,
     showDamagePerStamina: savedShowDamagePerStamina,
     showStancePerStamina: savedShowStancePerStamina,
+    showStanceBreak: savedShowStanceBreak,
     showPotential,
     showDps: savedShowDps,
     tooltipTimings,
@@ -184,6 +185,7 @@ export default function App() {
     enemyArea,
     enemyKey,
     enemyHp,
+    enemyStance,
     criticalEffects,
     stanceDamageRate,
     hpBurnDamageRate,
@@ -214,6 +216,7 @@ export default function App() {
   const showStamina = savedShowStamina && !spellScalingMode;
   const showDamagePerStamina = savedShowDamagePerStamina && !spellScalingMode;
   const showStancePerStamina = savedShowStancePerStamina && !spellScalingMode;
+  const showStanceBreak = savedShowStanceBreak && !spellScalingMode;
   const showDps = savedShowDps && !spellScalingMode;
 
   const { weapons, loading, error } = useWeapons();
@@ -404,7 +407,7 @@ export default function App() {
         physicalNegation,
         countedEnemyHp,
         criticalEffects,
-        stanceDamageRate,
+        stanceDamageRate: stanceDamageRate * getNgPlusStanceRate(ngPlus),
         hpBurnDamageRate,
         enemyTypes,
         scadutreeBlessingRate,
@@ -450,6 +453,7 @@ export default function App() {
       countedEnemyHp,
       criticalEffects,
       stanceDamageRate,
+      ngPlus,
       hpBurnDamageRate,
       enemyTypes,
       scadutreeBlessingRate,
@@ -1230,6 +1234,7 @@ export default function App() {
         showStamina={savedShowStamina}
         showDamagePerStamina={savedShowDamagePerStamina}
         showStancePerStamina={savedShowStancePerStamina}
+        showStanceBreak={savedShowStanceBreak}
         showPotential={showPotential}
         showRequirements={showRequirements}
         onlyBuffable={onlyBuffable}
@@ -1293,6 +1298,7 @@ export default function App() {
         enemyArea={enemyArea}
         enemyKey={enemyKey}
         enemyHp={enemyHp}
+        enemyStance={enemyStance}
         enemyTypes={enemyTypes}
         ngPlus={ngPlus}
         radahnBeaten={radahnBeaten}
@@ -1445,6 +1451,7 @@ export default function App() {
                         showStamina={showStamina}
                         showDamagePerStamina={showDamagePerStamina}
                         showStancePerStamina={showStancePerStamina}
+                        stanceBreak={showStanceBreak ? enemyStance : undefined}
                         showPotential={showPotential}
                         showDps={showDps}
                         oneOffAttack={

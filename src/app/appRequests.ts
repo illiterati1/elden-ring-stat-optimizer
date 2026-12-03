@@ -23,6 +23,7 @@ import type { ScenarioData } from "./scenario.ts";
 import type { AppState } from "./useAppState.ts";
 import { fixedSkillsChoice, getAshChoices, parseAshChoice, type Ashes } from "./useAshes.ts";
 import { isBuffable, type Buffable } from "./useBuffable.ts";
+import { getNgPlusStanceRate } from "./useEnemies.ts";
 import {
   getBuffEffects,
   getBuffKey,
@@ -320,7 +321,6 @@ const weaponRequestSettings = [
   "sumChains",
   "physicalNegation",
   "criticalEffects",
-  "stanceDamageRate",
   "hpBurnDamageRate",
   "enemyTypes",
   "offhandUpgradeLevel",
@@ -374,6 +374,7 @@ export function getAppRequests(state: AppState, data: GameData) {
     ashes,
     limit: getChainLimit(state),
     countedEnemyHp: state.enemyHp > 0 ? state.enemyHp : undefined,
+    stanceDamageRate: state.stanceDamageRate * getNgPlusStanceRate(state.ngPlus),
     scadutreeBlessingRate: getScadutreeBlessingRate(
       getScadutreeBlessing(state),
       state.scadutreeBlessingLevel,

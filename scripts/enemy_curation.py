@@ -77,12 +77,13 @@ def nearest_grace(placements):
     return graces.most_common(1)[0][0] if graces else None
 
 
-def stats_key(enemy):
-    """@returns what makes two entries the same enemy, apart from their names"""
+def stats_key(enemy, stance=True):
+    """@returns what makes two entries the same enemy, apart from their names (and stance, if not stance)"""
     return (
         tuple(enemy["defense"]),
         tuple(enemy["negation"]),
         enemy["hp"],
+        enemy["stance"] if stance else None,
         tuple(enemy.get("types", [])),
         bool(enemy.get("friendly")),
         bool(enemy.get("boss")),
@@ -212,15 +213,62 @@ def identify(area_name, enemies, placements, labels, unresolved):
         return list({tuple(id(enemy) for enemy in group): group for group in clashing}.values())
 
     for group in conflicts():
+        # (entries that differ only in their stance are marked with it after unneeded identifiers
+        # are dropped: see mark_stances)
+        if differ_only_in_stance(group):
+            continue
+        # "Entity" beside "Entity (Foo)" with only a different stance: "Entity (30 stance)"
+        name = base_name(group[0]["name"])
+        if len(group) == 1 and differ_only_in_stance(
+            [
+                enemy
+                for enemy in enemies.values()
+                if category(enemy) == category(group[0]) and split_identifier(enemy["name"])[0] == name
+            ]
+        ):
+            group[0]["name"] = with_identifier(group[0]["name"], stance_label(group[0]))
+            continue
+        hp_counts = Counter(enemy["hp"] for enemy in group)
         for number, enemy in enumerate(
             sorted(group, key=lambda e: (e["hp"], e["npcParamIds"][0])), start=1
         ):
-            # Neutral wildlife is just marked with its HP
+            # Neutral wildlife is just marked with its HP (and stance, if its HP is shared)
             if category(enemy) == "neutral":
-                enemy["name"] = with_identifier(enemy["name"], f"{enemy['hp']:,} HP")
+                label = f"{enemy['hp']:,} HP"
+                if hp_counts[enemy["hp"]] > 1:
+                    label += f", {stance_label(enemy)}"
+                enemy["name"] = with_identifier(enemy["name"], label)
                 continue
             enemy["name"] = with_identifier(enemy["name"], f"Type {number}")
             unresolved.append((area_name, enemy))
+
+
+def differ_only_in_stance(group):
+    """@returns whether entries have the same stats apart from their stance, each a different one"""
+    return (
+        len(group) > 1
+        and len({enemy["stance"] for enemy in group}) == len(group)
+        and len({stats_key(enemy, stance=False) for enemy in group}) == 1
+    )
+
+
+def stance_label(enemy):
+    """@returns an identifier for an entry's stance, e.g. "35 stance" (-1, for wildlife, is none)"""
+    return f"{enemy['stance']:g} stance" if enemy["stance"] > 0 else "no stance"
+
+
+def mark_stances(enemies):
+    """
+    Marks entries that share a name in their section and differ only in their stance with it, in
+    place, e.g. "Skeleton (30 stance)" and "Skeleton (35 stance)"
+    """
+    by_name = {}
+    for enemy in enemies.values():
+        by_name.setdefault((category(enemy), enemy["name"]), []).append(enemy)
+    for group in by_name.values():
+        if differ_only_in_stance(group):
+            for enemy in group:
+                enemy["name"] = with_identifier(enemy["name"], stance_label(enemy))
 
 
 def category(enemy):
@@ -234,14 +282,17 @@ def drop_unneeded_identifiers(enemies, keep):
     name no other entry in its section shares (or, for neutral wildlife, part of a combined name
     like "Deer / Sheep"). Identifiers in keep (places) stay.
     """
+    # (names before any are dropped)
+    names = {id(enemy): enemy["name"] for enemy in enemies.values()}
     for enemy in enemies.values():
         main, identifier = split_identifier(enemy["name"])
         if identifier is None or identifier in keep:
             continue
         others = [
-            split_identifier(other["name"])[0]
+            split_identifier(names[id(other)])[0]
             for other in enemies.values()
-            if other is not enemy and category(other) == category(enemy)
+            # (entries with the same name are told apart afterwards, by mark_stances)
+            if names[id(other)] != enemy["name"] and category(other) == category(enemy)
         ]
         parts = set(main.split(" / "))
         if main in others or (

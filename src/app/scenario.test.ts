@@ -154,7 +154,7 @@ describe("share links", () => {
         "stats.str should be a number",
         "reverse should be a boolean",
         "Unknown weapon: Not a Sword",
-        expect.stringMatching(/^Ambiguous enemy: Imp \(one of .* and 16 more\)$/),
+        expect.stringMatching(/^Ambiguous enemy: Imp \(one of Imp\|/),
         "dex should be a whole number from 1 to 99: 200",
         "Upgrade level should be a whole number from 0 to 25: 99",
         expect.stringMatching(/^Ambiguous buff: Golden Vow \(one of .*spell:Golden Vow/),
