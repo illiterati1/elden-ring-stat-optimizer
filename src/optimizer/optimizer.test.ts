@@ -728,18 +728,6 @@ describe("optimizeBuild", () => {
     expect(result.statusBuildup[AttackPowerType.BLEED]).toBeCloseTo(
       attackPower[AttackPowerType.BLEED]!,
     );
-    // The chart's status buildup by Arcane, from the class's (1 by default): rising, and the same
-    // at the final Arcane
-    const { from, buildup } = result.arcaneStatus!;
-    const byArcane = buildup[AttackPowerType.BLEED]!;
-    expect(Object.keys(buildup).map(Number)).toEqual([AttackPowerType.BLEED]);
-    expect(from).toBe(1);
-    expect(byArcane).toHaveLength(99);
-    expect(byArcane[98]).toBeGreaterThan(byArcane[0]);
-    expect(byArcane[result.attributes.arc - from]).toBeCloseTo(
-      result.statusBuildup[AttackPowerType.BLEED]!,
-      1,
-    );
   });
 
   it("puts 0% potential at the requirements as two handing and bonus stats meet them", () => {
@@ -22629,32 +22617,6 @@ describe("powerstance off hand weapons", () => {
       .reduce((sum, hit) => sum + (hit.status[AttackPowerType.BLEED] ?? 0), 0);
     expect(blood).toBeGreaterThan(0);
     expect(result.attackStatusPerSecond![AttackPowerType.BLEED]).toBeCloseTo(blood / time);
-  });
-
-  it("gives status buildup per second by Arcane for the chart", () => {
-    const weapon = getWeapon("Occult Uchigatana");
-    const result = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 30,
-      currentLevel: 30,
-      attributes: { str: 12, dex: 15, int: 9, fai: 9, arc: 30 },
-      classAttributes: { str: 11, dex: 13, int: 9, fai: 9, arc: 7 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(movesets, weapon, "R1", false, 0.5)!,
-    });
-    const { from, perSecond } = result.arcaneStatus!;
-    expect(from).toBe(7);
-    const byArcane = perSecond![AttackPowerType.BLEED]!;
-    expect(byArcane).toHaveLength(99 - 7 + 1);
-    expect(byArcane.at(-1)).toBeGreaterThan(byArcane[0]);
-    expect(byArcane[30 - from]).toBeCloseTo(
-      result.attackStatusPerSecond![AttackPowerType.BLEED]!,
-      1,
-    );
   });
 
   it("shows each hand's stamina on its own hits", () => {
