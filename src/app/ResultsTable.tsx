@@ -643,6 +643,8 @@ function AttackHits({
 
 /** Status columns are narrow, so they're packed closer together than other columns */
 const statusCellSx = { px: 0.75 };
+/** A status tooltip's table of the status at each Arcane */
+const tooltipCellSx = { color: "inherit", px: 0.75, py: 0.25 };
 
 function formatScaling(scaling: number | undefined) {
   return scaling ? Math.round(scaling * 100).toString() : "–";
@@ -1260,12 +1262,31 @@ const ResultRow = memo(function ResultRow({
                     title={
                       <>
                         {statusTypes.get(statusType)!.label}
-                        {showDps ? " per second" : ""} by Arcane (linear between):
-                        {byArcane!.arcane.map((arc, i) => (
-                          <div key={arc}>
-                            {arc}: {formatValue(atArcane[i])}
-                          </div>
-                        ))}
+                        {showDps ? " per second" : ""} by Arcane (linear between)
+                        <Table size="small">
+                          <TableHead>
+                            <TableRow>
+                              <TableCell sx={tooltipCellSx}>Arcane</TableCell>
+                              {byArcane!.arcane.map((arc) => (
+                                <TableCell key={arc} sx={tooltipCellSx} align="right">
+                                  {arc}
+                                </TableCell>
+                              ))}
+                            </TableRow>
+                          </TableHead>
+                          <TableBody>
+                            <TableRow>
+                              <TableCell sx={tooltipCellSx}>
+                                {statusTypes.get(statusType)!.label}
+                              </TableCell>
+                              {atArcane.map((value, i) => (
+                                <TableCell key={i} sx={tooltipCellSx} align="right">
+                                  {formatValue(value)}
+                                </TableCell>
+                              ))}
+                            </TableRow>
+                          </TableBody>
+                        </Table>
                       </>
                     }
                   >
