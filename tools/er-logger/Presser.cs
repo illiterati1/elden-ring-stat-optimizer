@@ -42,6 +42,7 @@
 // attack's start, in frames from the enemy animation's start. Each try waits for the next time it
 // starts (up to 15 minutes), so stand in range and let the enemy attack.
 //   presser.exe enemy a001_003011 r1 40 95 --step 5   R1 at 40, 45, ... 95 frames into it
+//   presser.exe enemy a001_003011 r2 5 20 --step 5 --hold 1500   charged R2s (held 1.5 s; default 40 ms)
 // Bindings: L2 = F, R1 = left click, R2 = Ctrl+left click, switch right weapon = right arrow, roll
 // (backstep, dash) = Shift, forward = W, crouch = C, jump = Space (2026-12-02).
 using System;
@@ -350,7 +351,7 @@ public static class Presser {
     // after it starts, then lists for 2.5 s that enemy's animation changes and HP drops and the
     // player's attack start, in frames from the enemy animation's start. Returns the result line, or
     // null to stop
-    static string EnemyTry(int target, string button, int k) {
+    static string EnemyTry(int target, string button, int k, int hold) {
         if (!GameFocused()) { Console.WriteLine("game lost focus; stopping"); return null; }
         var enemies = Enemies();
         var last = new Dictionary<long, int>();
@@ -379,7 +380,7 @@ public static class Presser {
         double at = origin + k * FRAME_MS; while (Now() < at) sample();
         double pressT = Now();
         if (button == "r2") Key(SCAN_CTRL, true);
-        Click(true); WaitFor(() => { sample(); return false; }, 40); Click(false);
+        Click(true); WaitFor(() => { sample(); return false; }, hold); Click(false);
         if (button == "r2") Key(SCAN_CTRL, false);
         WaitFor(() => { sample(); return false; }, 2500);
         var line = new System.Text.StringBuilder();
@@ -396,11 +397,11 @@ public static class Presser {
         return int.Parse(s);
     }
 
-    static void EnemyMain(int target, string button, int from, int to, int step, int reps) {
+    static void EnemyMain(int target, string button, int from, int to, int step, int reps, int hold) {
         var results = new List<string>();
         for (int k = from; k <= to; k += step)
             for (int r = 0; r < reps; r++) {
-                string line = EnemyTry(target, button, k);
+                string line = EnemyTry(target, button, k, hold);
                 if (line == null) { k = to; break; }
                 results.Add(line);
             }
@@ -461,6 +462,8 @@ public static class Presser {
         bool moving = args.Remove("--moving"); int reps = 1;
         int ri = args.IndexOf("--reps");
         if (ri >= 0 && ri + 1 < args.Count) { reps = int.Parse(args[ri + 1]); args.RemoveRange(ri, 2); }
+        int hold = 40, hi = args.IndexOf("--hold");
+        if (hi >= 0 && hi + 1 < args.Count) { hold = int.Parse(args[hi + 1]); args.RemoveRange(hi, 2); }
         int step = 1, si = args.IndexOf("--step");
         if (si >= 0 && si + 1 < args.Count) { step = Math.Max(1, int.Parse(args[si + 1])); args.RemoveRange(si, 2); }
         if (args.Count >= 3 && args[0] == "enemy" && (args[2] == "r1" || args[2] == "r2") && (args.Count == 3 || args.Count == 5)) {
@@ -472,7 +475,7 @@ public static class Presser {
             wcm = m.Rip(m.Scan("48 8B 05 ?? ?? ?? ?? 48 85 C0 74 0F 48 39 88"), 3, 7);
             if (!GameFocused()) { Console.WriteLine("focus the game window..."); while (!GameFocused()) Thread.Sleep(100); }
             Console.WriteLine("game focused: waiting for an enemy to start " + target);
-            EnemyMain(target, args[2], ef, et, step, reps); return;
+            EnemyMain(target, args[2], ef, et, step, reps, hold); return;
         }
         bool jump = args.Count >= 2 && args[0] == "jump" && (args[1] == "r1" || args[1] == "r2") && (args.Count == 2 || args.Count == 4);
         bool move = args.Count > 0 && (args[0] == "backstep" || args[0] == "roll" || args[0] == "crouch");
@@ -488,7 +491,7 @@ public static class Presser {
             Console.WriteLine("       presser.exe backstep|roll|crouch [<from frame> <to frame>] [--next <from> <to>]");
             Console.WriteLine("       presser.exe jump r1|r2 [<from frame> <to frame>] [--moving] [--reps N]");
             Console.WriteLine("       presser.exe run r1|r2 [<from frame> <to frame>] [--next <from> <to>] [--reps N]");
-            Console.WriteLine("       presser.exe enemy <anim, e.g. a001_003011> r1|r2 [<from frame> <to frame>] [--step N] [--reps N]"); return;
+            Console.WriteLine("       presser.exe enemy <anim, e.g. a001_003011> r1|r2 [<from frame> <to frame>] [--step N] [--reps N] [--hold ms]"); return;
         }
         string button = args[0];
         timeBeginPeriod(1);
