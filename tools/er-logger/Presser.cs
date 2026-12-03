@@ -37,6 +37,11 @@
 // is the chain's cycle.
 //   presser.exe run r1 0 40                 R1 at 0..40 frames into the dash press
 //   presser.exe run r2 30 30 --next 0 20    R2 at 30, again 0..20 frames after its stamina drop
+// Enemy attacks: waits for any enemy to start an animation (a001_003011 or 1003011), presses R1 or
+// R2 k frames after it starts, and lists that enemy's animation changes and HP drops and your
+// attack's start, in frames from the enemy animation's start. Each try waits for the next time it
+// starts (up to 2 minutes), so stand in range and let the enemy attack.
+//   presser.exe enemy a001_003011 r1 40 95 --step 5   R1 at 40, 45, ... 95 frames into it
 // Bindings: L2 = F, R1 = left click, R2 = Ctrl+left click, switch right weapon = right arrow, roll
 // (backstep, dash) = Shift, forward = W, crouch = C, jump = Space (2026-12-02).
 using System;
@@ -313,6 +318,95 @@ public static class Presser {
         return line.ToString();
     }
 
+    // Every character other than the player: the ChrIns pointer vectors in WorldChrMan's first 0x20000
+    // bytes (as the logger finds them: begin/end pairs whose entries all look like characters)
+    static bool ValidChr(long ins) {
+        if (ins < 0x10000 || (ins & 7) != 0) return false;
+        long vt = m.Ptr(ins); if (vt < m.Base || vt >= m.Base + m.Size) return false;
+        long mods = m.Ptr(ins + 0x190); if (mods == 0) return false;
+        long data = m.Ptr(mods); if (data == 0) return false;
+        int hp = m.I32(data + 0x138), maxHp = m.I32(data + 0x13C);
+        return maxHp > 0 && maxHp < 100000000 && hp >= 0 && hp <= maxHp;
+    }
+    static List<long> Enemies() {
+        var found = new HashSet<long>();
+        long w = m.Ptr(wcm), player = Player();
+        var b = m.Read(w, 0x20000); if (b == null) return new List<long>();
+        for (int o = 0; o + 16 <= b.Length; o += 8) {
+            long beg = BitConverter.ToInt64(b, o), end = BitConverter.ToInt64(b, o + 8);
+            if (beg < 0x10000 || end <= beg || end - beg > 0x8000 || ((end - beg) & 7) != 0) continue;
+            var vb = m.Read(beg, (int)(end - beg)); if (vb == null) continue;
+            bool ok = true;
+            for (int i = 0; i < vb.Length && ok; i += 8) ok = ValidChr(BitConverter.ToInt64(vb, i));
+            if (ok) for (int i = 0; i < vb.Length; i += 8) found.Add(BitConverter.ToInt64(vb, i));
+        }
+        found.Remove(player);
+        return new List<long>(found);
+    }
+    static int ChrAnim(long ins) { return m.I32(m.Ptr(m.Ptr(ins + 0x190) + 0x18) + 0xD0); }
+    static int ChrHp(long ins) { return m.I32(m.Ptr(m.Ptr(ins + 0x190)) + 0x138); }
+
+    // One try: waits (up to 2 min) for any enemy to start the animation target, R1 or R2 k frames
+    // after it starts, then lists for 2.5 s that enemy's animation changes and HP drops and the
+    // player's attack start, in frames from the enemy animation's start. Returns the result line, or
+    // null to stop
+    static string EnemyTry(int target, string button, int k) {
+        if (!GameFocused()) { Console.WriteLine("game lost focus; stopping"); return null; }
+        var enemies = Enemies();
+        var last = new Dictionary<long, int>();
+        foreach (var e in enemies) last[e] = ChrAnim(e);
+        long who = 0; double origin = Now(), refresh = Now() + 2000;
+        bool started = WaitFor(() => {
+            if (Now() > refresh) { foreach (var e in Enemies()) if (!last.ContainsKey(e)) last[e] = ChrAnim(e); refresh = Now() + 2000; }
+            foreach (var e in new List<long>(last.Keys)) {
+                int a = ChrAnim(e);
+                if (a == target && last[e] != target) { who = e; return true; }
+                last[e] = a;
+            }
+            return false;
+        }, 120000);
+        if (!started) { Console.WriteLine("no enemy started " + target + " within 2 minutes; stopping"); return null; }
+        origin = Now();
+        int anim = target, hp = ChrHp(who), pAnim = Anim();
+        var times = new List<double>(); var texts = new List<string>();
+        Action sample = () => {
+            int a = ChrAnim(who), h = ChrHp(who), p = Anim(); double now = Now();
+            if (a != anim) { times.Add(now); texts.Add("anim " + a); anim = a; }
+            if (h < hp) { times.Add(now); texts.Add("hit -" + (hp - h)); }
+            if (p != pAnim && IsAttack(p)) { times.Add(now); texts.Add("attack " + p); }
+            hp = h; pAnim = p;
+        };
+        double at = origin + k * FRAME_MS; while (Now() < at) sample();
+        double pressT = Now();
+        if (button == "r2") Key(SCAN_CTRL, true);
+        Click(true); WaitFor(() => { sample(); return false; }, 40); Click(false);
+        if (button == "r2") Key(SCAN_CTRL, false);
+        WaitFor(() => { sample(); return false; }, 2500);
+        var line = new System.Text.StringBuilder();
+        line.AppendFormat("{0} at {1,3} (pressed {2:F1}) into npc {3} {4}:", button, k, Frames(pressT - origin),
+            m.I32(who + 0x60), target);
+        for (int i = 0; i < times.Count; i++) line.AppendFormat(" {0}@{1:F1}", texts[i], Frames(times[i] - origin));
+        Console.WriteLine(line);
+        return line.ToString();
+    }
+
+    // "a001_003011" or 1003011 → 1003011 (file × 1000000 + animation)
+    static int ParseAnim(string s) {
+        if (s.StartsWith("a") && s.Contains("_")) { var p = s.Substring(1).Split('_'); return int.Parse(p[0]) * 1000000 + int.Parse(p[1]); }
+        return int.Parse(s);
+    }
+
+    static void EnemyMain(int target, string button, int from, int to, int step, int reps) {
+        var results = new List<string>();
+        for (int k = from; k <= to; k += step)
+            for (int r = 0; r < reps; r++) {
+                string line = EnemyTry(target, button, k);
+                if (line == null) { k = to; break; }
+                results.Add(line);
+            }
+        Console.WriteLine("--- summary"); foreach (var r in results) Console.WriteLine(r);
+    }
+
     static void RunMain(string button, int from, int to, int nextFrom, int nextTo, int reps) {
         var results = new List<string>();
         for (int k = from; k <= to; k++)
@@ -367,6 +461,19 @@ public static class Presser {
         bool moving = args.Remove("--moving"); int reps = 1;
         int ri = args.IndexOf("--reps");
         if (ri >= 0 && ri + 1 < args.Count) { reps = int.Parse(args[ri + 1]); args.RemoveRange(ri, 2); }
+        int step = 1, si = args.IndexOf("--step");
+        if (si >= 0 && si + 1 < args.Count) { step = Math.Max(1, int.Parse(args[si + 1])); args.RemoveRange(si, 2); }
+        if (args.Count >= 3 && args[0] == "enemy" && (args[2] == "r1" || args[2] == "r2") && (args.Count == 3 || args.Count == 5)) {
+            int target = ParseAnim(args[1]), ef = 0, et = 100;
+            if (args.Count == 5) { ef = int.Parse(args[3]); et = int.Parse(args[4]); }
+            timeBeginPeriod(1);
+            Thread.CurrentThread.Priority = ThreadPriority.Highest;
+            m = Mem.Attach(); if (m == null) { Console.WriteLine("game not running"); return; }
+            wcm = m.Rip(m.Scan("48 8B 05 ?? ?? ?? ?? 48 85 C0 74 0F 48 39 88"), 3, 7);
+            if (!GameFocused()) { Console.WriteLine("focus the game window..."); while (!GameFocused()) Thread.Sleep(100); }
+            Console.WriteLine("game focused: waiting for an enemy to start " + target);
+            EnemyMain(target, args[2], ef, et, step, reps); return;
+        }
         bool jump = args.Count >= 2 && args[0] == "jump" && (args[1] == "r1" || args[1] == "r2") && (args.Count == 2 || args.Count == 4);
         bool move = args.Count > 0 && (args[0] == "backstep" || args[0] == "roll" || args[0] == "crouch");
         // run r1|r2 [<from> <to>] [--next <from> <to>]: ParseMove on the arguments after "run"
@@ -380,7 +487,8 @@ public static class Presser {
             Console.WriteLine("usage: presser.exe r1|r2 [<from frame> <to frame>] [--weapons N]");
             Console.WriteLine("       presser.exe backstep|roll|crouch [<from frame> <to frame>] [--next <from> <to>]");
             Console.WriteLine("       presser.exe jump r1|r2 [<from frame> <to frame>] [--moving] [--reps N]");
-            Console.WriteLine("       presser.exe run r1|r2 [<from frame> <to frame>] [--next <from> <to>] [--reps N]"); return;
+            Console.WriteLine("       presser.exe run r1|r2 [<from frame> <to frame>] [--next <from> <to>] [--reps N]");
+            Console.WriteLine("       presser.exe enemy <anim, e.g. a001_003011> r1|r2 [<from frame> <to frame>] [--step N] [--reps N]"); return;
         }
         string button = args[0];
         timeBeginPeriod(1);
