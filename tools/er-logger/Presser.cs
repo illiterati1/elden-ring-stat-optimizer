@@ -40,7 +40,7 @@
 // Enemy attacks: waits for any enemy to start an animation (a001_003011 or 1003011), presses R1 or
 // R2 k frames after it starts, and lists that enemy's animation changes and HP drops and your
 // attack's start, in frames from the enemy animation's start. Each try waits for the next time it
-// starts (up to 2 minutes), so stand in range and let the enemy attack.
+// starts (up to 15 minutes), so stand in range and let the enemy attack.
 //   presser.exe enemy a001_003011 r1 40 95 --step 5   R1 at 40, 45, ... 95 frames into it
 // Bindings: L2 = F, R1 = left click, R2 = Ctrl+left click, switch right weapon = right arrow, roll
 // (backstep, dash) = Shift, forward = W, crouch = C, jump = Space (2026-12-02).
@@ -346,7 +346,7 @@ public static class Presser {
     static int ChrAnim(long ins) { return m.I32(m.Ptr(m.Ptr(ins + 0x190) + 0x18) + 0xD0); }
     static int ChrHp(long ins) { return m.I32(m.Ptr(m.Ptr(ins + 0x190)) + 0x138); }
 
-    // One try: waits (up to 2 min) for any enemy to start the animation target, R1 or R2 k frames
+    // One try: waits (up to 15 min) for any enemy to start the animation target, R1 or R2 k frames
     // after it starts, then lists for 2.5 s that enemy's animation changes and HP drops and the
     // player's attack start, in frames from the enemy animation's start. Returns the result line, or
     // null to stop
@@ -364,8 +364,8 @@ public static class Presser {
                 last[e] = a;
             }
             return false;
-        }, 120000);
-        if (!started) { Console.WriteLine("no enemy started " + target + " within 2 minutes; stopping"); return null; }
+        }, 900000);
+        if (!started) { Console.WriteLine("no enemy started " + target + " within 15 minutes; stopping"); return null; }
         origin = Now();
         int anim = target, hp = ChrHp(who), pAnim = Anim();
         var times = new List<double>(); var texts = new List<string>();
