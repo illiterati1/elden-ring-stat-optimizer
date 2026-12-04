@@ -188,7 +188,14 @@ EXCLUDED_NPC_PARAM_ID = re.compile(r"2160\d{4}")
 NPC_PARAM_NAME_OVERRIDES = {
     20300024: "Rennala, Queen of the Full Moon (Phase 1)",
     20310024: "Rennala, Queen of the Full Moon (Phase 2)",
+    # (the spreadsheet's "Twinsword" is the Skeleton model's curved swords)
+    53604181: "Giant Beast Skeleton (Curved Swords)",
 }
+
+# The Giant Beast Skeleton model (c5360) without its beast head (model part 16, "Beast Head") is a
+# plain Skeleton (you, 2026-12-04: only the x1xx rows are Giant Beast Skeletons)
+GIANT_BEAST_SKELETON_MODEL, BEAST_HEAD_PART = 5360, 16
+
 
 # Enemies left out of the picker, by a word in their name: teardrop scarabs only drop items
 EXCLUDED_NAME_WORDS = ["Teardrop"]
@@ -1269,6 +1276,8 @@ def main():
                     model_names[int(entry["model"].strip().lstrip("c"))] = entry["name"].strip()
 
     def get_enemy_name(row):
+        if row["id"] // 10000 == GIANT_BEAST_SKELETON_MODEL and not row[f"modelDispMask{BEAST_HEAD_PART}"]:
+            return "Skeleton"
         if row["id"] in NPC_PARAM_NAME_OVERRIDES:
             return NPC_PARAM_NAME_OVERRIDES[row["id"]]
         if row["id"] // 10000 in (5450, 6060):
