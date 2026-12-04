@@ -160,6 +160,10 @@ CROSSBOW_ID = re.compile(r"437\d4\d{3}")
 
 # Imps' heads by NpcParam ID (the spreadsheet's names), for Imps merged into one entry for their
 # stats, which lose them: e.g. "Imp (Cat/Fanged)" beside "Imp (Wolf)" rather than "Imp (30 stance)"
+# Labels for rows with a resident SpEffect: Giant Dogs' 14005 (×1.1 physical attack, ×1.3 stamina
+# damage, 50 stance rather than 40) shows red eyes (its vfx 52900)
+SPEFFECT_LABELS = {14005: "Red Eyes"}
+
 IMP_HEADS = {re.compile(r"30800\d{3}"): "Cat", re.compile(r"30801\d{3}"): "Fanged", re.compile(r"30802\d{3}"): "Long-Tongued"}
 
 # Identifiers that are places, kept even where they tell nothing apart (other identifiers are dropped
@@ -293,7 +297,8 @@ ENEMY_LABELS = {
     # Caelid
     ("Caelid", 44702041): "",  # Abductor Virgin (its unscaled copy is left out)
     ("Caelid", 42700040): "",  # Elder Lion
-    **{("Caelid", i): "" for i in [45500040, 45502040, 45501040, 45503040]},  # Giant Dog
+    **{("Caelid", i): "" for i in [45500040, 45501040]},  # Giant Dog (the red-eyed ones: SPEFFECT_LABELS)
+    ("Greyoll's Dragonbarrow", 45500042): "",  # Giant Dog (the red-eyed one: SPEFFECT_LABELS)
     ("Caelid", 30601040): "Glaive",  # Giant Skeleton
     ("Caelid", 30600040): "Greataxe",
     **{("Caelid", i): "Karolos/Olivinus" for i in [37020040, 37021140]},  # Glintstone Sorcerer
@@ -1592,6 +1597,18 @@ def main():
             if pattern.fullmatch(str(i))
         }
 
+    def speffect_labels(area_name, enemies):
+        """@returns labels for an area's rows with a SpEffect in SPEFFECT_LABELS"""
+        return {
+            (area_name, i): label
+            for enemy in enemies.values()
+            for i in enemy["npcParamIds"]
+            for field, value in npc_params[i].items()
+            if field.lower().startswith("speffectid")
+            for effect, label in SPEFFECT_LABELS.items()
+            if value == effect
+        }
+
     # Rows with a crystal shell, and its damage taken multipliers (strike isn't reduced: it breaks it)
     shell = sp_effects[CRYSTAL_SHELL_SPEFFECT]
     shell_rates = [shell[field] for field in NEGATIONS]
@@ -1639,6 +1656,7 @@ def main():
         labels = {
             **crossbow_labels(area["name"], area["enemies"]),
             **imp_labels(area["name"], area["enemies"]),
+            **speffect_labels(area["name"], area["enemies"]),
             **ENEMY_LABELS,
         }
         identify(area["name"], area["enemies"], placements_by_enemy, labels, unresolved)
