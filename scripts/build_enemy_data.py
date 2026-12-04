@@ -147,6 +147,7 @@ WEAPON_SETS = {
     ("Sword", "Shield"): "Sword & Shield",
     ("Greatsword", "Shield"): "Greatsword & Shield",
     ("Spear", "Greatshield"): "Spear & Greatshield",
+    ("Scimitar", "Iron Roundshield"): "Scimitar & Iron Roundshield",
 }
 
 # The rams: the other c5450 rows (54500xxx, 54503xxx, 54506xxx, 545070xx) and the base game's
