@@ -3,6 +3,7 @@ import { packAllocations } from "../optimizer/allocations.ts";
 import type { BuildResult } from "../optimizer/build.ts";
 import {
   getAllocationAtLevel,
+  getAttacksToBreak,
   getDamagePerStamina,
   getResultStatus,
   getStancePerStamina,
@@ -164,5 +165,19 @@ describe("sortResults", () => {
     ];
     expect(names(sortResults(results, "stance", false))).toEqual(["b", "a"]);
     expect(names(sortResults(results, "stance", true))).toEqual(["b", "a"]);
+  });
+});
+
+describe("getAttacksToBreak", () => {
+  it("counts the attack the stance breaks during, and one that adds up to it exactly", () => {
+    expect(getAttacksToBreak(50, 12)).toBe(5);
+    expect(getAttacksToBreak(36, 12)).toBe(3);
+    expect(getAttacksToBreak(0.3, 0.1)).toBe(3);
+  });
+
+  it("is Infinity without stance damage, and unknown without a stance or stance damage", () => {
+    expect(getAttacksToBreak(50, 0)).toBe(Infinity);
+    expect(getAttacksToBreak(0, 12)).toBeUndefined();
+    expect(getAttacksToBreak(50, undefined)).toBeUndefined();
   });
 });

@@ -20,6 +20,7 @@ import useEnemies, {
   getEnemyKey,
   getEnemySettings,
   getNgPlusLabel,
+  getNgPlusStanceRate,
   maxNgPlus,
   type Enemy,
   type EnemyArea,
@@ -158,6 +159,17 @@ function EnemyPicker({ enemyArea, enemyKey, ngPlus, radahnBeaten, onChange }: Pr
       {enemy?.criticalEffects && (
         <Typography variant="body2" color="text.secondary">
           {describeCriticalEffects(enemy.criticalEffects)}
+        </Typography>
+      )}
+      {getNgPlusStanceRate(ngPlus) !== 1 && (
+        <Typography variant="body2" color="text.secondary">
+          Every enemy takes {getNgPlusStanceRate(ngPlus)}× stance damage in{" "}
+          {getNgPlusLabel(ngPlus)}
+        </Typography>
+      )}
+      {enemy && enemy.stance < 0 && (
+        <Typography variant="body2" color="text.secondary">
+          Has no stance to break (-1 in its params)
         </Typography>
       )}
       {enemy?.stanceDamageRate != null && (

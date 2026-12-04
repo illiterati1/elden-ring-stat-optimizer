@@ -77,12 +77,13 @@ def nearest_grace(placements):
     return graces.most_common(1)[0][0] if graces else None
 
 
-def stats_key(enemy):
-    """@returns what makes two entries the same enemy, apart from their names"""
+def stats_key(enemy, stance=True):
+    """@returns what makes two entries the same enemy, apart from their names (and stance, if not stance)"""
     return (
         tuple(enemy["defense"]),
         tuple(enemy["negation"]),
         enemy["hp"],
+        enemy["stance"] if stance else None,
         tuple(enemy.get("types", [])),
         bool(enemy.get("friendly")),
         bool(enemy.get("boss")),
@@ -137,10 +138,15 @@ def merge_identical(enemies, placements):
         first = enemies[keys[0]]
         first["name"] = merged_name([enemies[key]["name"] for key in keys])
         for key in keys[1:]:
-            other = enemies.pop(key)
-            first["npcParamIds"] += [i for i in other["npcParamIds"] if i not in first["npcParamIds"]]
-            first["parts"] = {**other.get("parts", {}), **first.get("parts", {})}
-            placements[id(first)] += placements.pop(id(other), [])
+            merge_into(first, enemies.pop(key), placements)
+
+
+def merge_into(first, other, placements):
+    """Merges an entry's rows and placements into another's, in place"""
+    first["npcParamIds"] += [i for i in other["npcParamIds"] if i not in first["npcParamIds"]]
+    first["parts"] = {**other.get("parts", {}), **first.get("parts", {})}
+    first["models"] = {**other.get("models", {}), **first.get("models", {})}
+    placements[id(first)] += placements.pop(id(other), [])
 
 
 def identify(area_name, enemies, placements, labels, unresolved):
@@ -178,6 +184,7 @@ def identify(area_name, enemies, placements, labels, unresolved):
             other = enemies[other_key]
             other["npcParamIds"] += [i for i in enemy["npcParamIds"] if i not in other["npcParamIds"]]
             other["parts"] = {**enemy.get("parts", {}), **other.get("parts", {})}
+            other["models"] = {**enemy.get("models", {}), **other.get("models", {})}
             placements[id(other)] += placements.pop(id(enemy), [])
             del enemies[key]
 
@@ -212,15 +219,118 @@ def identify(area_name, enemies, placements, labels, unresolved):
         return list({tuple(id(enemy) for enemy in group): group for group in clashing}.values())
 
     for group in conflicts():
+        # (entries that differ only in their stance are marked with it after unneeded identifiers
+        # are dropped: see mark_stances)
+        if differ_only_in_stance(group):
+            continue
+        # "Entity" beside "Entity (Foo)" with only a different stance: "Entity (30 stance)"
+        name = base_name(group[0]["name"])
+        if len(group) == 1 and differ_only_in_stance(
+            [
+                enemy
+                for enemy in enemies.values()
+                if category(enemy) == category(group[0]) and split_identifier(enemy["name"])[0] == name
+            ]
+        ):
+            group[0]["name"] = with_identifier(group[0]["name"], stance_label(group[0]))
+            continue
+        hp_counts = Counter(enemy["hp"] for enemy in group)
         for number, enemy in enumerate(
             sorted(group, key=lambda e: (e["hp"], e["npcParamIds"][0])), start=1
         ):
-            # Neutral wildlife is just marked with its HP
+            # Neutral wildlife is just marked with its HP (and stance, if its HP is shared, unless
+            # mark_stances takes them in as one)
             if category(enemy) == "neutral":
-                enemy["name"] = with_identifier(enemy["name"], f"{enemy['hp']:,} HP")
+                label = f"{enemy['hp']:,} HP"
+                if hp_counts[enemy["hp"]] > 1 and not takes_in_no_stance(
+                    [other for other in group if other["hp"] == enemy["hp"]]
+                ):
+                    label += f", {stance_label(enemy)}"
+                enemy["name"] = with_identifier(enemy["name"], label)
                 continue
             enemy["name"] = with_identifier(enemy["name"], f"Type {number}")
             unresolved.append((area_name, enemy))
+
+
+def differ_only_in_stance(group):
+    """@returns whether entries have the same stats apart from their stance, each a different one"""
+    return (
+        len(group) > 1
+        and len({enemy["stance"] for enemy in group}) == len(group)
+        and len({stats_key(enemy, stance=False) for enemy in group}) == 1
+    )
+
+
+NO_STANCE_NOTE = "Some can't be stance broken."
+
+
+def takes_in_no_stance(group):
+    """@returns whether entries differ only in their stance, and only one has any: see mark_stances"""
+    return differ_only_in_stance(group) and sum(enemy["stance"] > 0 for enemy in group) == 1
+
+
+def stance_label(enemy):
+    """@returns an identifier for an entry's stance, e.g. "35 stance" (-1, for wildlife, is none)"""
+    return f"{enemy['stance']:g} stance" if enemy["stance"] > 0 else "no stance"
+
+
+def part_labels(group, part_names, weapon_sets):
+    """
+    @returns each entry's identifier from the weapons (model parts) it shows that not every entry
+    does, e.g. ["Spear / Crossbow / Scythe", "Curved Swords"], or None if they don't tell them all apart
+    @param part_names a function of a model ("c3500") giving its weapons' {mask bit: name}
+    @param weapon_sets {(weapon, weapon): name} for weapons held together, e.g. "Sword & Shield"
+    """
+    looks = [
+        [(enemy["models"][row], bit) for row, bits in enemy.get("parts", {}).items() for bit in bits]
+        for enemy in group
+    ]
+    shared = set.intersection(*(set(look) for look in looks))
+    labels = []
+    for look in looks:
+        names = [
+            part_names(model)[bit]
+            # (in mask order, the same in every area)
+            for model, bit in sorted(set(look) - shared)
+            if bit in part_names(model)
+        ]
+        if not names:
+            return None
+        names = list(dict.fromkeys(names))
+        for weapons, weapon_set in weapon_sets.items():
+            if all(weapon in names for weapon in weapons):
+                names[names.index(weapons[0])] = weapon_set
+                names = [name for name in names if name not in weapons]
+        labels.append(" / ".join(names))
+    return labels if len(set(labels)) == len(labels) else None
+
+
+def mark_stances(enemies, placements, part_names, weapon_sets):
+    """
+    Marks entries that share a name in their section and differ only in their stance, in place: with
+    the weapons (model parts) that tell them apart, if any do, e.g. "Skeleton (Sword 2)",
+    otherwise with their stance, e.g. "Skeleton (30 stance)" and "Skeleton (35 stance)". One with a
+    stance beside others with none (that can't be stance broken) instead takes them in, with a note.
+    @param part_names a function of a model ("c3500") giving its weapons' {mask bit: name}
+    @param weapon_sets {(weapon, weapon): name} for weapons held together, e.g. "Sword & Shield"
+    """
+    by_name = {}
+    for key, enemy in enemies.items():
+        by_name.setdefault((category(enemy), enemy["name"]), []).append(key)
+    for keys in by_name.values():
+        group = [enemies[key] for key in keys]
+        if not differ_only_in_stance(group):
+            continue
+        if takes_in_no_stance(group):
+            first = next(enemy for enemy in group if enemy["stance"] > 0)
+            for key in keys:
+                if enemies[key] is not first:
+                    merge_into(first, enemies.pop(key), placements)
+            first["stanceNote"] = " ".join(filter(None, [first.get("stanceNote"), NO_STANCE_NOTE]))
+        else:
+            labels = part_labels(group, part_names, weapon_sets) or [stance_label(enemy) for enemy in group]
+            for enemy, label in zip(group, labels):
+                enemy["name"] = with_identifier(enemy["name"], label)
 
 
 def category(enemy):
@@ -234,14 +344,17 @@ def drop_unneeded_identifiers(enemies, keep):
     name no other entry in its section shares (or, for neutral wildlife, part of a combined name
     like "Deer / Sheep"). Identifiers in keep (places) stay.
     """
+    # (names before any are dropped)
+    names = {id(enemy): enemy["name"] for enemy in enemies.values()}
     for enemy in enemies.values():
         main, identifier = split_identifier(enemy["name"])
         if identifier is None or identifier in keep:
             continue
         others = [
-            split_identifier(other["name"])[0]
+            split_identifier(names[id(other)])[0]
             for other in enemies.values()
-            if other is not enemy and category(other) == category(enemy)
+            # (entries with the same name are told apart afterwards, by mark_stances)
+            if names[id(other)] != enemy["name"] and category(other) == category(enemy)
         ]
         parts = set(main.split(" / "))
         if main in others or (

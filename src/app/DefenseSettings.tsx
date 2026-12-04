@@ -24,6 +24,7 @@ interface Props {
   enemyArea: AppState["enemyArea"];
   enemyKey: AppState["enemyKey"];
   enemyHp: AppState["enemyHp"];
+  enemyStance: AppState["enemyStance"];
   enemyTypes: AppState["enemyTypes"];
   ngPlus: AppState["ngPlus"];
   radahnBeaten: AppState["radahnBeaten"];
@@ -62,6 +63,7 @@ function DefenseSettings({
   enemyArea,
   enemyKey,
   enemyHp,
+  enemyStance,
   enemyTypes,
   ngPlus,
   radahnBeaten,
@@ -91,16 +93,26 @@ function DefenseSettings({
           radahnBeaten={radahnBeaten}
           onChange={onChange}
         />
-        <NumberTextField
-          label="HP"
-          title="For damage that's a percentage of the enemy's max HP, e.g. black flame (0 if unknown)"
-          size="small"
-          sx={{ mb: 1 }}
-          value={enemyHp}
-          min={0}
-          step={100}
-          onChange={(hp) => editDefenses({ enemyHp: hp })}
-        />
+        <Box display="grid" gridTemplateColumns="1fr 1fr" columnGap={1} mb={1}>
+          <NumberTextField
+            label="HP"
+            title="For damage that's a percentage of the enemy's max HP, e.g. black flame (0 if unknown)"
+            size="small"
+            value={enemyHp}
+            min={0}
+            step={100}
+            onChange={(hp) => editDefenses({ enemyHp: hp })}
+          />
+          <NumberTextField
+            label="Stance"
+            title="The stance damage that breaks the enemy's stance, for the attacks to break it (0 if unknown)"
+            size="small"
+            value={enemyStance}
+            min={0}
+            step={5}
+            onChange={(stance) => editDefenses({ enemyStance: stance })}
+          />
+        </Box>
         <Box display="grid" gridTemplateColumns="1fr 1fr" mb={1}>
           {(Object.keys(enemyTypeLabels) as EnemyType[]).map((enemyType) => (
             <FormControlLabel

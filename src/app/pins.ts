@@ -38,6 +38,7 @@ export const pinSettingKeys = settingKeys(
   "enemyArea",
   "enemyKey",
   "enemyHp",
+  "enemyStance",
   "criticalEffects",
   "stanceDamageRate",
   "hpBurnDamageRate",
@@ -378,6 +379,12 @@ export function describePinSettings(
       label: "Enemy HP",
       value: (s) => (s.enemyHp > 0 ? s.enemyHp.toLocaleString() : "Unknown"),
       when: !frozen.enemyKey,
+    },
+    {
+      label: "Enemy stance",
+      // (pins frozen before it was a setting don't have it)
+      value: (s) => (s.enemyStance > 0 ? String(s.enemyStance) : "Unknown"),
+      when: !frozen.enemyKey && frozen.enemyStance != null,
     },
     {
       label: "Scadutree Blessing",

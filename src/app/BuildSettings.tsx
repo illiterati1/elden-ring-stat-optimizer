@@ -54,6 +54,7 @@ interface Props {
   showStamina: AppState["showStamina"];
   showDamagePerStamina: AppState["showDamagePerStamina"];
   showStancePerStamina: AppState["showStancePerStamina"];
+  showStanceBreak: AppState["showStanceBreak"];
   showPotential: AppState["showPotential"];
   showRequirements: AppState["showRequirements"];
   onlyBuffable: AppState["onlyBuffable"];
@@ -378,6 +379,7 @@ function BuildSettings({
   showStamina,
   showDamagePerStamina,
   showStancePerStamina,
+  showStanceBreak,
   showPotential,
   showRequirements,
   onlyBuffable,
@@ -666,6 +668,19 @@ function BuildSettings({
                 size="small"
                 checked={showStancePerStamina}
                 onChange={(evt) => onChange({ showStancePerStamina: evt.currentTarget.checked })}
+              />
+            }
+          />
+          <FormControlLabel
+            label="Attacks to break stance"
+            title="How many of the attack break the enemy's stance (set in Enemy)"
+            sx={{ mr: 0 }}
+            disabled={spellScaling}
+            control={
+              <Checkbox
+                size="small"
+                checked={showStanceBreak}
+                onChange={(evt) => onChange({ showStanceBreak: evt.currentTarget.checked })}
               />
             }
           />

@@ -103,6 +103,7 @@ export interface Scenario {
     radahnBeaten: boolean;
     // Without an enemy, only those that differ from the area's (or the defaults, without an area)
     hp?: number;
+    stance?: number;
     types?: string[];
     defense?: Partial<Record<DamageTypeKey, number>>;
     negation?: Partial<Record<NegationKey, number>>;
@@ -189,6 +190,7 @@ const defaultEnemySettings: EnemySettings = {
   enemyKey: defaultAppState.enemyKey,
   enemyInRealmOfShadow: defaultAppState.enemyInRealmOfShadow,
   enemyHp: defaultAppState.enemyHp,
+  enemyStance: defaultAppState.enemyStance,
   criticalEffects: defaultAppState.criticalEffects,
   stanceDamageRate: defaultAppState.stanceDamageRate,
   hpBurnDamageRate: defaultAppState.hpBurnDamageRate,
@@ -243,6 +245,7 @@ function getEnemyFields(state: AppState, data: ScenarioNames): Scenario["enemy"]
   return {
     ...enemy,
     ...(state.enemyHp !== base.enemyHp && { hp: state.enemyHp }),
+    ...(state.enemyStance !== base.enemyStance && { stance: state.enemyStance }),
     ...(state.enemyTypes.join() !== base.enemyTypes.join() && { types: [...state.enemyTypes] }),
     ...(Object.keys(defense).length > 0 && { defense }),
     ...(Object.keys(negation).length > 0 && { negation }),
@@ -328,6 +331,7 @@ export const scenarioSchema: Scenario = {
   enemy: {
     ...defaultScenario.enemy,
     hp: 0,
+    stance: 0,
     types: [],
     defense: { physical: 0, magic: 0, fire: 0, lightning: 0, holy: 0 },
     negation: {
@@ -537,6 +541,7 @@ function getEnemySettingsOf(
     defenses,
     physicalNegation,
     enemyHp: enemy.hp ?? base.enemyHp,
+    enemyStance: enemy.stance ?? base.enemyStance,
     enemyTypes,
     // As when editing defenses by hand: every ancient dragon takes 0.2x stance damage
     stanceDamageRate: (enemyTypes as readonly EnemyType[]).includes("ancientDragon") ? 0.2 : 1,
@@ -809,6 +814,7 @@ const scenarioDescriptions: Record<string, string> = {
   "enemy.area": "See list_enemies",
   "enemy.name": "See list_enemies. Its defenses and HP are filled in.",
   "enemy.hp": "Without an enemy: its max HP (0 if unknown)",
+  "enemy.stance": "Without an enemy: the stance damage that breaks its stance (0 if unknown)",
   "enemy.defense": "Without an enemy: defenses that differ from the area's (or the defaults)",
   "enemy.negation": "Without an enemy: negations (percent) that differ from the area's",
   equipWeight: "Equip weight besides the weapons', for the Blue Dancer Charm",

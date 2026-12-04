@@ -36,8 +36,9 @@ from collections import Counter, defaultdict
 sys.path.insert(0, os.path.dirname(__file__))
 from extract_fmg import read_fmg  # noqa: E402
 from extract_param import read_param  # noqa: E402
+from flver_parts import model_weapon_names  # noqa: E402
 from critical_effects import get_critical_effects  # noqa: E402
-from enemy_curation import apply_edits, drop_unneeded_identifiers, identify, merge_identical, report, where_is, with_identifier  # noqa: E402
+from enemy_curation import apply_edits, drop_unneeded_identifiers, identify, mark_stances, merge_identical, report, where_is, with_identifier  # noqa: E402
 from enemy_curation import base_name as without_boss_tag  # noqa: E402
 
 REGULATION_VERSION = 11730034
@@ -133,6 +134,22 @@ NEUTRAL_NAMES = {
 # like the rams that attack (c5450)
 MODEL_NAME_OVERRIDES = {6060: "Sheep"}
 
+# Names for enemies' weapons (model parts, named by their models), for telling apart entries that
+# differ only in their stance: e.g. the Skeleton's (c3500) "Sword 2" is its curved swords
+WEAPON_PART_NAMES = {
+    "Sword 1": "Sword",
+    "Sword 2": "Curved Swords",
+    "Shield Big": "Greatshield",
+    "Sword Big": "Greatsword",
+}
+# Weapons held together, named as one
+WEAPON_SETS = {
+    ("Sword", "Shield"): "Sword & Shield",
+    ("Greatsword", "Shield"): "Greatsword & Shield",
+    ("Spear", "Greatshield"): "Spear & Greatshield",
+    ("Scimitar", "Iron Roundshield"): "Scimitar & Iron Roundshield",
+}
+
 # The rams: the other c5450 rows (54500xxx, 54503xxx, 54506xxx, 545070xx) and the base game's
 # other 6060xxxx rows are sheep
 RAM_ID = re.compile(r"5450[1245]\d{3}|545071\d\d|6060[1245]\d{3}")
@@ -140,6 +157,14 @@ RAM_ID = re.compile(r"5450[1245]\d{3}|545071\d\d|6060[1245]\d{3}")
 # Foot soldiers' crossbow rows (437x4xxx, weaker than the others): labeled "Crossbow",
 # leaving the other foot soldiers of their name in their area plain
 CROSSBOW_ID = re.compile(r"437\d4\d{3}")
+
+# Imps' heads by NpcParam ID (the spreadsheet's names), for Imps merged into one entry for their
+# stats, which lose them: e.g. "Imp (Cat/Fanged)" beside "Imp (Wolf)" rather than "Imp (30 stance)"
+# Labels for rows with a resident SpEffect: Giant Dogs' 14005 (×1.1 physical attack, ×1.3 stamina
+# damage, 50 stance rather than 40) shows red eyes (its vfx 52900)
+SPEFFECT_LABELS = {14005: "Red Eyes"}
+
+IMP_HEADS = {re.compile(r"30800\d{3}"): "Cat", re.compile(r"30801\d{3}"): "Fanged", re.compile(r"30802\d{3}"): "Long-Tongued"}
 
 # Identifiers that are places, kept even where they tell nothing apart (other identifiers are dropped
 # there: weapons, gear, and kinds like "Frenzied"; enemy_curation.py drop_unneeded_identifiers)
@@ -163,7 +188,14 @@ EXCLUDED_NPC_PARAM_ID = re.compile(r"2160\d{4}")
 NPC_PARAM_NAME_OVERRIDES = {
     20300024: "Rennala, Queen of the Full Moon (Phase 1)",
     20310024: "Rennala, Queen of the Full Moon (Phase 2)",
+    # (the spreadsheet's "Twinsword" is the Skeleton model's curved swords)
+    53604181: "Giant Beast Skeleton (Curved Swords)",
 }
+
+# The Giant Beast Skeleton model (c5360) without its beast head (model part 16, "Beast Head") is a
+# plain Skeleton (you, 2026-12-04: only the x1xx rows are Giant Beast Skeletons)
+GIANT_BEAST_SKELETON_MODEL, BEAST_HEAD_PART = 5360, 16
+
 
 # Enemies left out of the picker, by a word in their name: teardrop scarabs only drop items
 EXCLUDED_NAME_WORDS = ["Teardrop"]
@@ -272,7 +304,8 @@ ENEMY_LABELS = {
     # Caelid
     ("Caelid", 44702041): "",  # Abductor Virgin (its unscaled copy is left out)
     ("Caelid", 42700040): "",  # Elder Lion
-    **{("Caelid", i): "" for i in [45500040, 45502040, 45501040, 45503040]},  # Giant Dog
+    **{("Caelid", i): "" for i in [45500040, 45501040]},  # Giant Dog (the red-eyed ones: SPEFFECT_LABELS)
+    ("Greyoll's Dragonbarrow", 45500042): "",  # Giant Dog (the red-eyed one: SPEFFECT_LABELS)
     ("Caelid", 30601040): "Glaive",  # Giant Skeleton
     ("Caelid", 30600040): "Greataxe",
     **{("Caelid", i): "Karolos/Olivinus" for i in [37020040, 37021140]},  # Glintstone Sorcerer
@@ -298,10 +331,13 @@ ENEMY_LABELS = {
         34701552, 34701652, 34702552, 34704352, 34700352, 34700452,
     ]},
     # Crumbling Farum Azula
-    **{("Crumbling Farum Azula", i): "" for i in [  # Beastman of Farum Azula (the Cleaver one's named)
-        39700072, 39700272, 39700472, 39700172, 39700372, 39703172, 39702072, 39702272, 39701272,
+    **{("Crumbling Farum Azula", i): "" for i in [  # Beastman of Farum Azula (the Cleaver ones are named)
+        39700072, 39700272, 39700472, 39700172, 39700372, 39703172, 39702072, 39702272,
         39702172, 39702372, 39703072,
     ]},
+    # (by HP: one Cleaver one by the Great Bridge has the others' HP, and the Cleaver ones' 65 stance)
+    ("Crumbling Farum Azula", 39701272): "1,640 HP",
+    **{("Crumbling Farum Azula", i): "4,075 HP" for i in [39701072, 39701172]},
     # Ancient Dragons, by HP (four can be fought, of five spots)
     **{("Crumbling Farum Azula", i): "12,312 HP" for i in [45100572, 45100072, 45100272, 45100172]},
     **{("Crumbling Farum Azula", i): "20,529 HP" for i in [45102272, 45101272]},
@@ -1076,10 +1112,10 @@ def main():
 
     # Later files override earlier ones (the DLC versions include updated base game text)
     msg_dir = os.path.join(game_dir, "msg", "engus")
-    npc_names, place_names = {}, {}
+    npc_names, place_names, weapon_names = {}, {}, {}
     for folder in ["item-msgbnd-dcx", "item_dlc02-msgbnd-dcx"]:
         for suffix in ["", "_dlc01", "_dlc02"]:
-            for names, fmg in [(npc_names, "NpcName"), (place_names, "PlaceName")]:
+            for names, fmg in [(npc_names, "NpcName"), (place_names, "PlaceName"), (weapon_names, "WeaponName")]:
                 path = os.path.join(msg_dir, folder, f"{fmg}{suffix}.fmg")
                 if os.path.exists(path):
                     names.update(read_fmg(path))
@@ -1240,6 +1276,8 @@ def main():
                     model_names[int(entry["model"].strip().lstrip("c"))] = entry["name"].strip()
 
     def get_enemy_name(row):
+        if row["id"] // 10000 == GIANT_BEAST_SKELETON_MODEL and not row[f"modelDispMask{BEAST_HEAD_PART}"]:
+            return "Skeleton"
         if row["id"] in NPC_PARAM_NAME_OVERRIDES:
             return NPC_PARAM_NAME_OVERRIDES[row["id"]]
         if row["id"] // 10000 in (5450, 6060):
@@ -1394,8 +1432,7 @@ def main():
                 for kind, points in sorted(per_hit)
             )
             notes.append(
-                f"Attacks do no stance damage; each hit takes a fixed amount instead: {amounts} "
-                f"({row['superArmorDurability']:g} stance)"
+                f"Attacks do no stance damage; each hit takes a fixed amount instead: {amounts}"
             )
         return round(rate, 3), " ".join(notes)
 
@@ -1474,7 +1511,8 @@ def main():
             # Flame ticked 22 on Rellana (50), 17 on Chief Bloodfiend (50) and Promised Consort Radahn (35)
             hp_burn_rate = row["hpBurnDamageRate"] / 100
             key = (
-                name, tuple(defense), tuple(negation), hp, friendly, tuple(types), appearance, stance,
+                name, tuple(defense), tuple(negation), hp, row["superArmorDurability"], friendly, tuple(types),
+                appearance, stance,
                 weak_part_rate, hp_burn_rate, json.dumps(ng_plus),
             )
             model_id = int(model[1:]) if re.fullmatch(r"c\d{4}", model) else -1
@@ -1485,6 +1523,9 @@ def main():
                     "name": name,
                     "npcParamIds": [],
                     "hp": hp,
+                    # How much stance damage breaks its stance (NpcParam superArmorDurability; the
+                    # same in NG+)
+                    "stance": round(row["superArmorDurability"], 1),
                     # (for the enemy locations list only, not output)
                     **({"ngPlusHp": ng_plus_hp} if ng_plus_hp else {}),
                     "appearance": appearance,
@@ -1519,6 +1560,7 @@ def main():
                 enemy["npcParamIds"].append(row["id"])
             # (for the enemy locations list only, not output)
             enemy.setdefault("parts", {})[row["id"]] = list(appearance)
+            enemy.setdefault("models", {})[row["id"]] = model
             # (for labels by character build, not output)
             if chara_init is not None and int(placement["charaInitId"]) not in enemy.setdefault("charaInits", []):
                 enemy["charaInits"].append(int(placement["charaInitId"]))
@@ -1553,6 +1595,29 @@ def main():
             for i in enemy["npcParamIds"]
         }
 
+    def imp_labels(area_name, enemies):
+        """@returns labels for an area's merged Imps (named plain "Imp"): their heads, see IMP_HEADS"""
+        return {
+            (area_name, i): head
+            for enemy in enemies.values()
+            if enemy["name"] == "Imp"
+            for i in enemy["npcParamIds"]
+            for pattern, head in IMP_HEADS.items()
+            if pattern.fullmatch(str(i))
+        }
+
+    def speffect_labels(area_name, enemies):
+        """@returns labels for an area's rows with a SpEffect in SPEFFECT_LABELS"""
+        return {
+            (area_name, i): label
+            for enemy in enemies.values()
+            for i in enemy["npcParamIds"]
+            for field, value in npc_params[i].items()
+            if field.lower().startswith("speffectid")
+            for effect, label in SPEFFECT_LABELS.items()
+            if value == effect
+        }
+
     # Rows with a crystal shell, and its damage taken multipliers (strike isn't reduced: it breaks it)
     shell = sp_effects[CRYSTAL_SHELL_SPEFFECT]
     shell_rates = [shell[field] for field in NEGATIONS]
@@ -1583,13 +1648,30 @@ def main():
             print(f"Warning: {area['name']} has both base game and DLC enemies")
         if True in dlc:
             area["dlc"] = True
+    # Models' weapons, by mask part, for telling apart entries that differ only in their stance
+    # (named as the player weapon whose model they use, if any: the first weapon with the model)
+    weapon_models = {}
+    for row in sorted(param("EquipParamWeapon").values(), key=lambda row: row["id"]):
+        if row["id"] in weapon_names:
+            weapon_models.setdefault(row["equipModelId"], weapon_names[row["id"]])
+    model_weapons = model_weapon_names(os.path.join(game_dir, "chr"), weapon_models)
+
+    def part_names(model):
+        return {bit: WEAPON_PART_NAMES.get(name, name) for bit, name in model_weapons(model).items()}
+
     unresolved = []
     for area in areas.values():
         merge_identical(area["enemies"], placements_by_enemy)
-        labels = {**crossbow_labels(area["name"], area["enemies"]), **ENEMY_LABELS}
+        labels = {
+            **crossbow_labels(area["name"], area["enemies"]),
+            **imp_labels(area["name"], area["enemies"]),
+            **speffect_labels(area["name"], area["enemies"]),
+            **ENEMY_LABELS,
+        }
         identify(area["name"], area["enemies"], placements_by_enemy, labels, unresolved)
         add_shattered(area["enemies"])
         drop_unneeded_identifiers(area["enemies"], PLACE_IDENTIFIERS)
+        mark_stances(area["enemies"], placements_by_enemy, part_names, WEAPON_SETS)
         # (by section: the picker lists friendly characters, bosses, etc. separately)
         names = Counter(
             (enemy_category(enemy), enemy["name"]) for enemy in area["enemies"].values()
@@ -1683,6 +1765,7 @@ def main():
             enemy.pop("ngPlusHp", None)
             enemy.pop("appearance", None)
             enemy.pop("parts", None)
+            enemy.pop("models", None)
             enemy.pop("labeled", None)
             enemy.pop("charaInits", None)
     out_path = os.path.join(project_dir, "public", "enemies.json")

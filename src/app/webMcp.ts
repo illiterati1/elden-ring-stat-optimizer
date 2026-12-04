@@ -74,6 +74,7 @@ const viewSettings = [
   "showStamina",
   "showDamagePerStamina",
   "showStancePerStamina",
+  "showStanceBreak",
   "showPotential",
   "showRequirements",
   "tooltipTimings",
@@ -622,6 +623,7 @@ export function createTools(host: WebMcpHost, { page = true } = {}): ModelContex
                 boss: enemy.boss,
                 friendly: enemy.friendly,
                 hp: enemy.hp,
+                stance: enemy.stance,
               }),
             ),
         );

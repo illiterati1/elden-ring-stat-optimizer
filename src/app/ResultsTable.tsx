@@ -37,6 +37,7 @@ import { damageTypeLabels, limitReasonLabels, physicalTypeLabels, statusTypes } 
 import {
   getChainTimes,
   getDamagePerStamina,
+  getAttacksToBreak,
   getStancePerStamina,
   getResultStatus,
 } from "./results.ts";
@@ -207,6 +208,11 @@ interface Props {
   /** Show the chosen attack's stance damage per point of stamina */
   showStancePerStamina: boolean;
   /**
+   * The enemy's stance, for a column of how many of the chosen attack break it (0 if unknown), or
+   * undefined without the column
+   */
+  stanceBreak?: number;
+  /**
    * Show where each weapon's value sits between its value with each damage stat at the higher of
    * the weapon's requirement and the class's base, and with 99 in each
    */
@@ -247,6 +253,11 @@ function formatDamagePerStamina(value: number) {
 /** Stance damage per point of stamina is mostly below a few points, so it keeps two */
 function formatStancePerStamina(value: number) {
   return (Math.round(value * 100) / 100).toFixed(2);
+}
+
+/** Blank if unknown, "–" if the attack never breaks it */
+function formatAttacksToBreak(attacks: number | undefined) {
+  return attacks == null ? "" : Number.isFinite(attacks) ? String(attacks) : "–";
 }
 
 /** A fraction as a whole percentage */
@@ -791,6 +802,7 @@ interface RowTableOptions {
   showStamina: boolean;
   showDamagePerStamina: boolean;
   showStancePerStamina: boolean;
+  stanceBreak?: number;
   showPotential: boolean;
   showDps: boolean;
   pinActions: PinActions;
@@ -1074,9 +1086,14 @@ const ResultRow = memo(function ResultRow({
     showStamina,
     showDamagePerStamina,
     showStancePerStamina,
+    stanceBreak,
     showPotential,
     showDps,
   } = options;
+  // A frozen pin's enemy is the one it was frozen with (pins frozen before stance was a setting
+  // don't have it)
+  const frozen = pinned?.pin.frozen;
+  const enemyStance = frozen ? frozen.settings.enemyStance ?? 0 : stanceBreak;
   const lastGroup = getLastGroup(showScaling, showRequirements);
   const groupCount = 1 + +showScaling + +showRequirements;
   const baseRowSx = pinned
@@ -1238,6 +1255,11 @@ const ResultRow = memo(function ResultRow({
           {showStancePerStamina && (
             <TableCell align="right">
               {perStaminaCell(getStancePerStamina(result, showDps), formatStancePerStamina)}
+            </TableCell>
+          )}
+          {stanceBreak != null && (
+            <TableCell align="right">
+              {formatAttacksToBreak(getAttacksToBreak(enemyStance ?? 0, result.attackStance))}
             </TableCell>
           )}
           {showStamina && (
@@ -1403,6 +1425,7 @@ const ResultRow = memo(function ResultRow({
             +showStamina +
             +showDamagePerStamina +
             +showStancePerStamina +
+            +(stanceBreak != null) +
             +showPotential +
             allAttributes.length * groupCount
           }
@@ -1449,6 +1472,7 @@ function ResultsTable({
   showStamina,
   showDamagePerStamina,
   showStancePerStamina,
+  stanceBreak,
   showPotential,
   showDps,
   oneOffAttack,
@@ -1530,6 +1554,7 @@ function ResultsTable({
       showStamina,
       showDamagePerStamina,
       showStancePerStamina,
+      stanceBreak,
       showPotential,
       showDps,
       pinActions,
@@ -1549,6 +1574,7 @@ function ResultsTable({
       showStamina,
       showDamagePerStamina,
       showStancePerStamina,
+      stanceBreak,
       showPotential,
       showDps,
       pinActions,
@@ -1698,6 +1724,19 @@ function ResultsTable({
                 showDps ? "Stance/stamina/s" : "Stance/stamina",
                 "desc",
               )}
+            </Tooltip>
+          </TableCell>
+        )}
+        {stanceBreak != null && (
+          <TableCell rowSpan={headerRows} align="right">
+            <Tooltip
+              title={
+                stanceBreak > 0
+                  ? `How many of the attack break the enemy's ${stanceBreak} stance, counting the one it breaks during (a chain's steps weighted the same way as damage; not counting stance recovering between attacks)`
+                  : "How many of the attack break the enemy's stance: pick an enemy, or enter its stance, in Enemy"
+              }
+            >
+              <span>To break</span>
             </Tooltip>
           </TableCell>
         )}

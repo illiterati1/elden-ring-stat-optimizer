@@ -9,6 +9,8 @@ export interface Enemy {
   name: string;
   npcParamIds: number[];
   hp: number;
+  /** How much stance damage breaks its stance (the same in NG+), or -1 if it has none (e.g. wildlife) */
+  stance: number;
   /** Physical, magic, fire, lightning, holy */
   defense: number[];
   /**
@@ -64,19 +66,25 @@ export function getEnemyKey(enemy: Enemy) {
 export const maxNgPlus = 7;
 
 /**
- * Multipliers on NG+ HP and defenses for each later journey, by NG+ level (ClearCountCorrectParam
- * rows 1-7, the same for every defense)
+ * Multipliers on NG+ HP and defenses, and on the stance damage every enemy takes, for each later
+ * journey, by NG+ level (ClearCountCorrectParam rows 1-7: the same for every defense;
+ * SuperArmorDamageRate for stance, which the user confirmed in game)
  */
 const ngPlusRates = [
-  { hp: 1, defense: 1 },
-  { hp: 1, defense: 1 },
-  { hp: 1.1, defense: 1.025 },
-  { hp: 1.15, defense: 1.05 },
-  { hp: 1.2, defense: 1.1 },
-  { hp: 1.3, defense: 1.15 },
-  { hp: 1.35, defense: 1.2 },
-  { hp: 1.4, defense: 1.3 },
+  { hp: 1, defense: 1, stance: 1 },
+  { hp: 1, defense: 1, stance: 1 },
+  { hp: 1.1, defense: 1.025, stance: 0.95 },
+  { hp: 1.15, defense: 1.05, stance: 0.9 },
+  { hp: 1.2, defense: 1.1, stance: 0.85 },
+  { hp: 1.3, defense: 1.15, stance: 0.8 },
+  { hp: 1.35, defense: 1.2, stance: 0.7 },
+  { hp: 1.4, defense: 1.3, stance: 0.6 },
 ] as const;
+
+/** @returns the multiplier on the stance damage every enemy takes at an NG+ level (0 for NG) */
+export function getNgPlusStanceRate(ngPlus: number) {
+  return ngPlusRates[ngPlus]?.stance ?? 1;
+}
 
 /** @returns "NG", "NG+", "NG+2", etc. */
 export function getNgPlusLabel(ngPlus: number) {
@@ -159,6 +167,7 @@ export const trainingDummyArea: EnemyArea = {
       name: "Training Dummy",
       npcParamIds: [36600015],
       hp: 74212,
+      stance: 100,
       defense: [123.2, 123.2, 123.2, 123.2, 123.2],
       negation: [0, -10, -20, -30, -5, -15, -25, -35],
       ngPlus: { hp: 254846, defense: [144.4, 144.4, 144.4, 144.4, 144.4] },
@@ -207,6 +216,7 @@ export type EnemySettings = Pick<
   | "enemyKey"
   | "enemyInRealmOfShadow"
   | "enemyHp"
+  | "enemyStance"
   | "criticalEffects"
   | "stanceDamageRate"
   | "hpBurnDamageRate"
@@ -224,6 +234,7 @@ export function getAreaSettings(area: EnemyArea, ngPlus: number): EnemySettings 
     enemyKey: null,
     enemyInRealmOfShadow: null,
     enemyHp: 0,
+    enemyStance: 0,
     criticalEffects: {},
     stanceDamageRate: 1,
     hpBurnDamageRate: 1,
@@ -257,6 +268,7 @@ export function getEnemySettings(
     enemyKey: getEnemyKey(enemy),
     enemyInRealmOfShadow: !!area.dlc,
     enemyHp: stats.hp,
+    enemyStance: Math.max(enemy.stance, 0),
     criticalEffects: enemy.criticalEffects ?? {},
     stanceDamageRate: enemy.stanceDamageRate ?? 1,
     hpBurnDamageRate: enemy.hpBurnDamageRate ?? 1,

@@ -56,6 +56,17 @@ export function getDamagePerStamina(result: BuildResult, perSecond = false) {
 }
 
 /**
+ * @returns how many of an attack break a stance, counting the one it breaks during (Infinity if the
+ * attack does no stance damage), or undefined if the stance (0 if unknown) or the attack's stance
+ * damage isn't known
+ */
+export function getAttacksToBreak(stance: number, attackStance: number | undefined) {
+  if (!(stance > 0) || attackStance == null) return undefined;
+  // (with a little slack for stance damage that adds up to exactly the stance)
+  return attackStance > 0 ? Math.ceil(stance / attackStance - 1e-9) : Infinity;
+}
+
+/**
  * Stance damage per point of stamina the chosen attack costs, or stance damage per second per point
  * of stamina (with DPS shown), if both are known
  */
