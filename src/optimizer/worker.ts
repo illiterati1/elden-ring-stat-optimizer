@@ -1,4 +1,3 @@
-import type { Weapon } from "../calculator/weapon.ts";
 import { getErrorResult, optimizeBuild, type BuildRequest, type BuildResult } from "./build.ts";
 import { optimizeAttributes, type OptimizeOptions } from "./optimizer.ts";
 
@@ -42,9 +41,16 @@ const yieldIntervalMs = 15;
  */
 const curveCache = new Map<string, ReturnType<typeof optimizeAttributes>>();
 
-function getCacheKey({ weapon, spellBuffWeapon, ...options }: OptimizeOptions) {
+export function getCacheKey({ weapon, spellBuffWeapon, ...options }: OptimizeOptions) {
   return JSON.stringify({
-    weapon: (weapon as Weapon).name,
+    // optimizeBuild changes these without renaming the weapon (buffs' scaling bonuses, powerstance
+    // requirements, paired)
+    weapon: [
+      weapon.name,
+      weapon.attributeScaling[options.upgradeLevel],
+      weapon.requirements,
+      weapon.paired,
+    ],
     spellBuffWeapon: spellBuffWeapon?.name,
     ...options,
   });

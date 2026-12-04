@@ -588,7 +588,9 @@ function applyCriticalEffects(
   effects: CriticalEffects | undefined,
 ): AttackData {
   if (!effects) return attack;
-  const stepTimes = attack.stepTimes?.slice();
+  // Copied only when a step's times change, so the worker can tell they're the request's own and not
+  // send them back
+  let stepTimes: typeof attack.stepTimes;
   const steps = attack.steps.map((step, stepIndex) => {
     const times = attack.stepTimes?.[stepIndex];
     const hitTimes = getStepHitTimes(step, times);
@@ -632,7 +634,8 @@ function applyCriticalEffects(
       at != null && hitTimes
         ? hitTimes.filter((time) => time != null && time <= at).length
         : hits.length;
-    if (times && stepTimes) {
+    if (times) {
+      stepTimes ??= attack.stepTimes!.slice();
       const insert = <T>(list: T[] | undefined, value: T) =>
         list && [...list.slice(0, index), value, ...list.slice(index)];
       stepTimes[stepIndex] = {

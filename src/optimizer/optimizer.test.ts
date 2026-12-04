@@ -1,6 +1,6 @@
 import { stepValue } from "../app/NumberTextField.tsx";
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import getWeaponAttack, {
   allAttributes,
   allDamageTypes,
@@ -23468,5 +23468,50 @@ describe("Night's Cavalry and human enemies in game", () => {
     expect(flameArt("Charged R2", wet)[0]).toEqual([88]);
     expect(flameArt("Charged R2", ["Rain"])[0]).toEqual([94]);
     expect(flameArt("Large Riposte", ["Rain"])).toEqual([[66, 470, 328]]);
+  });
+});
+
+describe("worker", () => {
+  const request = (overrides: Partial<BuildRequest>): BuildRequest => ({
+    weapon: getWeapon("Greatsword"),
+    regularUpgradeLevel: 25,
+    twoHanding: false,
+    startLevel: 9,
+    currentLevel: 9,
+    attributes: { str: 16, dex: 9, int: 9, fai: 9, arc: 9 },
+    bonusAttributes: noBonus,
+    objective: "totalAttack",
+    limits: { ...noLimits, maxLevels: 60 },
+    ...overrides,
+  });
+
+  // The worker leaves out step times that are the request's own (withoutRequestStepTimes), which
+  // only works if optimizeBuild keeps the same array
+  it("keeps the request's step times when no critical effect changes them", () => {
+    const movesets: Movesets = JSON.parse(
+      readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8"),
+    );
+    const attack = getAttackData(movesets, getWeapon("Greatsword"), "R1", false, 0.5)!;
+    expect(attack.stepTimes).toBeDefined();
+    const result = optimizeBuild(request({ attack, criticalEffects: {} }));
+    expect(result.attackStepTimes).toBe(attack.stepTimes);
+  });
+
+  // optimizeBuild adds a buff's scaling bonus to the weapon without renaming it: War Cry with no
+  // attack chosen once got the curve cached without it
+  it("keys cached curves by what optimizeBuild changes in the weapon", async () => {
+    vi.stubGlobal("self", {});
+    const { getCacheKey } = await import("./worker.ts");
+    vi.unstubAllGlobals();
+    const keyOf = (overrides: Partial<BuildRequest>) => {
+      let key = "";
+      optimizeBuild(request(overrides), (options: OptimizeOptions) => {
+        key = getCacheKey(options);
+        return optimizeAttributes(options);
+      });
+      return key;
+    };
+    const warCry = { attackPowerRates: [1.075, 1, 1, 1, 1], scalingBonus: { str: 0.05 } };
+    expect(keyOf({ buffs: [warCry] })).not.toBe(keyOf({ buffs: [] }));
   });
 });
