@@ -418,6 +418,11 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
 - Minor: running attacks (presser.exe run, 2026-12-02, one handed Queelign's Greatsword) start 1.5
   to 3 frames after the attack press (26.5–27.8 from the dash press, calculated 26), and repeat 83–85
   frames apart for the R1 (82: its move cancel's early window at 80) and 91–93 for the R2 (90).
+- Minor: Queelign's Greatsword +25's crouching R1 (one handed, 99 in every stat, NG+1 dummy; log
+  2026-12-01 22-26-48, 55 hits) does 606 in game, 605 here (its rolling R1's row, 600130, MV 90). Its
+  other attacks there match exactly (backstep, running, R1 and R2: the movement attacks test). Maybe
+  the off-by-one rounding seen on mixed-type hits (this one is physical + fire). To settle: a
+  rolling R1 on the same setup (same row: 605 or 606?).
 
 ## Not modeled
 

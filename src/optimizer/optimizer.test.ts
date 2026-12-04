@@ -19922,7 +19922,10 @@ describe("Ashes of War", () => {
     // ones 41 and 69 into the hold (94 and 122 after L2) 1962 / 2870 and 2192 each, and an R1 43 in
     // 1460. The bonus lasted through the chained R2s and an R1 out of R2 #2, 10s from the attack (an
     // R2 #2 hitting 511 frames after it got it, a charged R2 #1 hitting 707 after did 1979), but the
-    // R1's recast through the hold (2 frames) did 1007
+    // R1's recast through the hold (2 frames) did 1007. Retested with the Cameo (log 2026-12-01
+    // 20-26-44): three R1s 61-264 frames into the hold did 1460 with 8.25, 28 stamina, 10 FP, hitting
+    // 40 into 060 by wall clock; and (20-42-03, presser.exe, see in-game-tests.md) tapped R2s out of
+    // the hold 1353 without the bonus and 1962 with it, 30 stamina, 13 FP, ~70-73 after 070 started
     const logged = (version: string) =>
       loggedOnNg1Dummy("Leontiel's Greatsword", withFollowUp("Muleta", version));
     expect(logged("R1")).toMatchObject({
@@ -22068,6 +22071,76 @@ describe("Ashes of War", () => {
     // Lava ticks hit every second
     for (const tick of ticks) expect(tick.tickInterval).toBe(1);
     expect(result.attack.stepLabels![0]).toBe("Eruption");
+  });
+
+  it("matches movement attacks' damage and stamina on the NG+1 dummy in game", () => {
+    // The hits of the presser.exe timing runs (their timing is in "timing coverage" and
+    // data/in-game-tests.md), 99 in every stat. Stamina includes the backstep's or jump's (8 and 10,
+    // taken as it starts)
+    const moved = (
+      weaponName: string,
+      attack: AttackChoice,
+      options: Parameters<typeof onNg1Dummy>[4] = {},
+    ) => {
+      const { hits, stamina } = loggedOnNg1Dummy(
+        weaponName,
+        (weapon) => getAttackData(movesets, weapon, attack, !!options.twoHanding, 0.5)!,
+        options,
+      );
+      return { hits, stamina };
+    };
+    // Queelign's Greatsword +25, one handed. Log 2026-12-01 22-15-05: backstep R1s (030400) 843
+    // with 11 stance, 19 stamina + 8 for the backstep. 22-26-48: crouching R1s (030310) 606 with 5.5,
+    // 19 stamina, no crouch stamina (605 here: off by one). 2026-12-02 01-04-30: running R1 (030200)
+    // 745 with 5.5, 19; running R2 (030210) 891 with 11, 27; and from presses before the dash's
+    // attack window, R1 1 and 2 (030000, 030010) 698 and 707 with 5.5, 16 each, and a tapped R2 #1
+    // (030505) 939 with 11, 27
+    const queelign = (attack: AttackChoice) => moved("Queelign's Greatsword", attack);
+    expect(queelign("Backstep R1")).toEqual({ hits: [[[843, 11]]], stamina: [19 + 8] });
+    expect(queelign("Crouching R1")).toEqual({ hits: [[[605, 5.5]]], stamina: [19] });
+    expect(queelign("Running R1")).toEqual({ hits: [[[745, 5.5]]], stamina: [19] });
+    expect(queelign("Running R2")).toEqual({ hits: [[[891, 11]]], stamina: [27] });
+    expect(queelign("R1").hits.slice(0, 2)).toEqual([[[698, 5.5]], [[707, 5.5]]]);
+    expect(queelign("R1").stamina?.slice(0, 2)).toEqual([16, 16]);
+    expect(queelign("R2")).toMatchObject({ hits: [[[939, 11]], [[939, 11]]], stamina: [27, 30] });
+    // Jumping attacks, from a standing (202000) or moving (202020) jump and, pressed late, from the
+    // falling ones (0310x0, 0312x0). Log 2026-12-02 00-23-09, Rapier +25 one handed: jumping R1 547
+    // with 6 stance, jumping R2 679 with 16; 10 and 20 stamina + 10 for the jump
+    expect(moved("Rapier", "Jumping R1")).toEqual({ hits: [[[547, 6]]], stamina: [10 + 10] });
+    expect(moved("Rapier", "Jumping R2")).toEqual({ hits: [[[679, 16]]], stamina: [10 + 20] });
+    // 00-39-17, Iron Ball +0 two handed: jumping R1 two hits of 103 with 4.5 (often on one frame:
+    // 206), 14 stamina; jumping R2 two of 128 with 12 (often 256), 24 stamina; + 10 for the jump
+    const ironBall = (attack: AttackChoice) =>
+      moved("Iron Ball", attack, { twoHanding: true, upgradeLevel: 0 });
+    expect(ironBall("Jumping R1")).toEqual({
+      hits: [
+        [
+          [103, 4.5],
+          [103, 4.5],
+        ],
+      ],
+      stamina: [10 + 14],
+    });
+    expect(ironBall("Jumping R2")).toEqual({
+      hits: [
+        [
+          [128, 12],
+          [128, 12],
+        ],
+      ],
+      stamina: [10 + 24],
+    });
+    // 00-52-45, Keen Backhand Blade +25 two handed: jumping R2 two hits of 569 with 11 (often 1138
+    // on one frame), 13 + 14 stamina + 10 for the jump
+    expect(moved("Keen Backhand Blade", "Jumping R2", { twoHanding: true })).toEqual({
+      hits: [
+        [
+          [569, 11],
+          [569, 11],
+        ],
+      ],
+      stamina: [10 + 13 + 14],
+    });
   });
 });
 
