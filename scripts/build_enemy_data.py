@@ -158,6 +158,10 @@ RAM_ID = re.compile(r"5450[1245]\d{3}|545071\d\d|6060[1245]\d{3}")
 # leaving the other foot soldiers of their name in their area plain
 CROSSBOW_ID = re.compile(r"437\d4\d{3}")
 
+# Imps' heads by NpcParam ID (the spreadsheet's names), for Imps merged into one entry for their
+# stats, which lose them: e.g. "Imp (Cat/Fanged)" beside "Imp (Wolf)" rather than "Imp (30 stance)"
+IMP_HEADS = {re.compile(r"30800\d{3}"): "Cat", re.compile(r"30801\d{3}"): "Fanged", re.compile(r"30802\d{3}"): "Long-Tongued"}
+
 # Identifiers that are places, kept even where they tell nothing apart (other identifiers are dropped
 # there: weapons, gear, and kinds like "Frenzied"; enemy_curation.py drop_unneeded_identifiers)
 PLACE_IDENTIFIERS = {"Lake of Rot", "Ellac River", "Castle Sol", "Aureliette", "Agheel Lake South Camp"}
@@ -1577,6 +1581,17 @@ def main():
             for i in enemy["npcParamIds"]
         }
 
+    def imp_labels(area_name, enemies):
+        """@returns labels for an area's merged Imps (named plain "Imp"): their heads, see IMP_HEADS"""
+        return {
+            (area_name, i): head
+            for enemy in enemies.values()
+            if enemy["name"] == "Imp"
+            for i in enemy["npcParamIds"]
+            for pattern, head in IMP_HEADS.items()
+            if pattern.fullmatch(str(i))
+        }
+
     # Rows with a crystal shell, and its damage taken multipliers (strike isn't reduced: it breaks it)
     shell = sp_effects[CRYSTAL_SHELL_SPEFFECT]
     shell_rates = [shell[field] for field in NEGATIONS]
@@ -1621,7 +1636,11 @@ def main():
     unresolved = []
     for area in areas.values():
         merge_identical(area["enemies"], placements_by_enemy)
-        labels = {**crossbow_labels(area["name"], area["enemies"]), **ENEMY_LABELS}
+        labels = {
+            **crossbow_labels(area["name"], area["enemies"]),
+            **imp_labels(area["name"], area["enemies"]),
+            **ENEMY_LABELS,
+        }
         identify(area["name"], area["enemies"], placements_by_enemy, labels, unresolved)
         add_shattered(area["enemies"])
         drop_unneeded_identifiers(area["enemies"], PLACE_IDENTIFIERS)
