@@ -36,6 +36,7 @@ from collections import Counter, defaultdict
 sys.path.insert(0, os.path.dirname(__file__))
 from extract_fmg import read_fmg  # noqa: E402
 from extract_param import read_param  # noqa: E402
+from flver_parts import model_weapon_names  # noqa: E402
 from critical_effects import get_critical_effects  # noqa: E402
 from enemy_curation import apply_edits, drop_unneeded_identifiers, identify, mark_stances, merge_identical, report, where_is, with_identifier  # noqa: E402
 from enemy_curation import base_name as without_boss_tag  # noqa: E402
@@ -132,6 +133,17 @@ NEUTRAL_NAMES = {
 # Names by character model that override the spreadsheet's: it calls the passive sheep (c6060) "Ram"
 # like the rams that attack (c5450)
 MODEL_NAME_OVERRIDES = {6060: "Sheep"}
+
+# Names for enemies' weapons (model parts, named by their models), for telling apart entries that
+# differ only in their stance: e.g. the Skeleton's (c3500) "Sword 2" is its curved swords
+WEAPON_PART_NAMES = {
+    "Sword 1": "Sword",
+    "Sword 2": "Curved Swords",
+    "Shield Big": "Greatshield",
+    "Sword Big": "Greatsword",
+}
+# Weapons held together, named as one
+WEAPON_SETS = {("Sword", "Shield"): "Sword & Shield"}
 
 # The rams: the other c5450 rows (54500xxx, 54503xxx, 54506xxx, 545070xx) and the base game's
 # other 6060xxxx rows are sheep
@@ -1079,10 +1091,10 @@ def main():
 
     # Later files override earlier ones (the DLC versions include updated base game text)
     msg_dir = os.path.join(game_dir, "msg", "engus")
-    npc_names, place_names = {}, {}
+    npc_names, place_names, weapon_names = {}, {}, {}
     for folder in ["item-msgbnd-dcx", "item_dlc02-msgbnd-dcx"]:
         for suffix in ["", "_dlc01", "_dlc02"]:
-            for names, fmg in [(npc_names, "NpcName"), (place_names, "PlaceName")]:
+            for names, fmg in [(npc_names, "NpcName"), (place_names, "PlaceName"), (weapon_names, "WeaponName")]:
                 path = os.path.join(msg_dir, folder, f"{fmg}{suffix}.fmg")
                 if os.path.exists(path):
                     names.update(read_fmg(path))
@@ -1525,6 +1537,7 @@ def main():
                 enemy["npcParamIds"].append(row["id"])
             # (for the enemy locations list only, not output)
             enemy.setdefault("parts", {})[row["id"]] = list(appearance)
+            enemy.setdefault("models", {})[row["id"]] = model
             # (for labels by character build, not output)
             if chara_init is not None and int(placement["charaInitId"]) not in enemy.setdefault("charaInits", []):
                 enemy["charaInits"].append(int(placement["charaInitId"]))
@@ -1589,6 +1602,17 @@ def main():
             print(f"Warning: {area['name']} has both base game and DLC enemies")
         if True in dlc:
             area["dlc"] = True
+    # Models' weapons, by mask part, for telling apart entries that differ only in their stance
+    # (named as the player weapon whose model they use, if any: the first weapon with the model)
+    weapon_models = {}
+    for row in sorted(param("EquipParamWeapon").values(), key=lambda row: row["id"]):
+        if row["id"] in weapon_names:
+            weapon_models.setdefault(row["equipModelId"], weapon_names[row["id"]])
+    model_weapons = model_weapon_names(os.path.join(game_dir, "chr"), weapon_models)
+
+    def part_names(model):
+        return {bit: WEAPON_PART_NAMES.get(name, name) for bit, name in model_weapons(model).items()}
+
     unresolved = []
     for area in areas.values():
         merge_identical(area["enemies"], placements_by_enemy)
@@ -1596,7 +1620,7 @@ def main():
         identify(area["name"], area["enemies"], placements_by_enemy, labels, unresolved)
         add_shattered(area["enemies"])
         drop_unneeded_identifiers(area["enemies"], PLACE_IDENTIFIERS)
-        mark_stances(area["enemies"])
+        mark_stances(area["enemies"], part_names, WEAPON_SETS)
         # (by section: the picker lists friendly characters, bosses, etc. separately)
         names = Counter(
             (enemy_category(enemy), enemy["name"]) for enemy in area["enemies"].values()
@@ -1690,6 +1714,7 @@ def main():
             enemy.pop("ngPlusHp", None)
             enemy.pop("appearance", None)
             enemy.pop("parts", None)
+            enemy.pop("models", None)
             enemy.pop("labeled", None)
             enemy.pop("charaInits", None)
     out_path = os.path.join(project_dir, "public", "enemies.json")

@@ -141,6 +141,7 @@ def merge_identical(enemies, placements):
             other = enemies.pop(key)
             first["npcParamIds"] += [i for i in other["npcParamIds"] if i not in first["npcParamIds"]]
             first["parts"] = {**other.get("parts", {}), **first.get("parts", {})}
+            first["models"] = {**other.get("models", {}), **first.get("models", {})}
             placements[id(first)] += placements.pop(id(other), [])
 
 
@@ -179,6 +180,7 @@ def identify(area_name, enemies, placements, labels, unresolved):
             other = enemies[other_key]
             other["npcParamIds"] += [i for i in enemy["npcParamIds"] if i not in other["npcParamIds"]]
             other["parts"] = {**enemy.get("parts", {}), **other.get("parts", {})}
+            other["models"] = {**enemy.get("models", {}), **other.get("models", {})}
             placements[id(other)] += placements.pop(id(enemy), [])
             del enemies[key]
 
@@ -257,18 +259,53 @@ def stance_label(enemy):
     return f"{enemy['stance']:g} stance" if enemy["stance"] > 0 else "no stance"
 
 
-def mark_stances(enemies):
+def part_labels(group, part_names, weapon_sets):
     """
-    Marks entries that share a name in their section and differ only in their stance with it, in
-    place, e.g. "Skeleton (30 stance)" and "Skeleton (35 stance)"
+    @returns each entry's identifier from the weapons (model parts) it shows that not every entry
+    does, e.g. ["Spear / Crossbow / Scythe", "Curved Swords"], or None if they don't tell them all apart
+    @param part_names a function of a model ("c3500") giving its weapons' {mask bit: name}
+    @param weapon_sets {(weapon, weapon): name} for weapons held together, e.g. "Sword & Shield"
+    """
+    looks = [
+        [(enemy["models"][row], bit) for row, bits in enemy.get("parts", {}).items() for bit in bits]
+        for enemy in group
+    ]
+    shared = set.intersection(*(set(look) for look in looks))
+    labels = []
+    for look in looks:
+        names = [
+            part_names(model)[bit]
+            # (in mask order, the same in every area)
+            for model, bit in sorted(set(look) - shared)
+            if bit in part_names(model)
+        ]
+        if not names:
+            return None
+        names = list(dict.fromkeys(names))
+        for weapons, weapon_set in weapon_sets.items():
+            if all(weapon in names for weapon in weapons):
+                names[names.index(weapons[0])] = weapon_set
+                names = [name for name in names if name not in weapons]
+        labels.append(" / ".join(names))
+    return labels if len(set(labels)) == len(labels) else None
+
+
+def mark_stances(enemies, part_names, weapon_sets):
+    """
+    Marks entries that share a name in their section and differ only in their stance, in place: with
+    the weapons (model parts) that tell them apart, if any do, e.g. "Skeleton (Sword 2)",
+    otherwise with their stance, e.g. "Skeleton (30 stance)" and "Skeleton (35 stance)"
+    @param part_names a function of a model ("c3500") giving its weapons' {mask bit: name}
+    @param weapon_sets {(weapon, weapon): name} for weapons held together, e.g. "Sword & Shield"
     """
     by_name = {}
     for enemy in enemies.values():
         by_name.setdefault((category(enemy), enemy["name"]), []).append(enemy)
     for group in by_name.values():
         if differ_only_in_stance(group):
-            for enemy in group:
-                enemy["name"] = with_identifier(enemy["name"], stance_label(enemy))
+            labels = part_labels(group, part_names, weapon_sets) or [stance_label(enemy) for enemy in group]
+            for enemy, label in zip(group, labels):
+                enemy["name"] = with_identifier(enemy["name"], label)
 
 
 def category(enemy):
