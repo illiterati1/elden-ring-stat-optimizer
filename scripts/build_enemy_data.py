@@ -1644,7 +1644,7 @@ def main():
         identify(area["name"], area["enemies"], placements_by_enemy, labels, unresolved)
         add_shattered(area["enemies"])
         drop_unneeded_identifiers(area["enemies"], PLACE_IDENTIFIERS)
-        mark_stances(area["enemies"], part_names, WEAPON_SETS)
+        mark_stances(area["enemies"], placements_by_enemy, part_names, WEAPON_SETS)
         # (by section: the picker lists friendly characters, bosses, etc. separately)
         names = Counter(
             (enemy_category(enemy), enemy["name"]) for enemy in area["enemies"].values()
