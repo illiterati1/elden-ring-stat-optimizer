@@ -143,7 +143,11 @@ WEAPON_PART_NAMES = {
     "Sword Big": "Greatsword",
 }
 # Weapons held together, named as one
-WEAPON_SETS = {("Sword", "Shield"): "Sword & Shield"}
+WEAPON_SETS = {
+    ("Sword", "Shield"): "Sword & Shield",
+    ("Greatsword", "Shield"): "Greatsword & Shield",
+    ("Spear", "Greatshield"): "Spear & Greatshield",
+}
 
 # The rams: the other c5450 rows (54500xxx, 54503xxx, 54506xxx, 545070xx) and the base game's
 # other 6060xxxx rows are sheep
