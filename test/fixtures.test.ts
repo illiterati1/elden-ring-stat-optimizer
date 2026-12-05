@@ -6,26 +6,9 @@
 import { describe, expect, it } from "vitest";
 import getWeaponAttack, { type Weapon } from "../src/calculator/calculator.ts";
 import { optimizeBuild, type BuildRequest } from "../src/optimizer/build.ts";
-import { FixtureWriter, fixtureFiles, readFixtures } from "./fixtures.ts";
+import { FixtureWriter, differences, fixtureFiles, readFixtures } from "./fixtures.ts";
 
 const encoder = new FixtureWriter();
-
-/** @returns each path where the two encoded values differ, `path  saved=…  now=…` */
-function differences(saved: unknown, now: unknown, path = ""): string[] {
-  if (saved && now && typeof saved === "object" && typeof now === "object") {
-    const keys = new Set([...Object.keys(saved), ...Object.keys(now)]);
-    return [...keys].flatMap((key) =>
-      differences(
-        (saved as Record<string, unknown>)[key],
-        (now as Record<string, unknown>)[key],
-        `${path}.${key}`,
-      ),
-    );
-  }
-  return saved === now
-    ? []
-    : [`${path}  saved=${JSON.stringify(saved)}  now=${JSON.stringify(now)}`];
-}
 
 /** Checks every record, listing the first differences found */
 function check<T extends { label: string }>(records: T[], compare: (record: T) => string[]) {

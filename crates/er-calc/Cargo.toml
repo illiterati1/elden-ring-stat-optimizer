@@ -1,0 +1,13 @@
+[package]
+name = "er-calc"
+version = "0.1.0"
+edition = "2021"
+description = "The stat calculator's engine (a port of src/calculator and, later, src/optimizer)"
+publish = false
+
+[dependencies]
+serde = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+flate2 = "1"

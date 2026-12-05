@@ -9,6 +9,8 @@ export default tseslint.config(
       "build/",
       ".claude/",
       "mcp/dist/",
+      "crates/*/pkg/",
+      "target/",
       "prototype/",
       "public/",
       "**/*.d.ts",

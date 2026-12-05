@@ -1,0 +1,16 @@
+//! The stat calculator's engine, ported from the TS in `src/calculator` (and later `src/optimizer`).
+//! Types deserialize from the same JSON / JS values the TS engine takes, field names and all, so a
+//! request can be handed to either. `fixtures/` holds the TS engine's outputs; `tests/golden.rs`
+//! checks this crate against them.
+
+mod keyed;
+
+pub mod attack_power;
+pub mod attributes;
+pub mod calculator;
+pub mod weapon;
+
+pub use attack_power::{AttackPowerType, ByType};
+pub use attributes::{Attribute, Attributes, ByAttribute};
+pub use calculator::{get_weapon_attack, CalcError, WeaponAttackOptions, WeaponAttackResult};
+pub use weapon::Weapon;

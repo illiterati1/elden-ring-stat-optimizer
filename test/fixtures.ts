@@ -97,6 +97,37 @@ export function readFixtures<T = Record<string, unknown>>(url: URL): T[] {
   return lines.map((line) => decode(JSON.parse(line)) as T);
 }
 
+/**
+ * @param tolerance how far apart (relative) numbers can be and still count as equal, e.g. 1e-9 for
+ * another language's results, where `pow` etc. can differ in the last bit
+ * @returns each path where the two encoded values differ, `path  expected=…  actual=…`
+ */
+export function differences(
+  expected: unknown,
+  actual: unknown,
+  path = "",
+  tolerance = 0,
+): string[] {
+  if (expected && actual && typeof expected === "object" && typeof actual === "object") {
+    const keys = new Set([...Object.keys(expected), ...Object.keys(actual)]);
+    return [...keys].flatMap((key) =>
+      differences(
+        (expected as Record<string, unknown>)[key],
+        (actual as Record<string, unknown>)[key],
+        `${path}.${key}`,
+        tolerance,
+      ),
+    );
+  }
+  const close =
+    typeof expected === "number" &&
+    typeof actual === "number" &&
+    Math.abs(expected - actual) <= tolerance * Math.max(Math.abs(expected), Math.abs(actual));
+  return expected === actual || close
+    ? []
+    : [`${path}  expected=${JSON.stringify(expected)}  actual=${JSON.stringify(actual)}`];
+}
+
 /** The fixture files */
 export const fixtureFiles = {
   /** getWeaponAttack: one record per weapon, `{label, weapon, cases: [{request, result}]}` */

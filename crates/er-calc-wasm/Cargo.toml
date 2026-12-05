@@ -1,0 +1,16 @@
+[package]
+name = "er-calc-wasm"
+version = "0.1.0"
+edition = "2021"
+description = "wasm-bindgen shim over er-calc, for the app's workers and the TS-vs-Rust tests"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+er-calc = { path = "../er-calc" }
+serde = { workspace = true }
+wasm-bindgen = "0.2"
+serde-wasm-bindgen = "0.6"
+console_error_panic_hook = "0.1"

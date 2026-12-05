@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Compute-heavy code: optimize for speed, not size
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

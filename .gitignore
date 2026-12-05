@@ -36,3 +36,7 @@ __pycache__/
 .claude/skills/caveman-learn/
 CLAUDE.local.md
 examples.md
+
+# Rust build output, and the WASM package (npm run wasm)
+/target
+/crates/er-calc-wasm/pkg
