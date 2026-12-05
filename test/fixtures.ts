@@ -175,7 +175,8 @@ export function readFixtures<T = Record<string, unknown>>(url: URL): T[] {
 
 /**
  * @param tolerance how far apart (relative) numbers can be and still count as equal, e.g. 1e-9 for
- * another language's results, where `pow` etc. can differ in the last bit
+ * another language's results, where `pow` etc. can differ in the last bit (whole numbers expected
+ * must match exactly)
  * @returns each path where the two encoded values differ, `path  expected=…  actual=…`
  */
 export function differences(
@@ -195,9 +196,11 @@ export function differences(
       ),
     );
   }
+  // Whole numbers (rounded damage, levels, runes, …) match exactly, as in the Rust tests' differences
   const close =
     typeof expected === "number" &&
     typeof actual === "number" &&
+    !Number.isInteger(expected) &&
     Math.abs(expected - actual) <= tolerance * Math.max(Math.abs(expected), Math.abs(actual));
   return expected === actual || close
     ? []
