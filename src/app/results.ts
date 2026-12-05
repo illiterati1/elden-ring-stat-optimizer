@@ -46,6 +46,18 @@ export function getResultStatus(result: BuildResult, perSecond = false) {
   return result.attackStatus ?? result.statusBuildup;
 }
 
+/** @returns the status types that any applicable result builds up (the table has a column for each) */
+export function getStatusTypesBuiltUp(results: Iterable<BuildResult>) {
+  const builtUp = new Set<AttackPowerType>();
+  for (const result of results) {
+    if (!result.applicable) continue;
+    for (const [type, value] of Object.entries(getResultStatus(result))) {
+      if (value) builtUp.add(+type as AttackPowerType);
+    }
+  }
+  return builtUp;
+}
+
 /**
  * Damage per point of stamina the chosen attack costs, or DPS per point of
  * stamina (with DPS shown), if its stamina cost is known

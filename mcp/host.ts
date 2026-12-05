@@ -3,12 +3,11 @@
  * optimizer's results worked out on Node workers when asked for (the page's job in WebMCP)
  */
 import { readFileSync } from "node:fs";
-import type { AttackPowerType } from "../src/calculator/attackPowerTypes.ts";
 import type { BuildRequest, BuildResult } from "../src/optimizer/build.ts";
 import { decodeRegulationData } from "../src/regulationData.ts";
 import { getAppRequests, type GameData } from "../src/app/appRequests.ts";
 import {
-  getResultStatus,
+  getStatusTypesBuiltUp,
   getTableResults,
   getTableSort,
   isSortHidden,
@@ -167,12 +166,10 @@ export class McpHost implements WebMcpHost {
       supersede = resolve;
       void this.pool!.optimize(id, requests, workerTopN).then((results) => {
         if (id !== this.runId) return;
+        // (as the table: a status column is shown if an applicable result builds it up)
+        const builtUp = [...getStatusTypesBuiltUp(results)];
         const hidden = isSortHidden(shown, (sortBy) =>
-          results.some((result) =>
-            Object.entries(getResultStatus(result)).some(
-              ([type, value]) => value && statusSortBy(+type as AttackPowerType) === sortBy,
-            ),
-          ),
+          builtUp.some((statusType) => statusSortBy(statusType) === sortBy),
         );
         this.results = getTableResults(results, getTableSort(state, hidden, perSecond), topN);
         this.resultSettings = settings;

@@ -99,7 +99,7 @@ import ValueChart from "./ValueChart.tsx";
 import {
   getRequestKey,
   getResultKey,
-  getResultStatus,
+  getStatusTypesBuiltUp,
   getTableResults,
   getTableSort,
   isSortHidden,
@@ -785,10 +785,8 @@ export default function App() {
   const statusTypesShown = useStableArray(
     useMemo(() => {
       if (!showStatus) return [];
-      const allResults = [...results, ...pinResults];
-      return [...statusTypes.keys()].filter((statusType) =>
-        allResults.some((result) => result.applicable && getResultStatus(result)[statusType]),
-      );
+      const builtUp = getStatusTypesBuiltUp([...results, ...pinResults]);
+      return [...statusTypes.keys()].filter((statusType) => builtUp.has(statusType));
     }, [showStatus, results, pinResults]),
   );
 
