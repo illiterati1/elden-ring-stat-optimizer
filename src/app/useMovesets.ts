@@ -624,6 +624,43 @@ interface Moveset {
 
 export type Movesets = Record<string, Moveset>;
 
+type Pooled<T> = { [Attack in keyof T]: number };
+
+/**
+ * public/movesets.json: each distinct step list is stored once in the pool (many weapons share
+ * animations), and the weapons' attacks hold their step lists' indices in the pool (scripts/movesets_file.py)
+ */
+export interface MovesetsFile {
+  pool: (MovesetHit[][] | StepTiming[])[];
+  weapons: Record<
+    string,
+    Omit<Moveset, "1h" | "2h" | "timing"> & {
+      "1h"?: Pooled<Moveset["1h"]>;
+      "2h"?: Pooled<Moveset["2h"]>;
+      timing?: Partial<Record<"1h" | "2h", Pooled<NonNullable<Moveset["timing"]>["1h"]>>>;
+    }
+  >;
+}
+
+/**
+ * @returns the movesets in public/movesets.json (as parsed, which this changes in place), with the
+ * pool's step lists put in place of their indices: equal attacks share one step list, so nothing may
+ * change them
+ */
+export function expandMovesets({ pool, weapons }: MovesetsFile): Movesets {
+  // (in place: ~3 ms for the ~33,000 step lists, rather than ~10 ms building new objects)
+  const expand = (attacks: Record<string, unknown> | undefined) => {
+    for (const attack in attacks) attacks[attack] = pool[attacks[attack] as number];
+  };
+  for (const entry of Object.values(weapons)) {
+    expand(entry["1h"]);
+    expand(entry["2h"]);
+    expand(entry.timing?.["1h"]);
+    expand(entry.timing?.["2h"]);
+  }
+  return weapons as unknown as Movesets;
+}
+
 /** The weapon's base stance damage: its ammunition's if it fires any, or its affinity's */
 export function getStanceBase(movesets: Movesets, weapon: Weapon): number {
   const moveset = movesets[weapon.weaponName];
@@ -1213,7 +1250,9 @@ let movesetsPromise: Promise<Movesets> | undefined;
 export default function useMovesets() {
   const [movesets, setMovesets] = useState<Movesets>({});
   useEffect(() => {
-    movesetsPromise ??= fetch("/movesets.json").then((res) => res.json());
+    movesetsPromise ??= fetch("/movesets.json")
+      .then((res) => res.json())
+      .then(expandMovesets);
     movesetsPromise.then(setMovesets).catch(() => setMovesets({}));
   }, []);
   return movesets;

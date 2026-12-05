@@ -79,6 +79,7 @@ from extract_fmg import read_fmg  # noqa: E402
 from extract_param import read_param  # noqa: E402
 from extract_tae import read_tae  # noqa: E402
 from check_animations import EARLY_JUMP_TABLE_EVENT, Animations  # noqa: E402
+import movesets_file  # noqa: E402
 
 REGULATION_VERSION = 11730034
 
@@ -590,9 +591,9 @@ def main():
             for child in value:
                 find_categories(child)
 
-    for data_file in ["movesets.json", "ashes.json"]:
-        with open(os.path.join(project_dir, "public", data_file), encoding="utf-8") as f:
-            find_categories(json.load(f))
+    find_categories(movesets_file.load())
+    with open(os.path.join(project_dir, "public", "ashes.json"), encoding="utf-8") as f:
+        find_categories(json.load(f))
 
     buffs = []
 

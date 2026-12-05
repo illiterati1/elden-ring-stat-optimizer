@@ -13,13 +13,13 @@ import type { AmmoGroup } from "./useAmmo.ts";
 import { getAshChoices, type Ashes } from "./useAshes.ts";
 import type { Buffable } from "./useBuffable.ts";
 import { getBuffKey, getBuffStats, type Buff } from "./useBuffs.ts";
-import type { Movesets } from "./useMovesets.ts";
+import { expandMovesets } from "./useMovesets.ts";
 import { getBuffSelection, getTableRequests, getWeaponRequestBuilder } from "./weaponRequests.ts";
 
 const read = (file: string) =>
   JSON.parse(readFileSync(new URL(`../../public/${file}`, import.meta.url), "utf8"));
 const weapons = decodeRegulationData(read("regulation-vanilla-v1.17.js"));
-const movesets: Movesets = read("movesets.json");
+const movesets = expandMovesets(read("movesets.json"));
 const ashes: Ashes = read("ashes.json");
 const buffable: Buffable = read("buffable.json");
 const ammo: AmmoGroup[] = read("ammo.json");

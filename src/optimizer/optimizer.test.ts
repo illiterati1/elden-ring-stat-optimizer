@@ -23,6 +23,7 @@ import { getAmmoOffhandEffects } from "../app/weaponRequests.ts";
 import {
   attackTimingNotes,
   canTwoHand,
+  expandMovesets,
   getAttackData,
   getStanceBase,
   tooSlowReason,
@@ -314,8 +315,8 @@ describe("optimizeAttributes", () => {
 
   // The optimizer reports its model's values, which must be the regular calculator's
   it("reports the regular damage calculator's value at every level", () => {
-    const movesets: Movesets = JSON.parse(
-      readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8"),
+    const movesets = expandMovesets(
+      JSON.parse(readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8")),
     );
     const physicalNegation = { standard: 0, slash: 20, strike: -15, pierce: 35 };
     const requests: BuildRequest[] = [];
@@ -790,8 +791,8 @@ describe("bows", () => {
   const ammo: AmmoGroup[] = JSON.parse(
     readFileSync(new URL("../../public/ammo.json", import.meta.url), "utf8"),
   );
-  const movesets: Movesets = JSON.parse(
-    readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8"),
+  const movesets = expandMovesets(
+    JSON.parse(readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8")),
   );
   const shoot = (bowName: string, arrowName: string) => {
     const group = ammo.find((group) => group.names.includes(arrowName))!;
@@ -1273,8 +1274,8 @@ describe("getAmmoLabel", () => {
 });
 
 describe("attacks", () => {
-  const movesets: Movesets = JSON.parse(
-    readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8"),
+  const movesets = expandMovesets(
+    JSON.parse(readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8")),
   );
   const longsword = getWeapon("Longsword");
 
@@ -2838,8 +2839,8 @@ describe("Ashes of War", () => {
   const ashes: Ashes = JSON.parse(
     readFileSync(new URL("../../public/ashes.json", import.meta.url), "utf8"),
   );
-  const movesets: Movesets = JSON.parse(
-    readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8"),
+  const movesets = expandMovesets(
+    JSON.parse(readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8")),
   );
   const skillOf = (name: string, ash: string) => {
     const result = getAshAttack(ashes, movesets, getWeapon(name), ash, false);
@@ -22151,8 +22152,8 @@ describe("enemy types", () => {
   const ammo: AmmoGroup[] = JSON.parse(
     readFileSync(new URL("../../public/ammo.json", import.meta.url), "utf8"),
   );
-  const movesets: Movesets = JSON.parse(
-    readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8"),
+  const movesets = expandMovesets(
+    JSON.parse(readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8")),
   );
   const damage = (
     weapon: Weapon,
@@ -22218,8 +22219,8 @@ describe("enemy types", () => {
 });
 
 describe("powerstance off hand weapons", () => {
-  const movesets: Movesets = JSON.parse(
-    readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8"),
+  const movesets = expandMovesets(
+    JSON.parse(readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8")),
   );
   const allBuffs = JSON.parse(
     readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
@@ -22759,8 +22760,8 @@ describe("powerstance off hand weapons", () => {
 });
 
 describe("timing coverage", () => {
-  const movesets: Movesets = JSON.parse(
-    readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8"),
+  const movesets = expandMovesets(
+    JSON.parse(readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8")),
   );
   const ashes: Ashes = JSON.parse(
     readFileSync(new URL("../../public/ashes.json", import.meta.url), "utf8"),
@@ -23214,8 +23215,8 @@ describe("Night's Cavalry and human enemies in game", () => {
   const areas: EnemyArea[] = JSON.parse(
     readFileSync(new URL("../../public/enemies.json", import.meta.url), "utf8"),
   ).areas;
-  const movesets: Movesets = JSON.parse(
-    readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8"),
+  const movesets = expandMovesets(
+    JSON.parse(readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8")),
   );
   const allBuffs: Buff[] = JSON.parse(
     readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
@@ -23488,8 +23489,8 @@ describe("worker", () => {
   // The worker leaves out step times that are the request's own (withoutRequestStepTimes), which
   // only works if optimizeBuild keeps the same array
   it("keeps the request's step times when no critical effect changes them", () => {
-    const movesets: Movesets = JSON.parse(
-      readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8"),
+    const movesets = expandMovesets(
+      JSON.parse(readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8")),
     );
     const attack = getAttackData(movesets, getWeapon("Greatsword"), "R1", false, 0.5)!;
     expect(attack.stepTimes).toBeDefined();

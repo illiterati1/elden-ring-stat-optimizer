@@ -31,6 +31,7 @@ import {
   type WebMcpHost,
   type WebMcpPage,
 } from "../src/app/webMcp.ts";
+import { expandMovesets } from "../src/app/useMovesets.ts";
 import { withAssumedStats } from "../src/app/weaponRequests.ts";
 import { gameDataFiles } from "./gameDataFiles.ts";
 import WorkerPool, {
@@ -48,7 +49,7 @@ export function loadGameData(folder: URL): GameData {
     ammo: read(gameDataFiles.ammo),
     ashes: read(gameDataFiles.ashes),
     enemyAreas: read(gameDataFiles.enemyAreas).areas,
-    movesets: read(gameDataFiles.movesets),
+    movesets: expandMovesets(read(gameDataFiles.movesets)),
     buffable: read(gameDataFiles.buffable),
   };
 }

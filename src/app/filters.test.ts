@@ -9,7 +9,7 @@ import {
   passesFilters as passesFiltersWith,
   type WeaponFilters,
 } from "./filters.ts";
-import type { Movesets } from "./useMovesets.ts";
+import { expandMovesets } from "./useMovesets.ts";
 
 const weapons = decodeRegulationData(
   JSON.parse(
@@ -17,8 +17,8 @@ const weapons = decodeRegulationData(
   ),
 );
 
-const movesets: Movesets = JSON.parse(
-  readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8"),
+const movesets = expandMovesets(
+  JSON.parse(readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8")),
 );
 
 const passesFilters = (request: BuildRequest, filters: WeaponFilters) =>

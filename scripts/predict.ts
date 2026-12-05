@@ -46,11 +46,11 @@ import { optimizeBuild, maxSpecialUpgradeLevel } from "../src/optimizer/build.ts
 import type { AttackData, CriticalEffects, StepTimes } from "../src/optimizer/build.ts";
 import {
   allAttacks,
+  expandMovesets,
   getAttackData,
   getStanceBase,
   withOffhandRows,
   type AttackName,
-  type Movesets,
 } from "../src/app/useMovesets.ts";
 import {
   getEnemyStats,
@@ -67,7 +67,7 @@ import { getBuffEffects, isWeaponOnlyBuff, type Buff } from "../src/app/useBuffs
 const root = new URL("../public/", import.meta.url);
 const read = (file: string) => JSON.parse(readFileSync(new URL(file, root), "utf8"));
 const weapons = decodeRegulationData(read("regulation-vanilla-v1.17.js"));
-const movesets: Movesets = read("movesets.json");
+const movesets = expandMovesets(read("movesets.json"));
 const ashes: Ashes = read("ashes.json");
 const items: SaveItems = read("saveItems.json");
 const ammo: AmmoGroup[] = read("ammo.json");

@@ -20,7 +20,6 @@ weapons with the step. Per step:
   - stamina: what it costs (see check_animations.py's get_timings)
 """
 
-import json
 import os
 import statistics
 import sys
@@ -28,6 +27,7 @@ from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(__file__))
 from build_moveset_data import read_weapons  # noqa: E402
+import movesets_file  # noqa: E402
 
 OUTLIER_RATIO = 1.25
 MIN_CLASS = 4
@@ -81,8 +81,7 @@ def main():
     game_dir = sys.argv[1]
     project_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     weapons = read_weapons(game_dir, project_dir)
-    with open(os.path.join(project_dir, "public", "movesets.json"), encoding="utf-8") as f:
-        movesets = json.load(f)
+    movesets = movesets_file.load()
 
     # Every step's metrics, grouped by class, hands, attack, and step
     groups = defaultdict(list)

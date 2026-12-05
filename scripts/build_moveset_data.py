@@ -65,13 +65,13 @@ each attribute true for the weapon's own scaling or the overwriting correction r
 import copy
 import csv
 import functools
-import json
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from extract_fmg import read_fmg  # noqa: E402
 from game_attacks import GameAttacks, get_motion_values  # noqa: E402
+import movesets_file  # noqa: E402
 
 # Attacks, and the spreadsheet columns for their chain steps (after "1h " or "2h ")
 ATTACKS = {
@@ -731,8 +731,7 @@ def main():
                     entry["leftHandRows"] = rows
 
     out_path = os.path.join(project_dir, "public", "movesets.json")
-    with open(out_path, "w", encoding="utf-8") as f:
-        json.dump(output, f, separators=(",", ":"), ensure_ascii=False)
+    movesets_file.save(output, out_path)
     print(
         f"{len(output)} weapons, {hit_count} hits ({split_count} with motion values by damage type)"
         f" -> {out_path}"
