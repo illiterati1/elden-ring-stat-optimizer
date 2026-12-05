@@ -8,6 +8,7 @@ use er_calc::optimizer::build::{get_error_result, optimize_build, BuildRequest, 
 use er_calc::optimizer::curve_cache::CurveCache;
 use er_calc::optimizer::{get_breakdown, optimize_attributes, OptimizeOptions};
 use er_calc::requests::ammo::{get_ammo_key, with_ammo};
+use er_calc::requests::ashes::{get_ash_attack, get_ash_attacks, get_ash_choices};
 use er_calc::requests::buffs::{buffs_conflict, get_hp_stops};
 use er_calc::requests::buffs::{get_buff_effects, get_buff_key};
 use er_calc::requests::data::Buff;
@@ -69,26 +70,11 @@ pub fn get_attack_data_js(
     ammo_key: Option<String>,
 ) -> Result<JsValue, JsError> {
     let data = game_data()?;
-    let weapon = data
-        .weapon(weapon_name)
-        .ok_or_else(|| JsError::new(&format!("no weapon named {weapon_name}")))?;
-    let with_ammo_weapon;
-    let weapon = match &ammo_key {
-        None => weapon,
-        Some(key) => {
-            let group = data
-                .ammo
-                .iter()
-                .find(|group| &get_ammo_key(group) == key)
-                .ok_or_else(|| JsError::new(&format!("no ammunition {key}")))?;
-            with_ammo_weapon = std::sync::Arc::new(with_ammo(weapon, group));
-            &with_ammo_weapon
-        }
-    };
+    let weapon = find_weapon(&data, weapon_name, ammo_key.as_deref())?;
     let limit: Option<ChainLimit> = serde_wasm_bindgen::from_value(limit)?;
     let attack_data = get_attack_data(
         &data,
-        weapon,
+        &weapon,
         attack,
         two_handing,
         chain_weight,
@@ -99,6 +85,93 @@ pub fn get_attack_data_js(
         Some(attack_data) => to_js(&attack_data),
         None => Ok(JsValue::NULL),
     }
+}
+
+/// The weapon with this name, firing the ammunition with this key (getAmmoKey) if given
+fn find_weapon(
+    data: &GameData,
+    weapon_name: &str,
+    ammo_key: Option<&str>,
+) -> Result<std::sync::Arc<Weapon>, JsError> {
+    let weapon = data
+        .weapon(weapon_name)
+        .ok_or_else(|| JsError::new(&format!("no weapon named {weapon_name}")))?;
+    let Some(key) = ammo_key else {
+        return Ok(weapon.clone());
+    };
+    let group = data
+        .ammo
+        .iter()
+        .find(|group| get_ammo_key(group) == key)
+        .ok_or_else(|| JsError::new(&format!("no ammunition {key}")))?;
+    Ok(std::sync::Arc::new(with_ammo(weapon, group)))
+}
+
+/// getAshAttacks for the weapon with this name (TS `getAshAttacks`): `[{ash, variant?}]`. `limit`
+/// is `{steps}`, `{seconds}` or undefined; `ammo_key` the ammunition a ranged weapon fires, if any.
+#[wasm_bindgen(js_name = getAshAttacks)]
+pub fn get_ash_attacks_js(
+    weapon_name: &str,
+    choice: &str,
+    two_handing: bool,
+    chain_weight: f64,
+    sum_chains: bool,
+    limit: JsValue,
+    ammo_key: Option<String>,
+) -> Result<JsValue, JsError> {
+    let data = game_data()?;
+    let weapon = find_weapon(&data, weapon_name, ammo_key.as_deref())?;
+    let limit: Option<ChainLimit> = serde_wasm_bindgen::from_value(limit)?;
+    let attacks = get_ash_attacks(
+        &data,
+        &weapon,
+        choice,
+        two_handing,
+        chain_weight,
+        sum_chains,
+        limit.as_ref(),
+    )
+    .map_err(|error| JsError::new(&error.0))?;
+    to_js(&attacks)
+}
+
+/// getAshAttack for the weapon with this name (TS `getAshAttack`): `{skill, attack}` or
+/// `{unavailableReason, shown?}`. `offhand_name` is a powerstance attack's left hand weapon's
+/// weaponName.
+#[allow(clippy::too_many_arguments)]
+#[wasm_bindgen(js_name = getAshAttack)]
+pub fn get_ash_attack_js(
+    weapon_name: &str,
+    choice: &str,
+    two_handing: bool,
+    chain_weight: f64,
+    sum_chains: bool,
+    limit: JsValue,
+    offhand_name: Option<String>,
+    ammo_key: Option<String>,
+) -> Result<JsValue, JsError> {
+    let data = game_data()?;
+    let weapon = find_weapon(&data, weapon_name, ammo_key.as_deref())?;
+    let limit: Option<ChainLimit> = serde_wasm_bindgen::from_value(limit)?;
+    let attack = get_ash_attack(
+        &data,
+        &weapon,
+        choice,
+        two_handing,
+        chain_weight,
+        sum_chains,
+        limit.as_ref(),
+        offhand_name.as_deref(),
+    )
+    .map_err(|error| JsError::new(&error.0))?;
+    to_js(&attack)
+}
+
+/// The Ash of War picker's choices, `[{value, label}]` (TS `getAshChoices`)
+#[wasm_bindgen(js_name = getAshChoices)]
+pub fn get_ash_choices_js() -> Result<JsValue, JsError> {
+    let data = game_data()?;
+    to_js(&get_ash_choices(&data))
 }
 
 /// getBuffEffects for the buffs with these keys (getBuffKey), in this order (for tests)
@@ -180,15 +253,7 @@ fn find_buffs<'a>(data: &'a GameData, keys: &[String]) -> Result<Vec<&'a Buff>, 
 #[wasm_bindgen(js_name = getAmmoWeapon)]
 pub fn get_ammo_weapon(weapon_name: &str, ammo_key: &str) -> Result<JsValue, JsError> {
     let data = game_data()?;
-    let weapon = data
-        .weapon(weapon_name)
-        .ok_or_else(|| JsError::new(&format!("no weapon named {weapon_name}")))?;
-    let group = data
-        .ammo
-        .iter()
-        .find(|group| get_ammo_key(group) == ammo_key)
-        .ok_or_else(|| JsError::new(&format!("no ammunition {ammo_key}")))?;
-    to_js(&with_ammo(weapon, group))
+    to_js(&*find_weapon(&data, weapon_name, Some(ammo_key))?)
 }
 
 #[wasm_bindgen(start)]

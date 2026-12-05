@@ -66,6 +66,97 @@ export function getAmmoWeapon(weapon_name, ammo_key) {
 }
 
 /**
+ * getAshAttack for the weapon with this name (TS `getAshAttack`): `{skill, attack}` or
+ * `{unavailableReason, shown?}`. `offhand_name` is a powerstance attack's left hand weapon's
+ * weaponName.
+ * @param {string} weapon_name
+ * @param {string} choice
+ * @param {boolean} two_handing
+ * @param {number} chain_weight
+ * @param {boolean} sum_chains
+ * @param {any} limit
+ * @param {string | null} [offhand_name]
+ * @param {string | null} [ammo_key]
+ * @returns {any}
+ */
+export function getAshAttack(weapon_name, choice, two_handing, chain_weight, sum_chains, limit, offhand_name, ammo_key) {
+    const val5 = +two_handing;
+    const val6 = +chain_weight;
+    const val7 = +sum_chains;
+    let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+    try {
+        ptr0 = passStringToWasm0(weapon_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(choice, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = isLikeNone(offhand_name) ? 0 : passStringToWasm0(offhand_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+        ptr3 = isLikeNone(ammo_key) ? 0 : passStringToWasm0(ammo_key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len3 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.getAshAttack(ptr0, len0, ptr1, len1, val5, val6, val7, limit, ptr2, len2, ptr3, len3);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * getAshAttacks for the weapon with this name (TS `getAshAttacks`): `[{ash, variant?}]`. `limit`
+ * is `{steps}`, `{seconds}` or undefined; `ammo_key` the ammunition a ranged weapon fires, if any.
+ * @param {string} weapon_name
+ * @param {string} choice
+ * @param {boolean} two_handing
+ * @param {number} chain_weight
+ * @param {boolean} sum_chains
+ * @param {any} limit
+ * @param {string | null} [ammo_key]
+ * @returns {any}
+ */
+export function getAshAttacks(weapon_name, choice, two_handing, chain_weight, sum_chains, limit, ammo_key) {
+    const val4 = +two_handing;
+    const val5 = +chain_weight;
+    const val6 = +sum_chains;
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passStringToWasm0(weapon_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(choice, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = isLikeNone(ammo_key) ? 0 : passStringToWasm0(ammo_key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.getAshAttacks(ptr0, len0, ptr1, len1, val4, val5, val6, limit, ptr2, len2);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * The Ash of War picker's choices, `[{value, label}]` (TS `getAshChoices`)
+ * @returns {any}
+ */
+export function getAshChoices() {
+    const ret = wasm.getAshChoices();
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * getAttackData for the weapon with this name (TS `getAttackData`): the attack's data, or null if
  * the weapon doesn't have it. `limit` is `{steps}`, `{seconds}` or undefined. `ammo_key` is the
  * ammunition (getAmmoKey) a ranged weapon fires, if any.

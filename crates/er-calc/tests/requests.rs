@@ -7,6 +7,9 @@ use common::{
     assert_no_differences, encode, game_data, game_data_files, request_fixtures, strict_differences,
 };
 use er_calc::requests::ammo::{get_ammo_key, with_ammo};
+use er_calc::requests::ashes::{
+    get_ash_attack, get_ash_attacks, get_ash_choices, parse_ash_choice, FIXED_SKILLS_CHOICE,
+};
 use er_calc::requests::buffs::{get_buff_effects, get_buff_key};
 use er_calc::requests::data::{AmmoGroup, Buff};
 use er_calc::requests::movesets::{get_attack_data, ChainLimit};
@@ -180,4 +183,109 @@ fn attack_data_matches() {
     println!("attackData: {count} records, {differing} differ");
     assert!(count > 29_000, "{count} attackData records");
     assert_no_differences(found.into_iter());
+}
+
+/// The chain limit of an input (`{steps}` or `{seconds}`), if any
+fn input_limit(input: &Value) -> Option<ChainLimit> {
+    input
+        .get("limit")
+        .map(|limit| serde_json::from_value(limit.clone()).expect("limit"))
+}
+
+/// Compares each record of a kind with what `run` gives for its input; returns the count compared
+fn compare_records(kind: &'static str, run: impl Fn(&Value) -> Value) -> usize {
+    let mut count = 0;
+    let mut differing = 0;
+    let mut found = Vec::new();
+    for record in records(kind) {
+        count += 1;
+        let label = record["label"].as_str().unwrap_or_default();
+        let record_differences =
+            strict_differences(&record["output"], &run(&record["input"]), label);
+        differing += usize::from(!record_differences.is_empty());
+        found.extend(record_differences);
+    }
+    println!("{kind}: {count} records, {differing} differ");
+    assert_no_differences(found.into_iter());
+    count
+}
+
+/// getAshAttacks on every saved input: every weapon with every Ash of War choice (and "fixed") in
+/// both grips, and the calls optimizer.test.ts makes
+#[test]
+fn ash_attacks_match() {
+    let data = game_data();
+    let count = compare_records("ashAttacks", |input| {
+        let limit = input_limit(input);
+        let actual = get_ash_attacks(
+            data,
+            &input_weapon(input),
+            input["choice"].as_str().expect("choice"),
+            input["twoHanding"].as_bool().expect("twoHanding"),
+            input["chainWeight"].as_f64().expect("chainWeight"),
+            input["sumChains"].as_bool().expect("sumChains"),
+            limit.as_ref(),
+        );
+        match actual {
+            Ok(attacks) => encode(&attacks),
+            Err(error) => serde_json::json!({ "error": error.0 }),
+        }
+    });
+    assert_eq!(count, records("ashAttacks").count());
+    assert!(count > 100_000, "{count} ashAttacks records");
+}
+
+/// getAshAttack (singular, with an off hand weapon) on the calls optimizer.test.ts makes
+#[test]
+fn ash_attack_matches() {
+    let data = game_data();
+    let count = compare_records("ashAttack", |input| {
+        let limit = input_limit(input);
+        let actual = get_ash_attack(
+            data,
+            &input_weapon(input),
+            input["choice"].as_str().expect("choice"),
+            input["twoHanding"].as_bool().expect("twoHanding"),
+            input["chainWeight"].as_f64().expect("chainWeight"),
+            input["sumChains"].as_bool().expect("sumChains"),
+            limit.as_ref(),
+            input
+                .get("offhandName")
+                .map(|name| name.as_str().expect("offhandName")),
+        );
+        match actual {
+            Ok(attack) => encode(&attack),
+            Err(error) => serde_json::json!({ "error": error.0 }),
+        }
+    });
+    assert_eq!(count, records("ashAttack").count());
+    assert!(count > 800, "{count} ashAttack records");
+}
+
+/// The fixture's generated ashAttacks inputs use every picker choice (getAshChoices) and "fixed",
+/// so the choices match the TS's as a set; the order is checked live (test/wasm-requests.test.ts)
+#[test]
+fn ash_choices_match_fixture_inputs() {
+    let choices = get_ash_choices(game_data());
+    let mut expected: Vec<&str> = records("ashAttacks")
+        .filter(|record| {
+            record["label"]
+                .as_str()
+                .unwrap_or_default()
+                .starts_with("ashAttacks ")
+        })
+        .map(|record| record["input"]["choice"].as_str().unwrap())
+        .filter(|&choice| choice != FIXED_SKILLS_CHOICE)
+        .collect();
+    expected.sort_unstable();
+    expected.dedup();
+    let mut actual: Vec<&str> = choices.iter().map(|choice| choice.value.as_str()).collect();
+    actual.sort_unstable();
+    assert_eq!(actual.len(), choices.len(), "no choice twice");
+    assert_eq!(actual, expected);
+    assert_eq!(
+        parse_ash_choice("Unsheathe + R1"),
+        ("Unsheathe", Some("R1"))
+    );
+    assert_eq!(parse_ash_choice("Lion's Claw"), ("Lion's Claw", None));
 }

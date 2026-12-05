@@ -19,6 +19,24 @@ export function dpsCurves(requests: any): Array<any>;
 export function getAmmoWeapon(weapon_name: string, ammo_key: string): any;
 
 /**
+ * getAshAttack for the weapon with this name (TS `getAshAttack`): `{skill, attack}` or
+ * `{unavailableReason, shown?}`. `offhand_name` is a powerstance attack's left hand weapon's
+ * weaponName.
+ */
+export function getAshAttack(weapon_name: string, choice: string, two_handing: boolean, chain_weight: number, sum_chains: boolean, limit: any, offhand_name?: string | null, ammo_key?: string | null): any;
+
+/**
+ * getAshAttacks for the weapon with this name (TS `getAshAttacks`): `[{ash, variant?}]`. `limit`
+ * is `{steps}`, `{seconds}` or undefined; `ammo_key` the ammunition a ranged weapon fires, if any.
+ */
+export function getAshAttacks(weapon_name: string, choice: string, two_handing: boolean, chain_weight: number, sum_chains: boolean, limit: any, ammo_key?: string | null): any;
+
+/**
+ * The Ash of War picker's choices, `[{value, label}]` (TS `getAshChoices`)
+ */
+export function getAshChoices(): any;
+
+/**
  * getAttackData for the weapon with this name (TS `getAttackData`): the attack's data, or null if
  * the weapon doesn't have it. `limit` is `{steps}`, `{seconds}` or undefined. `ammo_key` is the
  * ammunition (getAmmoKey) a ranged weapon fires, if any.
@@ -93,6 +111,9 @@ export interface InitOutput {
     readonly buffsConflict: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly dpsCurves: (a: any) => [number, number, number];
     readonly getAmmoWeapon: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly getAshAttack: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any, i: number, j: number, k: number, l: number) => [number, number, number];
+    readonly getAshAttacks: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any, i: number, j: number) => [number, number, number];
+    readonly getAshChoices: () => [number, number, number];
     readonly getAttackData: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any, i: number, j: number) => [number, number, number];
     readonly getBreakdown: (a: any, b: any) => [number, number, number];
     readonly getBuffEffects: (a: number, b: number, c: number, d: number) => [number, number, number];

@@ -2,6 +2,7 @@
 //! builds from them for the optimizer
 
 pub mod ammo;
+pub mod ashes;
 pub mod buffs;
 pub mod data;
 pub mod enemies;

@@ -15,6 +15,16 @@ import {
   type EnemyArea,
 } from "../src/app/useEnemies.ts";
 import { buffsConflict, getBuffKey, getHpStops, type Buff } from "../src/app/useBuffs.ts";
+import {
+  buffedR2Skills,
+  fixedSkillsChoice,
+  getAshAttack,
+  getAshAttacks,
+  getAshChoices,
+  withFollowUp,
+  type Ashes,
+} from "../src/app/useAshes.ts";
+import { allAttacks, expandMovesets } from "../src/app/useMovesets.ts";
 import { differences, FixtureWriter, fixtureFiles, readFixtures } from "./fixtures.ts";
 
 const pkg = new URL("../crates/er-calc-wasm/pkg/", import.meta.url);
@@ -49,6 +59,26 @@ interface ErCalcWasm {
   getAmmoWeapon(weaponName: string, ammoKey: string): unknown;
   getHpStops(buffKeys: string[]): number[];
   buffsConflict(a: string, b: string): boolean;
+  getAshAttacks(
+    weaponName: string,
+    choice: string,
+    twoHanding: boolean,
+    chainWeight: number,
+    sumChains: boolean,
+    limit?: { steps: number } | { seconds: number },
+    ammoKey?: string,
+  ): unknown;
+  getAshAttack(
+    weaponName: string,
+    choice: string,
+    twoHanding: boolean,
+    chainWeight: number,
+    sumChains: boolean,
+    limit?: { steps: number } | { seconds: number },
+    offhandName?: string,
+    ammoKey?: string,
+  ): unknown;
+  getAshChoices(): { value: string; label: string }[];
   getEnemySettings(
     areaName: string,
     enemyKey: string | undefined,
@@ -153,23 +183,24 @@ describe.skipIf(!built)("Rust request building (WASM) matches TS", () => {
   });
 
   /** Compares each saved record of a kind with what the Rust gives for its input */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const compareRecords = (kind: string, minimum: number, run: (input: any) => unknown) => {
     // (not encoded: weapons' graphs are read back whole)
     const records = readFixtures<RequestRecord>(fixtureFiles.requests).filter(
       (record) => record.kind === kind,
     );
     const found: string[] = [];
+    let compared = 0;
     let differing = 0;
     for (const { label, input, output } of records) {
-      const recordDifferences = differences(
-        plain(output),
-        plain(run(input)),
-        label,
-        tolerance,
-      );
+      const recordDifferences = differences(plain(output), plain(run(input)), label, tolerance);
+      compared++;
       if (recordDifferences.length) differing++;
       found.push(...recordDifferences.slice(0, 20 - found.length));
     }
+    expect(compared, `${compared} of ${records.length} ${kind} records compared`).toBe(
+      records.length,
+    );
     expect(records.length).toBeGreaterThan(minimum);
     expect(found, `${differing} of ${records.length} ${kind} records differ`).toEqual([]);
   };
@@ -182,6 +213,170 @@ describe.skipIf(!built)("Rust request building (WASM) matches TS", () => {
 
   it("getAmmoWeapon matches the saved ammoWeapon records", () => {
     compareRecords("ammoWeapon", 500, (input) => wasm.getAmmoWeapon(input.weapon, input.ammo));
+  });
+
+  it("getAshAttacks matches the saved ashAttacks records", () => {
+    compareRecords("ashAttacks", 100_000, (input) =>
+      wasm.getAshAttacks(
+        input.weapon,
+        input.choice,
+        input.twoHanding,
+        input.chainWeight,
+        input.sumChains,
+        input.limit,
+        input.ammo,
+      ),
+    );
+  });
+
+  it("getAshAttack matches the saved ashAttack records", () => {
+    compareRecords("ashAttack", 800, (input) =>
+      wasm.getAshAttack(
+        input.weapon,
+        input.choice,
+        input.twoHanding,
+        input.chainWeight,
+        input.sumChains,
+        input.limit,
+        input.offhandName,
+        input.ammo,
+      ),
+    );
+  });
+
+  it("getAshChoices matches", () => {
+    const ashes = JSON.parse(files.ashes) as Ashes;
+    expect(wasm.getAshChoices()).toEqual(getAshChoices(ashes));
+  });
+
+  it("getAshAttacks matches with chain limits, sumChains and another chain weight", () => {
+    // (the saved records are nearly all at the defaults: this covers cutting skills' chains short)
+    const ashes = JSON.parse(files.ashes) as Ashes;
+    const movesets = expandMovesets(JSON.parse(files.movesets));
+    const weapons = decodeRegulationData(JSON.parse(files.regulation));
+    const firstOfEach = [...new Map(weapons.map((weapon) => [weapon.weaponName, weapon])).values()];
+    const choices = [fixedSkillsChoice, ...getAshChoices(ashes).map(({ value }) => value)];
+    const settings = [
+      { chainWeight: 0.5, sumChains: false, limit: { steps: 1 } },
+      { chainWeight: 0.5, sumChains: false, limit: { steps: 2 } },
+      { chainWeight: 0.5, sumChains: false, limit: { seconds: 1 } },
+      { chainWeight: 0.5, sumChains: false, limit: { seconds: 2.5 } },
+      { chainWeight: 0.3, sumChains: true, limit: undefined },
+    ];
+    const found: string[] = [];
+    let compared = 0;
+    let differing = 0;
+    for (const [i, weapon] of firstOfEach.entries()) {
+      const info = ashes.weapons[weapon.weaponName];
+      // Each fixed skill's weapon, and every 3rd weapon taking Ashes of War with each choice it
+      // gets an attack for
+      const weaponChoices =
+        !info || !info.canChange ? [fixedSkillsChoice] : i % 3 === 0 ? choices : [];
+      for (const choice of weaponChoices) {
+        for (const twoHanding of [false, true]) {
+          for (const { chainWeight, sumChains, limit } of settings) {
+            const expected = getAshAttacks(
+              ashes,
+              movesets,
+              weapon,
+              choice,
+              twoHanding,
+              chainWeight,
+              sumChains,
+              limit,
+            );
+            if (info?.canChange && !expected.some(({ ash }) => "attack" in ash)) continue;
+            compared++;
+            const recordDifferences = differences(
+              plain(expected),
+              plain(
+                wasm.getAshAttacks(weapon.name, choice, twoHanding, chainWeight, sumChains, limit),
+              ),
+              `${weapon.name} ${choice} ${twoHanding} ${JSON.stringify(limit)} ${chainWeight}`,
+              tolerance,
+            );
+            if (recordDifferences.length) differing++;
+            found.push(...recordDifferences.slice(0, 20 - found.length));
+          }
+        }
+      }
+    }
+    expect(compared).toBeGreaterThan(10_000);
+    expect(found, `${differing} of ${compared} differ`).toEqual([]);
+  });
+
+  it("getAshAttack matches for skills' chains of the weapon's attacks (weaponRequests' skillChain)", () => {
+    // A fixed skill's or a buffed R2 skill's "<attack> chain" (e.g. War Cry's R2s, Flare, O
+    // Serpent's), as weaponRequests asks for them, also with the off hand for powerstance attacks
+    const ashes = JSON.parse(files.ashes) as Ashes;
+    const movesets = expandMovesets(JSON.parse(files.movesets));
+    const weapons = decodeRegulationData(JSON.parse(files.regulation));
+    const firstOfEach = [...new Map(weapons.map((weapon) => [weapon.weaponName, weapon])).values()];
+    const settings = [
+      { chainWeight: 0.5, sumChains: false, limit: undefined },
+      { chainWeight: 0.3, sumChains: true, limit: { steps: 2 } },
+      { chainWeight: 0.5, sumChains: false, limit: { seconds: 1.5 } },
+    ];
+    const found: string[] = [];
+    let compared = 0;
+    let attacks = 0;
+    let differing = 0;
+    for (const [i, weapon] of firstOfEach.entries()) {
+      const fixedSkill = ashes.weapons[weapon.weaponName]?.skill;
+      const skills = [
+        ...(fixedSkill ? [fixedSkill] : []),
+        ...(i % 8 === 0 ? [...buffedR2Skills].filter((skill) => skill !== fixedSkill) : []),
+      ];
+      for (const skill of skills) {
+        for (const attack of allAttacks) {
+          const offhands = attack.startsWith("Powerstance")
+            ? [undefined, weapon.weaponName, firstOfEach[(i + 1) % firstOfEach.length].weaponName]
+            : [undefined];
+          for (const twoHanding of [false, true]) {
+            for (const [j, { chainWeight, sumChains, limit }] of settings.entries()) {
+              for (const offhandName of offhands) {
+                // (every setting for a fixed skill, the first for the others)
+                if (j > 0 && skill !== fixedSkill) continue;
+                const choice = withFollowUp(skill, `${attack} chain`);
+                const expected = getAshAttack(
+                  ashes,
+                  movesets,
+                  weapon,
+                  choice,
+                  twoHanding,
+                  chainWeight,
+                  sumChains,
+                  limit,
+                  offhandName,
+                );
+                compared++;
+                if ("attack" in expected) attacks++;
+                const recordDifferences = differences(
+                  plain(expected),
+                  plain(
+                    wasm.getAshAttack(
+                      weapon.name,
+                      choice,
+                      twoHanding,
+                      chainWeight,
+                      sumChains,
+                      limit,
+                      offhandName,
+                    ),
+                  ),
+                  `${weapon.name} ${choice} ${twoHanding} ${JSON.stringify(limit)} ${offhandName}`,
+                  tolerance,
+                );
+                if (recordDifferences.length) differing++;
+                found.push(...recordDifferences.slice(0, 20 - found.length));
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(attacks, `${attacks} attacks of ${compared}`).toBeGreaterThan(1_000);
+    expect(found, `${differing} of ${compared} differ`).toEqual([]);
   });
 
   it("getEnemySettings and getAreaSettings match for every enemy and NG+ level", () => {
@@ -221,7 +416,9 @@ describe.skipIf(!built)("Rust request building (WASM) matches TS", () => {
     expect(() => getAreaSettings(area, 8)).toThrow();
     expect(() => wasm.getEnemySettings(area.name, undefined, 8, false)).toThrow();
     expect(() => getEnemySettings(area, area.enemies[0], 8, false)).toThrow();
-    expect(() => wasm.getEnemySettings(area.name, getEnemyKey(area.enemies[0]), 8, false)).toThrow();
+    expect(() =>
+      wasm.getEnemySettings(area.name, getEnemyKey(area.enemies[0]), 8, false),
+    ).toThrow();
   });
 
   it("getHpStops and buffsConflict match for every buff", () => {
