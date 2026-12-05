@@ -61,7 +61,11 @@ const noLimits = {
 };
 
 function request(name: string, extra: Partial<BuildRequest> = {}) {
-  return { weapon: { name }, limits: noLimits, ...extra } as BuildRequest;
+  return {
+    weapon: { name, attack: [{}], attributeScaling: [{}] },
+    limits: noLimits,
+    ...extra,
+  } as BuildRequest;
 }
 
 const names = (results: BuildResult[]) => results.map((result) => result.weaponName);

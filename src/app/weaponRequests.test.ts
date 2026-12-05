@@ -6,6 +6,7 @@ import {
   getPlannedStats,
   startingClasses,
 } from "../optimizer/startingClasses.ts";
+import { optimizeBuild, withUsedLevelsOnly } from "../optimizer/build.ts";
 import { decodeRegulationData } from "../regulationData.ts";
 import { defaultAppState, type AppState } from "./useAppState.ts";
 import type { AmmoGroup } from "./useAmmo.ts";
@@ -212,6 +213,34 @@ describe("getTableRequests", () => {
     }).unfilteredRequests;
     expect(request.unavailableReason).toBeUndefined();
     expect(request.offhand?.weapon.weaponName).toBe("Nagakiba");
+  });
+
+  it("gives the same results with only the upgrade levels used sent to the worker", () => {
+    // Regular and somber main weapons and off hand weapons, at levels that differ
+    const requests = [
+      ...tableRequests({
+        selectedWeapons: ["Uchigatana", "Moonveil"],
+        attacks: ["R1", "Powerstance L1"],
+        offhandWeapon: "Nagakiba",
+        offhandUpgradeLevel: 10,
+        upgradeLevels: [7, 25],
+        affinityIds: [0, -1],
+      }).unfilteredRequests,
+      ...tableRequests({
+        selectedWeapons: ["Nagakiba"],
+        attacks: ["Powerstance L1"],
+        offhandWeapon: "Moonveil",
+        offhandUpgradeLevel: 25,
+        upgradeLevels: [0],
+        affinityIds: [0, -1],
+      }).unfilteredRequests,
+    ];
+    expect(requests.filter((request) => request.offhand)).toHaveLength(4);
+    for (const request of requests) {
+      const trimmed = structuredClone(withUsedLevelsOnly(request));
+      expect(trimmed.weapon.attack.filter(() => true).length).toBeLessThanOrEqual(2);
+      expect(optimizeBuild(trimmed)).toEqual(optimizeBuild(request));
+    }
   });
 
   it("leaves out a weapon without the attack, noting the missing moveset", () => {

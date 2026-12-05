@@ -1,4 +1,4 @@
-import type { BuildRequest, BuildResult } from "../optimizer/build.ts";
+import { withUsedLevelsOnly, type BuildRequest, type BuildResult } from "../optimizer/build.ts";
 import type {
   DpsCurveRequest,
   DpsCurveResponse,
@@ -235,7 +235,7 @@ export default class WorkerPool {
       const message: WorkerRequest = {
         id: batch.id,
         chunk,
-        requests: indexes.map((i) => batch.requests[i]),
+        requests: indexes.map((i) => withUsedLevelsOnly(batch.requests[i])),
       };
       this.workers[shard].postMessage(message);
     }
@@ -289,7 +289,7 @@ export default class WorkerPool {
       for (const shard of shards) {
         const message: DpsCurveRequest = {
           dpsId,
-          requests: shardIndexes[shard].map((i) => requests[i]),
+          requests: shardIndexes[shard].map((i) => withUsedLevelsOnly(requests[i])),
         };
         this.workers[shard].postMessage(message);
       }

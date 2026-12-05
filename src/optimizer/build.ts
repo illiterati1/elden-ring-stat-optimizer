@@ -73,6 +73,65 @@ export function getWeaponUpgradeLevel(weapon: Weapon, regularUpgradeLevel: numbe
   return Math.min(regularUpgradeLevel, maxUpgradeLevel);
 }
 
+/** Each weapon with only some upgrade levels (withOnlyLevels), by the levels kept */
+const weaponsWithOnlyLevels = new WeakMap<Weapon, Map<number, Weapon>>();
+
+/**
+ * @returns the weapon with its attack and scaling only at the upgrade level and at +0 (whose scaling
+ * getAttributeScaling divides by), as sparse arrays of the same length (getWeaponUpgradeLevel and
+ * getBaseAttackRate read the length). The same object for the same weapon and level.
+ */
+function withOnlyLevel(weapon: Weapon, upgradeLevel: number): Weapon {
+  let byLevel = weaponsWithOnlyLevels.get(weapon);
+  if (!byLevel) weaponsWithOnlyLevels.set(weapon, (byLevel = new Map()));
+  let trimmed = byLevel.get(upgradeLevel);
+  if (!trimmed) {
+    const only = <T>(values: readonly T[]) => {
+      const kept = new Array<T>(values.length);
+      kept[0] = values[0];
+      kept[upgradeLevel] = values[upgradeLevel];
+      return kept;
+    };
+    trimmed = {
+      ...weapon,
+      attack: only(weapon.attack),
+      attributeScaling: only(weapon.attributeScaling),
+      ...(weapon.attributeScalingRates && {
+        attributeScalingRates: only(weapon.attributeScalingRates),
+      }),
+    };
+    byLevel.set(upgradeLevel, trimmed);
+  }
+  return trimmed;
+}
+
+/**
+ * @returns the request with its weapons (main, off hand, catalyst) holding only the upgrade levels
+ * optimizeBuild reads, so it's about a third smaller to send to a worker
+ */
+export function withUsedLevelsOnly(request: BuildRequest): BuildRequest {
+  const { weapon, regularUpgradeLevel, offhand, catalyst, catalystUpgradeLevel } = request;
+  return {
+    ...request,
+    weapon: withOnlyLevel(weapon, getWeaponUpgradeLevel(weapon, regularUpgradeLevel)),
+    ...(offhand && {
+      offhand: {
+        ...offhand,
+        weapon: withOnlyLevel(
+          offhand.weapon,
+          getWeaponUpgradeLevel(offhand.weapon, offhand.regularUpgradeLevel),
+        ),
+      },
+    }),
+    ...(catalyst && {
+      catalyst: withOnlyLevel(
+        catalyst,
+        getCatalystUpgradeLevel(catalyst, catalystUpgradeLevel ?? maxRegularUpgradeLevel),
+      ),
+    }),
+  };
+}
+
 /**
  * The multiplier to flat attack added to a weapon's base attack (ReinforceParamWeapon baseAtkRate):
  * 1 at +0 up to 4 when fully upgraded, for both regular and somber weapons
@@ -81,6 +140,10 @@ export function getBaseAttackRate(weapon: Weapon, upgradeLevel: number) {
   const maxUpgradeLevel = weapon.attack.length - 1;
   return maxUpgradeLevel > 0 ? 1 + (3 * upgradeLevel) / maxUpgradeLevel : 1;
 }
+
+/** A catalyst's own upgrade level is at most its highest (e.g. 10 for a somber one) */
+const getCatalystUpgradeLevel = (catalyst: Weapon, catalystUpgradeLevel: number) =>
+  Math.min(catalystUpgradeLevel, catalyst.attack.length - 1);
 
 /**
  * @returns a weapon that scales every damage type like the catalyst's spell scaling, counting only
@@ -94,7 +157,7 @@ export function getSpellBuffWeapon(
   catalystUpgradeLevel: number,
   attribute: Attribute,
 ): Weapon {
-  const upgradeLevel = Math.min(catalystUpgradeLevel, catalyst.attack.length - 1);
+  const upgradeLevel = getCatalystUpgradeLevel(catalyst, catalystUpgradeLevel);
   const spellType = catalyst.sorceryTool ? AttackPowerType.MAGIC : AttackPowerType.HOLY;
   const scaling = getAttributeScaling(catalyst, upgradeLevel, spellType, attribute);
   return {
