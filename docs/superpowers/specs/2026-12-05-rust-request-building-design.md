@@ -131,17 +131,14 @@ Scope (chosen in conversation): "WASM everywhere" (page + workers + MCP on one R
 - The existing TS tests (`optimizer.test.ts` Ashes of War block, `weaponRequests.test.ts`) keep
   running against the TS in project 1. Moving them to run through WASM belongs to project 3.
 
-## Calls made after the builder check (mine, not yet confirmed)
+## Decided by you
 
-- **"Slower" means two things, both measured.** (a) No extra optimizer runs or renders: `npm run
+- **"Slower" means two things, both measured** (2026-12-05). (a) No extra optimizer runs or renders: `npm run
   perf` render counts must not rise. (b) Time from a setting change to updated requests: time one
   `getAppRequests` call on the heaviest state the perf script uses. If it stays under one frame
   (~16 ms), a single call memoized on the state fields it reads is enough. If not, Rust caches its
   intermediate steps itself (keyed by the inputs of each step), keeping the API one call.
   The API doesn't become many page-memoized steps either way.
-
-## Decided by you
-
 - **Output shape: weapons by reference** (2026-12-05). Rust returns requests with the weapon as a
   key (its name), not a whole weapon object, and a thin TS shim joins each with the page's own
   `Weapon` object (the name map at `App.tsx:592`) before the requests go anywhere. Reasons: the Rust
@@ -167,6 +164,10 @@ Scope (chosen in conversation): "WASM everywhere" (page + workers + MCP on one R
   `build.ts`, data builders): port from main now; the flinch work is merged later and makes its
   changes in Rust too (2026-12-05). Its new hit/attack fields must be added to the Rust structs,
   since Rust silently drops unknown fields.
+
+## Plan
+
+`docs/superpowers/plans/2026-12-05-rust-request-building.md`
 
 ## Left to the builder
 
