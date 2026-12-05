@@ -4,13 +4,13 @@ import {
   Drawer,
   IconButton,
   SvgIcon,
-  Tooltip,
   Typography,
   useMediaQuery,
   type SxProps,
   type Theme,
 } from "@mui/material";
 import { colors } from "./theme.ts";
+import LazyTooltip from "./LazyTooltip.tsx";
 
 /**
  * True on devices whose main input can't hover (phones, tablets), where tooltips don't work well
@@ -100,11 +100,14 @@ function Details({ title, content, children, triggerSx }: Props) {
 
   if (!touch) {
     return (
-      <Tooltip componentsProps={{ tooltip: { sx: { maxWidth: "none", p: 1 } } }} title={content}>
+      <LazyTooltip
+        componentsProps={{ tooltip: { sx: { maxWidth: "none", p: 1 } } }}
+        title={content}
+      >
         <Box component="span" sx={sx}>
           {children}
         </Box>
-      </Tooltip>
+      </LazyTooltip>
     );
   }
   if (!content) {

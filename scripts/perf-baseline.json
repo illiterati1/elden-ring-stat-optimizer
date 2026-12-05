@@ -7,29 +7,29 @@
         "App": 3,
         "ResultRow": 170,
         "ResultsTable": 1,
-        "ValueChart": 3
+        "ValueChart": 2
       },
-      "paintMs": 15,
-      "blockingMs": 499,
-      "longestTaskMs": 426
+      "paintMs": 16,
+      "blockingMs": 364,
+      "longestTaskMs": 294
     },
     "2H grip button": {
       "renders": {
         "App": 3,
         "ResultRow": 200,
         "ResultsTable": 1,
-        "ValueChart": 3
+        "ValueChart": 1
       },
-      "paintMs": 104,
-      "blockingMs": 871,
-      "longestTaskMs": 753
+      "paintMs": 94,
+      "blockingMs": 542,
+      "longestTaskMs": 418
     },
     "Chart from level": {
       "renders": {
         "App": 1,
         "ValueChart": 1
       },
-      "paintMs": 15,
+      "paintMs": 16,
       "blockingMs": 0,
       "longestTaskMs": 0
     },
@@ -38,11 +38,11 @@
         "App": 3,
         "ResultRow": 200,
         "ResultsTable": 1,
-        "ValueChart": 3
+        "ValueChart": 1
       },
-      "paintMs": 86,
-      "blockingMs": 685,
-      "longestTaskMs": 607
+      "paintMs": 95,
+      "blockingMs": 460,
+      "longestTaskMs": 362
     },
     "Sort by column": {
       "renders": {
@@ -50,9 +50,9 @@
         "ResultsTable": 1,
         "ValueChart": 1
       },
-      "paintMs": 201,
-      "blockingMs": 118,
-      "longestTaskMs": 168
+      "paintMs": 228,
+      "blockingMs": 138,
+      "longestTaskMs": 188
     }
   }
 }

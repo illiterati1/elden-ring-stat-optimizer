@@ -45,6 +45,7 @@ import { statusSortBy } from "./useAppState.ts";
 import BreakdownTable from "./BreakdownTable.tsx";
 import Details, { detailsBackground, tooltipCueSx } from "./Details.tsx";
 import type { AppState, SortBy, TooltipTimings, UpdateAppState } from "./useAppState.ts";
+import LazyTooltip from "./LazyTooltip.tsx";
 import { maxSeries } from "./ValueChart.tsx";
 import { getPinChartKey, type Pin, type PinSettingLine } from "./pins.ts";
 import { countRender } from "./perfProbe.ts";
@@ -882,7 +883,7 @@ const ChartCheckbox = memo(function ChartCheckbox({
 }) {
   const full = !checked && chartFull;
   return (
-    <Tooltip
+    <LazyTooltip
       title={
         disabled
           ? "No chart in fast mode"
@@ -901,7 +902,7 @@ const ChartCheckbox = memo(function ChartCheckbox({
           onChange={(evt) => onToggle(chartKey, evt.currentTarget.checked)}
         />
       </span>
-    </Tooltip>
+    </LazyTooltip>
   );
 });
 
@@ -916,7 +917,7 @@ function RowPinCell({
   pinActions: PinActions;
 }) {
   return pin ? (
-    <Tooltip title="Unpin">
+    <LazyTooltip title="Unpin">
       <IconButton
         size="small"
         sx={pinButtonSx}
@@ -925,9 +926,9 @@ function RowPinCell({
       >
         <PinIcon fontSize="small" />
       </IconButton>
-    </Tooltip>
+    </LazyTooltip>
   ) : (
-    <Tooltip title="Pin to the top, with this attack">
+    <LazyTooltip title="Pin to the top, with this attack">
       <IconButton
         size="small"
         className="pin-hover"
@@ -937,7 +938,7 @@ function RowPinCell({
       >
         <PinIcon outlined fontSize="small" />
       </IconButton>
-    </Tooltip>
+    </LazyTooltip>
   );
 }
 
@@ -954,7 +955,7 @@ function PinnedCell({
 }) {
   return (
     <>
-      <Tooltip title="Unpin">
+      <LazyTooltip title="Unpin">
         <IconButton
           size="small"
           sx={pinButtonSx}
@@ -963,8 +964,8 @@ function PinnedCell({
         >
           <PinIcon fontSize="small" />
         </IconButton>
-      </Tooltip>
-      <Tooltip
+      </LazyTooltip>
+      <LazyTooltip
         title={
           settingLines
             ? frozenTooltip(settingLines)
@@ -985,9 +986,9 @@ function PinnedCell({
             <SnowflakeIcon fontSize="small" />
           </IconButton>
         </span>
-      </Tooltip>
+      </LazyTooltip>
       {pin.frozen && restorable && (
-        <Tooltip title="Restore the settings it was frozen with">
+        <LazyTooltip title="Restore the settings it was frozen with">
           <IconButton
             size="small"
             sx={pinButtonSx}
@@ -996,7 +997,7 @@ function PinnedCell({
           >
             <RestoreIcon fontSize="small" />
           </IconButton>
-        </Tooltip>
+        </LazyTooltip>
       )}
     </>
   );
@@ -1016,7 +1017,7 @@ function AssumeStatsButton({
   onAssume: () => void;
 }) {
   return (
-    <Tooltip title={assumed ? "Stop assuming these stats" : "Assume these stats"}>
+    <LazyTooltip title={assumed ? "Stop assuming these stats" : "Assume these stats"}>
       <IconButton
         size="small"
         className={assumed ? undefined : "pin-hover"}
@@ -1028,7 +1029,7 @@ function AssumeStatsButton({
       >
         <AssumeIcon fontSize="small" />
       </IconButton>
-    </Tooltip>
+    </LazyTooltip>
   );
 }
 
@@ -1148,9 +1149,9 @@ const ResultRow = memo(function ResultRow({
             ) : (
               <>
                 {!result.exact && (
-                  <Tooltip title="This weapon scales with many stats, so a faster approximate search was used. The result may be slightly below optimal.">
+                  <LazyTooltip title="This weapon scales with many stats, so a faster approximate search was used. The result may be slightly below optimal.">
                     <span>≈</span>
-                  </Tooltip>
+                  </LazyTooltip>
                 )}
                 <Details
                   title={`${name}: ${valueLabel}`}
@@ -1280,7 +1281,7 @@ const ResultRow = memo(function ResultRow({
             return (
               <TableCell key={statusType} align="right" sx={statusCellSx}>
                 {buildup && atArcane ? (
-                  <Tooltip
+                  <LazyTooltip
                     title={
                       <>
                         {statusTypes.get(statusType)!.label}
@@ -1315,7 +1316,7 @@ const ResultRow = memo(function ResultRow({
                     <Box component="span" sx={tooltipCueSx}>
                       {formatValue(buildup)}
                     </Box>
-                  </Tooltip>
+                  </LazyTooltip>
                 ) : buildup ? (
                   formatValue(buildup)
                 ) : (
@@ -1325,11 +1326,11 @@ const ResultRow = memo(function ResultRow({
             );
           })}
           <TableCell align="right">
-            <Tooltip title={`${result.runes.toLocaleString()} runes`}>
+            <LazyTooltip title={`${result.runes.toLocaleString()} runes`}>
               <Box component="span" sx={tooltipCueSx}>
                 {result.finalLevel} (+{result.levels})
               </Box>
-            </Tooltip>
+            </LazyTooltip>
           </TableCell>
           <TableCell padding="none" sx={leftBorderSx}>
             <AssumeStatsButton
@@ -1378,7 +1379,7 @@ const ResultRow = memo(function ResultRow({
                 sx={groupBorderSx(i, lastGroup === "stats", true)}
               >
                 {details.length > 0 ? (
-                  <Tooltip title={details.join(" · ")}>{value}</Tooltip>
+                  <LazyTooltip title={details.join(" · ")}>{value}</LazyTooltip>
                 ) : (
                   value
                 )}
@@ -1393,11 +1394,11 @@ const ResultRow = memo(function ResultRow({
                 sx={groupBorderSx(i, lastGroup === "scaling")}
               >
                 {result.mixedScaling?.[attribute] ? (
-                  <Tooltip title={formatMixedScaling(result.mixedScaling[attribute]!)}>
+                  <LazyTooltip title={formatMixedScaling(result.mixedScaling[attribute]!)}>
                     <Box component="span" sx={tooltipCueSx}>
                       {formatScaling(result.scaling[attribute])}
                     </Box>
-                  </Tooltip>
+                  </LazyTooltip>
                 ) : (
                   formatScaling(result.scaling[attribute])
                 )}
