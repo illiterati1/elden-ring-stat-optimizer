@@ -109,34 +109,36 @@ const twoHandedCategory = 120;
 function sameWithEitherGrip(oneHanded: BuildRequest, twoHanded: BuildRequest) {
   if (!twoHanded.twoHanding) return true;
   if (oneHanded.unavailableReason !== twoHanded.unavailableReason) return false;
+  // The bonus first, since it's much quicker to check than the attacks
+  const { weapon, attack, attributes, bonusAttributes } = twoHanded;
+  if (!weapon.paired && !alwaysTwoHandedTypes.includes(weapon.weaponType)) {
+    // (stats only go up from the planned ones)
+    const requirementMet = attributes.str + bonusAttributes.str >= (weapon.requirements.str ?? 0);
+    // (a hit's own scaling is for its flat attack, besides the weapon's for its motion value)
+    const usesBonus = attack
+      ? attack.steps.some((step) =>
+          step.some(
+            (hit) =>
+              !hit.noTwoHandBonus &&
+              (scalesWithStrength(weapon) ||
+                Object.values(hit.attackElementCorrect ?? {}).some((correct) => correct?.str)),
+          ),
+        )
+      : scalesWithStrength(weapon);
+    if (!requirementMet || usesBonus) return false;
+  }
   const categoryCounts = twoHanded.buffs?.some((effect) =>
     effect.categories?.includes(twoHandedCategory),
   );
   const attackKey = (attack: BuildRequest["attack"]) =>
     JSON.stringify(attack, (key, value: unknown) => {
-      // (only two handed hits are marked as not getting the bonus, e.g. critical hits; checked below)
+      // (only two handed hits are marked as not getting the bonus, e.g. critical hits; checked above)
       if (key === "noTwoHandBonus") return undefined;
       if (key !== "categories" || categoryCounts || !Array.isArray(value)) return value;
       const categories = value.filter((category) => category !== twoHandedCategory);
       return categories.length ? categories : undefined;
     });
-  if (attackKey(oneHanded.attack) !== attackKey(twoHanded.attack)) return false;
-  const { weapon, attack, attributes, bonusAttributes } = twoHanded;
-  if (weapon.paired || alwaysTwoHandedTypes.includes(weapon.weaponType)) return true;
-  // (stats only go up from the planned ones)
-  const requirementMet = attributes.str + bonusAttributes.str >= (weapon.requirements.str ?? 0);
-  // (a hit's own scaling is for its flat attack, besides the weapon's for its motion value)
-  const usesBonus = attack
-    ? attack.steps.some((step) =>
-        step.some(
-          (hit) =>
-            !hit.noTwoHandBonus &&
-            (scalesWithStrength(weapon) ||
-              Object.values(hit.attackElementCorrect ?? {}).some((correct) => correct?.str)),
-        ),
-      )
-    : scalesWithStrength(weapon);
-  return requirementMet && !usesBonus;
+  return attackKey(oneHanded.attack) === attackKey(twoHanded.attack);
 }
 
 /**
@@ -823,23 +825,29 @@ export function getTableRequests(input: TableRequestInput) {
             : [withGrip("2h"), undefined];
           // With both grips, a row for each, unless it's the same either way (e.g. it can't be
           // two handed), when it's the one handed row unlabeled
+          const partner = (request: BuildRequest, others: BuildRequest[]) =>
+            others.find(
+              (candidate) => candidate.skillVariant?.short === request.skillVariant?.short,
+            );
+          // (the two handed requests of the pairs that are the same, each pair compared once)
+          const same =
+            second &&
+            new Set(
+              second.filter((request) => {
+                const other = partner(request, first);
+                return other && sameWithEitherGrip(other, request);
+              }),
+            );
           const gripRequests = !second
             ? first
             : [
                 ...first.map((request) => {
-                  const other = second.find(
-                    (candidate) => candidate.skillVariant?.short === request.skillVariant?.short,
-                  );
-                  return other && !sameWithEitherGrip(request, other)
-                    ? withGripLabel(request)
-                    : request;
+                  const other = partner(request, second);
+                  return other && !same?.has(other) ? withGripLabel(request) : request;
                 }),
                 ...second.flatMap((request) => {
-                  const other = first.find(
-                    (candidate) => candidate.skillVariant?.short === request.skillVariant?.short,
-                  );
-                  if (other && sameWithEitherGrip(other, request)) return [];
-                  return [other ? withGripLabel(request) : request];
+                  if (same?.has(request)) return [];
+                  return [partner(request, first) ? withGripLabel(request) : request];
                 }),
               ];
           return gripRequests.filter((request) => {
