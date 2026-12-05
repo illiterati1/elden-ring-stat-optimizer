@@ -1,0 +1,207 @@
+[
+  {},
+  {
+    "grips": ["1h", "2h"],
+    "affinityIds": [0]
+  },
+  {
+    "selectedWeapons": ["Twinned Knight Swords"],
+    "grips": ["1h", "2h"],
+    "affinityIds": [0]
+  },
+  {
+    "selectedWeapons": ["Moonveil"],
+    "attacks": [],
+    "ashesOfWar": ["fixed"],
+    "grips": ["1h", "2h"]
+  },
+  {
+    "attacks": ["Backstab", "R1"],
+    "grips": ["1h", "2h"],
+    "affinityIds": [0]
+  },
+  {
+    "selectedWeapons": ["Moonveil"],
+    "attacks": [],
+    "ashesOfWar": ["fixed"]
+  },
+  {
+    "selectedWeapons": ["Moonveil"],
+    "upgradeLevels": [23, 24, 25]
+  },
+  {
+    "objective": "spellScaling",
+    "selectedWeapons": ["Astrologer's Staff"]
+  },
+  {
+    "selectedWeapons": ["Longbow", "Moonveil"],
+    "affinityIds": []
+  },
+  {
+    "selectedWeapons": ["Uchigatana"],
+    "affinityIds": [-1]
+  },
+  {
+    "selectedWeapons": ["Moonveil"],
+    "onlyBuffable": true
+  },
+  {
+    "onlyBuffable": true,
+    "affinityIds": [0, 4]
+  },
+  {
+    "selectedWeapons": ["Zweihander"],
+    "affinityIds": [0],
+    "chainLimit": {
+      "mode": "seconds",
+      "steps": 3,
+      "seconds": 0.5
+    }
+  },
+  {
+    "attacks": ["Powerstance L1"],
+    "offhandWeapon": "Longsword",
+    "affinityIds": [0]
+  },
+  {
+    "attacks": ["Powerstance L1"],
+    "offhandWeapon": "Nagakiba",
+    "affinityIds": [0]
+  },
+  {
+    "selectedWeapons": ["Uchigatana", "Moonveil"],
+    "attacks": ["R1", "Powerstance L1"],
+    "offhandWeapon": "Nagakiba",
+    "offhandUpgradeLevel": 10,
+    "upgradeLevels": [7, 25],
+    "affinityIds": [0, -1]
+  },
+  {
+    "selectedWeapons": ["Nagakiba"],
+    "attacks": ["Powerstance L1"],
+    "offhandWeapon": "Moonveil",
+    "offhandUpgradeLevel": 25,
+    "upgradeLevels": [0],
+    "affinityIds": [0, -1]
+  },
+  {
+    "selectedWeapons": ["Astrologer's Staff"]
+  },
+  {
+    "affinityIds": [0],
+    "buffs": ["consumable:Fire Grease"]
+  },
+  {
+    "affinityIds": [0],
+    "buffs": ["consumable:Fire Grease"],
+    "selectedWeapons": ["Moonveil"]
+  },
+  {
+    "stats": {
+      "vig": 15,
+      "min": 10,
+      "end": 11,
+      "str": 30,
+      "dex": 13,
+      "int": 9,
+      "fai": 9,
+      "arc": 7
+    }
+  },
+  {
+    "stats": {
+      "vig": 15,
+      "min": 10,
+      "end": 11,
+      "str": 30,
+      "dex": 13,
+      "int": 9,
+      "fai": 9,
+      "arc": 7
+    },
+    "plannedStats": {
+      "str": 40
+    }
+  },
+  {
+    "stats": {
+      "vig": 15,
+      "min": 10,
+      "end": 11,
+      "str": 30,
+      "dex": 13,
+      "int": 9,
+      "fai": 9,
+      "arc": 7
+    },
+    "plannedStats": {
+      "str": 14
+    }
+  },
+  {
+    "limits": {
+      "maxLevels": {
+        "enabled": true,
+        "mode": "additional",
+        "values": {
+          "additional": 50,
+          "absolute": 100,
+          "runes": 1000000
+        }
+      },
+      "minGain": {
+        "enabled": true,
+        "value": 2,
+        "relative": false
+      },
+      "targetValue": {
+        "enabled": true,
+        "value": 600
+      },
+      "targetPotential": {
+        "enabled": false,
+        "value": 80
+      },
+      "minPotentialPerRemainingLevel": {
+        "enabled": false,
+        "value": 0.3
+      }
+    }
+  },
+  {
+    "limits": {
+      "maxLevels": {
+        "enabled": true,
+        "mode": "additional",
+        "values": {
+          "additional": 50,
+          "absolute": 100,
+          "runes": 1000000
+        }
+      },
+      "minGain": {
+        "enabled": true,
+        "value": 2,
+        "relative": false
+      },
+      "targetValue": {
+        "enabled": true,
+        "value": 600
+      },
+      "targetPotential": {
+        "enabled": false,
+        "value": 80
+      },
+      "minPotentialPerRemainingLevel": {
+        "enabled": false,
+        "value": 0.3
+      }
+    },
+    "fastMode": true
+  },
+  {
+    "plannedStats": {
+      "str": 20
+    }
+  }
+]

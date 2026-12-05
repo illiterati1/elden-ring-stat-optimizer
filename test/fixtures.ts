@@ -9,6 +9,10 @@
  * - `undefined` fields dropped; `undefined` in arrays → null (JSON.stringify's own behavior)
  * - weapons' calcCorrectGraphs: each curve (~150 numbers, only a dozen distinct, but repeated in
  *   every weapon) → its index in the header's `graphs`
+ * - with `intern` (the request-building file): each object under a key `attack` (an attack's data,
+ *   repeated in every request that uses it), each whole weapon (under `weapon`, or in a
+ *   `derivedWeapons` map), and the output of an `attackData` record → its index in the header's
+ *   `attacks` / `weapons`. Equal ones (by their JSON with sorted keys) share an index.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -26,10 +30,24 @@ const nonFinite: Record<string, number> = {
 export class FixtureWriter {
   private graphs: number[][] = [];
   private graphIds = new Map<string, number>();
+  private attacks: unknown[] = [];
+  private attackIds = new Map<string, number>();
+  private weapons: unknown[] = [];
+  private weaponIds = new Map<string, number>();
   private lines: string[] = [];
 
+  private readonly intern: boolean;
+
+  constructor(intern = false) {
+    this.intern = intern;
+  }
+
   add(record: Record<string, unknown>) {
-    this.lines.push(JSON.stringify(this.encode(record)));
+    const encoded = this.encode(record) as Record<string, unknown>;
+    if (this.intern && record.kind === "attackData" && encoded.output) {
+      encoded.output = this.internId(this.attacks, this.attackIds, encoded.output);
+    }
+    this.lines.push(JSON.stringify(encoded));
   }
 
   get size() {
@@ -38,7 +56,11 @@ export class FixtureWriter {
 
   write(url: URL) {
     mkdirSync(dirname(url.pathname), { recursive: true });
-    const text = [JSON.stringify({ graphs: this.graphs }), ...this.lines].join("\n") + "\n";
+    const header = {
+      graphs: this.graphs,
+      ...(this.intern && { attacks: this.attacks, weapons: this.weapons }),
+    };
+    const text = [JSON.stringify(header), ...this.lines].join("\n") + "\n";
     writeFileSync(url, gzipSync(text, { level: 9 }));
   }
 
@@ -49,6 +71,17 @@ export class FixtureWriter {
       id = this.graphs.length;
       this.graphs.push(Array.from(graph));
       this.graphIds.set(key, id);
+    }
+    return id;
+  }
+
+  private internId(list: unknown[], ids: Map<string, number>, encoded: unknown) {
+    const key = canonical(encoded);
+    let id = ids.get(key);
+    if (id === undefined) {
+      id = list.length;
+      list.push(encoded);
+      ids.set(key, id);
     }
     return id;
   }
@@ -69,7 +102,20 @@ export class FixtureWriter {
       const out: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(value)) {
         if (v === undefined) continue;
-        out[k] = key === "calcCorrectGraphs" ? this.graphId(v as number[]) : this.encode(v, k);
+        if (this.intern && (k === "attack" || k === "weapon") && typeof v === "number") {
+          throw new Error(`A number under ${k} would read back as an interned one`);
+        }
+        if (key === "calcCorrectGraphs") out[k] = this.graphId(v as number[]);
+        else if (this.intern && key === "derivedWeapons") {
+          out[k] = this.internId(this.weapons, this.weaponIds, this.encode(v));
+        } else if (this.intern && v !== null && typeof v === "object" && !Array.isArray(v)) {
+          const kind = k === "attack" ? "attack" : k === "weapon" ? "weapon" : undefined;
+          out[k] = !kind
+            ? this.encode(v, k)
+            : kind === "attack"
+            ? this.internId(this.attacks, this.attackIds, this.encode(v))
+            : this.internId(this.weapons, this.weaponIds, this.encode(v));
+        } else out[k] = this.encode(v, k);
       }
       return out;
     }
@@ -78,23 +124,53 @@ export class FixtureWriter {
   }
 }
 
+/** @returns the value as JSON with its keys sorted, to tell equal values apart from different ones */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_, v) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+}
+
 /** @returns the file's records, decoded back into the values the engine takes */
 export function readFixtures<T = Record<string, unknown>>(url: URL): T[] {
   const [header, ...lines] = gunzipSync(readFileSync(url)).toString("utf8").trimEnd().split("\n");
-  const { graphs } = JSON.parse(header) as { graphs: number[][] };
-  const decode = (value: unknown, key?: string): unknown => {
+  const { graphs, attacks, weapons } = JSON.parse(header) as {
+    graphs: number[][];
+    attacks?: unknown[];
+    weapons?: unknown[];
+  };
+  // Interned objects, decoded once and shared by the records that use them (don't change them)
+  const decodedAttacks: unknown[] = [];
+  const decodedWeapons: unknown[] = [];
+  const intern = (list: unknown[] | undefined, cache: unknown[], id: number) =>
+    (cache[id] ??= decode(list![id]));
+  const decode = (value: unknown, key?: string, parent?: string): unknown => {
     if (typeof value === "string") return value in nonFinite ? nonFinite[value] : value;
     if (Array.isArray(value)) return value.map((x) => decode(x));
+    if (typeof value === "number" && attacks && key === "attack") {
+      return intern(attacks, decodedAttacks, value);
+    }
+    if (typeof value === "number" && weapons && (key === "weapon" || parent === "derivedWeapons")) {
+      return intern(weapons, decodedWeapons, value);
+    }
     if (value && typeof value === "object") {
       const out: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(value)) {
-        out[k] = key === "calcCorrectGraphs" ? graphs[v as number] : decode(v, k);
+        out[k] = key === "calcCorrectGraphs" ? graphs[v as number] : decode(v, k, key);
       }
       return out;
     }
     return value;
   };
-  return lines.map((line) => decode(JSON.parse(line)) as T);
+  return lines.map((line) => {
+    const record = JSON.parse(line) as Record<string, unknown>;
+    const output = record.kind === "attackData" && typeof record.output === "number" && attacks;
+    const decoded = decode(record) as Record<string, unknown>;
+    if (output) decoded.output = intern(attacks, decodedAttacks, record.output as number);
+    return decoded as T;
+  });
 }
 
 /**
@@ -136,4 +212,6 @@ export const fixtureFiles = {
   optimizer: new URL("optimizer.jsonl.gz", fixturesDir),
   /** optimizeBuild calls made by optimizer.test.ts, `{label, request, result}` */
   optimizerTests: new URL("optimizer-tests.jsonl.gz", fixturesDir),
+  /** The app's request building, `{label, kind, input, output}` (scripts/dump_request_fixtures.ts) */
+  requests: new URL("requests.jsonl.gz", fixturesDir),
 };

@@ -38,7 +38,7 @@
     "test": "vitest run",
     "perf": "node scripts/perf.mjs",
     "wasm": "wasm-pack build crates/er-calc-wasm --target web --release && node -e \"fs.rmSync('crates/er-calc-wasm/pkg/.gitignore', { force: true })\"",
-    "fixtures": "node --experimental-strip-types --no-warnings scripts/dump_fixtures.ts && vitest run -c test/record.config.ts",
+    "fixtures": "node --experimental-strip-types --no-warnings scripts/dump_fixtures.ts && vitest run -c test/record.config.ts && vite-node scripts/dump_request_fixtures.ts",
     "lint": "eslint ."
   },
   "prettier": {
