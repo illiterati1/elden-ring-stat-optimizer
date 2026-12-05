@@ -2,6 +2,7 @@
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
 export const dpsCurves: (a: any) => [number, number, number];
+export const getAttackData: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any) => [number, number, number];
 export const getBreakdown: (a: any, b: any) => [number, number, number];
 export const getWeaponAttacks: (a: any, b: any) => [number, number, number];
 export const getWeapons: () => [number, number, number];

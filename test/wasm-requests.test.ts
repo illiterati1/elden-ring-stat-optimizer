@@ -7,7 +7,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Weapon } from "../src/calculator/calculator.ts";
 import { decodeRegulationData } from "../src/regulationData.ts";
-import { differences } from "./fixtures.ts";
+import type { AttackData } from "../src/optimizer/build.ts";
+import { differences, FixtureWriter, fixtureFiles, readFixtures } from "./fixtures.ts";
 
 const pkg = new URL("../crates/er-calc-wasm/pkg/", import.meta.url);
 const built = existsSync(new URL("er_calc_wasm_bg.wasm", pkg));
@@ -28,6 +29,22 @@ interface ErCalcWasm {
   initSync(options: { module: BufferSource }): unknown;
   loadGameData(files: GameDataFiles): void;
   getWeapons(): Weapon[];
+  getAttackData(
+    weaponName: string,
+    attack: string,
+    twoHanding: boolean,
+    chainWeight: number,
+    sumChains: boolean,
+    limit?: { steps: number } | { seconds: number },
+  ): AttackData | null;
+}
+
+/** A saved request-building record (test/fixtures.ts readFixtures) */
+interface RequestRecord {
+  label: string;
+  kind: string;
+  input: Record<string, unknown>;
+  output: unknown;
 }
 
 const read = (file: string) => readFileSync(new URL(file, publicDir), "utf8");
@@ -72,6 +89,43 @@ describe.skipIf(!built)("Rust request building (WASM) matches TS", () => {
         if (found.length < 20) found.push(`${weapon.name}  ${difference}`);
       }
     });
+    expect(found).toEqual([]);
+  });
+
+  it("getAttackData matches the saved attackData records", () => {
+    const records = readFixtures<RequestRecord>(fixtureFiles.requests).filter(
+      (record) => record.kind === "attackData",
+    );
+    const encoder = new FixtureWriter();
+    const found: string[] = [];
+    let compared = 0;
+    let differing = 0;
+    for (const { label, input, output } of records) {
+      // (ammunition weapons need withAmmo, which isn't in the Rust yet: the native test covers them)
+      if (input.ammo) continue;
+      const { weapon, attack, twoHanding, chainWeight, sumChains, limit } = input as {
+        weapon: string;
+        attack: string;
+        twoHanding: boolean;
+        chainWeight: number;
+        sumChains: boolean;
+        limit?: { steps: number } | { seconds: number };
+      };
+      const actual = wasm.getAttackData(weapon, attack, twoHanding, chainWeight, sumChains, limit);
+      compared++;
+      const recordDifferences = differences(
+        encoder.encode(output),
+        encoder.encode(plain(actual)),
+        label,
+        tolerance,
+      );
+      if (recordDifferences.length) differing++;
+      found.push(...recordDifferences.slice(0, 20 - found.length));
+    }
+    console.log(
+      `attackData: ${compared} of ${records.length} records compared, ${differing} differ`,
+    );
+    expect(compared).toBeGreaterThan(29_000);
     expect(found).toEqual([]);
   });
 });

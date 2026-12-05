@@ -2,6 +2,8 @@
 //! builds from them for the optimizer
 
 pub mod data;
+pub mod movesets;
+pub mod ranged;
 pub mod regulation;
 
 pub use data::{GameData, GameDataFiles};

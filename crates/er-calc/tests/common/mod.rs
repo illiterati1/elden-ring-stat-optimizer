@@ -45,6 +45,12 @@ pub fn game_data_files() -> GameDataFiles {
     }
 }
 
+/// The request-building file's records (fixtures/requests.jsonl.gz), read once per test binary
+pub fn request_fixtures() -> &'static [Value] {
+    static RECORDS: OnceLock<Vec<Value>> = OnceLock::new();
+    RECORDS.get_or_init(|| read_fixtures("requests.jsonl.gz"))
+}
+
 /// The file's records, with calcCorrectGraphs ids replaced by the header's curves, and (in the
 /// request-building file) interned attacks and weapons by the header's (test/fixtures.ts
 /// readFixtures): numbers under an `attack` or `weapon` key, the values of a `derivedWeapons` map,

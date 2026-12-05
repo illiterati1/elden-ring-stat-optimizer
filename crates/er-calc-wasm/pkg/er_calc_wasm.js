@@ -16,6 +16,39 @@ export function dpsCurves(requests) {
 }
 
 /**
+ * getAttackData for the weapon with this name (TS `getAttackData`): the attack's data, or null if
+ * the weapon doesn't have it. `limit` is `{steps}`, `{seconds}` or undefined.
+ * @param {string} weapon_name
+ * @param {string} attack
+ * @param {boolean} two_handing
+ * @param {number} chain_weight
+ * @param {boolean} sum_chains
+ * @param {any} limit
+ * @returns {any}
+ */
+export function getAttackData(weapon_name, attack, two_handing, chain_weight, sum_chains, limit) {
+    const val3 = +two_handing;
+    const val4 = +chain_weight;
+    const val5 = +sum_chains;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passStringToWasm0(weapon_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(attack, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.getAttackData(ptr0, len0, ptr1, len1, val3, val4, val5, limit);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * getBreakdown: where the objective value comes from for the given leveled attributes
  * @param {any} options
  * @param {any} leveled

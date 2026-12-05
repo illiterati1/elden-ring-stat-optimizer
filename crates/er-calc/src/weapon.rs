@@ -19,6 +19,7 @@ pub mod weapon_type {
     pub const SACRED_SEAL: u32 = 61;
     pub const BOW: u32 = 51;
     pub const GREATBOW: u32 = 53;
+    pub const CROSSBOW: u32 = 55;
     pub const BALLISTA: u32 = 56;
 }
 

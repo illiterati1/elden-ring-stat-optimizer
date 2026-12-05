@@ -19,46 +19,85 @@ pub type TypeArray = Option<Vec<Option<f64>>>;
 pub type StatusBuildup = ByType<f64>;
 
 /// One hit of an attack (TS `AttackDataHit`)
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AttackDataHit {
     pub motion_value: f64,
-    #[serde(default, deserialize_with = "js::opt_numbers")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_numbers",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub motion_values: TypeArray,
-    #[serde(default, deserialize_with = "js::opt_numbers")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_numbers",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub flat_attack: TypeArray,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub kind: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub no_two_hand_bonus: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub attack_element_correct: Option<ByType<ByAttribute<Correct>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub attack_element_influence: Option<ByType<ByAttribute<f64>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub fixed_flat_attack: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub tick_interval: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub tick_duration: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub tick_delay: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub not_counted: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub critical: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub flat_stance: Option<f64>,
-    #[serde(default, deserialize_with = "js::opt_numbers")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_numbers",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub buff_attack: TypeArray,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub buff_motion_value: Option<f64>,
-    #[serde(default, deserialize_with = "js::opt_numbers")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_numbers",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub damage_rates: TypeArray,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub categories: Option<Vec<f64>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<StatusBuildup>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub scaled_status: Option<StatusBuildup>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub hp_damage: Option<HpDamage>,
     pub status_motion_value: f64,
     pub stance_motion_value: f64,
     pub physical_type: PhysicalType,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub left_hand: Option<bool>,
+    /// For a left hand hit, its behavior judge ID (requests::movesets::with_offhand_rows)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub judge: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub stance_base: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub status_attack_power: Option<ByType<f64>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub first_step: Option<bool>,
 }
 
 impl AttackDataHit {
     /// A hit with no motion values and nothing else set
-    fn blank(physical_type: PhysicalType) -> AttackDataHit {
+    pub fn blank(physical_type: PhysicalType) -> AttackDataHit {
         AttackDataHit {
             motion_value: 0.0,
             motion_values: None,
@@ -85,6 +124,7 @@ impl AttackDataHit {
             stance_motion_value: 0.0,
             physical_type,
             left_hand: None,
+            judge: None,
             stance_base: None,
             status_attack_power: None,
             first_step: None,
@@ -193,33 +233,88 @@ pub struct SkillUpkeep {
 }
 
 /// A chosen attack (TS `AttackData`)
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AttackData {
     pub steps: Vec<Vec<AttackDataHit>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub needs_requirements: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub critical: Option<String>,
     pub weights: Vec<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub step_labels: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub scaling_bonus: Option<ByAttribute<f64>>,
-    #[serde(default, deserialize_with = "js::opt_numbers")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_numbers",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub skill_buff: TypeArray,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub own_weapon_buff: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub noted_hit: Option<AttackDataHit>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub fixed_skill: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chain: Option<bool>,
     pub stance_base: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub stamina: Option<Vec<Option<f64>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub left_stamina: Option<Vec<f64>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub hit_stamina: Option<Vec<Option<Vec<f64>>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub move_stamina: Option<MoveStamina>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub cycle_times: Option<Vec<f64>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub step_times: Option<Vec<StepTimes>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub repeat_from: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub upkeep: Option<SkillUpkeep>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub buff_upkeep: Option<SkillUpkeep>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub stance_upkeep: Option<SkillUpkeep>,
 }
 
 impl AttackData {
+    /// An attack with these steps, weights and base stance damage, and nothing else set
+    pub fn new(steps: Vec<Vec<AttackDataHit>>, weights: Vec<f64>, stance_base: f64) -> AttackData {
+        AttackData {
+            steps,
+            needs_requirements: None,
+            critical: None,
+            weights,
+            step_labels: None,
+            scaling_bonus: None,
+            skill_buff: None,
+            own_weapon_buff: None,
+            note: None,
+            noted_hit: None,
+            fixed_skill: None,
+            chain: None,
+            stance_base,
+            stamina: None,
+            left_stamina: None,
+            hit_stamina: None,
+            move_stamina: None,
+            cycle_times: None,
+            step_times: None,
+            repeat_from: None,
+            upkeep: None,
+            buff_upkeep: None,
+            stance_upkeep: None,
+        }
+    }
+
     /// `attack.weights[i]` (NaN past the end, as `undefined` gives in JS arithmetic)
     pub fn weight(&self, step: usize) -> f64 {
         self.weights.get(step).copied().unwrap_or(f64::NAN)

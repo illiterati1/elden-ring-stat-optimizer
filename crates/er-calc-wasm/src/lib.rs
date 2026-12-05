@@ -7,6 +7,7 @@ use std::rc::Rc;
 use er_calc::optimizer::build::{get_error_result, optimize_build, BuildRequest, BuildResult};
 use er_calc::optimizer::curve_cache::CurveCache;
 use er_calc::optimizer::{get_breakdown, optimize_attributes, OptimizeOptions};
+use er_calc::requests::movesets::{get_attack_data, ChainLimit};
 use er_calc::requests::{GameData, GameDataFiles};
 use er_calc::{get_weapon_attack, Attributes, Weapon, WeaponAttackOptions};
 use js_sys::{Array, Float64Array, Reflect};
@@ -47,6 +48,37 @@ pub fn load_game_data(files: JsValue) -> Result<(), JsError> {
 #[wasm_bindgen(js_name = getWeapons)]
 pub fn get_weapons() -> Result<JsValue, JsError> {
     to_js(&game_data()?.weapons)
+}
+
+/// getAttackData for the weapon with this name (TS `getAttackData`): the attack's data, or null if
+/// the weapon doesn't have it. `limit` is `{steps}`, `{seconds}` or undefined.
+#[wasm_bindgen(js_name = getAttackData)]
+pub fn get_attack_data_js(
+    weapon_name: &str,
+    attack: &str,
+    two_handing: bool,
+    chain_weight: f64,
+    sum_chains: bool,
+    limit: JsValue,
+) -> Result<JsValue, JsError> {
+    let data = game_data()?;
+    let weapon = data
+        .weapon(weapon_name)
+        .ok_or_else(|| JsError::new(&format!("no weapon named {weapon_name}")))?;
+    let limit: Option<ChainLimit> = serde_wasm_bindgen::from_value(limit)?;
+    let attack_data = get_attack_data(
+        &data,
+        weapon,
+        attack,
+        two_handing,
+        chain_weight,
+        sum_chains,
+        limit.as_ref(),
+    );
+    match attack_data {
+        Some(attack_data) => to_js(&attack_data),
+        None => Ok(JsValue::NULL),
+    }
 }
 
 #[wasm_bindgen(start)]

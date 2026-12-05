@@ -9,6 +9,12 @@
 export function dpsCurves(requests: any): Array<any>;
 
 /**
+ * getAttackData for the weapon with this name (TS `getAttackData`): the attack's data, or null if
+ * the weapon doesn't have it. `limit` is `{steps}`, `{seconds}` or undefined.
+ */
+export function getAttackData(weapon_name: string, attack: string, two_handing: boolean, chain_weight: number, sum_chains: boolean, limit: any): any;
+
+/**
  * getBreakdown: where the objective value comes from for the given leveled attributes
  */
 export function getBreakdown(options: any, leveled: any): any;
@@ -58,6 +64,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly dpsCurves: (a: any) => [number, number, number];
+    readonly getAttackData: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any) => [number, number, number];
     readonly getBreakdown: (a: any, b: any) => [number, number, number];
     readonly getWeaponAttacks: (a: any, b: any) => [number, number, number];
     readonly getWeapons: () => [number, number, number];

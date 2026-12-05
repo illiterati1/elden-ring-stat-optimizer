@@ -4,19 +4,23 @@
 mod common;
 
 use common::{
-    assert_no_differences, encode, game_data, game_data_files, read_fixtures, strict_differences,
+    assert_no_differences, encode, game_data, game_data_files, request_fixtures, strict_differences,
 };
+use er_calc::requests::movesets::{get_attack_data, ChainLimit};
+use er_calc::Weapon;
 use serde_json::Value;
+use std::sync::Arc;
 
-const REQUESTS: &str = "requests.jsonl.gz";
+/// The records of one kind
+fn records(kind: &'static str) -> impl Iterator<Item = &'static Value> {
+    request_fixtures()
+        .iter()
+        .filter(move |record| record["kind"] == kind)
+}
 
 #[test]
 fn decoded_weapon_names_match() {
-    let records = read_fixtures(REQUESTS);
-    let record = records
-        .iter()
-        .find(|record| record["kind"] == "weapons")
-        .expect("a weapons record");
+    let record = records("weapons").next().expect("a weapons record");
     let names: Vec<&str> = game_data()
         .weapons
         .iter()
@@ -57,4 +61,53 @@ fn data_files_round_trip() {
             .iter()
             .flat_map(|(file, expected, actual)| strict_differences(expected, actual, file)),
     );
+}
+
+/// A weapon input: by name, or with ammunition (`ammo`, its key) the saved withAmmo output for it
+/// (the `"ammoWeapon"` records; Rust's with_ammo comes in a later task)
+fn input_weapon(input: &Value) -> Arc<Weapon> {
+    let name = input["weapon"].as_str().expect("weapon name");
+    let Some(ammo) = input.get("ammo") else {
+        return game_data()
+            .weapon(name)
+            .unwrap_or_else(|| panic!("no weapon {name}"))
+            .clone();
+    };
+    let record = records("ammoWeapon")
+        .find(|record| record["input"]["weapon"] == name && &record["input"]["ammo"] == ammo)
+        .unwrap_or_else(|| panic!("no ammoWeapon record for {name} with {ammo}"));
+    Arc::new(serde_json::from_value(record["output"].clone()).expect("ammo weapon"))
+}
+
+/// getAttackData on every saved input
+#[test]
+fn attack_data_matches() {
+    let data = game_data();
+    let mut count = 0;
+    let mut differing = 0;
+    let mut found = Vec::new();
+    for record in records("attackData") {
+        count += 1;
+        let input = &record["input"];
+        let weapon = input_weapon(input);
+        let limit: Option<ChainLimit> = input
+            .get("limit")
+            .map(|limit| serde_json::from_value(limit.clone()).expect("limit"));
+        let actual = get_attack_data(
+            data,
+            &weapon,
+            input["attack"].as_str().expect("attack"),
+            input["twoHanding"].as_bool().expect("twoHanding"),
+            input["chainWeight"].as_f64().expect("chainWeight"),
+            input["sumChains"].as_bool().expect("sumChains"),
+            limit.as_ref(),
+        );
+        let label = record["label"].as_str().unwrap_or_default();
+        let record_differences = strict_differences(&record["output"], &encode(&actual), label);
+        differing += usize::from(!record_differences.is_empty());
+        found.extend(record_differences);
+    }
+    println!("attackData: {count} records, {differing} differ");
+    assert!(count > 29_000, "{count} attackData records");
+    assert_no_differences(found.into_iter());
 }
