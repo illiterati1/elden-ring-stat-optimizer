@@ -1,6 +1,6 @@
 {
   "name": "elden-ring-stat-optimizer-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Elden Ring Stat Optimizer as a local MCP server: optimize stats for weapons and attacks against enemies, and calculate damage",
   "keywords": [
     "elden-ring",
