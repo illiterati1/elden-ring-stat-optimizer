@@ -23,6 +23,21 @@ export interface WeaponAttackResult {
   ineffectiveAttackPowerTypes: AttackPowerType[];
 }
 
+/** @returns true if the 50% Strength bonus applies: two handing (always for bows), unless paired */
+export function getsTwoHandBonus(weapon: Weapon, twoHanding = false) {
+  // Bows and ballistae can only be two handed
+  if (
+    weapon.weaponType === WeaponType.LIGHT_BOW ||
+    weapon.weaponType === WeaponType.BOW ||
+    weapon.weaponType === WeaponType.GREATBOW ||
+    weapon.weaponType === WeaponType.BALLISTA
+  ) {
+    return true;
+  }
+  // Paired weapons do not get the two handing bonus
+  return twoHanding && !weapon.paired;
+}
+
 /**
  * Adjust a set of character attributes to take into account the 50% Strength bonus when two
  * handing a weapon
@@ -36,24 +51,7 @@ export function adjustAttributesForTwoHanding({
   weapon: Weapon;
   attributes: Attributes;
 }): Attributes {
-  let twoHandingBonus = twoHanding;
-
-  // Paired weapons do not get the two handing bonus
-  if (weapon.paired) {
-    twoHandingBonus = false;
-  }
-
-  // Bows and ballistae can only be two handed
-  if (
-    weapon.weaponType === WeaponType.LIGHT_BOW ||
-    weapon.weaponType === WeaponType.BOW ||
-    weapon.weaponType === WeaponType.GREATBOW ||
-    weapon.weaponType === WeaponType.BALLISTA
-  ) {
-    twoHandingBonus = true;
-  }
-
-  if (twoHandingBonus) {
+  if (getsTwoHandBonus(weapon, twoHanding)) {
     return {
       ...attributes,
       str: Math.floor(attributes.str * 1.5),

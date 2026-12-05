@@ -1,5 +1,6 @@
 import getWeaponAttack, {
   adjustAttributesForTwoHanding,
+  getsTwoHandBonus,
   allAttributes,
   allDamageTypes,
   AttackPowerType,
@@ -195,7 +196,10 @@ const separableWorkPerCombination = 16;
 const epsilon = 1e-9;
 
 /** @returns the attributes with the bonus ones added, up to the most there can be */
-export function getEffectiveAttributes(leveled: Attributes, bonusAttributes: Attributes): Attributes {
+export function getEffectiveAttributes(
+  leveled: Attributes,
+  bonusAttributes: Attributes,
+): Attributes {
   const attributes = {} as Attributes;
   for (const attribute of allAttributes) {
     attributes[attribute] = Math.min(
@@ -817,22 +821,18 @@ function buildModel(options: OptimizeOptions, terms: Term[]): Model {
     influence: [],
   };
 
+  const twoHandBonus = getsTwoHandBonus(weapon, twoHanding);
   attributeSet.forEach((attribute, i) => {
     const requirement = weapon.requirements[attribute] ?? 0;
     const unmet = new Uint8Array(maxAttributeValue + 1);
     const contributions = terms.map(() => new Float64Array(maxAttributeValue + 1));
 
     for (let value = model.min[i]; value <= maxAttributeValue; value++) {
-      // The value used for scaling and requirements, after bonuses and two handing
-      const effective = getEffectiveAttributes(
-        { ...attributes, [attribute]: value },
-        bonusAttributes,
-      );
-      const adjustedValue = adjustAttributesForTwoHanding({
-        twoHanding,
-        weapon,
-        attributes: effective,
-      })[attribute];
+      // The value used for scaling and requirements, after bonuses and two handing (as
+      // getEffectiveAttributes and adjustAttributesForTwoHanding work it out)
+      const effectiveValue = Math.min(maxAttributeValue, value + bonusAttributes[attribute]);
+      const adjustedValue =
+        attribute === "str" && twoHandBonus ? Math.floor(effectiveValue * 1.5) : effectiveValue;
 
       unmet[value] = adjustedValue < requirement ? 1 : 0;
       terms.forEach(({ damageType, base, noTwoHandBonus, weapon: termWeapon = weapon }, t) => {
@@ -843,7 +843,7 @@ function buildModel(options: OptimizeOptions, terms: Term[]): Model {
             upgradeLevel,
             damageType,
             attribute,
-            noTwoHandBonus ? effective[attribute] : adjustedValue,
+            noTwoHandBonus ? effectiveValue : adjustedValue,
           );
       });
     }
@@ -1695,7 +1695,8 @@ export function optimizeAttributes(options: OptimizeOptions): OptimizationCurve 
       }
     }
 
-    return allocations.map((values) => {
+    // (with onlyLevels, only the last allocation is used)
+    return (onlyLevels != null ? allocations.slice(-1) : allocations).map((values) => {
       const attributes = { ...options.attributes };
       model.attributes.forEach((attribute, i) => (attributes[attribute] = values[i]));
       // The model's value is the regular calculator's (the tests check that), only much quicker
