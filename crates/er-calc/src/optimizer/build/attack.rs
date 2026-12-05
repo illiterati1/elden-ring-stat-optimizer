@@ -3,6 +3,8 @@
 
 use std::collections::HashMap;
 
+use indexmap::IndexMap;
+
 use serde::{Deserialize, Serialize};
 
 use super::{at, is, js_max2, js_min2};
@@ -351,7 +353,8 @@ pub struct CriticalEffect {
 }
 
 /// Enemies' critical effects by critical attack, and "Grab" for skills that grab
-pub type CriticalEffects = HashMap<String, Option<CriticalEffect>>;
+/// (in the TS object's key order, so requests serialize as the TS writes them)
+pub type CriticalEffects = IndexMap<String, Option<CriticalEffect>>;
 
 /// One hit of an attack with the final stats (TS `AttackResultHit`)
 #[derive(Clone, Debug, PartialEq, Serialize)]

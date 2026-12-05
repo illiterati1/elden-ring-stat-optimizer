@@ -3,6 +3,7 @@
 //! while a live JS value crossing into WASM is a real number, so fields whose TS values can be
 //! infinite read either (`#[serde(deserialize_with = "js::number")]`).
 
+use indexmap::IndexMap;
 use serde::de::{self, Deserializer, Visitor};
 use serde::Deserialize;
 
@@ -127,6 +128,61 @@ pub fn opt_numbers<'de, D: Deserializer<'de>>(
     Ok(values.map(|values| values.into_iter().map(|v| v.map(|n| n.0)).collect()))
 }
 
+/// The key's value if it's an array index (a canonical decimal integer below 2^32 - 1), which JS
+/// puts before an object's other keys
+fn array_index(key: &str) -> Option<u32> {
+    if key.is_empty() || (key.len() > 1 && key.starts_with('0')) {
+        return None;
+    }
+    if !key.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    key.parse::<u32>().ok().filter(|&index| index != u32::MAX)
+}
+
+/// The map in JS property order (what `Object.keys`, `Object.entries` and `for…in` give): array
+/// index keys first, lowest first, then the others in insertion order
+pub fn js_property_order<V>(map: IndexMap<String, V>) -> IndexMap<String, V> {
+    if !map.keys().any(|key| array_index(key).is_some()) {
+        return map;
+    }
+    let (mut indices, others): (Vec<_>, Vec<_>) = map
+        .into_iter()
+        .partition(|(key, _)| array_index(key).is_some());
+    indices.sort_by_key(|(key, _)| array_index(key));
+    indices.into_iter().chain(others).collect()
+}
+
+/// `deserialize_with` for a JSON object read as a JS object: an IndexMap in JS property order
+pub fn js_object<'de, D: Deserializer<'de>, V: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<IndexMap<String, V>, D::Error> {
+    IndexMap::deserialize(deserializer).map(js_property_order)
+}
+
+/// [`js_object`] for an optional object (use with `#[serde(default)]`)
+pub fn opt_js_object<'de, D: Deserializer<'de>, V: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<Option<IndexMap<String, V>>, D::Error> {
+    Ok(Option::<IndexMap<String, V>>::deserialize(deserializer)?.map(js_property_order))
+}
+
+/// An object of objects
+pub type ObjectOfObjects<V> = IndexMap<String, IndexMap<String, V>>;
+
+/// [`opt_js_object`] for an object of objects, each in JS property order
+pub fn opt_js_object_of_objects<'de, D: Deserializer<'de>, V: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<Option<ObjectOfObjects<V>>, D::Error> {
+    let map = Option::<ObjectOfObjects<V>>::deserialize(deserializer)?;
+    Ok(map.map(|map| {
+        js_property_order(map)
+            .into_iter()
+            .map(|(key, inner)| (key, js_property_order(inner)))
+            .collect()
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -151,5 +207,43 @@ mod tests {
         assert!(read("\"NaN\"").is_nan());
         assert_eq!(read("12"), 12.0);
         assert_eq!(read("-1.5"), -1.5);
+    }
+
+    #[test]
+    fn objects_read_in_js_property_order() {
+        let read = |json: &str| -> Vec<String> {
+            let map: IndexMap<String, i32> =
+                js_object(&mut serde_json::Deserializer::from_str(json)).unwrap();
+            map.into_keys().collect()
+        };
+        // Array indices first, lowest first; then the rest as written ("01", "-1", "1.5" and
+        // 2^32 - 1 aren't array indices)
+        assert_eq!(
+            read(
+                r#"{"b": 1, "10": 2, "a": 3, "2": 4, "01": 5, "-1": 6, "1.5": 7, "0": 8, "4294967295": 9, "4294967294": 10}"#
+            ),
+            [
+                "0",
+                "2",
+                "10",
+                "4294967294",
+                "b",
+                "a",
+                "01",
+                "-1",
+                "1.5",
+                "4294967295"
+            ]
+        );
+        assert_eq!(read(r#"{"z": 1, "y": 2}"#), ["z", "y"]);
+        // A key written twice keeps its first place and its last value, as JSON.parse does
+        let map: IndexMap<String, i32> = js_object(&mut serde_json::Deserializer::from_str(
+            r#"{"a": 1, "b": 2, "a": 3}"#,
+        ))
+        .unwrap();
+        assert_eq!(
+            map.into_iter().collect::<Vec<_>>(),
+            [("a".into(), 3), ("b".into(), 2)]
+        );
     }
 }

@@ -13,8 +13,10 @@ use er_calc::requests::buffs::{buffs_conflict, get_hp_stops};
 use er_calc::requests::buffs::{get_buff_effects, get_buff_key};
 use er_calc::requests::data::Buff;
 use er_calc::requests::enemies::{get_area_settings, get_enemy_key, get_enemy_settings};
-use er_calc::requests::movesets::{get_attack_data, ChainLimit};
-use er_calc::requests::{GameData, GameDataFiles};
+use er_calc::requests::movesets::{can_two_hand, get_attack_data, ChainLimit};
+use er_calc::requests::{
+    get_attack_choices, get_usable_ash_choices, GameData, GameDataFiles, RequestState,
+};
 use er_calc::{get_weapon_attack, Attributes, Weapon, WeaponAttackOptions};
 use js_sys::{Array, Float64Array, Reflect};
 use serde::Serialize;
@@ -254,6 +256,33 @@ fn find_buffs<'a>(data: &'a GameData, keys: &[String]) -> Result<Vec<&'a Buff>, 
 pub fn get_ammo_weapon(weapon_name: &str, ammo_key: &str) -> Result<JsValue, JsError> {
     let data = game_data()?;
     to_js(&*find_weapon(&data, weapon_name, Some(ammo_key))?)
+}
+
+/// The attack picker's choices for the state's picked weapons (TS `getAttackChoices` of
+/// appRequests.ts' picked weapon list). `state` is the app state (fields RequestState doesn't read
+/// are ignored).
+#[wasm_bindgen(js_name = getAttackChoices)]
+pub fn get_attack_choices_js(state: JsValue) -> Result<Vec<String>, JsError> {
+    let data = game_data()?;
+    let state: RequestState = serde_wasm_bindgen::from_value(state)?;
+    Ok(get_attack_choices(&data, &state))
+}
+
+/// The Ash of War picker's choices for the state's picked weapons (TS `getUsableAshChoices`):
+/// `[{value, label}]`
+#[wasm_bindgen(js_name = getUsableAshChoices)]
+pub fn get_usable_ash_choices_js(state: JsValue) -> Result<JsValue, JsError> {
+    let data = game_data()?;
+    let state: RequestState = serde_wasm_bindgen::from_value(state)?;
+    to_js(&get_usable_ash_choices(&data, &state))
+}
+
+/// Whether the weapon with this name can be two handed, for the attack if given (TS `canTwoHand`)
+#[wasm_bindgen(js_name = canTwoHand)]
+pub fn can_two_hand_js(weapon_name: &str, attack: Option<String>) -> Result<bool, JsError> {
+    let data = game_data()?;
+    let weapon = find_weapon(&data, weapon_name, None)?;
+    Ok(can_two_hand(&data, &weapon, attack.as_deref()))
 }
 
 #[wasm_bindgen(start)]

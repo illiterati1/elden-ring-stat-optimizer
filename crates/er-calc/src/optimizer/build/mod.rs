@@ -74,11 +74,17 @@ pub(crate) fn js_max2(a: f64, b: f64) -> f64 {
 pub type CurveFinder<'a> =
     &'a mut dyn FnMut(&OptimizeOptions) -> Result<Option<OptimizationCurve>, CalcError>;
 
+/// A weapon named by its full name (Weapon `name`), written as the bare name: request building's
+/// requests name their weapons, and the page joins them with its own weapon objects
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[serde(transparent)]
+pub struct WeaponRef(pub String);
+
 /// The off hand weapon for a powerstance attack's left hand hits
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Offhand {
-    pub weapon: Weapon,
+pub struct Offhand<W = Weapon> {
+    pub weapon: W,
     pub regular_upgrade_level: u32,
     pub stance_base: f64,
 }
@@ -97,45 +103,83 @@ pub struct Row {
     pub name: String,
 }
 
-/// What to optimize for one weapon (TS `BuildRequest`)
-#[derive(Clone, Debug, Deserialize)]
+/// What to optimize for one weapon (TS `BuildRequest`). The optimizer's have the weapons
+/// themselves; request building's name them (`BuildRequest<WeaponRef>`). Fields the TS leaves out
+/// (`undefined`) are left out when written.
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct BuildRequest {
-    pub weapon: Weapon,
+pub struct BuildRequest<W = Weapon> {
+    pub weapon: W,
     pub regular_upgrade_level: u32,
     pub two_handing: bool,
     pub start_level: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub current_level: Option<f64>,
     pub attributes: Attributes,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub class_attributes: Option<Attributes>,
     pub bonus_attributes: Attributes,
     pub objective: Objective,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub defenses: Option<Defenses>,
-    #[serde(default, deserialize_with = "js::opt_number")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_number",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub motion_value: Option<f64>,
     pub limits: Limits,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub meet_requirements: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub attack: Option<AttackData>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub physical_negation: Option<ByPhysicalType>,
-    #[serde(default, deserialize_with = "js::opt_number")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_number",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub enemy_hp: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "js::opt_js_object",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub critical_effects: Option<CriticalEffects>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub stance_damage_rate: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub hp_burn_damage_rate: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub enemy_types: Option<Vec<EnemyType>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub scadutree_blessing_rate: Option<f64>,
-    pub offhand: Option<Offhand>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub offhand: Option<Offhand<W>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub buffs: Option<Vec<BuffEffect>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub fast: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub fixed_attributes: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub dps_curve: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub unavailable_reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub buff_note: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub skill_variant: Option<SkillVariant>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub row: Option<Row>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub equip_weight: Option<f64>,
-    pub catalyst: Option<Weapon>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub catalyst: Option<W>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub catalyst_upgrade_level: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub casting_requirements: Option<ByAttribute<f64>>,
 }
 

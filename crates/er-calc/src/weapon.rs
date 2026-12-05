@@ -14,6 +14,9 @@ use crate::optimizer::defense::PhysicalType;
 
 /// Weapon types that only matter to the calculator (TS `WeaponType`)
 pub mod weapon_type {
+    pub const THRUSTING_SWORD: u32 = 15;
+    pub const KATANA: u32 = 13;
+    pub const GREATAXE: u32 = 19;
     pub const LIGHT_BOW: u32 = 50;
     pub const GLINTSTONE_STAFF: u32 = 57;
     pub const SACRED_SEAL: u32 = 61;
@@ -130,7 +133,11 @@ pub struct Weapon {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub damage_multipliers: Option<ByType<f64>>,
     /// The ammunition's damage multipliers from a weapon held in the other hand, by its name
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "crate::js::opt_js_object",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub ammo_offhand_multipliers: Option<IndexMap<String, ByType<f64>>>,
     /// Damage multipliers against enemy types
     #[serde(skip_serializing_if = "Option::is_none")]

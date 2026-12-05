@@ -13,8 +13,11 @@ use er_calc::requests::ashes::{
 use er_calc::requests::buffs::{get_buff_effects, get_buff_key};
 use er_calc::requests::data::{AmmoGroup, Buff};
 use er_calc::requests::movesets::{get_attack_data, ChainLimit};
+use er_calc::requests::weapon_requests::RowChoice;
+use er_calc::requests::{RequestBuilder, RequestState};
 use er_calc::Weapon;
 use serde_json::Value;
+use std::cell::RefCell;
 use std::sync::Arc;
 
 /// The records of one kind
@@ -288,4 +291,118 @@ fn ash_choices_match_fixture_inputs() {
         ("Unsheathe", Some("R1"))
     );
     assert_eq!(parse_ash_choice("Lion's Claw"), ("Lion's Claw", None));
+}
+
+/// A record's `state` as the request building reads it
+fn input_state(input: &Value) -> RequestState {
+    serde_json::from_value(input["state"].clone()).expect("state")
+}
+
+/// getAppRequests on every saved state: the requests (weapons by name), the ammunition weapons made
+/// for them, whether movesets are missing, and the plan
+#[test]
+fn app_requests_match() {
+    let data = game_data();
+    let count = compare_records("appRequests", |input| {
+        match RequestBuilder::new(data, &input_state(input)).and_then(|b| b.app_requests()) {
+            Ok(requests) => encode(&requests),
+            Err(error) => serde_json::json!({ "error": error.0 }),
+        }
+    });
+    assert!(count >= 1_427, "{count} appRequests records");
+}
+
+/// getWeaponRequests (one weapon's rows, as for a pinned row) on every saved input. A ranged
+/// weapon's input is its name with the ammunition's key; the builder takes the name with the
+/// ammunition's label, as a pin has it ("Longbow (Arrow)").
+#[test]
+fn weapon_requests_match() {
+    let data = game_data();
+    // The records of one state come together, so the builder is kept for the next
+    let last: RefCell<Option<(Value, RequestBuilder)>> = RefCell::new(None);
+    let count = compare_records("weaponRequests", |input| {
+        let mut last = last.borrow_mut();
+        if last.as_ref().map(|(state, _)| state) != Some(&input["state"]) {
+            let builder = match RequestBuilder::new(data, &input_state(input)) {
+                Ok(builder) => builder,
+                Err(error) => return serde_json::json!({ "error": error.0 }),
+            };
+            *last = Some((input["state"].clone(), builder));
+        }
+        let builder = &last.as_ref().unwrap().1;
+        let name = input_weapon(input).name.clone();
+        let choice: RowChoice = serde_json::from_value(input["choice"].clone()).expect("choice");
+        let unavailable_reason = input
+            .get("unavailableReason")
+            .map(|reason| reason.as_str().expect("unavailableReason"));
+        match builder.weapon_requests(&name, unavailable_reason, &choice) {
+            Ok(requests) => encode(&requests),
+            Err(error) => serde_json::json!({ "error": error.0 }),
+        }
+    });
+    assert!(count >= 5_046, "{count} weaponRequests records");
+}
+
+/// RequestState has every AppState field getAppRequests and its steps read (appRequests.ts: each
+/// `state.` and the `pick(state, …)` lists), so none is dropped when the page's state is read
+#[test]
+fn request_state_reads_every_field() {
+    const READ: [&str; 43] = [
+        "startingClass",
+        "stats",
+        "plannedStats",
+        "buffs",
+        "stackTier",
+        "health",
+        "catalyst",
+        "catalystUpgradeLevel",
+        "equipWeight",
+        "selectedWeapons",
+        "weaponTypes",
+        "enemyRipostes",
+        "attacks",
+        "ashesOfWar",
+        "objective",
+        "offhandWeapon",
+        "offhandAffinityId",
+        "offhandUpgradeLevel",
+        "offhandBuff",
+        "chainWeight",
+        "sumChains",
+        "physicalNegation",
+        "criticalEffects",
+        "hpBurnDamageRate",
+        "enemyTypes",
+        "limits",
+        "fastMode",
+        "meetRequirements",
+        "chainLimit",
+        "enemyHp",
+        "stanceDamageRate",
+        "ngPlus",
+        "enemyKey",
+        "enemyInRealmOfShadow",
+        "scadutreeBlessing",
+        "scadutreeBlessingLevel",
+        "defenses",
+        "affinityIds",
+        "selectedAmmo",
+        "onlyBuffable",
+        "grips",
+        "upgradeLevels",
+        "weaponFilters",
+    ];
+    let mut count = 0;
+    for record in records("appRequests").chain(records("weaponRequests")) {
+        count += 1;
+        let state = encode(&input_state(&record["input"]));
+        let state = state.as_object().expect("state object");
+        for key in READ {
+            assert!(state.contains_key(key), "RequestState has no {key}");
+            // (the value read back, e.g. not a default)
+            let expected = &record["input"]["state"][key];
+            assert_no_differences(strict_differences(expected, &state[key], key).into_iter());
+        }
+    }
+    assert!(count >= 1_427 + 5_046, "{count} states");
 }

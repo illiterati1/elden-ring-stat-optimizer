@@ -26,6 +26,31 @@ export function buffsConflict(a, b) {
 }
 
 /**
+ * Whether the weapon with this name can be two handed, for the attack if given (TS `canTwoHand`)
+ * @param {string} weapon_name
+ * @param {string | null} [attack]
+ * @returns {boolean}
+ */
+export function canTwoHand(weapon_name, attack) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passStringToWasm0(weapon_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = isLikeNone(attack) ? 0 : passStringToWasm0(attack, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.canTwoHand(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] !== 0;
+}
+
+/**
  * The DPS curves of some requests (the worker's handleDpsRequest): each one's damage per second at
  * every level as a Float64Array, through the curve cache, or undefined if its attack's timing isn't
  * known or the calculation fails (logged to the console)
@@ -157,6 +182,23 @@ export function getAshChoices() {
 }
 
 /**
+ * The attack picker's choices for the state's picked weapons (TS `getAttackChoices` of
+ * appRequests.ts' picked weapon list). `state` is the app state (fields RequestState doesn't read
+ * are ignored).
+ * @param {any} state
+ * @returns {string[]}
+ */
+export function getAttackChoices(state) {
+    const ret = wasm.getAttackChoices(state);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]);
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v1;
+}
+
+/**
  * getAttackData for the weapon with this name (TS `getAttackData`): the attack's data, or null if
  * the weapon doesn't have it. `limit` is `{steps}`, `{seconds}` or undefined. `ammo_key` is the
  * ammunition (getAmmoKey) a ranged weapon fires, if any.
@@ -272,6 +314,20 @@ export function getHpStops(buff_keys) {
     var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
     return v2;
+}
+
+/**
+ * The Ash of War picker's choices for the state's picked weapons (TS `getUsableAshChoices`):
+ * `[{value, label}]`
+ * @param {any} state
+ * @returns {any}
+ */
+export function getUsableAshChoices(state) {
+    const ret = wasm.getUsableAshChoices(state);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
 }
 
 /**
@@ -714,6 +770,17 @@ function debugString(val) {
 function getArrayF64FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return getFloat64ArrayMemory0().subarray(ptr / 8, ptr / 8 + len);
+}
+
+function getArrayJsValueFromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    const mem = getDataViewMemory0();
+    const result = [];
+    for (let i = ptr; i < ptr + 4 * len; i += 4) {
+        result.push(wasm.__wbindgen_externrefs.get(mem.getUint32(i, true)));
+    }
+    wasm.__externref_drop_slice(ptr, len);
+    return result;
 }
 
 function getArrayU8FromWasm0(ptr, len) {

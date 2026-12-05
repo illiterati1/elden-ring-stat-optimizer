@@ -7,6 +7,11 @@
 export function buffsConflict(a: string, b: string): boolean;
 
 /**
+ * Whether the weapon with this name can be two handed, for the attack if given (TS `canTwoHand`)
+ */
+export function canTwoHand(weapon_name: string, attack?: string | null): boolean;
+
+/**
  * The DPS curves of some requests (the worker's handleDpsRequest): each one's damage per second at
  * every level as a Float64Array, through the curve cache, or undefined if its attack's timing isn't
  * known or the calculation fails (logged to the console)
@@ -37,6 +42,13 @@ export function getAshAttacks(weapon_name: string, choice: string, two_handing: 
 export function getAshChoices(): any;
 
 /**
+ * The attack picker's choices for the state's picked weapons (TS `getAttackChoices` of
+ * appRequests.ts' picked weapon list). `state` is the app state (fields RequestState doesn't read
+ * are ignored).
+ */
+export function getAttackChoices(state: any): string[];
+
+/**
  * getAttackData for the weapon with this name (TS `getAttackData`): the attack's data, or null if
  * the weapon doesn't have it. `limit` is `{steps}`, `{seconds}` or undefined. `ammo_key` is the
  * ammunition (getAmmoKey) a ranged weapon fires, if any.
@@ -63,6 +75,12 @@ export function getEnemySettings(area_name: string, enemy_key: string | null | u
  * getHpStops for the buffs with these keys (getBuffKey)
  */
 export function getHpStops(buff_keys: string[]): Float64Array;
+
+/**
+ * The Ash of War picker's choices for the state's picked weapons (TS `getUsableAshChoices`):
+ * `[{value, label}]`
+ */
+export function getUsableAshChoices(state: any): any;
 
 /**
  * getWeaponAttack for one weapon with each set of options (`{attributes, twoHanding, upgradeLevel,
@@ -109,16 +127,19 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly buffsConflict: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly canTwoHand: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly dpsCurves: (a: any) => [number, number, number];
     readonly getAmmoWeapon: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly getAshAttack: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any, i: number, j: number, k: number, l: number) => [number, number, number];
     readonly getAshAttacks: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any, i: number, j: number) => [number, number, number];
     readonly getAshChoices: () => [number, number, number];
+    readonly getAttackChoices: (a: any) => [number, number, number, number];
     readonly getAttackData: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any, i: number, j: number) => [number, number, number];
     readonly getBreakdown: (a: any, b: any) => [number, number, number];
     readonly getBuffEffects: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly getEnemySettings: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly getHpStops: (a: number, b: number) => [number, number, number, number];
+    readonly getUsableAshChoices: (a: any) => [number, number, number];
     readonly getWeaponAttacks: (a: any, b: any) => [number, number, number];
     readonly getWeapons: () => [number, number, number];
     readonly loadGameData: (a: any) => [number, number];

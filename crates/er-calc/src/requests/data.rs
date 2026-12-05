@@ -14,6 +14,7 @@ use super::regulation::{decode_regulation_data, EncodedRegulationData};
 use crate::attack_power::ByType;
 use crate::attributes::ByAttribute;
 use crate::calculator::CalcError;
+use crate::js;
 use crate::optimizer::build::attack::{CriticalEffect, HpDamage, SkillUpkeep};
 use crate::optimizer::build::buffs::BuffEffect;
 use crate::optimizer::defense::PhysicalType;
@@ -85,7 +86,7 @@ impl GameData {
             buffs: parse::<BuffsFile>("buffs.json", &files.buffs)?.buffs,
             ammo: parse("ammo.json", &files.ammo)?,
             ashes: parse("ashes.json", &files.ashes)?,
-            buffable: parse("buffable.json", &files.buffable)?,
+            buffable: js::js_property_order(parse("buffable.json", &files.buffable)?),
             enemy_areas: parse::<EnemiesFile>("enemies.json", &files.enemies)?.areas,
             weapon_index,
         })
@@ -290,9 +291,19 @@ pub type PooledAttacks = IndexMap<String, usize>;
 /// A moveset's timing by hands, as pool indices
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct PooledTiming {
-    #[serde(rename = "1h", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "1h",
+        default,
+        deserialize_with = "js::opt_js_object",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub one_handed: Option<PooledAttacks>,
-    #[serde(rename = "2h", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "2h",
+        default,
+        deserialize_with = "js::opt_js_object",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub two_handed: Option<PooledAttacks>,
 }
 
@@ -353,14 +364,28 @@ pub struct PooledMoveset {
     /// A ranged weapon's stamina rate, which its shots' cost (its ammunition's) is multiplied by
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stamina_rate: Option<f64>,
-    #[serde(rename = "1h", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "1h",
+        default,
+        deserialize_with = "js::opt_js_object",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub one_handed_attacks: Option<PooledAttacks>,
-    #[serde(rename = "2h", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "2h",
+        default,
+        deserialize_with = "js::opt_js_object",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub two_handed_attacks: Option<PooledAttacks>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub timing: Option<PooledTiming>,
     /// By behavior judge ID
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_js_object",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub left_hand_rows: Option<IndexMap<String, LeftHandRow>>,
 }
 
@@ -369,6 +394,7 @@ pub struct PooledMoveset {
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct MovesetsFile {
     pub pool: Vec<PoolEntry>,
+    #[serde(deserialize_with = "js::js_object")]
     pub weapons: IndexMap<String, PooledMoveset>,
 }
 
@@ -501,7 +527,11 @@ pub struct Buff {
     pub buff_type: Option<BuffType>,
     /// For a weapon's own skill or passive, its weapon buff effects on the weapons that have it, by
     /// weapon name
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_js_object",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub weapons: Option<IndexMap<String, Vec<BuffDataEffect>>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub one_handed: Option<bool>,
@@ -579,7 +609,11 @@ pub struct AmmoGroup {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub enemy_type_rates: Option<EnemyTypeRates>,
     /// Bonuses for some weapons firing this, by weapon name
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_js_object",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub weapon_bonuses: Option<IndexMap<String, AmmoWeaponBonus>>,
 }
 
@@ -757,7 +791,11 @@ pub struct SkillHits {
     /// Empty for skills that only do damage with follow-ups, e.g. stances like Unsheathe
     pub main: Vec<AshHit>,
     /// A bow's skill's main attack with ammunition that fires it differently, by its name
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_js_object",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub ammo: Option<IndexMap<String, Vec<AshHit>>>,
     pub follow_ups: Vec<FollowUp>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -765,13 +803,21 @@ pub struct SkillHits {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub upkeep: Option<SkillUpkeep>,
     /// By attack and hands ("R2|1h"): each step's extra hits
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_js_object",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub extra_hits: Option<IndexMap<String, Vec<Vec<ExtraHit>>>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
     /// Each part's timing (the main attack's is ""), by animation range ("0" is the default) and
     /// part label
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_js_object_of_objects",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub timing: Option<IndexMap<String, IndexMap<String, SkillPartTiming>>>,
 }
 
@@ -782,10 +828,18 @@ pub struct Skill {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub generic: Option<SkillHits>,
     /// By weapon class
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_js_object",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub classes: Option<IndexMap<String, SkillHits>>,
     /// By weapon name
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_js_object",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub unique: Option<IndexMap<String, SkillHits>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub weapon_buff: Option<bool>,
@@ -800,8 +854,10 @@ pub struct Skill {
 pub struct Ashes {
     pub ashes: Vec<AshOfWar>,
     /// By weapon name
+    #[serde(deserialize_with = "js::js_object")]
     pub weapons: IndexMap<String, AshWeapon>,
     /// By skill name
+    #[serde(deserialize_with = "js::js_object")]
     pub skills: IndexMap<String, Skill>,
 }
 
@@ -842,7 +898,11 @@ pub struct Enemy {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub neutral: Option<bool>,
     /// By critical attack, and "Grab"
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_js_object",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub critical_effects: Option<IndexMap<String, CriticalEffect>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stance_damage_rate: Option<f64>,
@@ -854,7 +914,11 @@ pub struct Enemy {
     pub hp_burn_damage_rate: Option<f64>,
     /// The ripostes the player can do to it, e.g. ["Large Riposte"]
     pub ripostes: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_js_object",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub riposte_notes: Option<IndexMap<String, String>>,
 }
 

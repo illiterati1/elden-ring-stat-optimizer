@@ -24,7 +24,15 @@ import {
   withFollowUp,
   type Ashes,
 } from "../src/app/useAshes.ts";
-import { allAttacks, expandMovesets } from "../src/app/useMovesets.ts";
+import { allAttacks, canTwoHand, expandMovesets } from "../src/app/useMovesets.ts";
+import {
+  getAttackChoices,
+  getPickedWeaponList,
+  getPickedWeapons,
+  getUsableAshChoices,
+  getValidSelectedWeapons,
+} from "../src/app/appRequests.ts";
+import type { AppState } from "../src/app/useAppState.ts";
 import { differences, FixtureWriter, fixtureFiles, readFixtures } from "./fixtures.ts";
 
 const pkg = new URL("../crates/er-calc-wasm/pkg/", import.meta.url);
@@ -79,6 +87,9 @@ interface ErCalcWasm {
     ammoKey?: string,
   ): unknown;
   getAshChoices(): { value: string; label: string }[];
+  getAttackChoices(state: AppState): string[];
+  getUsableAshChoices(state: AppState): { value: string; label: string }[];
+  canTwoHand(weaponName: string, attack?: string): boolean;
   getEnemySettings(
     areaName: string,
     enemyKey: string | undefined,
@@ -437,5 +448,47 @@ describe.skipIf(!built)("Rust request building (WASM) matches TS", () => {
       }
     }
     expect(wrong.slice(0, 20), `${wrong.length} pairs differ`).toEqual([]);
+  });
+
+  it("picker calls match (getAttackChoices, getUsableAshChoices, canTwoHand)", () => {
+    const states = readFixtures<RequestRecord>(fixtureFiles.requests)
+      .filter((record) => record.kind === "appRequests")
+      .map((record) => (record.input as { state: AppState }).state);
+    const weapons = decodeRegulationData(JSON.parse(files.regulation));
+    const movesets = expandMovesets(JSON.parse(files.movesets));
+    const ashes = JSON.parse(files.ashes) as Ashes;
+    const allAshChoices = getAshChoices(ashes);
+    const found: string[] = [];
+    let twoHandChecks = 0;
+    for (const [i, state] of states.entries()) {
+      const pickedWeaponList = getPickedWeaponList(
+        weapons,
+        getPickedWeapons(
+          weapons,
+          getValidSelectedWeapons(weapons, state.selectedWeapons),
+          state.weaponTypes,
+        ),
+      );
+      const attackChoices = getAttackChoices(state.enemyRipostes, pickedWeaponList, movesets);
+      const ashChoices = getUsableAshChoices(allAshChoices, pickedWeaponList, ashes);
+      for (const difference of [
+        ...differences(attackChoices, wasm.getAttackChoices(state), "attackChoices", tolerance),
+        ...differences(ashChoices, wasm.getUsableAshChoices(state), "ashChoices", tolerance),
+      ]) {
+        found.push(`state ${i}  ${difference}`);
+      }
+      for (const weapon of pickedWeaponList) {
+        for (const attack of [undefined, ...state.attacks]) {
+          twoHandChecks++;
+          const expected = canTwoHand(movesets, weapon, attack);
+          if (wasm.canTwoHand(weapon.name, attack) !== expected) {
+            found.push(`state ${i}  canTwoHand(${weapon.name}, ${attack}) != ${expected}`);
+          }
+        }
+      }
+    }
+    expect(states.length).toBeGreaterThanOrEqual(1_427);
+    expect(twoHandChecks).toBeGreaterThanOrEqual(9_090);
+    expect(found.slice(0, 20), `${found.length} differences`).toEqual([]);
   });
 });
