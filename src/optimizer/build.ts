@@ -28,6 +28,7 @@ import {
   getAttackScaling,
   getMixedScaling,
   getBreakdown,
+  getEffectiveAttributes,
   getHitDamage,
   maxAttributeValue,
   optimizeAttributes,
@@ -1704,14 +1705,6 @@ function getStatusBuildup(attackPower: Partial<Record<AttackPowerType, number>>)
   return buildup;
 }
 
-function getEffectiveAttributes(leveled: Attributes, bonusAttributes: Attributes): Attributes {
-  const attributes = {} as Attributes;
-  for (const attribute of allAttributes) {
-    attributes[attribute] = Math.min(99, leveled[attribute] + bonusAttributes[attribute]);
-  }
-  return attributes;
-}
-
 /**
  * @returns the lowest leveled attributes at or above the given ones that meet the weapon's
  * requirements, taking bonuses and two handing into account
@@ -1739,12 +1732,6 @@ function getRequiredAttributes(
   return required;
 }
 
-/**
- * Determine where to put levels for one weapon, subject to the given limits
- *
- * @param findCurve the expensive part of the calculation, which doesn't depend on the limits, so it
- * can be cached
- */
 /**
  * A not applicable result for a request whose calculation threw, so one bad weapon doesn't stop the
  * rest. It calculates nothing that could throw again.
@@ -1791,6 +1778,12 @@ export function getErrorResult(
   };
 }
 
+/**
+ * Determine where to put levels for one weapon, subject to the given limits
+ *
+ * @param findCurve the expensive part of the calculation, which doesn't depend on the limits, so it
+ * can be cached
+ */
 export function optimizeBuild(
   {
     weapon: requestedWeapon,

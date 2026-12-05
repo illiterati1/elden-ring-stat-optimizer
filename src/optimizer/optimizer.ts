@@ -185,9 +185,17 @@ const bruteForceLimit = 2_000_000;
  */
 const exactWorkLimit = 100_000_000;
 
+/**
+ * Roughly how many units of separable work (see getSeparableWork) cost as much as one brute-force
+ * combination, which evaluates every term and damage plan entry: measured on every 20th test case,
+ * 16 took the optimizer from 32 s to 15 s with the same curves
+ */
+const separableWorkPerCombination = 16;
+
 const epsilon = 1e-9;
 
-function getEffectiveAttributes(leveled: Attributes, bonusAttributes: Attributes): Attributes {
+/** @returns the attributes with the bonus ones added, up to the most there can be */
+export function getEffectiveAttributes(leveled: Attributes, bonusAttributes: Attributes): Attributes {
   const attributes = {} as Attributes;
   for (const attribute of allAttributes) {
     attributes[attribute] = Math.min(
@@ -1077,9 +1085,6 @@ function optimizeLinear(model: Model, maxLevels: number): number[][] {
 }
 
 /**
- * Exact optimization for any objective by trying every combination of attribute values
- */
-/**
  * @returns the values worth trying for each attribute in an exhaustive search. Attributes that
  * only matter because of a requirement penalty only need to be left alone or raised to meet it.
  */
@@ -1095,6 +1100,9 @@ function getCandidateValues(model: Model): number[][] {
   });
 }
 
+/**
+ * Exact optimization for any objective by trying every combination of attribute values
+ */
 function optimizeBruteForce(model: Model, maxLevels: number): number[][] {
   const k = model.attributes.length;
   // Nothing to level, e.g. an attack whose damage doesn't scale
@@ -1669,7 +1677,10 @@ export function optimizeAttributes(options: OptimizeOptions): OptimizationCurve 
       const dependencies = getTermDependencies(model);
       const separation = chooseFixedAttributes(model, dependencies);
       // Exact searches are worth more time when the alternative is an approximate one
-      const workLimit = combinations <= bruteForceLimit ? combinations : exactWorkLimit;
+      const workLimit =
+        combinations <= bruteForceLimit
+          ? combinations * separableWorkPerCombination
+          : exactWorkLimit;
       if (
         additive &&
         separation &&

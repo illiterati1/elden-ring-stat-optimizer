@@ -140,6 +140,9 @@ function getSortKey(result: BuildResult, sortBy: SortBy, perSecond: boolean) {
   }
 }
 
+/** One collator for every comparison: localeCompare with options builds one each time (26x slower) */
+const nameCollator = new Intl.Collator(undefined, { numeric: true });
+
 /** @param perSecond true to sort by per second values (damage, stance, stamina, and status) */
 export function sortResults(
   results: BuildResult[],
@@ -152,11 +155,7 @@ export function sortResults(
     // Alphabetically, A to Z first
     if (sortBy === "name") {
       // (by the row's name, with its upgrade level: +9 before +10)
-      const order = (a.row?.name ?? a.weaponName).localeCompare(
-        b.row?.name ?? b.weaponName,
-        undefined,
-        { numeric: true },
-      );
+      const order = nameCollator.compare(a.row?.name ?? a.weaponName, b.row?.name ?? b.weaponName);
       if (order) return reverse ? -order : order;
       return b.finalValue - a.finalValue;
     }

@@ -1099,45 +1099,51 @@ export default function App() {
     [showDps, chartedPins, pinRequests],
   );
   const pinDpsCurves = useDpsCurves(pinPoolRef, pinDpsRequests);
-  const chartResults = chartedResults.map((result) => ({
-    ...result,
-    weaponName:
-      (result.row?.name ?? result.weaponName) +
-      // (named with its skill already when rows are named with their attacks)
-      (result.skillVariant && !showRowLabels ? ` (${result.skillVariant.short})` : ""),
-    // (until they're worked out, the last ones for the weapon)
-    ...(showDps && {
-      curve: {
-        ...result.curve,
-        values:
-          dpsCurves.curves[
-            dpsCurves.requests.findIndex(
-              (request) => getRequestKey(request) === getResultKey(result),
-            )
-          ] ?? [],
-      },
-    }),
-  }));
-  // A frozen pin's line says so (numbered if the same row is frozen more than once), since the row
-  // can be pinned live too
-  const frozenCounts = new Map<string, number>();
-  for (const { pin, result, name } of chartedPins) {
-    const frozenCount = pin.frozen ? (frozenCounts.get(name) ?? 0) + 1 : 0;
-    if (pin.frozen) frozenCounts.set(name, frozenCount);
-    chartResults.push({
+  // (memoized: the chart renders again whenever this changes)
+  const chartResults = useMemo(() => {
+    const lines = chartedResults.map((result) => ({
       ...result,
-      weaponName: pin.frozen ? `${name} (frozen${frozenCount > 1 ? ` ${frozenCount}` : ""})` : name,
+      weaponName:
+        (result.row?.name ?? result.weaponName) +
+        // (named with its skill already when rows are named with their attacks)
+        (result.skillVariant && !showRowLabels ? ` (${result.skillVariant.short})` : ""),
+      // (until they're worked out, the last ones for the weapon)
       ...(showDps && {
         curve: {
           ...result.curve,
           values:
-            pinDpsCurves.curves[
-              pinDpsCurves.requests.findIndex((request) => pinRequestIds.get(request) === pin.id)
+            dpsCurves.curves[
+              dpsCurves.requests.findIndex(
+                (request) => getRequestKey(request) === getResultKey(result),
+              )
             ] ?? [],
         },
       }),
-    });
-  }
+    }));
+    // A frozen pin's line says so (numbered if the same row is frozen more than once), since the row
+    // can be pinned live too
+    const frozenCounts = new Map<string, number>();
+    for (const { pin, result, name } of chartedPins) {
+      const frozenCount = pin.frozen ? (frozenCounts.get(name) ?? 0) + 1 : 0;
+      if (pin.frozen) frozenCounts.set(name, frozenCount);
+      lines.push({
+        ...result,
+        weaponName: pin.frozen
+          ? `${name} (frozen${frozenCount > 1 ? ` ${frozenCount}` : ""})`
+          : name,
+        ...(showDps && {
+          curve: {
+            ...result.curve,
+            values:
+              pinDpsCurves.curves[
+                pinDpsCurves.requests.findIndex((request) => pinRequestIds.get(request) === pin.id)
+              ] ?? [],
+          },
+        }),
+      });
+    }
+    return lines;
+  }, [chartedResults, chartedPins, showDps, showRowLabels, dpsCurves, pinDpsCurves, pinRequestIds]);
 
   const showChart = chartResults.length > 0 && !fastMode;
   // The chart's last results, so it keeps its curves while it collapses away
