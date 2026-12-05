@@ -45,6 +45,30 @@ export function getWeaponAttacks(weapon, options) {
 }
 
 /**
+ * The decoded weapons, as decodeRegulationData gives them (for tests)
+ * @returns {any}
+ */
+export function getWeapons() {
+    const ret = wasm.getWeapons();
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * Reads the game data files (`{regulation, movesets, buffs, ammo, ashes, buffable, enemies}`,
+ * each file's text) and keeps them for the request building calls
+ * @param {any} files
+ */
+export function loadGameData(files) {
+    const ret = wasm.loadGameData(files);
+    if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+    }
+}
+
+/**
  * optimizeAttributes: the best attributes at every level (`OptimizationCurve`, allocations a
  * Uint8Array), or null if the objective doesn't apply to the weapon
  * @param {any} options

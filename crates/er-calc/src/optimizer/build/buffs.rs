@@ -1,7 +1,7 @@
 //! ← src/optimizer/build.ts: the player's buffs (talismans, tears, weapon buffs, etc.) and which of
 //! an attack's hits they apply to
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::attack::{truthy, AttackData, AttackDataHit, HpDamage, StatusBuildup, TypeArray};
 use super::{at, is};
@@ -12,7 +12,7 @@ use crate::optimizer::defense::PhysicalType;
 use crate::weapon::{get_enemy_type_rate, EnemyType, EnemyTypeRates};
 
 /// Which hand's weapon a weapon buff is on
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Hand {
     Main,
@@ -30,30 +30,60 @@ impl Hand {
 }
 
 /// One effect of a buff, by damage type (TS `BuffEffect`)
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BuffEffect {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub sources: Option<Vec<String>>,
-    #[serde(default, deserialize_with = "js::opt_numbers")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_numbers",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub attack_power_rates: TypeArray,
-    #[serde(default, deserialize_with = "js::opt_numbers")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_numbers",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub attack_rates: TypeArray,
-    #[serde(default, deserialize_with = "js::opt_numbers")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_numbers",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub damage_rates: TypeArray,
-    #[serde(default, deserialize_with = "js::opt_numbers")]
+    #[serde(
+        default,
+        deserialize_with = "js::opt_numbers",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub flat: TypeArray,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub spell_scaling: Option<Attribute>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<StatusBuildup>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub hit_status: Option<StatusBuildup>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub hp_damage: Option<HpDamage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub stance_rate: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub enemy_type_rates: Option<EnemyTypeRates>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub hand: Option<Hand>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub scaling_bonus: Option<ByAttribute<f64>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub categories: Option<Vec<f64>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub critical: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub first_attack_only: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub physical_types: Option<Vec<PhysicalType>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub by_equip_weight: Option<bool>,
 }
 

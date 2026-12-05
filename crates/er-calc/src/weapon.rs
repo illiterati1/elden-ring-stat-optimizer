@@ -1,14 +1,16 @@
-//! ← src/calculator/weapon.ts, weaponTypes.ts. Only the fields the calculator reads so far; serde
-//! skips the rest.
+//! ← src/calculator/weapon.ts, weaponTypes.ts. A weapon serializes as the TS object: fields the TS
+//! leaves out (`undefined`) are left out.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use serde::{Deserialize, Deserializer};
+use indexmap::IndexMap;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::attack_power::{AttackPowerType, ByType, ATTACK_POWER_TYPE_COUNT};
 use crate::attributes::{Attribute, ByAttribute};
 use crate::calculator::CalcError;
+use crate::optimizer::defense::PhysicalType;
 
 /// Weapon types that only matter to the calculator (TS `WeaponType`)
 pub mod weapon_type {
@@ -22,7 +24,7 @@ pub mod weapon_type {
 
 /// An AttackElementCorrect entry: `true` scales with the weapon's own scaling, a number overwrites
 /// the rate (which then grows with upgrades like the weapon's own)
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(untagged)]
 pub enum Correct {
     Own(bool),
@@ -40,7 +42,7 @@ impl Correct {
 }
 
 /// How weapons of one reinforce type grow with upgrades (TS `WeaponReinforce`)
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WeaponReinforce {
     /// The multiplier to each type's unupgraded attack at each upgrade level, at level * 12 + type
@@ -50,54 +52,120 @@ pub struct WeaponReinforce {
 }
 
 /// A weapon's attack and scaling at one upgrade level, replacing its own (TS `WeaponLevelOverride`)
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WeaponLevelOverride {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub attack: Option<ByType<f64>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub attribute_scaling: Option<ByAttribute<f64>>,
     /// TS checks `"attributeScalingRates" in override`; the key is only there without a value when
     /// the weapon has fixedScaling (build.ts withUsedLevelsOnly), which also means no rates
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub attribute_scaling_rates: Option<ByAttribute<f64>>,
 }
 
+/// For a weapon firing several bolts per shot, how many and their motion values (TS `AmmoShots`)
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AmmoShots {
+    pub count: f64,
+    pub motion_value: f64,
+    pub status_motion_value: f64,
+    pub stance_motion_value: f64,
+    /// The shot's stamina cost, for all its bolts (before the weapon's stamina rate)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stamina: Option<f64>,
+}
+
 /// The large fields that don't change are shared (`Arc`), so the optimizer's copies of a weapon with
-/// other scaling (TS `{ ...weapon, attackElementCorrect }`) are cheap
-#[derive(Clone, Debug, Deserialize)]
+/// other scaling (TS `{ ...weapon, attackElementCorrect }`) are cheap. Fields only the request
+/// building reads default, so the calculator's and optimizer's saved weapons read without them.
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Weapon {
+    /// The full unique name, e.g. "Heavy Nightrider Glaive"
     pub name: String,
-    pub weapon_type: u32,
-    pub requirements: ByAttribute<f64>,
-    pub unupgraded_attack: Vec<(AttackPowerType, f64)>,
-    pub unupgraded_scaling: ByAttribute<f64>,
-    pub reinforce: Arc<WeaponReinforce>,
-    pub status_attack: Option<Arc<Vec<ByType<f64>>>>,
-    pub attack_additions: Option<Vec<ByType<f64>>>,
-    #[serde(default, deserialize_with = "level_overrides")]
-    pub level_overrides: BTreeMap<u32, WeaponLevelOverride>,
-    pub fixed_scaling: Option<ByAttribute<f64>>,
-    pub attack_element_correct: ByType<ByAttribute<Correct>>,
-    pub attack_element_influence: Option<ByType<ByAttribute<f64>>>,
-    pub calc_correct_graphs: Arc<ByType<Curve>>,
-    pub paired: Option<bool>,
-    pub sorcery_tool: Option<bool>,
-    pub incantation_tool: Option<bool>,
-    /// The highest upgrade level: 25, 10 for a somber weapon, or 0 for one that can't be upgraded
+    /// The base weapon name without an affinity, e.g. "Nightrider Glaive"
     #[serde(default)]
-    pub max_upgrade_level: u32,
+    pub weapon_name: String,
+    /// A (rarely used) modifier to tell variants of weapons apart beyond what's shown in game
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant: Option<String>,
     /// A wiki link for the weapon (TS `string | null`)
     #[serde(default)]
     pub url: Option<String>,
-    /// The weapon's weight, which counts towards equip weight
-    pub weight: Option<f64>,
+    /// The affinity, for filtering (uiUtils.tsx lists the vanilla ones)
+    #[serde(default)]
+    pub affinity_id: i32,
+    pub weapon_type: u32,
+    pub requirements: ByAttribute<f64>,
+    /// The highest upgrade level: 25, 10 for a somber weapon, or 0 for one that can't be upgraded
+    #[serde(default)]
+    pub max_upgrade_level: u32,
+    pub unupgraded_attack: Vec<(AttackPowerType, f64)>,
+    pub unupgraded_scaling: ByAttribute<f64>,
+    pub reinforce: Arc<WeaponReinforce>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub status_attack: Option<Arc<Vec<ByType<f64>>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attack_additions: Option<Vec<ByType<f64>>>,
+    #[serde(
+        default,
+        deserialize_with = "level_overrides",
+        serialize_with = "serialize_level_overrides",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub level_overrides: BTreeMap<u32, WeaponLevelOverride>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fixed_scaling: Option<ByAttribute<f64>>,
+    pub attack_element_correct: ByType<ByAttribute<Correct>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attack_element_influence: Option<ByType<ByAttribute<f64>>>,
+    pub calc_correct_graphs: Arc<ByType<Curve>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub paired: Option<bool>,
     /// Multipliers to damage dealt, by damage type, after enemy defenses
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub damage_multipliers: Option<ByType<f64>>,
+    /// The ammunition's damage multipliers from a weapon held in the other hand, by its name
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ammo_offhand_multipliers: Option<IndexMap<String, ByType<f64>>>,
     /// Damage multipliers against enemy types
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub enemy_type_rates: Option<EnemyTypeRates>,
+    /// The weapon's weight, which counts towards equip weight
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weight: Option<f64>,
+    /// Stance damage of the ammunition a ranged weapon is firing, which replaces the weapon's own
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ammo_stance: Option<f64>,
+    /// Each shot's stamina cost with the ammunition a ranged weapon is firing (before its rate)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ammo_stamina: Option<f64>,
+    /// Names of the ammunition a ranged weapon is firing, for skills that fire some differently
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ammo_names: Option<Vec<String>>,
+    /// For a weapon firing several bolts per shot, how many and their motion values
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ammo_shots: Option<AmmoShots>,
+    /// Physical damage type of the ammunition a ranged weapon is firing, e.g. pierce
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ammo_physical_type: Option<PhysicalType>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sorcery_tool: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub incantation_tool: Option<bool>,
+    /// Thresholds and labels for each scaling grade (S, A, B, etc.), shared by every weapon
+    #[serde(default)]
+    pub scaling_tiers: Arc<Vec<(f64, String)>>,
+    /// True for a weapon from Shadow of the Erdtree
+    #[serde(default)]
+    pub dlc: bool,
 }
 
 /// Enemy types some weapons and buffs do more damage to (TS `EnemyType`)
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum EnemyType {
     Star,
@@ -107,12 +175,16 @@ pub enum EnemyType {
 }
 
 /// Damage multipliers against enemy types (TS `EnemyTypeRates`)
-#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EnemyTypeRates {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub star: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub death: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub ancient_dragon: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub dragon: Option<f64>,
 }
 
@@ -148,6 +220,13 @@ impl<'de> Deserialize<'de> for Curve {
     }
 }
 
+/// Holes (NaN) are written as null, as JSON writes the TS array's
+impl Serialize for Curve {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.0.iter().map(|&v| (!v.is_nan()).then_some(v)))
+    }
+}
+
 /// Object keys are strings, even upgrade levels
 fn level_overrides<'de, D: Deserializer<'de>>(
     deserializer: D,
@@ -162,6 +241,13 @@ fn level_overrides<'de, D: Deserializer<'de>>(
         }
     }
     Ok(out)
+}
+
+fn serialize_level_overrides<S: Serializer>(
+    overrides: &BTreeMap<u32, WeaponLevelOverride>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.collect_map(overrides.iter().map(|(level, o)| (level.to_string(), o)))
 }
 
 impl Weapon {

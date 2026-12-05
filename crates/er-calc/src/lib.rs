@@ -10,6 +10,7 @@ pub mod attributes;
 pub mod calculator;
 pub mod js;
 pub mod optimizer;
+pub mod requests;
 pub mod weapon;
 
 pub use attack_power::{AttackPowerType, ByType};

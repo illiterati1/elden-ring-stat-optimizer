@@ -178,13 +178,18 @@ pub struct StepTimes {
 }
 
 /// A buff an attack casts again when it runs out (TS `SkillUpkeep`)
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SkillUpkeep {
     pub cast: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub fast_cast: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub cast_dex: Option<(f64, f64)>,
     pub duration: f64,
+    /// True for a quick skill, used again after an attack at its quick L2 cancel (StepTimes quickL2)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quick_l2: Option<bool>,
 }
 
 /// A chosen attack (TS `AttackData`)
@@ -235,13 +240,18 @@ impl AttackData {
 }
 
 /// What an enemy's own animation does to it when a critical hit plays it (TS `CriticalEffect`)
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CriticalEffect {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub damage_rate: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub from: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub to: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub hp_rate: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub hp_at: Option<f64>,
 }
 
@@ -696,6 +706,7 @@ pub fn with_stance_hold(attack: &AttackData, has_stance_buff: bool) -> AttackDat
                 fast_cast: None,
                 cast_dex: None,
                 duration: opening + STANCE_BONUS_DURATION,
+                quick_l2: None,
             }),
             None => attack.stance_upkeep.clone(),
         },
@@ -721,6 +732,7 @@ pub fn get_upkeep_at_dex(upkeep: &SkillUpkeep, dex: f64) -> SkillUpkeep {
         fast_cast: None,
         cast_dex: None,
         duration: upkeep.duration,
+        quick_l2: upkeep.quick_l2,
     }
 }
 

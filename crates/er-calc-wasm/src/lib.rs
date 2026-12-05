@@ -2,10 +2,12 @@
 //! (serde-wasm-bindgen), so callers pass the same weapons and options they'd give the TS.
 
 use std::cell::RefCell;
+use std::rc::Rc;
 
 use er_calc::optimizer::build::{get_error_result, optimize_build, BuildRequest, BuildResult};
 use er_calc::optimizer::curve_cache::CurveCache;
 use er_calc::optimizer::{get_breakdown, optimize_attributes, OptimizeOptions};
+use er_calc::requests::{GameData, GameDataFiles};
 use er_calc::{get_weapon_attack, Attributes, Weapon, WeaponAttackOptions};
 use js_sys::{Array, Float64Array, Reflect};
 use serde::Serialize;
@@ -20,6 +22,31 @@ extern "C" {
 thread_local! {
     /// The worker's curves (each worker has its own WASM instance), kept between requests
     static CURVE_CACHE: RefCell<CurveCache> = RefCell::new(CurveCache::default());
+    /// The game data request building reads (loadGameData)
+    static GAME_DATA: RefCell<Option<Rc<GameData>>> = const { RefCell::new(None) };
+}
+
+/// The game data loadGameData stored
+fn game_data() -> Result<Rc<GameData>, JsError> {
+    GAME_DATA
+        .with_borrow(|data| data.clone())
+        .ok_or_else(|| JsError::new("no game data: call loadGameData first"))
+}
+
+/// Reads the game data files (`{regulation, movesets, buffs, ammo, ashes, buffable, enemies}`,
+/// each file's text) and keeps them for the request building calls
+#[wasm_bindgen(js_name = loadGameData)]
+pub fn load_game_data(files: JsValue) -> Result<(), JsError> {
+    let files: GameDataFiles = serde_wasm_bindgen::from_value(files)?;
+    let data = GameData::from_json(&files)?;
+    GAME_DATA.set(Some(Rc::new(data)));
+    Ok(())
+}
+
+/// The decoded weapons, as decodeRegulationData gives them (for tests)
+#[wasm_bindgen(js_name = getWeapons)]
+pub fn get_weapons() -> Result<JsValue, JsError> {
+    to_js(&game_data()?.weapons)
 }
 
 #[wasm_bindgen(start)]

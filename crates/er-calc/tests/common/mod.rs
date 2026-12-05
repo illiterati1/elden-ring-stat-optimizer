@@ -1,8 +1,14 @@
 //! Reads the TS engine's saved outputs (`fixtures/`, written by test/fixtures.ts) and compares
 //! results with them.
 
+// Each test binary uses some of these
+#![allow(dead_code)]
+
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
+use std::sync::OnceLock;
+
+use er_calc::requests::{GameData, GameDataFiles};
 
 use flate2::read::GzDecoder;
 use serde::ser::{self, Serialize};
@@ -14,7 +20,35 @@ pub fn fixture_path(name: &str) -> PathBuf {
         .join(name)
 }
 
-/// The file's records, with calcCorrectGraphs ids replaced by the header's curves.
+/// The game data in `public/`, read once
+pub fn game_data() -> &'static GameData {
+    static DATA: OnceLock<GameData> = OnceLock::new();
+    DATA.get_or_init(|| GameData::from_json(&game_data_files()).expect("game data"))
+}
+
+/// The texts of the game data files in `public/` (mcp/host.ts gameDataFiles)
+pub fn game_data_files() -> GameDataFiles {
+    let read = |name: &str| {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../public")
+            .join(name);
+        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    };
+    GameDataFiles {
+        regulation: read("regulation-vanilla-v1.17.js"),
+        movesets: read("movesets.json"),
+        buffs: read("buffs.json"),
+        ammo: read("ammo.json"),
+        ashes: read("ashes.json"),
+        buffable: read("buffable.json"),
+        enemies: read("enemies.json"),
+    }
+}
+
+/// The file's records, with calcCorrectGraphs ids replaced by the header's curves, and (in the
+/// request-building file) interned attacks and weapons by the header's (test/fixtures.ts
+/// readFixtures): numbers under an `attack` or `weapon` key, the values of a `derivedWeapons` map,
+/// and an `attackData` record's output.
 ///
 /// "Infinity", "-Infinity" and "NaN" strings (none in the files so far) stay strings: JSON values
 /// can't hold them. They're decoded where they're read, by the `js::number` helpers on fields that
@@ -26,13 +60,62 @@ pub fn read_fixtures(name: &str) -> Vec<Value> {
         .map(|line| line.unwrap());
     let header: Value = serde_json::from_str(&lines.next().expect("header line")).unwrap();
     let graphs = header["graphs"].as_array().expect("graphs").clone();
+    let interned = |key: &str| {
+        header.get(key).map(|list| {
+            let mut list = list.as_array().expect(key).clone();
+            list.iter_mut()
+                .for_each(|value| insert_graphs(value, &graphs));
+            list
+        })
+    };
+    let interned = Interned {
+        attacks: interned("attacks"),
+        weapons: interned("weapons"),
+    };
     lines
         .map(|line| {
             let mut record: Value = serde_json::from_str(&line).unwrap();
             insert_graphs(&mut record, &graphs);
+            if interned.attacks.is_some() || interned.weapons.is_some() {
+                let attack_data = record["kind"] == "attackData";
+                interned.insert(&mut record, None);
+                if let (true, Some(id), Some(attacks)) =
+                    (attack_data, record["output"].as_u64(), &interned.attacks)
+                {
+                    record["output"] = attacks[id as usize].clone();
+                }
+            }
             record
         })
         .collect()
+}
+
+/// The request-building file's interned attacks and weapons (test/fixtures.ts FixtureWriter intern)
+struct Interned {
+    attacks: Option<Vec<Value>>,
+    weapons: Option<Vec<Value>>,
+}
+
+impl Interned {
+    fn insert(&self, value: &mut Value, parent: Option<&str>) {
+        match value {
+            Value::Object(map) => {
+                for (key, child) in map.iter_mut() {
+                    let list = match (key.as_str(), parent) {
+                        ("attack", _) => self.attacks.as_ref(),
+                        ("weapon", _) | (_, Some("derivedWeapons")) => self.weapons.as_ref(),
+                        _ => None,
+                    };
+                    match (list, child.as_u64()) {
+                        (Some(list), Some(id)) => *child = list[id as usize].clone(),
+                        _ => self.insert(child, Some(key)),
+                    }
+                }
+            }
+            Value::Array(items) => items.iter_mut().for_each(|item| self.insert(item, None)),
+            _ => {}
+        }
+    }
 }
 
 fn insert_graphs(value: &mut Value, graphs: &[Value]) {
@@ -102,6 +185,34 @@ pub fn differences(expected: &Value, actual: &Value, path: &str) -> Vec<String> 
         }
         _ if expected == actual => vec![],
         _ => vec![format!("{path}  expected={expected}  actual={actual}")],
+    }
+}
+
+/// Like [`differences`], but a key on only one side differs even if the other's value is null
+/// (TS `undefined` vs `null`)
+pub fn strict_differences(expected: &Value, actual: &Value, path: &str) -> Vec<String> {
+    match (expected, actual) {
+        (Value::Object(e), Value::Object(a)) => {
+            let mut keys: Vec<&String> = e.keys().chain(a.keys()).collect();
+            keys.sort();
+            keys.dedup();
+            keys.into_iter()
+                .flat_map(|key| {
+                    let path = format!("{path}.{key}");
+                    match (e.get(key), a.get(key)) {
+                        (Some(e), Some(a)) => strict_differences(e, a, &path),
+                        (e, a) => vec![format!("{path}  expected={e:?}  actual={a:?}")],
+                    }
+                })
+                .collect()
+        }
+        (Value::Array(e), Value::Array(a)) if e.len() == a.len() => e
+            .iter()
+            .zip(a)
+            .enumerate()
+            .flat_map(|(i, (e, a))| strict_differences(e, a, &format!("{path}[{i}]")))
+            .collect(),
+        _ => differences(expected, actual, path),
     }
 }
 

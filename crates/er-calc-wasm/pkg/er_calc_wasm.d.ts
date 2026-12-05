@@ -20,6 +20,17 @@ export function getBreakdown(options: any, leveled: any): any;
 export function getWeaponAttacks(weapon: any, options: any): any;
 
 /**
+ * The decoded weapons, as decodeRegulationData gives them (for tests)
+ */
+export function getWeapons(): any;
+
+/**
+ * Reads the game data files (`{regulation, movesets, buffs, ammo, ashes, buffable, enemies}`,
+ * each file's text) and keeps them for the request building calls
+ */
+export function loadGameData(files: any): void;
+
+/**
  * optimizeAttributes: the best attributes at every level (`OptimizationCurve`, allocations a
  * Uint8Array), or null if the objective doesn't apply to the weapon
  */
@@ -49,6 +60,8 @@ export interface InitOutput {
     readonly dpsCurves: (a: any) => [number, number, number];
     readonly getBreakdown: (a: any, b: any) => [number, number, number];
     readonly getWeaponAttacks: (a: any, b: any) => [number, number, number];
+    readonly getWeapons: () => [number, number, number];
+    readonly loadGameData: (a: any) => [number, number];
     readonly optimizeAttributes: (a: any) => [number, number, number];
     readonly optimizeBuild: (a: any) => [number, number, number];
     readonly optimizeBuildCached: (a: any) => [number, number, number];

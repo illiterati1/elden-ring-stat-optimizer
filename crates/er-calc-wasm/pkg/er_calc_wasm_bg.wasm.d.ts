@@ -4,6 +4,8 @@ export const memory: WebAssembly.Memory;
 export const dpsCurves: (a: any) => [number, number, number];
 export const getBreakdown: (a: any, b: any) => [number, number, number];
 export const getWeaponAttacks: (a: any, b: any) => [number, number, number];
+export const getWeapons: () => [number, number, number];
+export const loadGameData: (a: any) => [number, number];
 export const optimizeAttributes: (a: any) => [number, number, number];
 export const optimizeBuild: (a: any) => [number, number, number];
 export const optimizeBuildCached: (a: any) => [number, number, number];

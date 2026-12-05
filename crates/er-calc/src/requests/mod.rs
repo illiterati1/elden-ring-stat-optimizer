@@ -1,0 +1,8 @@
+//! ← src/app (request building): the game data files, and (later) the attacks and requests the page
+//! builds from them for the optimizer
+
+pub mod data;
+pub mod regulation;
+
+pub use data::{GameData, GameDataFiles};
+pub use regulation::{decode_regulation_data, EncodedRegulationData};
