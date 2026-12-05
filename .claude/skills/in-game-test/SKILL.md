@@ -142,8 +142,8 @@ Use these instead of writing your own dumps:
 4. **Lock it in:** add the in-game numbers to the test's comment and assert the calculator's values.
 5. **Update lists:** remove the row from `data/in-game-tests.md`; add rows for anything new left
    untested (e.g. the other version of a split skill); update `known-issues.md` if affected.
-6. **Verify:** `npx vitest run src test --exclude ".claude/**"` (worktrees under `.claude/` hold
-   copies of the tests), `npx prettier --check` on changed files.
+6. **Verify:** `npx vitest run` (vite.config.ts skips `.claude/` worktrees),
+   `npx prettier --check` on changed files.
 7. **Commit** straight to main (allowed), message like "Record <Skill>'s timing as tested", with
    the in-game numbers vs. calculated in the body.
 
