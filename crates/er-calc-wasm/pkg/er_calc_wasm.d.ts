@@ -2,6 +2,34 @@
 /* eslint-disable */
 
 /**
+ * Builds the optimizer's requests for one app state (er_calc RequestBuilder), with weapons by name:
+ * `{requests, derivedWeapons?, …}`, the page joining the names with its own weapons
+ * (src/app/rustRequests.ts). Holds the state and the game data it was made with; free() it when
+ * done.
+ */
+export class RequestBuilder {
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * The table's requests (TS getAppRequests): `{requests, derivedWeapons?, movesetsMissing,
+     * plan}`
+     */
+    appRequests(): any;
+    /**
+     * `state` is the app state (fields RequestState doesn't read are ignored). Throws "game data
+     * not loaded" before loadGameData, and where the TS getAppRequests would throw for the state.
+     */
+    constructor(state: any);
+    /**
+     * One weapon's requests with a row's choices (`{attack, ashOfWar, upgradeLevel, twoHanding}`,
+     * e.g. a pin), as TS getAppRequests' getWeaponRequests(weapon, unavailableReason, choice):
+     * `{requests, derivedWeapons?}`. `weapon_name` is a game data weapon's name or a ranged
+     * weapon's with its ammunition's label, e.g. "Longbow (Arrow)".
+     */
+    weaponRequests(weapon_name: string, unavailable_reason: string | null | undefined, choice: any): any;
+}
+
+/**
  * buffsConflict for the buffs with these two keys
  */
 export function buffsConflict(a: string, b: string): boolean;
@@ -127,6 +155,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_requestbuilder_free: (a: number, b: number) => void;
     readonly buffsConflict: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly canTwoHand: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly dpsCurves: (a: any) => [number, number, number];
@@ -147,6 +176,9 @@ export interface InitOutput {
     readonly optimizeAttributes: (a: any) => [number, number, number];
     readonly optimizeBuild: (a: any) => [number, number, number];
     readonly optimizeBuildCached: (a: any) => [number, number, number];
+    readonly requestbuilder_appRequests: (a: number) => [number, number, number];
+    readonly requestbuilder_new: (a: any) => [number, number, number];
+    readonly requestbuilder_weaponRequests: (a: number, b: number, c: number, d: number, e: number, f: any) => [number, number, number];
     readonly start: () => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

@@ -1,6 +1,7 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
+export const __wbg_requestbuilder_free: (a: number, b: number) => void;
 export const buffsConflict: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const canTwoHand: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const dpsCurves: (a: any) => [number, number, number];
@@ -21,6 +22,9 @@ export const loadGameData: (a: any) => [number, number];
 export const optimizeAttributes: (a: any) => [number, number, number];
 export const optimizeBuild: (a: any) => [number, number, number];
 export const optimizeBuildCached: (a: any) => [number, number, number];
+export const requestbuilder_appRequests: (a: number) => [number, number, number];
+export const requestbuilder_new: (a: any) => [number, number, number];
+export const requestbuilder_weaponRequests: (a: number, b: number, c: number, d: number, e: number, f: any) => [number, number, number];
 export const start: () => void;
 export const __wbindgen_malloc: (a: number, b: number) => number;
 export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

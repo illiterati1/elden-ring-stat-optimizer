@@ -1,6 +1,80 @@
 /* @ts-self-types="./er_calc_wasm.d.ts" */
 
 /**
+ * Builds the optimizer's requests for one app state (er_calc RequestBuilder), with weapons by name:
+ * `{requests, derivedWeapons?, …}`, the page joining the names with its own weapons
+ * (src/app/rustRequests.ts). Holds the state and the game data it was made with; free() it when
+ * done.
+ */
+export class RequestBuilder {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        RequestBuilderFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_requestbuilder_free(ptr, 0);
+    }
+    /**
+     * The table's requests (TS getAppRequests): `{requests, derivedWeapons?, movesetsMissing,
+     * plan}`
+     * @returns {any}
+     */
+    appRequests() {
+        const ret = wasm.requestbuilder_appRequests(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+    /**
+     * `state` is the app state (fields RequestState doesn't read are ignored). Throws "game data
+     * not loaded" before loadGameData, and where the TS getAppRequests would throw for the state.
+     * @param {any} state
+     */
+    constructor(state) {
+        const ret = wasm.requestbuilder_new(state);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        this.__wbg_ptr = ret[0];
+        RequestBuilderFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * One weapon's requests with a row's choices (`{attack, ashOfWar, upgradeLevel, twoHanding}`,
+     * e.g. a pin), as TS getAppRequests' getWeaponRequests(weapon, unavailableReason, choice):
+     * `{requests, derivedWeapons?}`. `weapon_name` is a game data weapon's name or a ranged
+     * weapon's with its ammunition's label, e.g. "Longbow (Arrow)".
+     * @param {string} weapon_name
+     * @param {string | null | undefined} unavailable_reason
+     * @param {any} choice
+     * @returns {any}
+     */
+    weaponRequests(weapon_name, unavailable_reason, choice) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(weapon_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(unavailable_reason) ? 0 : passStringToWasm0(unavailable_reason, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.requestbuilder_weaponRequests(this.__wbg_ptr, ptr0, len0, ptr1, len1, choice);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+}
+if (Symbol.dispose) RequestBuilder.prototype[Symbol.dispose] = RequestBuilder.prototype.free;
+
+/**
  * buffsConflict for the buffs with these two keys
  * @param {string} a
  * @param {string} b
@@ -703,6 +777,10 @@ function __wbg_get_imports() {
         "./er_calc_wasm_bg.js": import0,
     };
 }
+
+const RequestBuilderFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_requestbuilder_free(ptr, 1));
 
 function addToExternrefTable0(obj) {
     const idx = wasm.__externref_table_alloc();

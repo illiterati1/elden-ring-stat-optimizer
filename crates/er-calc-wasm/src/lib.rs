@@ -14,8 +14,10 @@ use er_calc::requests::buffs::{get_buff_effects, get_buff_key};
 use er_calc::requests::data::Buff;
 use er_calc::requests::enemies::{get_area_settings, get_enemy_key, get_enemy_settings};
 use er_calc::requests::movesets::{can_two_hand, get_attack_data, ChainLimit};
+use er_calc::requests::weapon_requests::RowChoice;
 use er_calc::requests::{
-    get_attack_choices, get_usable_ash_choices, GameData, GameDataFiles, RequestState,
+    get_attack_choices, get_usable_ash_choices, GameData, GameDataFiles, RequestBuilder,
+    RequestState,
 };
 use er_calc::{get_weapon_attack, Attributes, Weapon, WeaponAttackOptions};
 use js_sys::{Array, Float64Array, Reflect};
@@ -286,6 +288,69 @@ pub fn can_two_hand_js(weapon_name: &str, attack: Option<String>) -> Result<bool
         .ok_or_else(|| JsError::new(&format!("no weapon named {weapon_name}")))?
         .weapon;
     Ok(can_two_hand(&data, &weapon, attack.as_deref()))
+}
+
+/// Builds the optimizer's requests for one app state (er_calc RequestBuilder), with weapons by name:
+/// `{requests, derivedWeapons?, …}`, the page joining the names with its own weapons
+/// (src/app/rustRequests.ts). Holds the state and the game data it was made with; free() it when
+/// done.
+#[wasm_bindgen(js_name = RequestBuilder)]
+pub struct RequestBuilderJs {
+    data: Rc<GameData>,
+    state: RequestState,
+}
+
+impl RequestBuilderJs {
+    /// The builder for the state (borrowing the game data, so made for each call)
+    fn builder(&self) -> Result<RequestBuilder<'_>, JsError> {
+        RequestBuilder::new(&self.data, &self.state).map_err(|error| JsError::new(&error.0))
+    }
+}
+
+#[wasm_bindgen(js_class = RequestBuilder)]
+impl RequestBuilderJs {
+    /// `state` is the app state (fields RequestState doesn't read are ignored). Throws "game data
+    /// not loaded" before loadGameData, and where the TS getAppRequests would throw for the state.
+    #[wasm_bindgen(constructor)]
+    pub fn new(state: JsValue) -> Result<RequestBuilderJs, JsError> {
+        let data = GAME_DATA
+            .with_borrow(|data| data.clone())
+            .ok_or_else(|| JsError::new("game data not loaded"))?;
+        let state: RequestState = serde_wasm_bindgen::from_value(state)?;
+        let builder = RequestBuilderJs { data, state };
+        builder.builder()?;
+        Ok(builder)
+    }
+
+    /// The table's requests (TS getAppRequests): `{requests, derivedWeapons?, movesetsMissing,
+    /// plan}`
+    #[wasm_bindgen(js_name = appRequests)]
+    pub fn app_requests(&self) -> Result<JsValue, JsError> {
+        let requests = self
+            .builder()?
+            .app_requests()
+            .map_err(|error| JsError::new(&error.0))?;
+        to_js(&requests)
+    }
+
+    /// One weapon's requests with a row's choices (`{attack, ashOfWar, upgradeLevel, twoHanding}`,
+    /// e.g. a pin), as TS getAppRequests' getWeaponRequests(weapon, unavailableReason, choice):
+    /// `{requests, derivedWeapons?}`. `weapon_name` is a game data weapon's name or a ranged
+    /// weapon's with its ammunition's label, e.g. "Longbow (Arrow)".
+    #[wasm_bindgen(js_name = weaponRequests)]
+    pub fn weapon_requests(
+        &self,
+        weapon_name: &str,
+        unavailable_reason: Option<String>,
+        choice: JsValue,
+    ) -> Result<JsValue, JsError> {
+        let choice: RowChoice = serde_wasm_bindgen::from_value(choice)?;
+        let requests = self
+            .builder()?
+            .weapon_requests(weapon_name, unavailable_reason.as_deref(), &choice)
+            .map_err(|error| JsError::new(&error.0))?;
+        to_js(&requests)
+    }
 }
 
 #[wasm_bindgen(start)]
