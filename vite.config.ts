@@ -1,5 +1,5 @@
 // https://vitejs.dev/config/
-import { defineConfig } from "vite";
+import { configDefaults, defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react-swc";
 
 export default defineConfig({
@@ -24,6 +24,10 @@ export default defineConfig({
   },
   worker: {
     format: "es",
+  },
+  test: {
+    // Agents' worktrees under .claude/ hold copies of the tests
+    exclude: [...configDefaults.exclude, ".claude/**"],
   },
   server: {
     // File change notifications are unreliable on WSL, so poll for changes instead
