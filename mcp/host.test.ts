@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { optimizeBuild } from "../src/optimizer/build.ts";
-import type { OptimizerWorker } from "../src/app/workerPool.ts";
+import WorkerPool, { getAttackSteps, type OptimizerWorker } from "../src/app/workerPool.ts";
 import type { WorkerRequest } from "../src/optimizer/worker.ts";
+import { formatAttackSteps } from "../src/app/hitsText.ts";
 import { createServerTools, loadGameData, McpHost } from "./host.ts";
 
 const data = loadGameData(new URL("../public/", import.meta.url));
@@ -103,5 +104,47 @@ describe("MCP server", () => {
     await expect(call("calculate_damage", { weapon: "Nope" })).rejects.toThrow(
       "Unknown weapon: Nope",
     );
+  });
+});
+
+describe("the optimizer's worker", () => {
+  it("sends each row's hits as text, and the page works them out again the same", async () => {
+    // The worker module itself, answering on this thread through a stand-in for its global scope
+    const worker: OptimizerWorker = {
+      onmessage: null,
+      postMessage: (message) =>
+        setTimeout(() => scope.onmessage?.({ data: structuredClone(message) })),
+      terminate: () => {},
+    };
+    const scope = {
+      onmessage: null as ((evt: { data: unknown }) => void) | null,
+      postMessage: (data: unknown) =>
+        setTimeout(() => worker.onmessage?.({ data: structuredClone(data) } as MessageEvent)),
+    };
+    Object.assign(globalThis, { self: scope });
+    try {
+      await import("../src/optimizer/worker.ts");
+      const host = new McpHost(data, createWorker);
+      const requests = host.getRequests({
+        selectedWeapons: ["Uchigatana", "Spread Crossbow", "Bloodhound's Fang"],
+        affinityIds: [0, 7],
+        attacks: ["R1", "Jumping R2"],
+        ashesOfWar: [],
+      });
+      expect(requests.length).toBeGreaterThan(4);
+      const results = await new WorkerPool(1, () => worker).optimize(1, requests);
+      results.forEach((result, i) => {
+        const { attackSteps } = optimizeBuild(requests[i]);
+        expect(result.attackSteps).toBeUndefined();
+        expect(result.attackStepsText).toBe(attackSteps && formatAttackSteps(attackSteps));
+        expect(result.attackHitCount).toBe(attackSteps?.flat().length);
+        expect(getAttackSteps(result)).toEqual(attackSteps);
+        // (once worked out, kept)
+        expect(getAttackSteps(result)).toBe(getAttackSteps(result));
+      });
+      expect(results.some((result) => result.attackHitCount! > 1)).toBe(true);
+    } finally {
+      delete (globalThis as { self?: unknown }).self;
+    }
   });
 });

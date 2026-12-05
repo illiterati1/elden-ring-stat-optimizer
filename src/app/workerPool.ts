@@ -1,4 +1,10 @@
-import { withUsedLevelsOnly, type BuildRequest, type BuildResult } from "../optimizer/build.ts";
+import {
+  optimizeBuild,
+  withUsedLevelsOnly,
+  type AttackResultHit,
+  type BuildRequest,
+  type BuildResult,
+} from "../optimizer/build.ts";
 import type {
   DpsCurveRequest,
   DpsCurveResponse,
@@ -42,6 +48,31 @@ export interface OptimizerWorker {
 
 const createWebWorker = (): OptimizerWorker =>
   new Worker(new URL("../optimizer/worker.ts", import.meta.url), { type: "module" });
+
+/** The request each result from a worker is for (the page's own, with every upgrade level) */
+const resultRequests = new WeakMap<BuildResult, BuildRequest>();
+/** Each result's hits once worked out (see getAttackSteps) */
+const resultSteps = new WeakMap<BuildResult, AttackResultHit[][] | undefined>();
+
+/**
+ * A result's attackSteps, which the workers leave out: worked out again on the page from its
+ * request with its final stats (fixed, as the result's stats are), and kept for the next time.
+ * Most take well under a millisecond.
+ */
+export function getAttackSteps(result: BuildResult) {
+  if (result.attackSteps || !resultRequests.has(result)) return result.attackSteps;
+  if (!resultSteps.has(result)) {
+    const request = resultRequests.get(result)!;
+    const { attackSteps } = optimizeBuild({
+      ...request,
+      attributes: result.attributes,
+      fixedAttributes: true,
+      dpsCurve: false,
+    });
+    resultSteps.set(result, attackSteps);
+  }
+  return resultSteps.get(result);
+}
 
 /** How many chunks each worker is sent ahead, so it doesn't wait between them */
 const chunksAhead = 2;
@@ -254,6 +285,7 @@ export default class WorkerPool {
         result.attackStepTimes = stepTimes;
       }
       batch.results[index] = result;
+      resultRequests.set(result, batch.requests[index]);
     });
     batch.inFlight[shard]--;
     batch.remaining -= indexes.length;

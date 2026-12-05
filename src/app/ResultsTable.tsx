@@ -50,6 +50,8 @@ import { maxSeries } from "./ValueChart.tsx";
 import { getPinChartKey, type Pin, type PinSettingLine } from "./pins.ts";
 import { countRender } from "./perfProbe.ts";
 import RowName from "./RowName.tsx";
+import { formatHit, formatSeconds, formatValue } from "./hitsText.ts";
+import { getAttackSteps } from "./workerPool.ts";
 
 /** A pinned row, shown above the rest with its own attack's values */
 export interface PinnedRow {
@@ -237,10 +239,6 @@ interface Props {
   onChange: UpdateAppState;
 }
 
-function formatValue(value: number) {
-  return Math.floor(value + 1e-9).toString();
-}
-
 /** Stance damage is small, so it keeps one decimal place */
 function formatStance(value: number) {
   return (Math.round(value * 10) / 10).toFixed(1);
@@ -280,9 +278,6 @@ function formatStamina(value: number) {
 const leftBorderSx = { borderLeft: 1, borderLeftColor: "divider" };
 const bothBordersSx = { ...leftBorderSx, borderRight: 1, borderRightColor: "divider" };
 
-/** Seconds without trailing zeros, e.g. "0.7s" */
-const formatSeconds = (seconds: number) => `${+seconds.toFixed(2)}s`;
-
 /** A hit's status buildup: per tick for a tick, e.g. "120/0.7s (×5)" for a lingering cloud */
 function formatStatus(hit: AttackResultHit, buildup: number) {
   if (!hit.tick || !hit.tickInterval) return formatValue(buildup);
@@ -292,31 +287,56 @@ function formatStatus(hit: AttackResultHit, buildup: number) {
   );
 }
 
-/**
- * Each step of an attack's damage, e.g. "312 | 315 | 150 + 160", with a tooltip of each hit's
- * damage, stance damage, and status buildup
- */
-function AttackHits({
-  steps,
-  stepTimes,
-  repeatFrom,
-  timings,
-  skill,
-  title,
-  notes,
-}: {
-  steps: AttackResultHit[][];
+interface AttackHitsTableProps {
+  /** The result whose hits these are (see getAttackSteps) */
+  result: BuildResult;
   stepTimes?: StepTimes[];
   /** The step the chain goes back to, if not the first */
   repeatFrom?: number;
   timings: TooltipTimings;
   /** The attack is a skill, repeated as the same skill rather than the same attack */
   skill: boolean;
-  /** The heading of the details drawer on touch devices */
-  title: string;
   /** Notes on the attack's timing, under its hits */
   notes: string[];
+}
+
+/**
+ * Each step of an attack's damage, e.g. "312 | 315 | 150 + 160" (BuildResult attackStepsText),
+ * with a tooltip of each hit's damage, stance damage, and status buildup
+ */
+function AttackHits({
+  text,
+  title,
+  ...props
+}: AttackHitsTableProps & {
+  text: string;
+  /** The heading of the details drawer on touch devices */
+  title: string;
 }) {
+  return (
+    <Details
+      title={title}
+      triggerSx={{ whiteSpace: "nowrap" }}
+      content={<AttackHitsTable {...props} />}
+    >
+      {text}
+    </Details>
+  );
+}
+
+/**
+ * The hits tooltip's table: each hit's damage, stance damage, status buildup and timings. Only
+ * rendered while the tooltip (or drawer) is open, since the row's hits are worked out then.
+ */
+function AttackHitsTable({
+  result,
+  stepTimes,
+  repeatFrom,
+  timings,
+  skill,
+  notes,
+}: AttackHitsTableProps) {
+  const steps = getAttackSteps(result) ?? [];
   // When each step starts, from the start of the chain (as far as the steps' lengths are known),
   // or for a loop, from the press (after its opening)
   const opening = stepTimes?.[0]?.opening;
@@ -426,33 +446,6 @@ function AttackHits({
   const showBlock = timings.block && rows.some((row) => row.block != null);
   const showMove = timings.move && rows.some((row) => row.move != null);
   const showNextChain = timings.nextChain && chainTime != null;
-  // Damage over time is shown per tick over its interval like status buildup, e.g. "64/0.5s", or
-  // just per tick if its interval isn't known (just 0 for ticks that only build up status, e.g.
-  // Chilling Mist's cloud)
-  const formatHit = (hit: AttackResultHit) =>
-    hit.damage === 0
-      ? "0"
-      : hit.tick
-      ? `${formatValue(hit.damage)}/${hit.tickInterval ? formatSeconds(hit.tickInterval) : "tick"}`
-      : formatValue(hit.damage);
-  // Damage of a percentage of the enemy's HP (e.g. black flame) follows the hit in parentheses
-  // A hit that isn't counted (e.g. Dragonform Flame's ground fire) is in parentheses
-  const formatHitWithHpDamage = (hit: AttackResultHit) => {
-    const text = formatHit(hit) + (hit.hpDamage ? ` (+${formatValue(hit.hpDamage.damage)})` : "");
-    return hit.notCounted ? `(${text})` : text;
-  };
-  // Hits that only do stance damage (e.g. War Cry's charged R2 ticks) are left out of the text, but
-  // shown in the tooltip
-  // Repeated hits are shown once with how many there are, e.g. "619 + 125×4"
-  const formatStep = (step: AttackResultHit[]) => {
-    if (!step.length) return "–";
-    const damaging = step.filter((hit) => hit.damage > 0);
-    const counts = new Map<string, number>();
-    for (const text of (damaging.length ? damaging : step).map(formatHitWithHpDamage)) {
-      counts.set(text, (counts.get(text) ?? 0) + 1);
-    }
-    return [...counts].map(([text, count]) => (count > 1 ? `${text}×${count}` : text)).join(" + ");
-  };
   const statusTypesShown = [...statusTypes].filter(([statusType]) =>
     rows.some(({ hit }) => hit?.status[statusType]),
   );
@@ -471,185 +464,168 @@ function AttackHits({
     backgroundColor: detailsBackground,
   };
   return (
-    <Details
-      title={title}
-      triggerSx={{ whiteSpace: "nowrap" }}
-      content={
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell sx={labelCellSx}>Hit</TableCell>
-              {showKind && <TableCell sx={cellSx}>Kind</TableCell>}
-              <TableCell sx={cellSx}>Physical</TableCell>
+    <Table size="small">
+      <TableHead>
+        <TableRow>
+          <TableCell sx={labelCellSx}>Hit</TableCell>
+          {showKind && <TableCell sx={cellSx}>Kind</TableCell>}
+          <TableCell sx={cellSx}>Physical</TableCell>
+          <TableCell sx={cellSx} align="right">
+            Damage
+          </TableCell>
+          {hpDamageLabel && (
+            <TableCell sx={cellSx} align="right">
+              {hpDamageLabel}
+            </TableCell>
+          )}
+          <TableCell sx={cellSx} align="right">
+            Stance
+          </TableCell>
+          {showStaminaColumn && (
+            <TableCell sx={cellSx} align="right">
+              Stamina
+            </TableCell>
+          )}
+          {statusTypesShown.map(([statusType, { label, icon }]) => (
+            <TableCell key={statusType} sx={cellSx} align="right">
+              <img src={icon} alt={label} title={label} width={16} height={16} />
+            </TableCell>
+          ))}
+          {showHitTimes && (
+            <TableCell
+              sx={cellSx}
+              align="right"
+              title="When the hit lands (~: approximate, a projectile's, which depends on how far away the target is)"
+            >
+              Hit at
+            </TableCell>
+          )}
+          {showEarliest && (
+            <TableCell
+              sx={cellSx}
+              title="When the step can first be cancelled into another attack, and which (R1/R2: either right hand attack)"
+            >
+              Earliest attack
+            </TableCell>
+          )}
+          {showRoll && (
+            <TableCell sx={cellSx} align="right" title="When the step can be rolled out of">
+              Roll
+            </TableCell>
+          )}
+          {showBlock && (
+            <TableCell sx={cellSx} align="right" title="When the step can be blocked out of">
+              Block
+            </TableCell>
+          )}
+          {showMove && (
+            <TableCell sx={cellSx} align="right" title="When moving can end the step">
+              Move
+            </TableCell>
+          )}
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {opening != null && (showHitTimes || showNextChain) && (
+          <TableRow>
+            <TableCell sx={cellSx} colSpan={99}>
+              {loop ? "Loop starts" : "Step 1 starts (after the stance)"} at{" "}
+              {formatSeconds(opening)}
+            </TableCell>
+          </TableRow>
+        )}
+        {rows.map(({ label, hit, hitAt, approximate, earliest, roll, earlyRoll, block, move }) => (
+          <TableRow key={label}>
+            <TableCell sx={labelCellSx}>{label}</TableCell>
+            {showKind && <TableCell sx={cellSx}>{hit ? hit.kind ?? "Weapon" : "–"}</TableCell>}
+            <TableCell sx={cellSx}>
+              {hit?.physicalType ? physicalTypeLabels[hit.physicalType] : "–"}
+            </TableCell>
+            <TableCell sx={cellSx} align="right">
+              {hit ? formatHit(hit) : "–"}
+              {hit?.tick && hit.tickCount && hit.damage !== 0 ? ` (×${hit.tickCount})` : ""}
+            </TableCell>
+            {hpDamageLabel && (
               <TableCell sx={cellSx} align="right">
-                Damage
+                {hit?.hpDamage ? formatValue(hit.hpDamage.damage) : "–"}
               </TableCell>
-              {hpDamageLabel && (
-                <TableCell sx={cellSx} align="right">
-                  {hpDamageLabel}
-                </TableCell>
-              )}
+            )}
+            <TableCell sx={cellSx} align="right">
+              {hit ? formatStance(hit.stance) : "–"}
+            </TableCell>
+            {showStaminaColumn && (
               <TableCell sx={cellSx} align="right">
-                Stance
+                {hit?.stamina != null
+                  ? hit.moveStamina
+                    ? `${formatStamina(hit.stamina)} (${formatStamina(
+                        hit.stamina - hit.moveStamina.stamina,
+                      )} + ${formatStamina(hit.moveStamina.stamina)} ${hit.moveStamina.action})`
+                    : formatStamina(hit.stamina)
+                  : ""}
               </TableCell>
-              {showStaminaColumn && (
-                <TableCell sx={cellSx} align="right">
-                  Stamina
-                </TableCell>
-              )}
-              {statusTypesShown.map(([statusType, { label, icon }]) => (
-                <TableCell key={statusType} sx={cellSx} align="right">
-                  <img src={icon} alt={label} title={label} width={16} height={16} />
-                </TableCell>
-              ))}
-              {showHitTimes && (
-                <TableCell
-                  sx={cellSx}
-                  align="right"
-                  title="When the hit lands (~: approximate, a projectile's, which depends on how far away the target is)"
-                >
-                  Hit at
-                </TableCell>
-              )}
-              {showEarliest && (
-                <TableCell
-                  sx={cellSx}
-                  title="When the step can first be cancelled into another attack, and which (R1/R2: either right hand attack)"
-                >
-                  Earliest attack
-                </TableCell>
-              )}
-              {showRoll && (
-                <TableCell sx={cellSx} align="right" title="When the step can be rolled out of">
-                  Roll
-                </TableCell>
-              )}
-              {showBlock && (
-                <TableCell sx={cellSx} align="right" title="When the step can be blocked out of">
-                  Block
-                </TableCell>
-              )}
-              {showMove && (
-                <TableCell sx={cellSx} align="right" title="When moving can end the step">
-                  Move
-                </TableCell>
-              )}
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {opening != null && (showHitTimes || showNextChain) && (
-              <TableRow>
-                <TableCell sx={cellSx} colSpan={99}>
-                  {loop ? "Loop starts" : "Step 1 starts (after the stance)"} at{" "}
-                  {formatSeconds(opening)}
-                </TableCell>
-              </TableRow>
             )}
-            {rows.map(
-              ({ label, hit, hitAt, approximate, earliest, roll, earlyRoll, block, move }) => (
-                <TableRow key={label}>
-                  <TableCell sx={labelCellSx}>{label}</TableCell>
-                  {showKind && (
-                    <TableCell sx={cellSx}>{hit ? hit.kind ?? "Weapon" : "–"}</TableCell>
-                  )}
-                  <TableCell sx={cellSx}>
-                    {hit?.physicalType ? physicalTypeLabels[hit.physicalType] : "–"}
-                  </TableCell>
-                  <TableCell sx={cellSx} align="right">
-                    {hit ? formatHit(hit) : "–"}
-                    {hit?.tick && hit.tickCount && hit.damage !== 0 ? ` (×${hit.tickCount})` : ""}
-                  </TableCell>
-                  {hpDamageLabel && (
-                    <TableCell sx={cellSx} align="right">
-                      {hit?.hpDamage ? formatValue(hit.hpDamage.damage) : "–"}
-                    </TableCell>
-                  )}
-                  <TableCell sx={cellSx} align="right">
-                    {hit ? formatStance(hit.stance) : "–"}
-                  </TableCell>
-                  {showStaminaColumn && (
-                    <TableCell sx={cellSx} align="right">
-                      {hit?.stamina != null
-                        ? hit.moveStamina
-                          ? `${formatStamina(hit.stamina)} (${formatStamina(
-                              hit.stamina - hit.moveStamina.stamina,
-                            )} + ${formatStamina(hit.moveStamina.stamina)} ${
-                              hit.moveStamina.action
-                            })`
-                          : formatStamina(hit.stamina)
-                        : ""}
-                    </TableCell>
-                  )}
-                  {statusTypesShown.map(([statusType]) => (
-                    <TableCell key={statusType} sx={cellSx} align="right">
-                      {hit?.status[statusType] ? formatStatus(hit, hit.status[statusType]!) : "–"}
-                    </TableCell>
-                  ))}
-                  {showHitTimes && (
-                    <TableCell sx={cellSx} align="right">
-                      {hitAt != null ? `${approximate ? "~" : ""}${formatSeconds(hitAt)}` : ""}
-                    </TableCell>
-                  )}
-                  {showEarliest && (
-                    <TableCell sx={cellSx}>
-                      {earliest?.time != null
-                        ? `${formatSeconds(earliest.time)} (${earliest.attack})`
-                        : ""}
-                    </TableCell>
-                  )}
-                  {showRoll && (
-                    <TableCell
-                      sx={cellSx}
-                      align="right"
-                      title={earlyRoll ? "Rolling here skips the step's later hits" : undefined}
-                    >
-                      {roll != null ? formatSeconds(roll) : ""}
-                    </TableCell>
-                  )}
-                  {showBlock && (
-                    <TableCell sx={cellSx} align="right">
-                      {block != null ? formatSeconds(block) : ""}
-                    </TableCell>
-                  )}
-                  {showMove && (
-                    <TableCell sx={cellSx} align="right">
-                      {move != null ? formatSeconds(move) : ""}
-                    </TableCell>
-                  )}
-                </TableRow>
-              ),
-            )}
-            {showNextChain && (
-              <TableRow>
-                <TableCell sx={cellSx} colSpan={99}>
-                  {stepTimes?.[stepTimes.length - 1]?.cutShort
-                    ? `${stepTimes.length > 1 ? "Chain over" : "Over"} at ${formatSeconds(
-                        chainTime!,
-                      )}`
-                    : repeatFrom
-                    ? `Back to step ${repeatFrom + 1} at ${formatSeconds(chainTime!)}`
-                    : loop
-                    ? `Next pass at ${formatSeconds(chainTime!)}`
-                    : `Same ${skill ? "skill" : "attack"} at ${formatSeconds(
-                        recastTime ?? chainTime!,
-                      )}`}
-                </TableCell>
-              </TableRow>
-            )}
-            {notes.map((note) => (
-              <TableRow key={note}>
-                <TableCell sx={cellSx} colSpan={99}>
-                  {note}
-                </TableCell>
-              </TableRow>
+            {statusTypesShown.map(([statusType]) => (
+              <TableCell key={statusType} sx={cellSx} align="right">
+                {hit?.status[statusType] ? formatStatus(hit, hit.status[statusType]!) : "–"}
+              </TableCell>
             ))}
-          </TableBody>
-        </Table>
-      }
-    >
-      {/* Kept on one line, since wrapped chains are hard to read */}
-      {steps.map(formatStep).join(" | ")}
-    </Details>
+            {showHitTimes && (
+              <TableCell sx={cellSx} align="right">
+                {hitAt != null ? `${approximate ? "~" : ""}${formatSeconds(hitAt)}` : ""}
+              </TableCell>
+            )}
+            {showEarliest && (
+              <TableCell sx={cellSx}>
+                {earliest?.time != null
+                  ? `${formatSeconds(earliest.time)} (${earliest.attack})`
+                  : ""}
+              </TableCell>
+            )}
+            {showRoll && (
+              <TableCell
+                sx={cellSx}
+                align="right"
+                title={earlyRoll ? "Rolling here skips the step's later hits" : undefined}
+              >
+                {roll != null ? formatSeconds(roll) : ""}
+              </TableCell>
+            )}
+            {showBlock && (
+              <TableCell sx={cellSx} align="right">
+                {block != null ? formatSeconds(block) : ""}
+              </TableCell>
+            )}
+            {showMove && (
+              <TableCell sx={cellSx} align="right">
+                {move != null ? formatSeconds(move) : ""}
+              </TableCell>
+            )}
+          </TableRow>
+        ))}
+        {showNextChain && (
+          <TableRow>
+            <TableCell sx={cellSx} colSpan={99}>
+              {stepTimes?.[stepTimes.length - 1]?.cutShort
+                ? `${stepTimes.length > 1 ? "Chain over" : "Over"} at ${formatSeconds(chainTime!)}`
+                : repeatFrom
+                ? `Back to step ${repeatFrom + 1} at ${formatSeconds(chainTime!)}`
+                : loop
+                ? `Next pass at ${formatSeconds(chainTime!)}`
+                : `Same ${skill ? "skill" : "attack"} at ${formatSeconds(
+                    recastTime ?? chainTime!,
+                  )}`}
+            </TableCell>
+          </TableRow>
+        )}
+        {notes.map((note) => (
+          <TableRow key={note}>
+            <TableCell sx={cellSx} colSpan={99}>
+              {note}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }
 
@@ -1227,9 +1203,10 @@ const ResultRow = memo(function ResultRow({
           )}
           {showHits && (
             <TableCell>
-              {result.attackSteps && (
+              {result.attackStepsText != null && (
                 <AttackHits
-                  steps={result.attackSteps}
+                  result={result}
+                  text={result.attackStepsText}
                   stepTimes={result.attackStepTimes}
                   repeatFrom={result.attackRepeatFrom}
                   timings={tooltipTimings}

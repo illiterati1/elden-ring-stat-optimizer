@@ -1,5 +1,6 @@
 import { getErrorResult, optimizeBuild, type BuildRequest, type BuildResult } from "./build.ts";
 import { optimizeAttributes, type OptimizeOptions } from "./optimizer.ts";
+import { formatAttackSteps } from "../app/hitsText.ts";
 
 /** A chunk of a list of requests to optimize (see WorkerPool) */
 export interface WorkerRequest {
@@ -108,9 +109,26 @@ async function optimizeAll(id: number, requests: readonly BuildRequest[]) {
       lastYield = performance.now();
     }
     if (id !== latestId) return null;
-    results.push(withoutRequestStepTimes(optimizeBuildSafely(request), request));
+    results.push(
+      withoutAttackSteps(withoutRequestStepTimes(optimizeBuildSafely(request), request)),
+    );
   }
   return results;
+}
+
+/**
+ * Sends the hits cell's text and the number of hits instead of each hit, which only the hits
+ * tooltip needs: the page works out the row's when it opens (getAttackSteps), so a big run's
+ * results take much less of its memory
+ */
+function withoutAttackSteps(result: BuildResult): BuildResult {
+  if (!result.attackSteps) return result;
+  const { attackSteps, ...rest } = result;
+  return {
+    ...rest,
+    attackStepsText: formatAttackSteps(attackSteps),
+    attackHitCount: attackSteps.reduce((count, step) => count + step.length, 0),
+  };
 }
 
 /**

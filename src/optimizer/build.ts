@@ -1162,8 +1162,16 @@ export interface BuildResult {
   breakdown: BreakdownRow[];
   /** Status effect buildup with the final attributes, for statuses the weapon has */
   statusBuildup: Partial<Record<AttackPowerType, number>>;
-  /** Each step and hit of the chosen attack with the final stats */
+  /**
+   * Each step and hit of the chosen attack with the final stats. The workers leave it out (each hit
+   * is an object, and only an open hits tooltip needs them) and send attackStepsText and
+   * attackHitCount instead; the page works out a row's again when it needs them (getAttackSteps).
+   */
   attackSteps?: AttackResultHit[][];
+  /** The hits cell's text of attackSteps (formatAttackSteps), from the workers */
+  attackStepsText?: string;
+  /** How many hits attackSteps has in all, from the workers */
+  attackHitCount?: number;
   /** The names of the buffs active on any of the chosen attack's hits */
   activeBuffs?: string[];
   /** Stance damage of the chosen attack, weighted across a chain the same way as damage */
