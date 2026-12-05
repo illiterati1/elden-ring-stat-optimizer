@@ -263,6 +263,20 @@ function getDamageOptions(options: OptimizeOptions): DamageOptions {
   };
 }
 
+/** @returns the weapon with its attack at one upgrade level replaced */
+export function withAttackAt(
+  weapon: Weapon,
+  upgradeLevel: number,
+  attack: Weapon["attack"][number],
+): Weapon {
+  return {
+    ...weapon,
+    attack: weapon.attack.map((levelAttack, level) =>
+      level === upgradeLevel ? attack : levelAttack,
+    ),
+  };
+}
+
 /**
  * A term's attack power with the given leveled attributes, using the regular calculator (including
  * the penalty for unmet requirements)
@@ -272,12 +286,7 @@ function getTermAttackPower(options: OptimizeOptions, term: Term, leveled: Attri
   const termWeapon = term.weapon ?? weapon;
   return (
     getWeaponAttack({
-      weapon: {
-        ...termWeapon,
-        attack: termWeapon.attack.map((attack, level) =>
-          level === upgradeLevel ? { [term.damageType]: term.base } : attack,
-        ),
-      },
+      weapon: withAttackAt(termWeapon, upgradeLevel, { [term.damageType]: term.base }),
       attributes: getEffectiveAttributes(leveled, bonusAttributes),
       twoHanding,
       // Hits without two handing's Strength bonus still meet requirements with it
@@ -504,24 +513,6 @@ function getTermGroups(options: OptimizeOptions, splitHits = true): Term[][] | n
   return [[...terms, ...(splitHits ? getFlatTerms(options, damageTypes) : [])]];
 }
 
-/**
- * @returns an attack's scaling for each attribute: the highest of any damage it does (each term
- * whose hits have a motion value for it), e.g. Flame of the Redmanes's fire, which only scales with
- * Strength, whatever the weapon's own scaling. Without hits, the weapon's own.
- */
-export function getAttackScaling(options: OptimizeOptions): Partial<Record<Attribute, number>> {
-  const { weapon, upgradeLevel } = options;
-  const sources = getScalingSources(options);
-  if (!sources) return weapon.attributeScaling[upgradeLevel];
-  const scaling: Partial<Record<Attribute, number>> = {};
-  for (const attribute of allAttributes) {
-    for (const { value } of sources[attribute] ?? []) {
-      if (value > (scaling[attribute] ?? 0)) scaling[attribute] = value;
-    }
-  }
-  return scaling;
-}
-
 /** One of the scaling values an attack uses for an attribute, and what it applies to */
 export interface ScalingSource {
   value: number;
@@ -579,23 +570,32 @@ function getScalingSources(
 }
 
 /**
- * @returns each attribute's scaling values and what they apply to, only for attributes the attack
- * scales by more than one amount (as shown, in whole percent), e.g. a skill's flat attack that scales
- * with less Faith than the weapon's own holy
+ * @returns an attack's scaling for each attribute: the highest of any damage it does (each term
+ * whose hits have a motion value for it), e.g. Flame of the Redmanes's fire, which only scales with
+ * Strength, whatever the weapon's own scaling (without hits, the weapon's own); and mixedScaling:
+ * each attribute's scaling values and what they apply to, only for attributes the attack scales by
+ * more than one amount (as shown, in whole percent), e.g. a skill's flat attack that scales with
+ * less Faith than the weapon's own holy
  */
-export function getMixedScaling(
-  options: OptimizeOptions,
-): Partial<Record<Attribute, ScalingSource[]>> | undefined {
+export function getAttackScaling(options: OptimizeOptions): {
+  scaling: Partial<Record<Attribute, number>>;
+  mixedScaling?: Partial<Record<Attribute, ScalingSource[]>>;
+} {
+  const { weapon, upgradeLevel } = options;
   const sources = getScalingSources(options);
-  if (!sources) return undefined;
+  if (!sources) return { scaling: weapon.attributeScaling[upgradeLevel] };
+  const scaling: Partial<Record<Attribute, number>> = {};
   const mixed: Partial<Record<Attribute, ScalingSource[]>> = {};
   for (const attribute of allAttributes) {
     const list = sources[attribute] ?? [];
+    for (const { value } of list) {
+      if (value > (scaling[attribute] ?? 0)) scaling[attribute] = value;
+    }
     if (new Set(list.map(({ value }) => Math.round(value * 100))).size > 1) {
       mixed[attribute] = list;
     }
   }
-  return Object.keys(mixed).length ? mixed : undefined;
+  return { scaling, ...(Object.keys(mixed).length && { mixedScaling: mixed }) };
 }
 
 /**
@@ -1003,7 +1003,7 @@ function getSlopes({ terms, damageOptions }: Model) {
  * @returns the attribute values for each number of levels, indexed by model attribute
  */
 function optimizeLinear(model: Model, maxLevels: number): number[][] {
-  const { attributes, terms, min, unmet, contributions, penaltyMasks, penaltyMultiplier } = model;
+  const { attributes, terms, min, contributions, penaltyMasks, penaltyMultiplier } = model;
   const k = attributes.length;
   // With defenses there's only one term, and any positive weight gives the same result
   const slopes = getSlopes(model);
@@ -1011,24 +1011,13 @@ function optimizeLinear(model: Model, maxLevels: number): number[][] {
   const best = new Float64Array(maxLevels + 1).fill(-Infinity);
   const allocations: number[][] = [];
 
-  const initiallyUnmet = attributes
-    .map((_, i) => i)
-    .filter((i) => unmet[i][min[i]])
-    .reduce((mask, i) => mask | (1 << i), 0);
+  const initiallyUnmet = getInitiallyUnmet(model);
 
   for (let metMask = 0; metMask < 1 << k; metMask++) {
     if (metMask & ~initiallyUnmet) continue;
 
-    // Requirements chosen to be met force a minimum value for that attribute
-    const lower = [...min];
-    let feasible = true;
-    for (let i = 0; i < k; i++) {
-      if (metMask & (1 << i)) {
-        while (lower[i] <= maxAttributeValue && unmet[i][lower[i]]) lower[i]++;
-        if (lower[i] > maxAttributeValue) feasible = false;
-      }
-    }
-    if (!feasible) continue;
+    const lower = getLowerBounds(model, metMask);
+    if (!lower) continue;
 
     // Requirements not chosen are assumed unmet. This undervalues allocations that meet them
     // anyway, but those are covered when the corresponding bit of metMask is set.
@@ -1170,13 +1159,7 @@ function optimizeBruteForce(model: Model, maxLevels: number): number[][] {
     if (i > 0) updateRest();
   }
 
-  // Allow unspent levels
-  for (let n = 1; n <= maxLevels; n++) {
-    if (best[n - 1] >= best[n]) {
-      best[n] = best[n - 1];
-      allocations[n] = allocations[n - 1];
-    }
-  }
+  allowUnspentLevels(best, allocations);
 
   return allocations;
 }
@@ -1313,6 +1296,31 @@ function chooseFixedAttributes(model: Model, dependencies: readonly number[]) {
     }
   }
   return best;
+}
+
+/**
+ * @returns each attribute's lowest value: its minimum, raised to meet the requirements chosen to
+ * be met in metMask, or null if one can't be met
+ */
+function getLowerBounds({ attributes, unmet, min }: Model, metMask: number): number[] | null {
+  const lower = [...min];
+  for (let i = 0; i < attributes.length; i++) {
+    if (metMask & (1 << i)) {
+      while (lower[i] <= maxAttributeValue && unmet[i][lower[i]]) lower[i]++;
+      if (lower[i] > maxAttributeValue) return null;
+    }
+  }
+  return lower;
+}
+
+/** Lets each level count keep a better allocation from fewer levels, leaving levels unspent */
+function allowUnspentLevels(best: Float64Array, allocations: number[][]) {
+  for (let n = 1; n < best.length; n++) {
+    if (best[n - 1] >= best[n]) {
+      best[n] = best[n - 1];
+      allocations[n] = allocations[n - 1];
+    }
+  }
 }
 
 function getInitiallyUnmet({ attributes, unmet, min }: Model) {
@@ -1454,7 +1462,7 @@ function combineCurves(a: Float64Array, b: Float64Array, maxLength: number) {
  * @param fixed bitmask of the attributes to fix, from chooseFixedAttributes
  */
 function optimizeSeparable(model: Model, maxLevels: number, fixed: number): number[][] {
-  const { attributes, min, unmet, contributions, penaltyMasks, penaltyMultiplier } = model;
+  const { attributes, min, contributions, penaltyMasks, penaltyMultiplier } = model;
   const { attackPowers, plan } = model;
   const k = attributes.length;
   if (k === 0) return [[]];
@@ -1471,17 +1479,10 @@ function optimizeSeparable(model: Model, maxLevels: number, fixed: number): numb
   for (let metMask = 0; metMask < 1 << k; metMask++) {
     if (metMask & ~initiallyUnmet) continue;
 
-    // Requirements chosen to be met force a minimum value for that attribute
-    const lower = [...min];
-    let feasible = true;
-    for (let i = 0; i < k; i++) {
-      if (metMask & (1 << i)) {
-        while (lower[i] <= maxAttributeValue && unmet[i][lower[i]]) lower[i]++;
-        if (lower[i] > maxAttributeValue) feasible = false;
-      }
-    }
+    const lower = getLowerBounds(model, metMask);
+    if (!lower) continue;
     const forcedLevels = lower.reduce((sum, value, i) => sum + value - min[i], 0);
-    if (!feasible || forcedLevels > maxLevels) continue;
+    if (forcedLevels > maxLevels) continue;
 
     // Requirements not chosen are assumed unmet, as in optimizeLinear
     const assumedUnmet = initiallyUnmet & ~metMask;
@@ -1571,13 +1572,7 @@ function optimizeSeparable(model: Model, maxLevels: number, fixed: number): numb
     }
   }
 
-  // Allow unspent levels
-  for (let n = 1; n <= maxLevels; n++) {
-    if (best[n - 1] >= best[n]) {
-      best[n] = best[n - 1];
-      allocations[n] = allocations[n - 1];
-    }
-  }
+  allowUnspentLevels(best, allocations);
 
   return allocations;
 }

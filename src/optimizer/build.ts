@@ -26,9 +26,9 @@ import { getCumulativeLevelUpCosts, maxCharacterLevel } from "./runes.ts";
 import {
   evaluateObjective,
   getAttackScaling,
-  getMixedScaling,
   getBreakdown,
   getEffectiveAttributes,
+  withAttackAt,
   getHitDamage,
   maxAttributeValue,
   optimizeAttributes,
@@ -1258,12 +1258,7 @@ function withBuffStatus(
       attack[type] = (attack[type] ?? 0) + buildup;
     }
   }
-  return {
-    ...weapon,
-    attack: weapon.attack.map((levelAttack, level) =>
-      level === upgradeLevel ? attack : levelAttack,
-    ),
-  };
+  return withAttackAt(weapon, upgradeLevel, attack);
 }
 
 /** The other hand */
@@ -1736,21 +1731,25 @@ function getRequiredAttributes(
  * A not applicable result for a request whose calculation threw, so one bad weapon doesn't stop the
  * rest. It calculates nothing that could throw again.
  */
-export function getErrorResult(
-  {
-    weapon,
-    regularUpgradeLevel,
-    twoHanding,
-    startLevel,
-    attributes,
-    bonusAttributes,
-    skillVariant,
-    row,
-  }: BuildRequest,
-  error: unknown,
+export function getErrorResult(request: BuildRequest, error: unknown): BuildResult {
+  const { weapon, regularUpgradeLevel } = request;
+  return getNotApplicableResult(request, weapon, {
+    unavailableReason: `Calculation error: ${error instanceof Error ? error.message : error}`,
+    levels: 0,
+    runes: 0,
+    scaling: weapon.attributeScaling[getWeaponUpgradeLevel(weapon, regularUpgradeLevel)] ?? {},
+    statusBuildup: {},
+  });
+}
+
+/** A not applicable result with no curve, for the given weapon (which can differ from the request's) */
+function getNotApplicableResult(
+  { twoHanding, startLevel, attributes, bonusAttributes, skillVariant, row }: BuildRequest,
+  weapon: Weapon,
+  fields: Pick<BuildResult, "unavailableReason" | "levels" | "runes" | "scaling" | "statusBuildup">,
 ): BuildResult {
   return {
-    unavailableReason: `Calculation error: ${error instanceof Error ? error.message : error}`,
+    ...fields,
     weaponName: weapon.name,
     ...(skillVariant && { skillVariant }),
     ...(row && { row }),
@@ -1760,9 +1759,7 @@ export function getErrorResult(
     startValue: 0,
     finalValue: 0,
     curve: { startLevel, values: [] },
-    levels: 0,
     finalLevel: startLevel,
-    runes: 0,
     reason: "maxedOut",
     attributes,
     effectiveAttributes: adjustAttributesForTwoHanding({
@@ -1771,10 +1768,8 @@ export function getErrorResult(
       attributes: getEffectiveAttributes(attributes, bonusAttributes),
     }),
     ineffectiveAttributes: [],
-    scaling: weapon.attributeScaling[getWeaponUpgradeLevel(weapon, regularUpgradeLevel)] ?? {},
     requirements: weapon.requirements,
     breakdown: [],
-    statusBuildup: {},
   };
 }
 
@@ -1785,7 +1780,10 @@ export function getErrorResult(
  * can be cached
  */
 export function optimizeBuild(
-  {
+  request: BuildRequest,
+  requestedFindCurve: CurveFinder = optimizeAttributes,
+): BuildResult {
+  const {
     weapon: requestedWeapon,
     regularUpgradeLevel,
     twoHanding,
@@ -1820,9 +1818,7 @@ export function optimizeBuild(
     buffs: requestedBuffs = [],
     equipWeight = 0,
     currentLevel = startLevel,
-  }: BuildRequest,
-  requestedFindCurve: CurveFinder = optimizeAttributes,
-): BuildResult {
+  } = request;
   // Fixed attributes are just evaluated, with no levels gained
   const meetRequirements = requestedMeetRequirements && !fixedAttributes;
   const fast = requestedFast && !fixedAttributes;
@@ -2076,32 +2072,13 @@ export function optimizeBuild(
 
   const curve = unavailableReason ? null : findCurve(options);
   if (!curve) {
-    return {
+    return getNotApplicableResult(request, weapon, {
       unavailableReason,
-      weaponName: weapon.name,
-      ...(row && { row }),
-      url: weapon.url,
-      applicable: false,
-      exact: true,
-      startValue: 0,
-      finalValue: 0,
-      curve: { startLevel, values: [] },
       levels: startLevel - currentLevel,
-      finalLevel: startLevel,
       runes: getCumulativeLevelUpCosts(currentLevel, Math.max(0, startLevel - currentLevel)).at(
         -1,
       )!,
-      reason: "maxedOut",
-      attributes,
-      effectiveAttributes: adjustAttributesForTwoHanding({
-        twoHanding,
-        weapon,
-        attributes: getEffectiveAttributes(attributes, bonusAttributes),
-      }),
-      ineffectiveAttributes: [],
       scaling: weapon.attributeScaling[options.upgradeLevel],
-      requirements: weapon.requirements,
-      breakdown: [],
       statusBuildup: getStatusBuildup(
         getWeaponAttack({
           weapon,
@@ -2110,7 +2087,7 @@ export function optimizeBuild(
           upgradeLevel: options.upgradeLevel,
         }).attackPower,
       ),
-    };
+    });
   }
 
   // The stats at 0% potential (the class's base, raised just enough to meet the weapon's
@@ -2195,14 +2172,11 @@ export function optimizeBuild(
    */
   const getHitStatusOf = (leveled: Attributes) => {
     const statusCorrection = getWeaponAttack({
-      weapon: {
-        ...weapon,
-        attack: weapon.attack.map((levelAttack, level) =>
-          level === options.upgradeLevel
-            ? Object.fromEntries(allStatusTypes.map((type) => [type, 1]))
-            : levelAttack,
-        ),
-      },
+      weapon: withAttackAt(
+        weapon,
+        options.upgradeLevel,
+        Object.fromEntries(allStatusTypes.map((type) => [type, 1])),
+      ),
       attributes: getEffectiveAttributes(leveled, bonusAttributes),
       twoHanding,
       upgradeLevel: options.upgradeLevel,
@@ -2276,12 +2250,7 @@ export function optimizeBuild(
       const attackPower =
         effect.spellScaling && spellBuffWeapon
           ? getWeaponAttack({
-              weapon: {
-                ...spellBuffWeapon,
-                attack: spellBuffWeapon.attack.map((levelAttack, level) =>
-                  level === options.upgradeLevel ? { [damageType]: flat } : levelAttack,
-                ),
-              },
+              weapon: withAttackAt(spellBuffWeapon, options.upgradeLevel, { [damageType]: flat }),
               attributes: getEffectiveAttributes(finalAttributes, bonusAttributes),
               upgradeLevel: options.upgradeLevel,
             }).attackPower[damageType as AttackPowerType] ?? flat
@@ -2421,8 +2390,7 @@ export function optimizeBuild(
     attributes: finalAttributes,
     effectiveAttributes,
     ineffectiveAttributes,
-    scaling: getAttackScaling(options),
-    mixedScaling: getMixedScaling(options),
+    ...getAttackScaling(options),
     requirements: weapon.requirements,
     breakdown: addBuffAttack(getBreakdown(options, finalAttributes), buffAttackPower),
     // Only staves and seals: the Carian Sorcery Sword is a catalyst too, but its melee hits use its
