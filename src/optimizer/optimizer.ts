@@ -672,25 +672,31 @@ function buildDamagePlan(
   combine: boolean,
 ): DamagePlan {
   const { motionValue, physicalNegation, damageMultipliers } = damageOptions;
-  const entries: {
-    parts: [term: number, coefficient: number][];
-    defense?: Defense;
-    factor: number;
-  }[] = [];
+  // Entries with the same parts and defense are one, with their factors added up, since the
+  // damage is linear in the factor (e.g. a powerstance attack's hits with the same motion value)
+  const entries = new Map<
+    string,
+    { parts: [term: number, coefficient: number][]; defense: number; factor: number }
+  >();
   const addEntry = (
     parts: [number, number][],
     damageType: AttackPowerType,
     defense: Defense | undefined,
     factor: number,
-  ) =>
-    entries.push({
-      parts,
-      defense,
-      factor:
-        (damageMultipliers?.[damageType] ?? 1) *
-        factor *
-        (defense ? (100 - defense.negation) / 100 : 1),
-    });
+  ) => {
+    const entryFactor =
+      (damageMultipliers?.[damageType] ?? 1) *
+      factor *
+      (defense ? (100 - defense.negation) / 100 : 1);
+    const entryDefense = defense?.defense ?? -1;
+    const key = `${entryDefense}|${parts.join("|")}`;
+    const entry = entries.get(key);
+    if (entry) {
+      entry.factor += entryFactor;
+    } else {
+      entries.set(key, { parts, defense: entryDefense, factor: entryFactor });
+    }
+  };
   // Physical damage uses each hit's own negation for its physical type
   const getHitDefense = (damageType: AttackPowerType, hit: AttackHit, defense?: Defense) =>
     defense && physicalNegation && damageType === AttackPowerType.PHYSICAL
@@ -750,17 +756,18 @@ function buildDamagePlan(
     });
   }
 
-  const partCount = entries.reduce((sum, { parts }) => sum + parts.length, 0);
+  const entryList = [...entries.values()];
+  const partCount = entryList.reduce((sum, { parts }) => sum + parts.length, 0);
   const plan: DamagePlan = {
     base: Float64Array.from(terms, ({ base }) => base),
-    entryStart: new Int32Array(entries.length + 1),
+    entryStart: new Int32Array(entryList.length + 1),
     termIndex: new Int32Array(partCount),
     coefficient: new Float64Array(partCount),
-    defense: Float64Array.from(entries, ({ defense }) => defense?.defense ?? -1),
-    factor: Float64Array.from(entries, ({ factor }) => factor),
+    defense: Float64Array.from(entryList, ({ defense }) => defense),
+    factor: Float64Array.from(entryList, ({ factor }) => factor),
   };
   let j = 0;
-  entries.forEach(({ parts }, e) => {
+  entryList.forEach(({ parts }, e) => {
     plan.entryStart[e] = j;
     for (const [t, coefficient] of parts) {
       plan.termIndex[j] = t;
@@ -768,7 +775,7 @@ function buildDamagePlan(
       j++;
     }
   });
-  plan.entryStart[entries.length] = j;
+  plan.entryStart[entryList.length] = j;
   return plan;
 }
 
@@ -954,7 +961,17 @@ function evaluateModel(model: Model, values: readonly number[]) {
  */
 function getPlanDamage(plan: DamagePlan, attackPowers: Float64Array) {
   let total = 0;
-  for (let e = 0; e < plan.factor.length; e++) {
+  const { termIndex, coefficient, defense, factor } = plan;
+  if (termIndex.length === factor.length) {
+    // Each entry has one term (entry e's is at e)
+    for (let e = 0; e < factor.length; e++) {
+      const attack = coefficient[e] * attackPowers[termIndex[e]];
+      const d = defense[e];
+      total += factor[e] * (d < 0 ? attack : applyDefense(attack, d));
+    }
+    return total;
+  }
+  for (let e = 0; e < factor.length; e++) {
     total += getEntryDamage(plan, attackPowers, e);
   }
   return total;
