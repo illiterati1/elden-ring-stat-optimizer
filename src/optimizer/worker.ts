@@ -43,14 +43,10 @@ const curveCache = new Map<string, ReturnType<typeof optimizeAttributes>>();
 
 export function getCacheKey({ weapon, spellBuffWeapon, ...options }: OptimizeOptions) {
   return JSON.stringify({
-    // optimizeBuild changes these without renaming the weapon (buffs' scaling bonuses, powerstance
-    // requirements, paired)
-    weapon: [
-      weapon.name,
-      weapon.attributeScaling[options.upgradeLevel],
-      weapon.requirements,
-      weapon.paired,
-    ],
+    // optimizeBuild adds buffs' scaling bonuses without renaming the weapon. (Its other changes
+    // follow from the rest of the key: paired from whether there are hits, merged requirements from
+    // offhandWeapon.)
+    weapon: [weapon.name, weapon.attributeScaling[options.upgradeLevel]],
     spellBuffWeapon: spellBuffWeapon?.name,
     ...options,
   });
