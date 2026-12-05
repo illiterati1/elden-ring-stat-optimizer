@@ -7,6 +7,9 @@ use std::rc::Rc;
 use er_calc::optimizer::build::{get_error_result, optimize_build, BuildRequest, BuildResult};
 use er_calc::optimizer::curve_cache::CurveCache;
 use er_calc::optimizer::{get_breakdown, optimize_attributes, OptimizeOptions};
+use er_calc::requests::ammo::{get_ammo_key, with_ammo};
+use er_calc::requests::buffs::{get_buff_effects, get_buff_key};
+use er_calc::requests::data::Buff;
 use er_calc::requests::movesets::{get_attack_data, ChainLimit};
 use er_calc::requests::{GameData, GameDataFiles};
 use er_calc::{get_weapon_attack, Attributes, Weapon, WeaponAttackOptions};
@@ -51,7 +54,8 @@ pub fn get_weapons() -> Result<JsValue, JsError> {
 }
 
 /// getAttackData for the weapon with this name (TS `getAttackData`): the attack's data, or null if
-/// the weapon doesn't have it. `limit` is `{steps}`, `{seconds}` or undefined.
+/// the weapon doesn't have it. `limit` is `{steps}`, `{seconds}` or undefined. `ammo_key` is the
+/// ammunition (getAmmoKey) a ranged weapon fires, if any.
 #[wasm_bindgen(js_name = getAttackData)]
 pub fn get_attack_data_js(
     weapon_name: &str,
@@ -60,11 +64,25 @@ pub fn get_attack_data_js(
     chain_weight: f64,
     sum_chains: bool,
     limit: JsValue,
+    ammo_key: Option<String>,
 ) -> Result<JsValue, JsError> {
     let data = game_data()?;
     let weapon = data
         .weapon(weapon_name)
         .ok_or_else(|| JsError::new(&format!("no weapon named {weapon_name}")))?;
+    let with_ammo_weapon;
+    let weapon = match &ammo_key {
+        None => weapon,
+        Some(key) => {
+            let group = data
+                .ammo
+                .iter()
+                .find(|group| &get_ammo_key(group) == key)
+                .ok_or_else(|| JsError::new(&format!("no ammunition {key}")))?;
+            with_ammo_weapon = std::sync::Arc::new(with_ammo(weapon, group));
+            &with_ammo_weapon
+        }
+    };
     let limit: Option<ChainLimit> = serde_wasm_bindgen::from_value(limit)?;
     let attack_data = get_attack_data(
         &data,
@@ -79,6 +97,41 @@ pub fn get_attack_data_js(
         Some(attack_data) => to_js(&attack_data),
         None => Ok(JsValue::NULL),
     }
+}
+
+/// getBuffEffects for the buffs with these keys (getBuffKey), in this order (for tests)
+#[wasm_bindgen(js_name = getBuffEffects)]
+pub fn get_buff_effects_js(
+    buff_keys: Vec<String>,
+    stack_tier: u8,
+    health: f64,
+) -> Result<JsValue, JsError> {
+    let data = game_data()?;
+    let mut buffs: Vec<&Buff> = Vec::new();
+    for key in &buff_keys {
+        let buff = data
+            .buffs
+            .iter()
+            .find(|buff| &get_buff_key(buff) == key)
+            .ok_or_else(|| JsError::new(&format!("no buff {key}")))?;
+        buffs.push(buff);
+    }
+    to_js(&get_buff_effects(&buffs, stack_tier, health))
+}
+
+/// The weapon with this name firing the ammunition with this key (getAmmoKey): TS `withAmmo`
+#[wasm_bindgen(js_name = getAmmoWeapon)]
+pub fn get_ammo_weapon(weapon_name: &str, ammo_key: &str) -> Result<JsValue, JsError> {
+    let data = game_data()?;
+    let weapon = data
+        .weapon(weapon_name)
+        .ok_or_else(|| JsError::new(&format!("no weapon named {weapon_name}")))?;
+    let group = data
+        .ammo
+        .iter()
+        .find(|group| get_ammo_key(group) == ammo_key)
+        .ok_or_else(|| JsError::new(&format!("no ammunition {ammo_key}")))?;
+    to_js(&with_ammo(weapon, group))
 }
 
 #[wasm_bindgen(start)]

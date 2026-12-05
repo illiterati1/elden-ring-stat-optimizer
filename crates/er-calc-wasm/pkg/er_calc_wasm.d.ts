@@ -9,15 +9,26 @@
 export function dpsCurves(requests: any): Array<any>;
 
 /**
- * getAttackData for the weapon with this name (TS `getAttackData`): the attack's data, or null if
- * the weapon doesn't have it. `limit` is `{steps}`, `{seconds}` or undefined.
+ * The weapon with this name firing the ammunition with this key (getAmmoKey): TS `withAmmo`
  */
-export function getAttackData(weapon_name: string, attack: string, two_handing: boolean, chain_weight: number, sum_chains: boolean, limit: any): any;
+export function getAmmoWeapon(weapon_name: string, ammo_key: string): any;
+
+/**
+ * getAttackData for the weapon with this name (TS `getAttackData`): the attack's data, or null if
+ * the weapon doesn't have it. `limit` is `{steps}`, `{seconds}` or undefined. `ammo_key` is the
+ * ammunition (getAmmoKey) a ranged weapon fires, if any.
+ */
+export function getAttackData(weapon_name: string, attack: string, two_handing: boolean, chain_weight: number, sum_chains: boolean, limit: any, ammo_key?: string | null): any;
 
 /**
  * getBreakdown: where the objective value comes from for the given leveled attributes
  */
 export function getBreakdown(options: any, leveled: any): any;
+
+/**
+ * getBuffEffects for the buffs with these keys (getBuffKey), in this order (for tests)
+ */
+export function getBuffEffects(buff_keys: string[], stack_tier: number, health: number): any;
 
 /**
  * getWeaponAttack for one weapon with each set of options (`{attributes, twoHanding, upgradeLevel,
@@ -64,8 +75,10 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly dpsCurves: (a: any) => [number, number, number];
-    readonly getAttackData: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any) => [number, number, number];
+    readonly getAmmoWeapon: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly getAttackData: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any, i: number, j: number) => [number, number, number];
     readonly getBreakdown: (a: any, b: any) => [number, number, number];
+    readonly getBuffEffects: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly getWeaponAttacks: (a: any, b: any) => [number, number, number];
     readonly getWeapons: () => [number, number, number];
     readonly loadGameData: (a: any) => [number, number];
@@ -80,6 +93,7 @@ export interface InitOutput {
     readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __externref_table_dealloc: (a: number) => void;
+    readonly __externref_drop_slice: (a: number, b: number) => void;
     readonly __wbindgen_start: () => void;
 }
 

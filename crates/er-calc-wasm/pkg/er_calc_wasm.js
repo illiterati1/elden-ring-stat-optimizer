@@ -16,32 +16,62 @@ export function dpsCurves(requests) {
 }
 
 /**
- * getAttackData for the weapon with this name (TS `getAttackData`): the attack's data, or null if
- * the weapon doesn't have it. `limit` is `{steps}`, `{seconds}` or undefined.
+ * The weapon with this name firing the ammunition with this key (getAmmoKey): TS `withAmmo`
  * @param {string} weapon_name
- * @param {string} attack
- * @param {boolean} two_handing
- * @param {number} chain_weight
- * @param {boolean} sum_chains
- * @param {any} limit
+ * @param {string} ammo_key
  * @returns {any}
  */
-export function getAttackData(weapon_name, attack, two_handing, chain_weight, sum_chains, limit) {
-    const val3 = +two_handing;
-    const val4 = +chain_weight;
-    const val5 = +sum_chains;
+export function getAmmoWeapon(weapon_name, ammo_key) {
     let ptr0, len0, ptr1, len1;
     try {
         ptr0 = passStringToWasm0(weapon_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         len0 = WASM_VECTOR_LEN;
-        ptr1 = passStringToWasm0(attack, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        ptr1 = passStringToWasm0(ammo_key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         len1 = WASM_VECTOR_LEN;
     } catch (e) {
         if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
         if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
         throw e;
     }
-    const ret = wasm.getAttackData(ptr0, len0, ptr1, len1, val3, val4, val5, limit);
+    const ret = wasm.getAmmoWeapon(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * getAttackData for the weapon with this name (TS `getAttackData`): the attack's data, or null if
+ * the weapon doesn't have it. `limit` is `{steps}`, `{seconds}` or undefined. `ammo_key` is the
+ * ammunition (getAmmoKey) a ranged weapon fires, if any.
+ * @param {string} weapon_name
+ * @param {string} attack
+ * @param {boolean} two_handing
+ * @param {number} chain_weight
+ * @param {boolean} sum_chains
+ * @param {any} limit
+ * @param {string | null} [ammo_key]
+ * @returns {any}
+ */
+export function getAttackData(weapon_name, attack, two_handing, chain_weight, sum_chains, limit, ammo_key) {
+    const val4 = +two_handing;
+    const val5 = +chain_weight;
+    const val6 = +sum_chains;
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passStringToWasm0(weapon_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(attack, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = isLikeNone(ammo_key) ? 0 : passStringToWasm0(ammo_key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.getAttackData(ptr0, len0, ptr1, len1, val4, val5, val6, limit, ptr2, len2);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }
@@ -56,6 +86,25 @@ export function getAttackData(weapon_name, attack, two_handing, chain_weight, su
  */
 export function getBreakdown(options, leveled) {
     const ret = wasm.getBreakdown(options, leveled);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * getBuffEffects for the buffs with these keys (getBuffKey), in this order (for tests)
+ * @param {string[]} buff_keys
+ * @param {number} stack_tier
+ * @param {number} health
+ * @returns {any}
+ */
+export function getBuffEffects(buff_keys, stack_tier, health) {
+    const val2 = +stack_tier;
+    const val3 = +health;
+    const ptr0 = passArrayJsValueToWasm0(buff_keys, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.getBuffEffects(ptr0, len0, val2, val3);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }
@@ -549,6 +598,16 @@ function handleError(f, args) {
 
 function isLikeNone(x) {
     return x === undefined || x === null;
+}
+
+function passArrayJsValueToWasm0(array, malloc) {
+    const ptr = malloc(array.length * 4, 4) >>> 0;
+    for (let i = 0; i < array.length; i++) {
+        const add = addToExternrefTable0(array[i]);
+        getDataViewMemory0().setUint32(ptr + 4 * i, add, true);
+    }
+    WASM_VECTOR_LEN = array.length;
+    return ptr;
 }
 
 function passStringToWasm0(arg, malloc, realloc) {

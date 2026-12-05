@@ -2,8 +2,10 @@
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
 export const dpsCurves: (a: any) => [number, number, number];
-export const getAttackData: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any) => [number, number, number];
+export const getAmmoWeapon: (a: number, b: number, c: number, d: number) => [number, number, number];
+export const getAttackData: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any, i: number, j: number) => [number, number, number];
 export const getBreakdown: (a: any, b: any) => [number, number, number];
+export const getBuffEffects: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const getWeaponAttacks: (a: any, b: any) => [number, number, number];
 export const getWeapons: () => [number, number, number];
 export const loadGameData: (a: any) => [number, number];
@@ -18,4 +20,5 @@ export const __wbindgen_exn_store: (a: number) => void;
 export const __externref_table_alloc: () => number;
 export const __wbindgen_externrefs: WebAssembly.Table;
 export const __externref_table_dealloc: (a: number) => void;
+export const __externref_drop_slice: (a: number, b: number) => void;
 export const __wbindgen_start: () => void;

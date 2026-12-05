@@ -36,7 +36,10 @@ interface ErCalcWasm {
     chainWeight: number,
     sumChains: boolean,
     limit?: { steps: number } | { seconds: number },
+    ammoKey?: string,
   ): AttackData | null;
+  getBuffEffects(buffKeys: string[], stackTier: number, health: number): unknown;
+  getAmmoWeapon(weaponName: string, ammoKey: string): unknown;
 }
 
 /** A saved request-building record (test/fixtures.ts readFixtures) */
@@ -101,17 +104,24 @@ describe.skipIf(!built)("Rust request building (WASM) matches TS", () => {
     let compared = 0;
     let differing = 0;
     for (const { label, input, output } of records) {
-      // (ammunition weapons need withAmmo, which isn't in the Rust yet: the native test covers them)
-      if (input.ammo) continue;
-      const { weapon, attack, twoHanding, chainWeight, sumChains, limit } = input as {
+      const { weapon, ammo, attack, twoHanding, chainWeight, sumChains, limit } = input as {
         weapon: string;
+        ammo?: string;
         attack: string;
         twoHanding: boolean;
         chainWeight: number;
         sumChains: boolean;
         limit?: { steps: number } | { seconds: number };
       };
-      const actual = wasm.getAttackData(weapon, attack, twoHanding, chainWeight, sumChains, limit);
+      const actual = wasm.getAttackData(
+        weapon,
+        attack,
+        twoHanding,
+        chainWeight,
+        sumChains,
+        limit,
+        ammo,
+      );
       compared++;
       const recordDifferences = differences(
         encoder.encode(output),
@@ -122,10 +132,40 @@ describe.skipIf(!built)("Rust request building (WASM) matches TS", () => {
       if (recordDifferences.length) differing++;
       found.push(...recordDifferences.slice(0, 20 - found.length));
     }
-    console.log(
-      `attackData: ${compared} of ${records.length} records compared, ${differing} differ`,
-    );
+    expect(compared, `${compared} of ${records.length} compared`).toBe(records.length);
     expect(compared).toBeGreaterThan(29_000);
-    expect(found).toEqual([]);
+    expect(found, `${differing} of ${compared} records differ`).toEqual([]);
+  });
+
+  /** Compares each saved record of a kind with what the Rust gives for its input */
+  const compareRecords = (kind: string, minimum: number, run: (input: any) => unknown) => {
+    // (not encoded: weapons' graphs are read back whole)
+    const records = readFixtures<RequestRecord>(fixtureFiles.requests).filter(
+      (record) => record.kind === kind,
+    );
+    const found: string[] = [];
+    let differing = 0;
+    for (const { label, input, output } of records) {
+      const recordDifferences = differences(
+        plain(output),
+        plain(run(input)),
+        label,
+        tolerance,
+      );
+      if (recordDifferences.length) differing++;
+      found.push(...recordDifferences.slice(0, 20 - found.length));
+    }
+    expect(records.length).toBeGreaterThan(minimum);
+    expect(found, `${differing} of ${records.length} ${kind} records differ`).toEqual([]);
+  };
+
+  it("getBuffEffects matches the saved buffEffects records", () => {
+    compareRecords("buffEffects", 1_000, (input) =>
+      wasm.getBuffEffects(input.buffs, input.stackTier, input.health),
+    );
+  });
+
+  it("getAmmoWeapon matches the saved ammoWeapon records", () => {
+    compareRecords("ammoWeapon", 500, (input) => wasm.getAmmoWeapon(input.weapon, input.ammo));
   });
 });

@@ -6,6 +6,9 @@ mod common;
 use common::{
     assert_no_differences, encode, game_data, game_data_files, request_fixtures, strict_differences,
 };
+use er_calc::requests::ammo::{get_ammo_key, with_ammo};
+use er_calc::requests::buffs::{get_buff_effects, get_buff_key};
+use er_calc::requests::data::{AmmoGroup, Buff};
 use er_calc::requests::movesets::{get_attack_data, ChainLimit};
 use er_calc::Weapon;
 use serde_json::Value;
@@ -63,20 +66,87 @@ fn data_files_round_trip() {
     );
 }
 
-/// A weapon input: by name, or with ammunition (`ammo`, its key) the saved withAmmo output for it
-/// (the `"ammoWeapon"` records; Rust's with_ammo comes in a later task)
+/// The ammunition group with a key (getAmmoKey)
+fn ammo_group(key: &str) -> &'static AmmoGroup {
+    game_data()
+        .ammo
+        .iter()
+        .find(|group| get_ammo_key(group) == key)
+        .unwrap_or_else(|| panic!("no ammunition {key}"))
+}
+
+/// A weapon input: by name, with ammunition (`ammo`, its key) fired by with_ammo
 fn input_weapon(input: &Value) -> Arc<Weapon> {
     let name = input["weapon"].as_str().expect("weapon name");
-    let Some(ammo) = input.get("ammo") else {
-        return game_data()
-            .weapon(name)
-            .unwrap_or_else(|| panic!("no weapon {name}"))
-            .clone();
-    };
-    let record = records("ammoWeapon")
-        .find(|record| record["input"]["weapon"] == name && &record["input"]["ammo"] == ammo)
-        .unwrap_or_else(|| panic!("no ammoWeapon record for {name} with {ammo}"));
-    Arc::new(serde_json::from_value(record["output"].clone()).expect("ammo weapon"))
+    let weapon = game_data()
+        .weapon(name)
+        .unwrap_or_else(|| panic!("no weapon {name}"));
+    match input.get("ammo") {
+        None => weapon.clone(),
+        Some(ammo) => Arc::new(with_ammo(
+            weapon,
+            ammo_group(ammo.as_str().expect("ammo key")),
+        )),
+    }
+}
+
+/// with_ammo gives the saved withAmmo weapon for every bow and crossbow with each of its ammunition
+#[test]
+fn ammo_weapons_match() {
+    let mut count = 0;
+    let mut found = Vec::new();
+    for record in records("ammoWeapon") {
+        count += 1;
+        let input = &record["input"];
+        let weapon = game_data()
+            .weapon(input["weapon"].as_str().unwrap())
+            .expect("weapon");
+        let group = ammo_group(input["ammo"].as_str().unwrap());
+        let actual = encode(&with_ammo(weapon, group));
+        found.extend(strict_differences(
+            &record["output"],
+            &actual,
+            record["label"].as_str().unwrap_or_default(),
+        ));
+    }
+    assert!(count > 500, "{count} ammoWeapon records");
+    assert_no_differences(found.into_iter());
+}
+
+/// get_buff_effects gives the saved effects for every buff alone and for the combinations
+#[test]
+fn buff_effects_match() {
+    let data = game_data();
+    let mut count = 0;
+    let mut found = Vec::new();
+    for record in records("buffEffects") {
+        count += 1;
+        let input = &record["input"];
+        let buffs: Vec<&Buff> = input["buffs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|key| {
+                let key = key.as_str().unwrap();
+                data.buffs
+                    .iter()
+                    .find(|buff| get_buff_key(buff) == key)
+                    .unwrap_or_else(|| panic!("no buff {key}"))
+            })
+            .collect();
+        let actual = get_buff_effects(
+            &buffs,
+            input["stackTier"].as_u64().unwrap() as u8,
+            input["health"].as_f64().unwrap(),
+        );
+        found.extend(strict_differences(
+            &record["output"],
+            &encode(&actual),
+            record["label"].as_str().unwrap_or_default(),
+        ));
+    }
+    assert!(count > 1_000, "{count} buffEffects records");
+    assert_no_differences(found.into_iter());
 }
 
 /// getAttackData on every saved input

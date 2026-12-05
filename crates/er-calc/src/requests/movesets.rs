@@ -535,9 +535,11 @@ pub fn limit_chain_length(
     }
     let mut elapsed = 0.0;
     let mut count = 0;
+    #[allow(clippy::neg_cmp_op_on_partial_ord)]
     for step in &times {
         match step.roll {
-            Some(roll) if elapsed + roll <= seconds + 1e-9 => {}
+            // (not `<=`: NaN counts as in time, as `>` is false in the TS)
+            Some(roll) if !(elapsed + roll > seconds + 1e-9) => {}
             _ => break,
         }
         count += 1;
