@@ -263,20 +263,6 @@ function getDamageOptions(options: OptimizeOptions): DamageOptions {
   };
 }
 
-/** @returns the weapon with its attack at one upgrade level replaced */
-export function withAttackAt(
-  weapon: Weapon,
-  upgradeLevel: number,
-  attack: Weapon["attack"][number],
-): Weapon {
-  return {
-    ...weapon,
-    attack: weapon.attack.map((levelAttack, level) =>
-      level === upgradeLevel ? attack : levelAttack,
-    ),
-  };
-}
-
 /**
  * A term's attack power with the given leveled attributes, using the regular calculator (including
  * the penalty for unmet requirements)
@@ -286,7 +272,8 @@ function getTermAttackPower(options: OptimizeOptions, term: Term, leveled: Attri
   const termWeapon = term.weapon ?? weapon;
   return (
     getWeaponAttack({
-      weapon: withAttackAt(termWeapon, upgradeLevel, { [term.damageType]: term.base }),
+      weapon: termWeapon,
+      baseAttack: { [term.damageType]: term.base },
       attributes: getEffectiveAttributes(leveled, bonusAttributes),
       twoHanding,
       // Hits without two handing's Strength bonus still meet requirements with it

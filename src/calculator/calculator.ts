@@ -13,6 +13,8 @@ interface WeaponAttackOptions {
    */
   noTwoHandingScaling?: boolean;
   upgradeLevel: number;
+  /** The base attack power to scale, if not the weapon's at the upgrade level (e.g. a hit's flat attack) */
+  baseAttack?: Partial<Record<AttackPowerType, number>>;
 }
 
 export interface WeaponAttackResult {
@@ -181,6 +183,7 @@ export default function getWeaponAttack({
   twoHanding,
   noTwoHandingScaling = false,
   upgradeLevel,
+  baseAttack = weapon.attack[upgradeLevel],
 }: WeaponAttackOptions): WeaponAttackResult {
   const requirementAttributes = adjustAttributesForTwoHanding({ twoHanding, weapon, attributes });
   const adjustedAttributes = noTwoHandingScaling ? attributes : requirementAttributes;
@@ -197,7 +200,7 @@ export default function getWeaponAttack({
   for (const attackPowerType of [...allDamageTypes, ...allStatusTypes]) {
     const isDamageType = allDamageTypes.includes(attackPowerType);
 
-    const baseAttackPower = weapon.attack[upgradeLevel][attackPowerType] ?? 0;
+    const baseAttackPower = baseAttack[attackPowerType] ?? 0;
     if (baseAttackPower || weapon.sorceryTool || weapon.incantationTool) {
       // This weapon's AttackElementCorrectParam determines what attributes each damage type scales
       // with

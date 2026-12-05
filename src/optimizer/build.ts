@@ -28,7 +28,6 @@ import {
   getAttackScaling,
   getBreakdown,
   getEffectiveAttributes,
-  withAttackAt,
   getHitDamage,
   maxAttributeValue,
   optimizeAttributes,
@@ -1322,7 +1321,12 @@ function withBuffStatus(
       attack[type] = (attack[type] ?? 0) + buildup;
     }
   }
-  return withAttackAt(weapon, upgradeLevel, attack);
+  return {
+    ...weapon,
+    attack: weapon.attack.map((levelAttack, level) =>
+      level === upgradeLevel ? attack : levelAttack,
+    ),
+  };
 }
 
 /** The other hand */
@@ -2236,11 +2240,8 @@ export function optimizeBuild(
    */
   const getHitStatusOf = (leveled: Attributes) => {
     const statusCorrection = getWeaponAttack({
-      weapon: withAttackAt(
-        weapon,
-        options.upgradeLevel,
-        Object.fromEntries(allStatusTypes.map((type) => [type, 1])),
-      ),
+      weapon,
+      baseAttack: Object.fromEntries(allStatusTypes.map((type) => [type, 1])),
       attributes: getEffectiveAttributes(leveled, bonusAttributes),
       twoHanding,
       upgradeLevel: options.upgradeLevel,
@@ -2314,7 +2315,8 @@ export function optimizeBuild(
       const attackPower =
         effect.spellScaling && spellBuffWeapon
           ? getWeaponAttack({
-              weapon: withAttackAt(spellBuffWeapon, options.upgradeLevel, { [damageType]: flat }),
+              weapon: spellBuffWeapon,
+              baseAttack: { [damageType]: flat },
               attributes: getEffectiveAttributes(finalAttributes, bonusAttributes),
               upgradeLevel: options.upgradeLevel,
             }).attackPower[damageType as AttackPowerType] ?? flat
@@ -2326,9 +2328,20 @@ export function optimizeBuild(
   // Damage is rounded down for each hit, like the game. The optimizer works with unrounded damage
   // (less than 1 off per hit), so the curve isn't rounded; the start and final values are.
   const roundHits = !!options.defenses;
+  // Each hit as the optimizer has it, and its damage at the final stats, which the value, the hits,
+  // the noted hit and the DPS all use
+  const unitHits = new Map<AttackDataHit, AttackHit>();
+  const finalHitDamages = new Map<AttackDataHit, number>();
   const hitDamage = (hit: AttackDataHit, leveled: Attributes) => {
-    const damage = getHitDamage(options, toHit(hit, 1), leveled);
-    return roundHits ? Math.floor(damage) : damage;
+    const final = leveled === finalAttributes;
+    const finalDamage = final ? finalHitDamages.get(hit) : undefined;
+    if (finalDamage !== undefined) return finalDamage;
+    let unitHit = unitHits.get(hit);
+    if (!unitHit) unitHits.set(hit, (unitHit = toHit(hit, 1)));
+    const damage = getHitDamage(options, unitHit, leveled);
+    const rounded = roundHits ? Math.floor(damage) : damage;
+    if (final) finalHitDamages.set(hit, rounded);
+    return rounded;
   };
   /** The objective's value with each hit rounded down (the base attack is one hit) */
   const getRoundedValue = (leveled: Attributes) =>
