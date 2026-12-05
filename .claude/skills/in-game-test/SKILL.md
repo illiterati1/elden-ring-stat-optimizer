@@ -5,7 +5,7 @@ description: Record or investigate an in-game test result for the stat calculato
 
 # In-game tests
 
-The user tests the calculator's predictions in game and reports raw numbers. Your job: compare them
+Brendan tests the calculator's predictions in game and reports raw numbers. Your job: compare them
 with what the calculator says, find why any differ, fix the data or code, lock the result into a
 test, and update the to-do lists.
 
@@ -18,14 +18,12 @@ Lines starting with `//` are notes you added (e.g. which buffs or debuffs were o
 prints them as `note:` lines; take them into account. The summarizer shows only each attack's first
 stamina drop and leaves out status-only hits (e.g. clouds), so read the CSV for those. Work out from
 each log's equipment lines and animations what was tested, then follow the workflow below for each.
-When done, update `er-logger-log-coverage` with the newest log checked and the commits. Get the
-calculator's numbers with `npx vite-node scripts/predict.ts -- <weapon ID> --ash <ID> --anim <IDs>`.
-predict.ts already includes the dummy's negations; a test's `optimizeBuild` call needs them passed
-in, for every damage type (see Conventions), not only the one the skill seems to do.
+When done, replace the line in `er-logger-log-coverage` that names the last log checked with the
+newest one. Don't list commits there: they're in `git log` ("Record … as tested (er-logger)").
 
 **Logs don't record talismans or armor.** Start with no buffs. Don't read the save for them. If the
-damage doesn't fit, ask which talismans and armor were worn (CLAUDE.local.md says which ones change
-damage and how to pass them); don't guess setups.
+damage doesn't fit, ask which talismans and armor were worn, then pass them to predict.ts by name
+(`--buff`: buffs.json has talismans and armor too); don't guess setups.
 
 **Check every cast in the log**, including the last one, before reporting: each step's timing,
 cancels and roll-outs, stamina, FP, and each hit's damage, stance and buildup. Don't stop at the first
@@ -50,6 +48,13 @@ mismatch or report from the first cast alone.
   row hits), `ROW_FOLLOW_UPS` (rows' version/follow-up labels), `SKILL_NOTES`. Keys are usually
   `(skill name, part label)`; the label changes if the skill is split into versions.
 - `scripts/check_animations.py` — weapon moveset timing and its tables; also the `Animations` reader.
+- `scripts/build_moveset_data.py` — moveset attacks' data (`MOTION_VALUE_FIXES`, `BASE_STANCE_FIXES`,
+  `CHAIN_LENGTHS`, …). Moveset tests are in `describe("attacks")` and
+  `describe("powerstance off hand weapons")`.
+- `scripts/build_enemy_data.py` — enemies.json (defenses, negations, stance rates, critical effects);
+  `scripts/check_enemy_stats.py` checks it against the enemy stat sheets. Enemy tests are in
+  `describe("NG+ enemy stats")` and `describe("Night's Cavalry and human enemies in game")`.
+- `data/fits.md` — every value fitted to a test or set by hand, rather than read from the game.
 - Memory: game data paths and how to dump animations (`game-data-paths`), the training dummy's stats
   (`training-dummy-npc`), and `todo-index` for all other to-do lists.
 
@@ -57,6 +62,14 @@ mismatch or report from the first cast alone.
 
 Use these instead of writing your own dumps:
 
+- `npx vite-node scripts/predict.ts -- <weapon ID> [--ash <ID>] [--anim <IDs>] [--left <ID>]
+  [--enemy <NpcParam>] [--ng 0] [--buff <names>]` — the calculator's numbers for a logged weapon:
+  each step's stamina, timing and cancels, each hit's damage, stance, buildup and frame, on the NG+1
+  dummy (negations included) unless told otherwise. Its header lists every option.
+- `presser.exe` (tools/er-logger, Windows) — presses buttons at exact frames while er-logger runs:
+  `r1|r2` into a stance (Rellana's Cameo), `backstep|roll|crouch`, `jump`, `run` (with `--next` for
+  a repeat), and `enemy <anim>` (attack k frames into an enemy's animation). Modes and options are
+  in `Presser.cs`'s header. Suggest it when a test needs frame-exact presses.
 - `node tools/er-logger/timeline.mjs "<log>" [from] [to]` — every event of a log, a line per frame,
   with frames into the current animation by the logger's count and by wall clock (`~`; the count
   falls behind on long animations). For what summarize.mjs leaves out: later stamina drops,
@@ -94,17 +107,27 @@ Use these instead of writing your own dumps:
   that, and `ng1DummySteps`, `loggedOnNg1Dummy` and `loggedSkill` shape its results. Reuse them; don't
   write another copy.
 - Within 1–2 frames of the game counts as matching; record both numbers rather than fitting.
+- "atk" in a report (e.g. "l1 1644 atk 1744") is the frame the stamina drops, which is when the hit
+  window opens. Compare it with the calculator's hit frame, not with HP drops (1–4 frames later).
+- A timing about 2 frames off is often a cancel's early window (TAE event 300, "ActivateJumpTableEarly"):
+  check `tae_windows.py --full` before fitting.
+- Tests run in the Boss Arena mod. If a whole weapon's damage is off (not one attack), diff its
+  params against vanilla first (memory `boss-arena-mod-differences`).
+- In test comments and `data/in-game-tests.md`, state results plainly ("untested", "probably"); never
+  write "the user".
 
 ## Workflow
 
 1. **Find the prediction.** Look the test up in `data/in-game-tests.md` and the existing test (if
-   any). Get the calculator's current numbers by temporarily logging in the test (e.g.
-   `stepTimes`, `hitTimes`, `cycleTimes`, `stamina`) and running
-   `npx vitest run src/optimizer/optimizer.test.ts -t "<name>"`.
+   any). Get the calculator's current numbers with `predict.ts`. If it can't give what the test
+   needs (an option, a setup, a number it doesn't print), extend predict.ts rather than adding
+   temporary logging to a test, and commit that with the test. A test's own `optimizeBuild` call
+   needs the dummy's negations passed in for every damage type (see Conventions), not only the one
+   the attack seems to do.
 2. **If they differ, find why** from the game data rather than fitting blindly: the skill's
    animation file (600 + `swordArtsTypeNew`), its windows, cancels and charging start
    (`tae_windows.py --full`), and the generated `public/ashes.json` entry. Check you're timing the right
-   animation/version. Ask the user only for what the data can't tell you (e.g. was that a second
+   animation/version. Ask Brendan only for what the data can't tell you (e.g. was that a second
    press?) — and say what you found first.
    **Explain odd results, don't just fit them.** When the game disagrees with the data in a way that
    looks strange (a row that never hits, a hit that lands late, a version that does the same as
@@ -113,8 +136,10 @@ Use these instead of writing your own dumps:
    dummy. If you can't find the reason, say so in the override's comment, and add a row to
    `data/in-game-tests.md` for anything that would settle it.
 3. **Fix** in the build script (a cited override, or a real rule if it generalizes), rebuild with
-   `python3 -I scripts/build_ash_data.py "<Game>"`, and check with `scripts/diff_ashes.py` that
-   the rebuild only touches what you meant.
+   `python3 -I scripts/build_ash_data.py "<Game>"` (or the moveset/enemy build script), and check
+   with `scripts/diff_ashes.py` that an ash rebuild only touches what you meant. Every fitted or
+   hand-set value gets a line in `data/fits.md` in the same commit, and "Fitted (data/fits.md)" in its
+   code comment; when a test explains one, move it to that file's Explained section.
 4. **Lock it in:** add the in-game numbers to the test's comment and assert the calculator's values.
 5. **Update lists:** remove the row from `data/in-game-tests.md`; add rows for anything new left
    untested (e.g. the other version of a split skill); update `known-issues.md` if affected.

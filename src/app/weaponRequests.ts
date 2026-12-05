@@ -169,7 +169,7 @@ const powerstanceExceptions: { weapon: string; weaponType: WeaponType; leftHandO
  * @returns true if a weapon in the right hand powerstances with one in the left: the same weapon
  * type, unless it's paired, or one of the exceptions (powerstanceExceptions)
  */
-function powerstancesWith(main: Weapon, offhand: Weapon) {
+export function powerstancesWith(main: Weapon, offhand: Weapon) {
   if (main.paired) return false;
   return (
     main.weaponType === offhand.weaponType ||

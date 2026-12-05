@@ -17,8 +17,11 @@
  *                      (040000 on) are all its versions, the moveset's are their attack and step
  *   --ammo <name>      for a bow or crossbow, the arrows or bolts fired (default none: the bow's own
  *                      attack only)
- *   --left <name>      the left hand weapon, for its passive's bonus to the ammunition (a second Lion
- *                      Greatbow's for Radahn's Spears)
+ *   --left <id|name>   the left hand weapon (a logged ID, or a name: Standard or its unique affinity,
+ *                      at its max): powerstance attacks' left hand hits use its attack rows, stance
+ *                      and upgrade level, if it powerstances with the right one; and its passive's
+ *                      bonus to the ammunition (a second Lion Greatbow's for Radahn's Spears).
+ *                      --buff effects apply to both hands' hits
  *   --enemy <id>       the NpcParam ID hit: its defenses and stance damage rate from enemies.json
  *                      (the dummy's otherwise)
  *   --ng <n>           NG+ level: 0 or 1 (default 1, the dummy's defense 144.4; 123.2 in NG)
@@ -44,6 +47,8 @@ import type { AttackData, CriticalEffects, StepTimes } from "../src/optimizer/bu
 import {
   allAttacks,
   getAttackData,
+  getStanceBase,
+  withOffhandRows,
   type AttackName,
   type Movesets,
 } from "../src/app/useMovesets.ts";
@@ -56,7 +61,7 @@ import {
 import { getAshAttacks, getAshChoices, parseAshChoice, type Ashes } from "../src/app/useAshes.ts";
 import type { SaveItems } from "../src/app/saveImport.ts";
 import { withAmmo, type AmmoGroup } from "../src/app/useAmmo.ts";
-import { getAmmoOffhandEffects } from "../src/app/weaponRequests.ts";
+import { getAmmoOffhandEffects, powerstancesWith } from "../src/app/weaponRequests.ts";
 import { getBuffEffects, isWeaponOnlyBuff, type Buff } from "../src/app/useBuffs.ts";
 
 const root = new URL("../public/", import.meta.url);
@@ -251,8 +256,14 @@ const MOUNTED_ANIMATIONS: Record<number, [AttackName, number]> = Object.fromEntr
 );
 const TWO_HANDED_OFFSET = 2000;
 
-/** @returns the app's weapon and regular-scale upgrade level */
-function getWeapon(input: string): { weapon: Weapon; level: number } | undefined {
+/**
+ * @returns the app's weapon and regular-scale upgrade level; a name takes --affinity and --upgrade
+ * if useOptions (the right hand weapon's)
+ */
+function getWeapon(
+  input: string,
+  useOptions = true,
+): { weapon: Weapon; level: number } | undefined {
   let name: string;
   let affinityId: number;
   let level: number | undefined;
@@ -263,9 +274,9 @@ function getWeapon(input: string): { weapon: Weapon; level: number } | undefined
     level = id % 100;
   } else {
     name = input;
-    const affinity = option("--affinity")?.toLowerCase() ?? "standard";
+    const affinity = (useOptions && option("--affinity")?.toLowerCase()) || "standard";
     affinityId = AFFINITIES[affinity] ?? Number(affinity);
-    const upgrade = option("--upgrade");
+    const upgrade = useOptions ? option("--upgrade") : undefined;
     level = upgrade == null ? undefined : Number(upgrade);
   }
   const matches = (w: Weapon) => w.weaponName.toLowerCase() === name?.toLowerCase();
@@ -330,6 +341,8 @@ function predict(
       Number(option(`--${name}`) ?? stat),
     ]),
   ) as Attributes;
+  // A powerstance attack's left hand hits with the off hand weapon, as weaponRequests.ts does
+  const offhand = label.startsWith("Powerstance") && usesOffhand ? left : undefined;
   const result = optimizeBuild({
     weapon,
     regularUpgradeLevel: level,
@@ -354,8 +367,21 @@ function predict(
       targetPotential: null,
       minPotentialPerRemainingLevel: null,
     },
-    attack,
-    buffs: [...passiveEffects, ...getAmmoOffhandEffects(weapon, option("--left")), ...buffEffects],
+    attack: offhand
+      ? withOffhandRows(attack, movesets, weapon.weaponName, offhand.weapon.weaponName)
+      : attack,
+    ...(offhand && {
+      offhand: {
+        weapon: offhand.weapon,
+        regularUpgradeLevel: offhand.level,
+        stanceBase: getStanceBase(movesets, offhand.weapon),
+      },
+    }),
+    buffs: [
+      ...passiveEffects,
+      ...getAmmoOffhandEffects(weapon, left?.weapon.weaponName ?? option("--left")),
+      ...buffEffects,
+    ],
   });
   const steps = (result.attackSteps ?? []).map((hits, i): Step => {
     const times: StepTimes | undefined = (result.attackStepTimes ?? attack.stepTimes)?.[i];
@@ -534,6 +560,12 @@ if (ammoOption && !ammoGroup) {
 }
 const weapon = ammoGroup ? withAmmo(found.weapon, ammoGroup) : found.weapon;
 const { level } = found;
+const leftOption = option("--left");
+const left = leftOption == null ? undefined : getWeapon(leftOption, false);
+const usesOffhand = !!left && powerstancesWith(weapon, left.weapon);
+if (left && !usesOffhand && !weapon.ammoOffhandMultipliers?.[left.weapon.weaponName]) {
+  console.error(`${left.weapon.name} doesn't powerstance with ${weapon.name}`);
+}
 // The weapon's own passive, as App.tsx's passives apply it (e.g. the Highland Axe's ×1.1 for roars)
 const passive = allBuffs.find((buff) => buff.kind === "offhand" && buff.name === weapon.weaponName);
 const passiveEffects = passive?.effects ?? [];
