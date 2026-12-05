@@ -1067,7 +1067,7 @@ export default function App() {
               dpsCurves.requests.findIndex(
                 (request) => getRequestKey(request) === getResultKey(result),
               )
-            ] ?? [],
+            ] ?? new Float64Array(0),
         },
       }),
     }));
@@ -1088,7 +1088,7 @@ export default function App() {
             values:
               pinDpsCurves.curves[
                 pinDpsCurves.requests.findIndex((request) => pinRequestIds.get(request) === pin.id)
-              ] ?? [],
+              ] ?? new Float64Array(0),
           },
         }),
       });

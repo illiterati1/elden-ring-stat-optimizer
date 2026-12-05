@@ -25,7 +25,10 @@ class FakeWorker {
       setTimeout(() => this.onmessage?.({ data } as MessageEvent));
     sent.push({ shard: this.shard, requests: message.requests });
     if ("dpsId" in message) {
-      reply({ dpsId: message.dpsId, curves: message.requests.map((r) => [value(r)]) });
+      reply({
+        dpsId: message.dpsId,
+        curves: message.requests.map((r) => Float64Array.of(value(r))),
+      });
       return;
     }
     reply({
@@ -192,7 +195,7 @@ describe("WorkerPool", () => {
     );
     sent = [];
     const curves = await pool.dpsCurves(requests);
-    expect(curves).toEqual(requests.map((r) => [value(r)]));
+    expect(curves).toEqual(requests.map((r) => Float64Array.of(value(r))));
     for (const { shard, requests } of sent) {
       for (const r of requests) expect(homes.get(r.weapon.name)).toBe(shard);
     }

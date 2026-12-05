@@ -14,7 +14,7 @@ import {
 const stats = (str: number) => ({ str, dex: 10, int: 9, fai: 9, arc: 7 });
 
 describe("getValueAtLevel", () => {
-  const curve = { startLevel: 10, values: [100, 110, 120] };
+  const curve = { startLevel: 10, values: Float64Array.of(100, 110, 120) };
 
   it("is the curve's value at the level, and its last past the end", () => {
     expect(getValueAtLevel(curve, 10)).toBe(100);
@@ -24,14 +24,14 @@ describe("getValueAtLevel", () => {
 
   it("is null before the requirements can be met, or with no values", () => {
     expect(getValueAtLevel(curve, 9)).toBeNull();
-    expect(getValueAtLevel({ startLevel: 10, values: [] }, 10)).toBeNull();
+    expect(getValueAtLevel({ startLevel: 10, values: new Float64Array(0) }, 10)).toBeNull();
   });
 });
 
 describe("getAllocationAtLevel", () => {
   const curve = {
     startLevel: 10,
-    values: [100, 110],
+    values: Float64Array.of(100, 110),
     allocations: packAllocations([stats(10), stats(11)]),
   };
 
@@ -43,7 +43,7 @@ describe("getAllocationAtLevel", () => {
 
   it("is null before the start or without allocations", () => {
     expect(getAllocationAtLevel(curve, 9)).toBeNull();
-    expect(getAllocationAtLevel({ startLevel: 10, values: [100] }, 10)).toBeNull();
+    expect(getAllocationAtLevel({ startLevel: 10, values: Float64Array.of(100) }, 10)).toBeNull();
     expect(getAllocationAtLevel({ ...curve, allocations: packAllocations([]) }, 10)).toBeNull();
   });
 });

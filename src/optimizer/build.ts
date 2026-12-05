@@ -238,7 +238,8 @@ function evaluateCurve(options: OptimizeOptions): ReturnType<CurveFinder> {
 export interface ValueCurve {
   /** The character level of values[0], i.e. after any levels spent meeting requirements */
   startLevel: number;
-  values: number[];
+  /** (typed, so it moves from the worker without a copy and takes a third of the memory) */
+  values: Float64Array;
   /**
    * Allocation n (see getAllocation) is the leveled attributes (not including bonuses) that achieve
    * values[n]
@@ -248,7 +249,7 @@ export interface ValueCurve {
    * dps[n] is the chosen attack's damage per second with allocations[n] (like
    * BuildResult.attackDps), if its timing is known
    */
-  dps?: number[];
+  dps?: Float64Array;
 }
 
 /** The stamina of a movement an attack starts with (a jump, roll, or backstep) */
@@ -1758,7 +1759,7 @@ function getNotApplicableResult(
     exact: true,
     startValue: 0,
     finalValue: 0,
-    curve: { startLevel, values: [] },
+    curve: { startLevel, values: new Float64Array(0) },
     finalLevel: startLevel,
     reason: "maxedOut",
     attributes,
@@ -2371,13 +2372,14 @@ export function optimizeBuild(
     finalValue,
     curve: {
       startLevel: startLevel + requiredLevels + (curve.levels ?? 0),
-      values: curve.values
-        .slice(0, Math.max(1, maxCharacterLevel - startLevel - requiredLevels + 1))
-        .map((value) => Math.round((value + hpDamage) * 100) / 100),
+      values: Float64Array.from(
+        curve.values.slice(0, Math.max(1, maxCharacterLevel - startLevel - requiredLevels + 1)),
+        (value) => Math.round((value + hpDamage) * 100) / 100,
+      ),
       allocations: curveAllocations,
       ...(dpsCurve &&
         getDpsAt(finalAttributes) != null && {
-          dps: Array.from(
+          dps: Float64Array.from(
             { length: getAllocationCount(curveAllocations) },
             (_, n) => Math.round(getDpsAt(getAllocation(curveAllocations, n))! * 100) / 100,
           ),

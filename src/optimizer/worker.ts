@@ -26,7 +26,7 @@ export interface DpsCurveRequest {
 export interface DpsCurveResponse {
   dpsId: number;
   /** Each request's, in order, if its attack's timing is known */
-  curves: (number[] | undefined)[];
+  curves: (Float64Array | undefined)[];
 }
 
 /** How many curves to keep. Each is a few hundred allocations, so this bounds memory use. */
@@ -137,7 +137,12 @@ async function handleRequest({ id, chunk, requests }: WorkerRequest) {
   const results = await optimizeAll(id, requests);
   if (!results) return;
   const response: WorkerResponse = { chunk, results };
-  self.postMessage(response);
+  // (the curves are moved, not copied: each result's are its own)
+  self.postMessage(response, {
+    transfer: results.flatMap(({ curve }) =>
+      curve.dps ? [curve.values.buffer, curve.dps.buffer] : [curve.values.buffer],
+    ) as ArrayBuffer[],
+  });
 }
 
 /**
@@ -155,7 +160,9 @@ function handleDpsRequest({ dpsId, requests }: DpsCurveRequest) {
     }
   });
   const response: DpsCurveResponse = { dpsId, curves };
-  self.postMessage(response);
+  self.postMessage(response, {
+    transfer: curves.flatMap((curve) => (curve ? [curve.buffer] : [])) as ArrayBuffer[],
+  });
 }
 
 self.onmessage = (evt: MessageEvent<WorkerRequest | DpsCurveRequest>) => {

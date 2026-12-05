@@ -128,7 +128,7 @@ function ValueChart({ results, startLevel, valueLabel, range, onChange }: Props)
 
   const valuesInRange = series.flatMap((result) => {
     const { startLevel: curveStart, values } = result.curve;
-    const inRange = values.filter((_, i) => {
+    const inRange = Array.from(values).filter((_, i) => {
       const level = curveStart + i;
       return level >= minLevel && level <= maxLevel;
     });
@@ -151,9 +151,9 @@ function ValueChart({ results, startLevel, valueLabel, range, onChange }: Props)
 
   const paths = series.map((result) => {
     const { startLevel: curveStart, values } = result.curve;
-    const points = values
-      .map((value, i) => [curveStart + i, value] as const)
-      .filter(([level]) => level >= minLevel && level <= maxLevel);
+    const points = Array.from(values, (value, i) => [curveStart + i, value] as const).filter(
+      ([level]) => level >= minLevel && level <= maxLevel,
+    );
     // A curve ends when every useful stat is at 99, and stays flat after that
     const lastLevel = curveStart + values.length - 1;
     if (lastLevel < maxLevel && values.length > 0) {

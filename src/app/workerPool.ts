@@ -94,9 +94,9 @@ interface Batch {
 
 interface PendingDps {
   shardIndexes: number[][];
-  curves: (number[] | undefined)[];
+  curves: (Float64Array | undefined)[];
   remaining: number;
-  resolve: (curves: (number[] | undefined)[]) => void;
+  resolve: (curves: (Float64Array | undefined)[]) => void;
 }
 
 /**
@@ -276,7 +276,7 @@ export default class WorkerPool {
    * @returns each request's curve, in the same order
    */
   dpsCurves(requests: readonly BuildRequest[]) {
-    return new Promise<(number[] | undefined)[]>((resolve) => {
+    return new Promise<(Float64Array | undefined)[]>((resolve) => {
       const dpsId = ++this.nextDpsId;
       const shardIndexes: number[][] = this.workers.map(() => []);
       requests.forEach((request, i) => shardIndexes[this.homeOf(request)].push(i));

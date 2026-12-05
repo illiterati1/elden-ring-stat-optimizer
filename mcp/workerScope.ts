@@ -9,7 +9,11 @@ const scope: { onmessage: ((evt: { data: unknown }) => void) | null } & Pick<
   "postMessage"
 > = {
   onmessage: null,
-  postMessage: (data: unknown) => parentPort!.postMessage(data),
+  postMessage: (data: unknown, options?: Transferable[] | StructuredSerializeOptions) =>
+    parentPort!.postMessage(
+      data,
+      (Array.isArray(options) ? options : options?.transfer) as ArrayBuffer[] | undefined,
+    ),
 };
 parentPort!.on("message", (data) => scope.onmessage?.({ data }));
 Object.assign(globalThis, { self: scope });

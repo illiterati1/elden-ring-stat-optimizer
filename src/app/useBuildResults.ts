@@ -201,7 +201,7 @@ export function useDpsCurves(
   const latestIdRef = useRef(0);
   const [dpsCurves, setDpsCurves] = useState<{
     requests: BuildRequest[];
-    curves: (number[] | undefined)[];
+    curves: (Float64Array | undefined)[];
   }>({ requests: [], curves: [] });
 
   useEffect(() => {
