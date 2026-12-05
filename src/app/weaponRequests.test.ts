@@ -238,7 +238,8 @@ describe("getTableRequests", () => {
     expect(requests.filter((request) => request.offhand)).toHaveLength(4);
     for (const request of requests) {
       const trimmed = structuredClone(withUsedLevelsOnly(request));
-      expect(trimmed.weapon.attack.filter(() => true).length).toBeLessThanOrEqual(2);
+      expect(trimmed.weapon.reinforce.attackRates).toHaveLength(0);
+      expect(Object.keys(trimmed.weapon.levelOverrides ?? {}).length).toBeLessThanOrEqual(2);
       expect(optimizeBuild(trimmed)).toEqual(optimizeBuild(request));
     }
   });

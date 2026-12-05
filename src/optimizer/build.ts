@@ -10,7 +10,12 @@ import getWeaponAttack, {
   type EnemyTypeRates,
   getAttributeScaling,
   getEnemyTypeRate,
+  getLevelAttack,
+  getLevelScalingRates,
+  getLevelScalings,
   type Weapon,
+  type WeaponLevelOverride,
+  type WeaponReinforce,
   WeaponType,
 } from "../calculator/calculator.ts";
 import type { Defenses, PhysicalType } from "./defense.ts";
@@ -65,39 +70,39 @@ export function toSpecialUpgradeLevel(regularUpgradeLevel: number) {
 }
 
 export function getWeaponUpgradeLevel(weapon: Weapon, regularUpgradeLevel: number) {
-  const maxUpgradeLevel = weapon.attack.length - 1;
+  const { maxUpgradeLevel } = weapon;
   if (maxUpgradeLevel === maxSpecialUpgradeLevel) {
     return toSpecialUpgradeLevel(regularUpgradeLevel);
   }
   return Math.min(regularUpgradeLevel, maxUpgradeLevel);
 }
 
-/** Each weapon with only some upgrade levels (withOnlyLevels), by the levels kept */
+/** No reinforce tables, for a weapon whose upgrade levels used are all in its levelOverrides */
+const noReinforce: WeaponReinforce = { attackRates: new Float64Array(0), scalingRates: [] };
+
+/** Each weapon with only some upgrade levels (withOnlyLevel), by the level kept */
 const weaponsWithOnlyLevels = new WeakMap<Weapon, Map<number, Weapon>>();
 
 /**
  * @returns the weapon with its attack and scaling only at the upgrade level and at +0 (whose scaling
- * getAttributeScaling divides by), as sparse arrays of the same length (getWeaponUpgradeLevel and
- * getBaseAttackRate read the length). The same object for the same weapon and level.
+ * getAttributeScaling divides by), as levelOverrides, instead of its reinforce type's tables for
+ * every level. The same object for the same weapon and level.
  */
 function withOnlyLevel(weapon: Weapon, upgradeLevel: number): Weapon {
   let byLevel = weaponsWithOnlyLevels.get(weapon);
   if (!byLevel) weaponsWithOnlyLevels.set(weapon, (byLevel = new Map()));
   let trimmed = byLevel.get(upgradeLevel);
   if (!trimmed) {
-    const only = <T>(values: readonly T[]) => {
-      const kept = new Array<T>(values.length);
-      kept[0] = values[0];
-      kept[upgradeLevel] = values[upgradeLevel];
-      return kept;
-    };
+    const atLevel = (level: number): WeaponLevelOverride => ({
+      attack: getLevelAttack(weapon, level),
+      attributeScaling: getLevelScalings(weapon, level),
+      attributeScalingRates: getLevelScalingRates(weapon, level),
+    });
+    const { statusAttack: _statusAttack, attackAdditions: _attackAdditions, ...rest } = weapon;
     trimmed = {
-      ...weapon,
-      attack: only(weapon.attack),
-      attributeScaling: only(weapon.attributeScaling),
-      ...(weapon.attributeScalingRates && {
-        attributeScalingRates: only(weapon.attributeScalingRates),
-      }),
+      ...rest,
+      reinforce: noReinforce,
+      levelOverrides: { 0: atLevel(0), [upgradeLevel]: atLevel(upgradeLevel) },
     };
     byLevel.set(upgradeLevel, trimmed);
   }
@@ -106,7 +111,8 @@ function withOnlyLevel(weapon: Weapon, upgradeLevel: number): Weapon {
 
 /**
  * @returns the request with its weapons (main, off hand, catalyst) holding only the upgrade levels
- * optimizeBuild reads, so it's about a third smaller to send to a worker
+ * optimizeBuild reads, so it's about a quarter smaller to send to a worker than with the reinforce
+ * tables for every level
  */
 export function withUsedLevelsOnly(request: BuildRequest): BuildRequest {
   const { weapon, regularUpgradeLevel, offhand, catalyst, catalystUpgradeLevel } = request;
@@ -136,13 +142,13 @@ export function withUsedLevelsOnly(request: BuildRequest): BuildRequest {
  * 1 at +0 up to 4 when fully upgraded, for both regular and somber weapons
  */
 export function getBaseAttackRate(weapon: Weapon, upgradeLevel: number) {
-  const maxUpgradeLevel = weapon.attack.length - 1;
+  const { maxUpgradeLevel } = weapon;
   return maxUpgradeLevel > 0 ? 1 + (3 * upgradeLevel) / maxUpgradeLevel : 1;
 }
 
 /** A catalyst's own upgrade level is at most its highest (e.g. 10 for a somber one) */
 const getCatalystUpgradeLevel = (catalyst: Weapon, catalystUpgradeLevel: number) =>
-  Math.min(catalystUpgradeLevel, catalyst.attack.length - 1);
+  Math.min(catalystUpgradeLevel, catalyst.maxUpgradeLevel);
 
 /**
  * @returns a weapon that scales every damage type like the catalyst's spell scaling, counting only
@@ -169,8 +175,31 @@ export function getSpellBuffWeapon(
     calcCorrectGraphs: Object.fromEntries(
       allDamageTypes.map((damageType) => [damageType, catalyst.calcCorrectGraphs[spellType]]),
     ) as Weapon["calcCorrectGraphs"],
-    attributeScaling: weapon.attack.map(() => ({ [attribute]: scaling })),
-    attributeScalingRates: undefined,
+    fixedScaling: { [attribute]: scaling },
+    // Only overridden attack is kept: the scaling is the catalyst's at every level
+    levelOverrides:
+      weapon.levelOverrides &&
+      Object.fromEntries(
+        Object.entries(weapon.levelOverrides).map(([level, override]) => [
+          level,
+          override?.attack && { attack: override.attack },
+        ]),
+      ),
+  };
+}
+
+/** @returns the weapon with its attack or scaling at an upgrade level replaced (levelOverrides) */
+function withLevelOverride(
+  weapon: Weapon,
+  upgradeLevel: number,
+  override: WeaponLevelOverride,
+): Weapon {
+  return {
+    ...weapon,
+    levelOverrides: {
+      ...weapon.levelOverrides,
+      [upgradeLevel]: { ...weapon.levelOverrides?.[upgradeLevel], ...override },
+    },
   };
 }
 
@@ -1322,19 +1351,14 @@ function withBuffStatus(
   buffs: readonly BuffEffect[],
 ): Weapon {
   if (!buffs.some((effect) => effect.status)) return weapon;
-  const attack = { ...weapon.attack[upgradeLevel] };
+  const attack = { ...getLevelAttack(weapon, upgradeLevel) };
   for (const effect of buffs) {
     for (const [statusType, buildup] of Object.entries(effect.status ?? {})) {
       const type = +statusType as AttackPowerType;
       attack[type] = (attack[type] ?? 0) + buildup;
     }
   }
-  return {
-    ...weapon,
-    attack: weapon.attack.map((levelAttack, level) =>
-      level === upgradeLevel ? attack : levelAttack,
-    ),
-  };
+  return withLevelOverride(weapon, upgradeLevel, { attack });
 }
 
 /** The other hand */
@@ -1349,37 +1373,30 @@ function withScalingBonus(
   bonus: Partial<Record<Attribute, number>> | undefined,
 ): Weapon {
   if (!bonus) return weapon;
-  return {
-    ...weapon,
-    attributeScaling: weapon.attributeScaling.map((scaling, level) =>
-      level === upgradeLevel
-        ? Object.fromEntries(
-            allAttributes.map((attribute) => [
-              attribute,
-              (scaling[attribute] ?? 0) + (bonus[attribute] ?? 0),
-            ]),
-          )
-        : scaling,
+  const scaling = getLevelScalings(weapon, upgradeLevel);
+  return withLevelOverride(weapon, upgradeLevel, {
+    attributeScaling: Object.fromEntries(
+      allAttributes.map((attribute) => [
+        attribute,
+        (scaling[attribute] ?? 0) + (bonus[attribute] ?? 0),
+      ]),
     ),
-  };
+  });
 }
 
 /**
  * @returns the weapon with its attack and scaling at one upgrade level moved to another, so an off
- * hand weapon can be scaled at the main weapon's upgrade level (OptimizeOptions offhandWeapon)
+ * hand weapon can be scaled at the main weapon's upgrade level (OptimizeOptions offhandWeapon).
+ * Other upgrade levels past its highest read its highest.
  */
 function alignWeapon(weapon: Weapon, fromLevel: number, toLevel: number): Weapon {
-  const align = <T>(values: readonly T[]) =>
-    Array.from({ length: Math.max(values.length, toLevel + 1) }, (_, level) =>
-      level === toLevel ? values[fromLevel] : values[Math.min(level, values.length - 1)],
-    );
   return {
-    ...weapon,
-    attack: align(weapon.attack),
-    attributeScaling: align(weapon.attributeScaling),
-    ...(weapon.attributeScalingRates && {
-      attributeScalingRates: align(weapon.attributeScalingRates),
+    ...withLevelOverride(weapon, toLevel, {
+      attack: getLevelAttack(weapon, fromLevel),
+      attributeScaling: getLevelScalings(weapon, fromLevel),
+      attributeScalingRates: getLevelScalingRates(weapon, fromLevel),
     }),
+    maxUpgradeLevel: Math.max(weapon.maxUpgradeLevel, toLevel),
   };
 }
 
@@ -1813,7 +1830,7 @@ export function getErrorResult(request: BuildRequest, error: unknown): BuildResu
     unavailableReason: `Calculation error: ${error instanceof Error ? error.message : error}`,
     levels: 0,
     runes: 0,
-    scaling: weapon.attributeScaling[getWeaponUpgradeLevel(weapon, regularUpgradeLevel)] ?? {},
+    scaling: getLevelScalings(weapon, getWeaponUpgradeLevel(weapon, regularUpgradeLevel)),
     statusBuildup: {},
   });
 }
@@ -2154,7 +2171,7 @@ export function optimizeBuild(
       runes: getCumulativeLevelUpCosts(currentLevel, Math.max(0, startLevel - currentLevel)).at(
         -1,
       )!,
-      scaling: weapon.attributeScaling[options.upgradeLevel],
+      scaling: getLevelScalings(weapon, options.upgradeLevel),
       statusBuildup: getStatusBuildup(
         getWeaponAttack({
           weapon,

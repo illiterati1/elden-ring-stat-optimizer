@@ -62,7 +62,13 @@ const noLimits = {
 
 function request(name: string, extra: Partial<BuildRequest> = {}) {
   return {
-    weapon: { name, attack: [{}], attributeScaling: [{}] },
+    weapon: {
+      name,
+      maxUpgradeLevel: 0,
+      unupgradedAttack: [],
+      unupgradedScaling: {},
+      reinforce: { attackRates: new Float64Array(12), scalingRates: [{}] },
+    },
     limits: noLimits,
     ...extra,
   } as BuildRequest;

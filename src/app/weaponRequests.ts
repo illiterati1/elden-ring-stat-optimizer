@@ -5,7 +5,7 @@ import {
   type Attribute,
   type Attributes,
 } from "../calculator/calculator.ts";
-import type { Weapon } from "../calculator/weapon.ts";
+import { getLevelScaling, type Weapon } from "../calculator/weapon.ts";
 import { getWeaponUpgradeLevel, type BuffEffect, type BuildRequest } from "../optimizer/build.ts";
 import type { Limits } from "../optimizer/limits.ts";
 import { getCharacterLevel, type Stats } from "../optimizer/startingClasses.ts";
@@ -93,8 +93,10 @@ const alwaysTwoHandedTypes: readonly WeaponType[] = [
 
 /** @returns true if any of a weapon's damage types scales with Strength */
 const scalesWithStrength = (weapon: Weapon) =>
-  weapon.attributeScaling.some((scaling) => scaling.str) &&
-  allDamageTypes.some((type) => weapon.attackElementCorrect[type]?.str);
+  allDamageTypes.some((type) => weapon.attackElementCorrect[type]?.str) &&
+  Array.from({ length: weapon.maxUpgradeLevel + 1 }).some((_, level) =>
+    getLevelScaling(weapon, level, "str"),
+  );
 
 /** The attack subcategory of two handed attacks, which some buffs only apply to */
 const twoHandedCategory = 120;

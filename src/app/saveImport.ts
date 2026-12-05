@@ -106,7 +106,7 @@ function importWeapon(id: number, data: SaveImportData): ImportedWeapon | null {
   if (!found || found.weapon.weaponName === "Unarmed") return null;
   const { weapon, level } = found;
   // A somber weapon's level, e.g. +10, as the lowest regular level the app turns into it, e.g. +25
-  const special = weapon.attack.length - 1 === maxSpecialUpgradeLevel;
+  const special = weapon.maxUpgradeLevel === maxSpecialUpgradeLevel;
   return {
     weaponName: weapon.weaponName,
     affinityId: weapon.affinityId,

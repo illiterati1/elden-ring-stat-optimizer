@@ -1,3 +1,4 @@
+import { getLevelScalings } from "../calculator/weapon.ts";
 import { getErrorResult, optimizeBuild, type BuildRequest, type BuildResult } from "./build.ts";
 import { optimizeAttributes, type OptimizeOptions } from "./optimizer.ts";
 import { formatAttackSteps } from "../app/hitsText.ts";
@@ -47,7 +48,7 @@ export function getCacheKey({ weapon, spellBuffWeapon, ...options }: OptimizeOpt
     // optimizeBuild adds buffs' scaling bonuses without renaming the weapon. (Its other changes
     // follow from the rest of the key: paired from whether there are hits, merged requirements from
     // offhandWeapon.)
-    weapon: [weapon.name, weapon.attributeScaling[options.upgradeLevel]],
+    weapon: [weapon.name, getLevelScalings(weapon, options.upgradeLevel)],
     spellBuffWeapon: spellBuffWeapon?.name,
     ...options,
   });

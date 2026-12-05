@@ -1,6 +1,6 @@
 import { allAttributes, type Attribute, type Attributes } from "./attributes.ts";
 import { AttackPowerType, allDamageTypes, allStatusTypes } from "./attackPowerTypes.ts";
-import type { Weapon } from "./weapon.ts";
+import { getLevelAttack, getLevelScaling, getLevelScalingRate, type Weapon } from "./weapon.ts";
 import { WeaponType } from "./weaponTypes.ts";
 
 interface WeaponAttackOptions {
@@ -82,11 +82,11 @@ export function getAttributeScaling(
   }
   const scaling =
     attributeCorrect === true
-      ? weapon.attributeScaling[upgradeLevel][attribute] ?? 0
+      ? getLevelScaling(weapon, upgradeLevel, attribute) ?? 0
       : attributeCorrect *
-        (weapon.attributeScalingRates?.[upgradeLevel][attribute] ??
-          (weapon.attributeScaling[upgradeLevel][attribute] ?? 0) /
-            (weapon.attributeScaling[0][attribute] ?? 0));
+        (getLevelScalingRate(weapon, upgradeLevel, attribute) ??
+          (getLevelScaling(weapon, upgradeLevel, attribute) ?? 0) /
+            (getLevelScaling(weapon, 0, attribute) ?? 0));
   if (!Number.isFinite(scaling)) {
     throw new Error(
       `${weapon.name} +${upgradeLevel} has no finite ${attribute} scaling for attack type ${attackPowerType}`,
@@ -183,7 +183,7 @@ export default function getWeaponAttack({
   twoHanding,
   noTwoHandingScaling = false,
   upgradeLevel,
-  baseAttack = weapon.attack[upgradeLevel],
+  baseAttack = getLevelAttack(weapon, upgradeLevel),
 }: WeaponAttackOptions): WeaponAttackResult {
   const requirementAttributes = adjustAttributesForTwoHanding({ twoHanding, weapon, attributes });
   const adjustedAttributes = noTwoHandingScaling ? attributes : requirementAttributes;

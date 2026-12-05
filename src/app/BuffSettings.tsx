@@ -420,7 +420,7 @@ function BuffSettings({
                 onChange={(_, weapon) =>
                   onChange({
                     catalyst: weapon?.weaponName ?? "",
-                    ...(weapon && { catalystUpgradeLevel: weapon.attack.length - 1 }),
+                    ...(weapon && { catalystUpgradeLevel: weapon.maxUpgradeLevel }),
                   })
                 }
                 renderInput={(params) => (
@@ -438,16 +438,19 @@ function BuffSettings({
                 disabled={!selectedCatalyst}
                 value={
                   selectedCatalyst
-                    ? Math.min(catalystUpgradeLevel, selectedCatalyst.attack.length - 1)
+                    ? Math.min(catalystUpgradeLevel, selectedCatalyst.maxUpgradeLevel)
                     : ""
                 }
                 onChange={(evt) => onChange({ catalystUpgradeLevel: +evt.target.value })}
               >
-                {(selectedCatalyst?.attack ?? []).map((_, level) => (
-                  <MenuItem key={level} value={level}>
-                    +{level}
-                  </MenuItem>
-                ))}
+                {Array.from(
+                  { length: selectedCatalyst ? selectedCatalyst.maxUpgradeLevel + 1 : 0 },
+                  (_, level) => (
+                    <MenuItem key={level} value={level}>
+                      +{level}
+                    </MenuItem>
+                  ),
+                )}
               </TextField>
             </Box>
             <Typography

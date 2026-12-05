@@ -35,6 +35,120 @@ export function getEnemyTypeRate(
   return enemyTypes.reduce((rate, enemyType) => rate * (rates?.[enemyType] ?? 1), 1);
 }
 
+/** Number of attack power types (AttackPowerType values are 0 to this - 1) */
+export const attackPowerTypeCount = 12;
+
+/**
+ * How weapons of one reinforce type (ReinforceParamWeapon) grow with upgrades, shared by all of them
+ */
+export interface WeaponReinforce {
+  /**
+   * The multiplier to each attack power type's unupgraded attack at each upgrade level, at
+   * level * 12 + type (0 where the param has none)
+   */
+  attackRates: Float64Array;
+
+  /**
+   * The multiplier to each attribute's scaling at each upgrade level, which also applies to
+   * overwritten scaling rates, e.g. a skill's 25% Faith scaling
+   */
+  scalingRates: readonly Partial<Record<Attribute, number>>[];
+}
+
+/** A weapon's attack and scaling at one upgrade level, replacing its own (Weapon levelOverrides) */
+export interface WeaponLevelOverride {
+  attack?: Partial<Record<AttackPowerType, number>>;
+  attributeScaling?: Partial<Record<Attribute, number>>;
+  attributeScalingRates?: Partial<Record<Attribute, number>>;
+}
+
+/** @returns the upgrade level of the weapon's reinforce tables that applies at an upgrade level */
+const tableLevel = (weapon: Weapon, upgradeLevel: number) =>
+  Math.min(upgradeLevel, weapon.reinforce.scalingRates.length - 1);
+
+/**
+ * @returns the weapon's base attack power for each damage type, status effect, and spell scaling at
+ * an upgrade level (a new object, unless an override's)
+ */
+export function getLevelAttack(
+  weapon: Weapon,
+  upgradeLevel: number,
+): Partial<Record<AttackPowerType, number>> {
+  const override = weapon.levelOverrides?.[upgradeLevel]?.attack;
+  if (override) return override;
+  const level = tableLevel(weapon, upgradeLevel);
+  // e.g. a weapon sent to a worker with only the levels used (withUsedLevelsOnly)
+  if (level < 0) throw new Error(`${weapon.name} has no attack at +${upgradeLevel}`);
+  const rates = weapon.reinforce.attackRates;
+  const attack: Partial<Record<AttackPowerType, number>> = {};
+  for (const [type, unupgraded] of weapon.unupgradedAttack) {
+    attack[type] = unupgraded * rates[level * attackPowerTypeCount + type];
+  }
+  if (weapon.statusAttack) Object.assign(attack, weapon.statusAttack[level]);
+  for (const additions of weapon.attackAdditions ?? []) {
+    for (const [type, value] of Object.entries(additions)) {
+      const attackPowerType = +type as AttackPowerType;
+      attack[attackPowerType] = (attack[attackPowerType] ?? 0) + value!;
+    }
+  }
+  return attack;
+}
+
+/** @returns the weapon's scaling for one attribute at an upgrade level, if it scales with it */
+export function getLevelScaling(
+  weapon: Weapon,
+  upgradeLevel: number,
+  attribute: Attribute,
+): number | undefined {
+  const override = weapon.levelOverrides?.[upgradeLevel]?.attributeScaling;
+  if (override) return override[attribute];
+  if (weapon.fixedScaling) return weapon.fixedScaling[attribute];
+  const unupgraded = weapon.unupgradedScaling[attribute];
+  return unupgraded === undefined
+    ? undefined
+    : unupgraded * weapon.reinforce.scalingRates[tableLevel(weapon, upgradeLevel)][attribute]!;
+}
+
+/** @returns the weapon's scaling for each attribute it scales with at an upgrade level */
+export function getLevelScalings(
+  weapon: Weapon,
+  upgradeLevel: number,
+): Partial<Record<Attribute, number>> {
+  const override = weapon.levelOverrides?.[upgradeLevel]?.attributeScaling;
+  if (override) return override;
+  if (weapon.fixedScaling) return weapon.fixedScaling;
+  const rates = weapon.reinforce.scalingRates[tableLevel(weapon, upgradeLevel)];
+  const scaling: Partial<Record<Attribute, number>> = {};
+  for (const attribute in weapon.unupgradedScaling) {
+    const key = attribute as Attribute;
+    scaling[key] = weapon.unupgradedScaling[key]! * rates[key]!;
+  }
+  return scaling;
+}
+
+/**
+ * @returns the upgrade multiplier for one attribute's scaling at an upgrade level, or undefined if
+ * the weapon has no upgrade rates (fixedScaling)
+ */
+export function getLevelScalingRate(
+  weapon: Weapon,
+  upgradeLevel: number,
+  attribute: Attribute,
+): number | undefined {
+  return getLevelScalingRates(weapon, upgradeLevel)?.[attribute];
+}
+
+/** @returns the upgrade multipliers to each attribute's scaling at an upgrade level, if any */
+export function getLevelScalingRates(
+  weapon: Weapon,
+  upgradeLevel: number,
+): Partial<Record<Attribute, number>> | undefined {
+  const override = weapon.levelOverrides?.[upgradeLevel];
+  if (override && "attributeScalingRates" in override) return override.attributeScalingRates;
+  if (weapon.fixedScaling) return undefined;
+  return weapon.reinforce.scalingRates[tableLevel(weapon, upgradeLevel)];
+}
+
 export interface Weapon {
   /**
    * The full unique name of the weapon, e.g. "Heavy Nightrider Glaive"
@@ -71,21 +185,41 @@ export interface Weapon {
    */
   requirements: Partial<Record<Attribute, number>>;
 
-  /**
-   * Scaling amount for each player attribute at each upgrade level
-   */
-  attributeScaling: Partial<Record<Attribute, number>>[];
+  /** The highest upgrade level: 25, 10 for a somber weapon, or 0 for one that can't be upgraded */
+  maxUpgradeLevel: number;
 
   /**
-   * The upgrade multiplier for each attribute's scaling at each upgrade level (ReinforceParamWeapon),
-   * which also applies to overwritten scaling rates, e.g. a skill's 25% Faith scaling
+   * Attack power of each damage type before upgrades, which the reinforce type's rates multiply
+   * (read the attack at an upgrade level with getLevelAttack)
    */
-  attributeScalingRates?: Partial<Record<Attribute, number>>[];
+  unupgradedAttack: readonly (readonly [AttackPowerType, number])[];
 
   /**
-   * Base attack power for each damage type, status effect, and spell scaling at each upgrade level
+   * Scaling amount for each player attribute before upgrades, which the reinforce type's rates
+   * multiply (read the scaling at an upgrade level with getLevelScaling)
    */
-  attack: Partial<Record<AttackPowerType, number>>[];
+  unupgradedScaling: Partial<Record<Attribute, number>>;
+
+  /** How the weapon's attack and scaling grow with upgrades, shared by its reinforce type */
+  reinforce: WeaponReinforce;
+
+  /**
+   * Status buildup at each upgrade level from the weapon's status SpEffects, which replaces any of
+   * the same type in its attack; shared by weapons with the same reinforce type and SpEffects
+   */
+  statusAttack?: readonly Partial<Record<AttackPowerType, number>>[];
+
+  /** Flat attack added at every upgrade level in turn, e.g. the ammunition's for a ranged weapon */
+  attackAdditions?: readonly Partial<Record<AttackPowerType, number>>[];
+
+  /**
+   * Attack, scaling, and scaling rates that replace the weapon's own at some upgrade levels, for a
+   * weapon changed for one build (e.g. with a buff's status buildup at its upgrade level)
+   */
+  levelOverrides?: Readonly<Partial<Record<number, WeaponLevelOverride>>>;
+
+  /** Scaling at every upgrade level, with no upgrade rates, e.g. a spell buff's (getSpellBuffWeapon) */
+  fixedScaling?: Partial<Record<Attribute, number>>;
 
   /**
    * Map indicating which damage types scale with which player attributes

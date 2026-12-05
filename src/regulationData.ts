@@ -1,7 +1,9 @@
 import {
+  allAttackPowerTypes,
   allDamageTypes,
   allStatusTypes,
   AttackPowerType,
+  attackPowerTypeCount,
   WeaponType,
 } from "./calculator/calculator.ts";
 import type {
@@ -9,6 +11,7 @@ import type {
   Attribute,
   EnemyTypeRates,
   Weapon,
+  WeaponReinforce,
 } from "./calculator/calculator.ts";
 
 export const defaultDamageCalcCorrectGraphId = 0;
@@ -158,6 +161,28 @@ export function decodeRegulationData(
     ]),
   );
 
+  // Each reinforce type's upgrade rates, shared by its weapons
+  const reinforceById = new Map<number, WeaponReinforce>();
+  const getReinforce = (reinforceTypeId: number, reinforceParams: ReinforceParamWeapon[]) => {
+    let reinforce = reinforceById.get(reinforceTypeId);
+    if (!reinforce) {
+      const attackRates = new Float64Array(reinforceParams.length * attackPowerTypeCount);
+      reinforceParams.forEach((reinforceParam, level) => {
+        for (const type of allAttackPowerTypes) {
+          attackRates[level * attackPowerTypeCount + type] = reinforceParam.attack[type] ?? 0;
+        }
+      });
+      reinforce = {
+        attackRates,
+        scalingRates: reinforceParams.map((reinforceParam) => reinforceParam.attributeScaling),
+      };
+      reinforceById.set(reinforceTypeId, reinforce);
+    }
+    return reinforce;
+  };
+  // Status buildup at each upgrade level, by reinforce type and status SpEffect ids
+  const statusAttackByKey = new Map<string, Partial<Record<AttackPowerType, number>>[]>();
+
   return weapons.map(
     ({
       attackElementCorrectId,
@@ -205,43 +230,30 @@ export function decodeRegulationData(
         );
       });
 
-      // Using the base unupgraded attack and ReinforceParamWeapon for this weapon, calculate the
-      // base attack at each upgrade level
-      const attack: Weapon["attack"] = reinforceParams.map((reinforceParam) => {
-        const attackAtUpgradeLevel: Weapon["attack"][number] = {};
-
-        unupgradedAttack.forEach(([attackPowerType, unupgradedAttackPower]) => {
-          attackAtUpgradeLevel[attackPowerType] =
-            unupgradedAttackPower * (reinforceParam.attack[attackPowerType] ?? 0);
+      // The status buildup at each upgrade level, from the status SpEffects offset by the level's
+      // ReinforceParamWeapon (getLevelAttack multiplies the rest of the attack)
+      const statusIds = statusSpEffectParamIds?.some((id) => id)
+        ? statusSpEffectParamIds
+        : undefined;
+      const statusKey = statusIds && `${reinforceTypeId} ${statusIds.join(" ")}`;
+      let statusAttack = statusKey ? statusAttackByKey.get(statusKey) : undefined;
+      if (statusIds && !statusAttack) {
+        statusAttack = reinforceParams.map((reinforceParam) => {
+          const offsets = [
+            reinforceParam.statusSpEffectId1,
+            reinforceParam.statusSpEffectId2,
+            reinforceParam.statusSpEffectId3,
+          ];
+          const status: Partial<Record<AttackPowerType, number>> = {};
+          statusIds.forEach((spEffectParamId, i) => {
+            if (spEffectParamId) {
+              Object.assign(status, statusSpEffectParams[spEffectParamId + (offsets[i] ?? 0)]);
+            }
+          });
+          return status;
         });
-
-        const offsets = [
-          reinforceParam.statusSpEffectId1,
-          reinforceParam.statusSpEffectId2,
-          reinforceParam.statusSpEffectId3,
-        ];
-
-        statusSpEffectParamIds?.forEach((spEffectParamId, i) => {
-          if (spEffectParamId) {
-            const statusSpEffectParam = statusSpEffectParams[spEffectParamId + (offsets[i] ?? 0)];
-            Object.assign(attackAtUpgradeLevel, statusSpEffectParam);
-          }
-        });
-
-        return attackAtUpgradeLevel;
-      });
-
-      // Using the base unupgraded scaling and ReinforceParamWeapon for this weapon, calculate the
-      // base scaling at each upgrade level
-      const attributeScaling: Weapon["attributeScaling"] = reinforceParams.map((reinforceParam) => {
-        const attributeScalingAtUpgradeLevel: Weapon["attributeScaling"][number] = {};
-        unupgradedAttributeScaling.forEach(([attribute, unupgradedScaling]) => {
-          attributeScalingAtUpgradeLevel[attribute] =
-            unupgradedScaling * reinforceParam.attributeScaling[attribute];
-        });
-
-        return attributeScalingAtUpgradeLevel;
-      });
+        statusAttackByKey.set(statusKey!, statusAttack);
+      }
 
       return {
         ...weapon,
@@ -249,11 +261,11 @@ export function decodeRegulationData(
           weapon.url === undefined
             ? `https://eldenring.wiki.gg/wiki/${weapon.weaponName.replaceAll(" ", "_")}`
             : weapon.url,
-        attack,
-        attributeScaling,
-        attributeScalingRates: reinforceParams.map(
-          (reinforceParam) => reinforceParam.attributeScaling,
-        ),
+        maxUpgradeLevel: reinforceParams.length - 1,
+        unupgradedAttack,
+        unupgradedScaling: Object.fromEntries(unupgradedAttributeScaling),
+        reinforce: getReinforce(reinforceTypeId, reinforceParams),
+        ...(statusAttack && { statusAttack }),
         attackElementCorrect,
         calcCorrectGraphs: weaponCalcCorrectGraphs,
         scalingTiers,

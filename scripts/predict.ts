@@ -284,7 +284,7 @@ function getWeapon(
     weapons.find((w) => matches(w) && w.affinityId === affinityId) ??
     (affinityId === 0 ? weapons.find((w) => matches(w) && w.affinityId === -1) : undefined);
   if (!weapon) return undefined;
-  const special = weapon.attack.length - 1 === maxSpecialUpgradeLevel;
+  const special = weapon.maxUpgradeLevel === maxSpecialUpgradeLevel;
   if (level == null) return { weapon, level: 25 };
   return { weapon, level: special ? Math.max(0, Math.ceil(level * 2.5 - 0.5)) : level };
 }

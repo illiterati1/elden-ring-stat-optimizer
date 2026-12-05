@@ -117,17 +117,12 @@ export function withAmmo(weapon: Weapon, group: AmmoGroup): Weapon {
         ]),
       ),
     }),
-    attack: weapon.attack.map((attack) => {
-      const combined = { ...attack };
-      const additions = [group.attack, group.status, bonus?.status ?? {}].flatMap((values) =>
-        Object.entries(values),
-      );
-      for (const [type, value] of additions) {
-        const attackPowerType = +type as AttackPowerType;
-        combined[attackPowerType] = (combined[attackPowerType] ?? 0) + value!;
-      }
-      return combined;
-    }),
+    attackAdditions: [
+      ...(weapon.attackAdditions ?? []),
+      group.attack,
+      group.status,
+      ...(bonus?.status ? [bonus.status] : []),
+    ],
   };
 }
 

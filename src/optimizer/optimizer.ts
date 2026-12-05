@@ -10,6 +10,8 @@ import getWeaponAttack, {
   getInfluencedMultiplier,
   combineInfluencedMultipliers,
   getAttributeScaling,
+  getLevelAttack,
+  getLevelScalings,
   ineffectivePenaltyMultiplier,
   type Weapon,
 } from "../calculator/calculator.ts";
@@ -470,11 +472,12 @@ function getTermGroups(options: OptimizeOptions, splitHits = true): Term[][] | n
     ? { ...options, hits: hits!.filter((hit) => !hit.offhand) }
     : options;
   const weaponTerms = (termWeapon: Weapon, termOptions: OptimizeOptions): Term[] => {
+    const termAttack = getLevelAttack(termWeapon, upgradeLevel);
     let terms: Term[] = damageTypes
-      .filter((damageType) => termWeapon.attack[upgradeLevel][damageType])
+      .filter((damageType) => termAttack[damageType])
       .map((damageType) => ({
         damageType,
-        base: termWeapon.attack[upgradeLevel][damageType]!,
+        base: termAttack[damageType]!,
         defense: defenses?.[damageType],
         ...(termWeapon !== weapon && { weapon: termWeapon, hits: termOptions.hits }),
       }));
@@ -570,7 +573,7 @@ export function getAttackScaling(options: OptimizeOptions): {
 } {
   const { weapon, upgradeLevel } = options;
   const sources = getScalingSources(options);
-  if (!sources) return { scaling: weapon.attributeScaling[upgradeLevel] };
+  if (!sources) return { scaling: getLevelScalings(weapon, upgradeLevel) };
   const scaling: Partial<Record<Attribute, number>> = {};
   const mixed: Partial<Record<Attribute, ScalingSource[]>> = {};
   for (const attribute of allAttributes) {
@@ -820,6 +823,13 @@ function buildModel(options: OptimizeOptions, terms: Term[]): Model {
     const requirement = weapon.requirements[attribute] ?? 0;
     const unmet = new Uint8Array(maxAttributeValue + 1);
     const contributions = terms.map(() => new Float64Array(maxAttributeValue + 1));
+    // Each term's scaling with the attribute and its curve (as getAttributeBonus reads them)
+    const termScalings = terms.map(({ damageType, weapon: termWeapon = weapon }) =>
+      getAttributeScaling(termWeapon, upgradeLevel, damageType, attribute),
+    );
+    const termGraphs = terms.map(
+      ({ damageType, weapon: termWeapon = weapon }) => termWeapon.calcCorrectGraphs[damageType],
+    );
 
     for (let value = model.min[i]; value <= maxAttributeValue; value++) {
       // The value used for scaling and requirements, after bonuses and two handing (as
@@ -829,16 +839,11 @@ function buildModel(options: OptimizeOptions, terms: Term[]): Model {
         attribute === "str" && twoHandBonus ? Math.floor(effectiveValue * 1.5) : effectiveValue;
 
       unmet[value] = adjustedValue < requirement ? 1 : 0;
-      terms.forEach(({ damageType, base, noTwoHandBonus, weapon: termWeapon = weapon }, t) => {
+      terms.forEach(({ base, noTwoHandBonus }, t) => {
+        const scaling = termScalings[t];
         contributions[t][value] =
           base *
-          getAttributeBonus(
-            termWeapon,
-            upgradeLevel,
-            damageType,
-            attribute,
-            noTwoHandBonus ? effectiveValue : adjustedValue,
-          );
+          (scaling ? termGraphs[t][noTwoHandBonus ? effectiveValue : adjustedValue] * scaling : 0);
       });
     }
 

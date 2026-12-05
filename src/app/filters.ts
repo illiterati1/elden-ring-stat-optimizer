@@ -1,6 +1,6 @@
 import { allDamageTypes, allStatusTypes, AttackPowerType } from "../calculator/attackPowerTypes.ts";
 import { allAttributes, type Attribute } from "../calculator/attributes.ts";
-import type { Weapon } from "../calculator/weapon.ts";
+import { getLevelAttack, getLevelScalings, type Weapon } from "../calculator/weapon.ts";
 import {
   getWeaponUpgradeLevel,
   type AttackDataHit,
@@ -66,7 +66,7 @@ export function countActiveFilters(filters: WeaponFilters, onlyBuffable: boolean
 }
 
 function baseAttack(weapon: Weapon, regularUpgradeLevel: number) {
-  return weapon.attack[getWeaponUpgradeLevel(weapon, regularUpgradeLevel)] ?? {};
+  return getLevelAttack(weapon, getWeaponUpgradeLevel(weapon, regularUpgradeLevel));
 }
 
 /**
@@ -184,8 +184,10 @@ export function passesFilters(request: BuildRequest, filters: WeaponFilters, mov
     if (tooHigh) return false;
   }
   if (filters.scalesWith.length > 0) {
-    const scaling =
-      weapon.attributeScaling[getWeaponUpgradeLevel(weapon, request.regularUpgradeLevel)] ?? {};
+    const scaling = getLevelScalings(
+      weapon,
+      getWeaponUpgradeLevel(weapon, request.regularUpgradeLevel),
+    );
     if (!filters.scalesWith.every((attribute) => (scaling[attribute] ?? 0) > 0)) return false;
   }
   if (filters.physicalTypes.length > 0) {

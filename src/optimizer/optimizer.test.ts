@@ -9,6 +9,8 @@ import getWeaponAttack, {
   type Attribute,
   type Attributes,
   getAttributeScaling,
+  getLevelAttack,
+  getLevelScaling,
   type Weapon,
 } from "../calculator/calculator.ts";
 import { decodeRegulationData } from "../regulationData.ts";
@@ -184,7 +186,7 @@ describe("getAttributeScaling", () => {
     const failures: string[] = [];
     for (const weapon of weapons) {
       const overwritten: Weapon = { ...weapon, attackElementCorrect: allOverwritten };
-      for (let upgradeLevel = 0; upgradeLevel < weapon.attack.length; upgradeLevel++) {
+      for (let upgradeLevel = 0; upgradeLevel <= weapon.maxUpgradeLevel; upgradeLevel++) {
         for (const type of attackPowerTypes) {
           for (const attribute of allAttributes) {
             for (const scalingWeapon of [weapon, overwritten]) {
@@ -231,7 +233,7 @@ describe("optimizeAttributes", () => {
 
       const options: OptimizeOptions = {
         weapon,
-        upgradeLevel: weapon.attack.length - 1,
+        upgradeLevel: weapon.maxUpgradeLevel,
         twoHanding: false,
         attributes,
         bonusAttributes: noBonus,
@@ -287,11 +289,11 @@ describe("optimizeAttributes", () => {
   ] as const) {
     it(`finds the exact best allocation at every level for ${name} with defenses`, () => {
       const weapon = getWeapon(name);
-      const upgradeLevel = weapon.attack.length - 1;
+      const upgradeLevel = weapon.maxUpgradeLevel;
       const scales = (attribute: Attribute) =>
         allDamageTypes.some(
           (damageType) =>
-            weapon.attack[upgradeLevel][damageType] &&
+            getLevelAttack(weapon, upgradeLevel)[damageType] &&
             getAttributeScaling(weapon, upgradeLevel, damageType, attribute) > 0,
         );
       const options: OptimizeOptions = {
@@ -504,7 +506,7 @@ describe("getBreakdown", () => {
       const weapon = getWeapon(name);
       const options: OptimizeOptions = {
         weapon,
-        upgradeLevel: weapon.attack.length - 1,
+        upgradeLevel: weapon.maxUpgradeLevel,
         twoHanding: false,
         attributes: { str: 30, dex: 30, int: 30, fai: 30, arc: 30 },
         bonusAttributes: noBonus,
@@ -561,7 +563,7 @@ describe("getBreakdown", () => {
       { str: 10, dex: 10, int: 10, fai: 10, arc: 10 },
     );
     expect(physical.penalized).toBe(true);
-    expect(physical.base).toBeCloseTo(weapon.attack[25][AttackPowerType.PHYSICAL]! * 0.6);
+    expect(physical.base).toBeCloseTo(getLevelAttack(weapon, 25)[AttackPowerType.PHYSICAL]! * 0.6);
     expect(physical.attributes).toEqual({});
   });
 });
@@ -587,7 +589,7 @@ describe("optimizeBuild", () => {
         ...weapon.attackElementCorrect,
         [AttackPowerType.MAGIC]: { ...weapon.attackElementCorrect[AttackPowerType.MAGIC], arc: 1 },
       },
-      attributeScalingRates: undefined,
+      levelOverrides: { [weapon.maxUpgradeLevel]: { attributeScalingRates: undefined } },
     };
     const brokenRequest = { ...request, weapon: broken, row: { id: "row", name: "Row" } };
     expect(() => optimizeBuild(brokenRequest)).toThrow(/no finite arc scaling/);
@@ -801,7 +803,7 @@ describe("bows", () => {
       weapon: bow,
       attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
       twoHanding: true,
-      upgradeLevel: bow.attack.length - 1,
+      upgradeLevel: bow.maxUpgradeLevel,
     });
     return {
       attackPower,
@@ -1226,13 +1228,15 @@ describe("withAmmo", () => {
     };
     const combined = withAmmo(longbow, bloodbone);
     expect(combined.name).toBe("Longbow (Bloodbone Arrow)");
-    combined.attack.forEach((attack, upgradeLevel) => {
-      const bow = longbow.attack[upgradeLevel];
+    expect(combined.maxUpgradeLevel).toBe(25);
+    for (let upgradeLevel = 0; upgradeLevel <= combined.maxUpgradeLevel; upgradeLevel++) {
+      const attack = getLevelAttack(combined, upgradeLevel);
+      const bow = getLevelAttack(longbow, upgradeLevel);
       expect(attack[AttackPowerType.PHYSICAL]).toBe((bow[AttackPowerType.PHYSICAL] ?? 0) + 28);
       expect(attack[AttackPowerType.BLEED]).toBe((bow[AttackPowerType.BLEED] ?? 0) + 55);
-    });
+    }
     // The bow's own data isn't changed
-    expect(longbow.attack[0][AttackPowerType.BLEED]).toBeUndefined();
+    expect(getLevelAttack(longbow, 0)[AttackPowerType.BLEED]).toBeUndefined();
 
     // The arrow's damage is scaled by the bow
     const stats = { str: 20, dex: 40, int: 10, fai: 10, arc: 10 };
@@ -1240,9 +1244,9 @@ describe("withAmmo", () => {
     const withArrow = getWeaponAttack({ weapon: combined, attributes: stats, upgradeLevel: 25 });
     const scaling =
       bowOnly.attackPower[AttackPowerType.PHYSICAL]! /
-      longbow.attack[25][AttackPowerType.PHYSICAL]!;
+      getLevelAttack(longbow, 25)[AttackPowerType.PHYSICAL]!;
     expect(withArrow.attackPower[AttackPowerType.PHYSICAL]).toBeCloseTo(
-      (longbow.attack[25][AttackPowerType.PHYSICAL]! + 28) * scaling,
+      (getLevelAttack(longbow, 25)[AttackPowerType.PHYSICAL]! + 28) * scaling,
     );
   });
 });
@@ -1852,7 +1856,7 @@ describe("attacks", () => {
     ]) {
       const options: OptimizeOptions = {
         weapon,
-        upgradeLevel: weapon.attack.length - 1,
+        upgradeLevel: weapon.maxUpgradeLevel,
         twoHanding: false,
         attributes: { str: 10, dex: 10, int: 20, fai: 9, arc: 9 },
         bonusAttributes: noBonus,
@@ -2146,7 +2150,7 @@ describe("attacks", () => {
     const factor =
       1 +
       rippleBlade.calcCorrectGraphs[AttackPowerType.POISON][99] *
-        rippleBlade.attributeScaling.at(-1)!.arc!;
+        getLevelScaling(rippleBlade, rippleBlade.maxUpgradeLevel, "arc")!;
     expect(statusOf("Poison Grease", 99)[AttackPowerType.POISON]).toBeCloseTo(63 * factor);
     expect(statusOf("Poison Grease", 10)[AttackPowerType.POISON]).toBeLessThan(63 * factor);
     // Rot and frost don't scale with Arcane
