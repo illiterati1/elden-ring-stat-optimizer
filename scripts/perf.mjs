@@ -10,12 +10,12 @@
  *   are loose, and the baseline is only meaningful on the machine it was recorded on
  *
  * Usage: npm run perf [-- --update] [--runs N] [--only <scenario>] [--skip-build] [--tolerance X]
- *   [--engine rust]
+ *   [--engine ts|rust]
  *   --update      save this run's numbers as the new baseline (after an intended change)
  *   --runs N      measured interactions per scenario (even, so the settings end where they began)
  *   --only NAME   run only the scenarios whose name contains NAME
  *   --skip-build  reuse the last build (only when the app hasn't changed since)
- *   --engine rust run the workers' Rust (WASM) engine instead of the TS (the page's ?engine=)
+ *   --engine ts    run the workers' TS engine instead of the default Rust (WASM) one (the page's ?engine=)
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -36,7 +36,7 @@ const { values: args } = parseArgs({
     only: { type: "string" },
     "skip-build": { type: "boolean", default: false },
     tolerance: { type: "string", default: "1.5" },
-    // The workers' engine: the page's ?engine= (rust for the WASM one)
+    // The workers' engine: the page's ?engine= (ts for the TS one; Rust is the default)
     engine: { type: "string" },
   },
 });

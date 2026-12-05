@@ -47,12 +47,12 @@ export interface OptimizerWorker {
 }
 
 /**
- * True to run the Rust engine (crates/er-calc-wasm) in the workers instead of the TS, with
- * `?engine=rust` in the page's URL, for comparing the two. Read when the page loads, before
- * anything rewrites the URL.
+ * True to run the Rust engine (crates/er-calc-wasm) in the workers: the default. `?engine=ts` in the
+ * page's URL runs the TS engine instead, as a fallback and for comparing the two. Read when the page
+ * loads, before anything rewrites the URL.
  */
 const rustEngine =
-  typeof location !== "undefined" && new URLSearchParams(location.search).get("engine") === "rust";
+  typeof location === "undefined" || new URLSearchParams(location.search).get("engine") !== "ts";
 
 /**
  * (The worker's name tells it which engine to run. Two calls, since Vite only finds a worker whose

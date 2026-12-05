@@ -70,9 +70,10 @@ function findCurve(options: OptimizeOptions) {
 }
 
 /**
- * The Rust engine (crates/er-calc-wasm, built to WASM by `npm run wasm`) instead of the TS, if the
- * page asked for it: WorkerPool names the worker "rust" (`?engine=rust`). Its curves have their own
- * cache, in the WASM instance. Loaded only then, so the TS engine's workers don't fetch it.
+ * The Rust engine (crates/er-calc-wasm, built to WASM by `npm run wasm`) instead of the TS when
+ * WorkerPool names the worker "rust": the page's default (`?engine=ts` for the TS; the MCP server's
+ * workers have no name, so run the TS). Its curves have their own cache, in the WASM instance.
+ * Loaded only then, so the TS engine's workers don't fetch it.
  */
 const rustEngine = self.name === "rust" ? loadRustEngine() : undefined;
 
