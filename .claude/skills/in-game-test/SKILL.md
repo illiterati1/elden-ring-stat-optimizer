@@ -87,8 +87,10 @@ Use these instead of writing your own dumps:
   chain with each bullet's speed, life, radius, spread, delays, re-hit time and attack, following
   `HitBulletID` and `intervalCreateBulletId`. A skill window's behavior is 600000000 + the weapon's
   behaviorVariationId × 1000 + judge % 1000.
-- `python3 -I scripts/diff_ashes.py [rev] [--skills]` — what a rebuild changed in
-  `public/ashes.json`, by path (against HEAD by default).
+- `python3 -I scripts/diff_data.py public/<file>.json [rev] [--entries]` — what a rebuild changed
+  in a data file (ashes, movesets, enemies…), by path (against HEAD by default). movesets.json is
+  compared with its step-list pool expanded, since a rebuild can renumber the pool. For ashes.json,
+  `scripts/diff_ashes.py [rev] [--skills]` is the same thing.
 
 ## Conventions
 
@@ -135,7 +137,7 @@ Use these instead of writing your own dumps:
    `data/in-game-tests.md` for anything that would settle it.
 3. **Fix** in the build script (a cited override, or a real rule if it generalizes), rebuild with
    `python3 -I scripts/build_ash_data.py "<Game>"` (or the moveset/enemy build script), and check
-   with `scripts/diff_ashes.py` that an ash rebuild only touches what you meant. Every fitted or
+   with `scripts/diff_data.py` that the rebuild only touches what you meant. Every fitted or
    hand-set value gets a line in `data/fits.md` in the same commit, and "Fitted (data/fits.md)" in its
    code comment; when a test explains one, move it to that file's Explained section.
 4. **Lock it in:** add the in-game numbers to the test's comment and assert the calculator's values.

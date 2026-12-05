@@ -781,7 +781,7 @@ function getStepHpDamages(
     const { hpDamage } = hit;
     if (!hpDamage) return 0;
     const time = hitTimes?.[i];
-    const { rate, flat = 0, interval } = hpDamage;
+    const { interval } = hpDamage;
     const ticks = Math.min(hpDamage.ticks, tickLimits?.[i] ?? Infinity);
     if (time == null || !interval) {
       return getHpDamage({ ...hpDamage, ticks }, enemyHp, hpBurnDamageRate);
