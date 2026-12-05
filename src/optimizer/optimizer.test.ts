@@ -22761,6 +22761,18 @@ describe("powerstance off hand weapons", () => {
     expect(mainFire[0][0]).toBeGreaterThan(plain[0][0]);
     expect(mainFire[1]).toEqual(plain[1]);
   });
+
+  it("puts a first-attack-only buff on the off hand's hits of the first step", () => {
+    // Determination on the off hand weapon: ×1.6 on its hits of the first step
+    const plain = hits("Longsword", { name: "Longsword" });
+    const offDetermination = hits(
+      "Longsword",
+      { name: "Longsword" },
+      grease("Determination", "off"),
+    );
+    expect(offDetermination[0]).toEqual(plain[0]);
+    expect(offDetermination[1][0]).toBeCloseTo(plain[1][0] * 1.6, 0);
+  });
 });
 
 describe("timing coverage", () => {

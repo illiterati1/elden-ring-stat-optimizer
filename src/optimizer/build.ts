@@ -424,6 +424,11 @@ export interface AttackDataHit {
   stanceBase?: number;
   /** For a hit with an off hand weapon, its status attack power, instead of the weapon's */
   statusAttackPower?: Partial<Record<AttackPowerType, number>>;
+  /**
+   * True for a hit of the attack's first step with hits, for buffs on the first attack only
+   * (firstAttackOnly). Set by optimizeBuild, not in the data; on the hit so copies of it keep it.
+   */
+  firstStep?: boolean;
 }
 
 /**
@@ -559,6 +564,21 @@ export function getAttackRates(effects: readonly BuffEffect[]): number[] {
   });
 }
 
+/**
+ * @returns the attack with its first step with hits marked (AttackDataHit firstStep): a stance step
+ * without any, e.g. Stamp's stamp, comes first
+ */
+function withFirstStepMarked(attack: AttackData): AttackData {
+  const first = attack.steps.findIndex((step) => step.length);
+  if (first < 0) return attack;
+  return {
+    ...attack,
+    steps: attack.steps.map((step, i) =>
+      i === first ? step.map((hit) => ({ ...hit, firstStep: true })) : step,
+    ),
+  };
+}
+
 /** @returns true if a buff effect applies to a hit of an attack */
 function buffAppliesTo(effect: BuffEffect, hit: AttackDataHit, attack: AttackData | undefined) {
   return (
@@ -566,10 +586,7 @@ function buffAppliesTo(effect: BuffEffect, hit: AttackDataHit, attack: AttackDat
     (!effect.categories ||
       effect.categories.some((category) => hit.categories?.includes(category))) &&
     (!effect.critical || !!attack?.critical || !!hit.critical) &&
-    // (the first step with hits: a stance step without any, e.g. Stamp's stamp, comes first)
-    (!effect.firstAttackOnly ||
-      !attack ||
-      !!attack.steps.find((step) => step.length)?.includes(hit)) &&
+    (!effect.firstAttackOnly || !attack || !!hit.firstStep) &&
     (!effect.physicalTypes || effect.physicalTypes.includes(hit.physicalType))
   );
 }
@@ -681,8 +698,8 @@ function applyCriticalEffects(
   effects: CriticalEffects | undefined,
 ): AttackData {
   if (!effects) return attack;
-  // Copied only when a step's times change, so the worker can tell they're the request's own and not
-  // send them back
+  // Copied only when a step's times change, so the worker can tell at once they're the request's
+  // own and not send them back (withoutRequestStepTimes)
   let stepTimes: typeof attack.stepTimes;
   const steps = attack.steps.map((step, stepIndex) => {
     const times = attack.stepTimes?.[stepIndex];
@@ -1987,7 +2004,10 @@ export function optimizeBuild(
   const attack =
     requestedAttack &&
     applyHpDamageBuffs(
-      applyStanceBuffs(applyCriticalEffects(requestedAttack, criticalEffects), buffs),
+      applyStanceBuffs(
+        withFirstStepMarked(applyCriticalEffects(requestedAttack, criticalEffects)),
+        buffs,
+      ),
       buffs,
     );
   const spellScaling = buffs.find((effect) => effect.flat && effect.spellScaling)?.spellScaling;

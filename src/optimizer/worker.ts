@@ -133,14 +133,18 @@ function withoutAttackSteps(result: BuildResult): BuildResult {
 }
 
 /**
- * Leaves out a result's step times when they're its request's own, since the page has those
+ * Leaves out a result's step times when they're the same as its request's, since the page has those
  * already (shared between requests) and copying them into every result took a lot of memory.
- * WorkerPool puts the page's copy back.
+ * WorkerPool puts the page's copy back. Compared by value, not as the same object, so it works on
+ * results that were copied (e.g. from WebAssembly).
  */
 function withoutRequestStepTimes(result: BuildResult, request: BuildRequest) {
+  const own = request.attack?.stepTimes;
   if (
     result.attackStepTimes === undefined ||
-    result.attackStepTimes !== request.attack?.stepTimes
+    own === undefined ||
+    (result.attackStepTimes !== own &&
+      JSON.stringify(result.attackStepTimes) !== JSON.stringify(own))
   ) {
     return result;
   }
