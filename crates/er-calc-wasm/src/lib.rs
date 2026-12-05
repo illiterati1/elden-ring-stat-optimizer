@@ -1,11 +1,26 @@
 //! JS entry points to er-calc. Values cross as plain JS objects shaped like the TS engine's
 //! (serde-wasm-bindgen), so callers pass the same weapons and options they'd give the TS.
 
-use er_calc::optimizer::build::{optimize_build, BuildRequest};
+use std::cell::RefCell;
+
+use er_calc::optimizer::build::{get_error_result, optimize_build, BuildRequest, BuildResult};
+use er_calc::optimizer::curve_cache::CurveCache;
 use er_calc::optimizer::{get_breakdown, optimize_attributes, OptimizeOptions};
 use er_calc::{get_weapon_attack, Attributes, Weapon, WeaponAttackOptions};
+use js_sys::{Array, Float64Array, Reflect};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = console, js_name = error)]
+    fn console_error(message: &str);
+}
+
+thread_local! {
+    /// The worker's curves (each worker has its own WASM instance), kept between requests
+    static CURVE_CACHE: RefCell<CurveCache> = RefCell::new(CurveCache::default());
+}
 
 #[wasm_bindgen(start)]
 fn start() {
@@ -61,4 +76,73 @@ pub fn get_breakdown_js(options: JsValue, leveled: JsValue) -> Result<JsValue, J
 pub fn optimize_build_js(request: JsValue) -> Result<JsValue, JsError> {
     let request: BuildRequest = serde_wasm_bindgen::from_value(request)?;
     to_js(&optimize_build(&request, &mut optimize_attributes)?)
+}
+
+/// optimizeBuild with the curve cache: one weapon's build, as the worker sends it but for the
+/// worker's own changes to it (attackStepsText etc.). curve.values and dps are Float64Arrays. A
+/// calculation error (a bug) gives a not applicable result saying so, logged to the console, so the
+/// rest of the run still finishes (the worker's optimizeBuildSafely).
+#[wasm_bindgen(js_name = optimizeBuildCached)]
+pub fn optimize_build_cached(request: JsValue) -> Result<JsValue, JsError> {
+    let request: BuildRequest = serde_wasm_bindgen::from_value(request)?;
+    let result = CURVE_CACHE.with_borrow_mut(|cache| {
+        optimize_build(&request, &mut |options| cache.find_curve(options))
+    });
+    let result = result.unwrap_or_else(|error| {
+        console_error(&format!(
+            "Calculating {} failed: {error}",
+            request.weapon.name
+        ));
+        get_error_result(&request, &error)
+    });
+    result_to_js(result)
+}
+
+/// A result with its curve's values and dps as Float64Arrays, as the TS has them (so they move from
+/// the worker without a copy)
+fn result_to_js(mut result: BuildResult) -> Result<JsValue, JsError> {
+    let values = std::mem::take(&mut result.curve.values);
+    let dps = result.curve.dps.take();
+    let js = to_js(&result)?;
+    let curve = Reflect::get(&js, &"curve".into()).map_err(|_| JsError::new("no curve"))?;
+    let set = |key: &str, value: &[f64]| {
+        Reflect::set(&curve, &key.into(), &Float64Array::from(value))
+            .map_err(|_| JsError::new("couldn't set the curve's arrays"))
+    };
+    set("values", &values)?;
+    if let Some(dps) = dps {
+        set("dps", &dps)?;
+    }
+    Ok(js)
+}
+
+/// The DPS curves of some requests (the worker's handleDpsRequest): each one's damage per second at
+/// every level as a Float64Array, through the curve cache, or undefined if its attack's timing isn't
+/// known or the calculation fails (logged to the console)
+#[wasm_bindgen(js_name = dpsCurves)]
+pub fn dps_curves(requests: JsValue) -> Result<Array, JsError> {
+    let requests: Vec<BuildRequest> = serde_wasm_bindgen::from_value(requests)?;
+    let curves = Array::new();
+    for mut request in requests {
+        request.fast = Some(false);
+        request.dps_curve = Some(true);
+        let result = CURVE_CACHE.with_borrow_mut(|cache| {
+            optimize_build(&request, &mut |options| cache.find_curve(options))
+        });
+        let curve = match result {
+            Ok(result) => result
+                .curve
+                .dps
+                .map(|dps| Float64Array::from(&dps[..]).into()),
+            Err(error) => {
+                console_error(&format!(
+                    "Calculating {}'s DPS curve failed: {error}",
+                    request.weapon.name
+                ));
+                None
+            }
+        };
+        curves.push(&curve.unwrap_or(JsValue::UNDEFINED));
+    }
+    Ok(curves)
 }

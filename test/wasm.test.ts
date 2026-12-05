@@ -27,6 +27,8 @@ interface ErCalcWasm {
   optimizeAttributes(options: OptimizeOptions): OptimizationCurve | null;
   getBreakdown(options: OptimizeOptions, leveled: Attributes): unknown;
   optimizeBuild(request: BuildRequest): unknown;
+  optimizeBuildCached(request: BuildRequest): unknown;
+  dpsCurves(requests: BuildRequest[]): (Float64Array | undefined)[];
 }
 
 async function loadWasm() {
@@ -240,6 +242,48 @@ describe.skipIf(!built)("Rust engine (WASM) matches TS", () => {
       )} ms`,
     );
     expect(requests).toBeGreaterThan(2000);
+    expect(found).toEqual([]);
+  }, 600_000);
+
+  // The worker's entry points (src/optimizer/worker.ts with ?engine=rust): every generated request
+  // twice through the WASM's curve cache, so the second pass finds each curve cached, and every 10th's
+  // DPS curve. (Not the optimizer tests' requests: some change a weapon without renaming it, which
+  // the cache key, like the TS worker's, takes as the same weapon.)
+  it("optimizeBuildCached and dpsCurves", async () => {
+    const wasm = await loadWasm();
+    const encoder = new FixtureWriter();
+    const found: string[] = [];
+    const records = [
+      ...readFixtures<{ label: string; request: BuildRequest }>(fixtureFiles.optimizer),
+    ];
+    for (const pass of [1, 2]) {
+      for (const { label, request } of records) {
+        const actual = wasm.optimizeBuildCached(request) as ReturnType<typeof optimizeBuild>;
+        expect(actual.curve.values).toBeInstanceOf(Float64Array);
+        for (const difference of differences(
+          encoder.encode(optimizeBuild(request)),
+          encoder.encode(actual),
+          "",
+          tolerance,
+        )) {
+          if (found.length < 20) found.push(`pass ${pass} ${label}  ${difference}`);
+        }
+      }
+    }
+    const dpsRequests = records.filter((_, i) => i % 10 === 0).map(({ request }) => request);
+    const curves = wasm.dpsCurves(dpsRequests);
+    expect(curves.filter((curve) => curve instanceof Float64Array).length).toBeGreaterThan(50);
+    dpsRequests.forEach((request, i) => {
+      const expected = optimizeBuild({ ...request, fast: false, dpsCurve: true }).curve.dps;
+      for (const difference of differences(
+        encoder.encode(expected),
+        encoder.encode(curves[i]),
+        "",
+        tolerance,
+      )) {
+        if (found.length < 20) found.push(`dps ${request.weapon.name}  ${difference}`);
+      }
+    });
     expect(found).toEqual([]);
   }, 600_000);
 });

@@ -23,7 +23,7 @@ import {
 export const linkVersion = "1";
 
 /** Parameters that aren't part of the scenario, kept in the address when a link is opened */
-const otherParams = new Set(["debug"]);
+const otherParams = new Set(["debug", "engine"]);
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

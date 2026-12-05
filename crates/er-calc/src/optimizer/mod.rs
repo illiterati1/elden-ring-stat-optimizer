@@ -10,6 +10,7 @@
 
 pub mod allocations;
 pub mod build;
+pub mod curve_cache;
 pub mod defense;
 pub mod limits;
 pub mod runes;

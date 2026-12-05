@@ -37,6 +37,6 @@ __pycache__/
 CLAUDE.local.md
 examples.md
 
-# Rust build output, and the WASM package (npm run wasm)
+# Rust build output. (The WASM package, crates/er-calc-wasm/pkg from `npm run wasm`, is committed:
+# the deploy's build image has no Rust.)
 /target
-/crates/er-calc-wasm/pkg

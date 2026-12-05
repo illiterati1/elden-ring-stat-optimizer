@@ -69,6 +69,24 @@ function findCurve(options: OptimizeOptions) {
   return curve;
 }
 
+/**
+ * The Rust engine (crates/er-calc-wasm, built to WASM by `npm run wasm`) instead of the TS, if the
+ * page asked for it: WorkerPool names the worker "rust" (`?engine=rust`). Its curves have their own
+ * cache, in the WASM instance. Loaded only then, so the TS engine's workers don't fetch it.
+ */
+const rustEngine = self.name === "rust" ? loadRustEngine() : undefined;
+
+async function loadRustEngine() {
+  const [engine, { default: wasmUrl }] = await Promise.all([
+    import("../../crates/er-calc-wasm/pkg/er_calc_wasm.js"),
+    import("../../crates/er-calc-wasm/pkg/er_calc_wasm_bg.wasm?url"),
+  ]);
+  await engine.default({ module_or_path: wasmUrl });
+  return engine;
+}
+
+type RustEngine = Awaited<ReturnType<typeof loadRustEngine>>;
+
 /** Lets queued messages run without the minimum delay setTimeout has */
 function yieldToMessages() {
   return new Promise<void>((resolve) => {
@@ -88,9 +106,12 @@ let latestId = -1;
  * optimizeBuild, or a not applicable result saying what went wrong if it throws (a bug), so the rest
  * of the run still finishes
  */
-function optimizeBuildSafely(request: BuildRequest): BuildResult {
+function optimizeBuildSafely(request: BuildRequest, rust: RustEngine | undefined): BuildResult {
   try {
-    return optimizeBuild(request, findCurve);
+    // (Rust returns a calculation error's result itself, so this catches only what it couldn't read)
+    return rust
+      ? (rust.optimizeBuildCached(request) as BuildResult)
+      : optimizeBuild(request, findCurve);
   } catch (error) {
     console.error(`Calculating ${request.weapon.name} failed:`, error);
     return getErrorResult(request, error);
@@ -102,6 +123,7 @@ function optimizeBuildSafely(request: BuildRequest): BuildResult {
  * @returns the results, or null if a newer request arrived meanwhile
  */
 async function optimizeAll(id: number, requests: readonly BuildRequest[]) {
+  const rust = await rustEngine;
   const results: BuildResult[] = [];
   let lastYield = performance.now();
   for (const request of requests) {
@@ -111,7 +133,7 @@ async function optimizeAll(id: number, requests: readonly BuildRequest[]) {
     }
     if (id !== latestId) return null;
     results.push(
-      withoutAttackSteps(withoutRequestStepTimes(optimizeBuildSafely(request), request)),
+      withoutAttackSteps(withoutRequestStepTimes(optimizeBuildSafely(request, rust), request)),
     );
   }
   return results;
@@ -172,16 +194,19 @@ async function handleRequest({ id, chunk, requests }: WorkerRequest) {
  * Works out the DPS curves between the results' batches, finding each curve in the cache when the
  * results have already used it
  */
-function handleDpsRequest({ dpsId, requests }: DpsCurveRequest) {
+async function handleDpsRequest({ dpsId, requests }: DpsCurveRequest) {
+  const rust = await rustEngine;
   // A request that throws (a bug) gets no curve, like one without a DPS
-  const curves = requests.map((request) => {
-    try {
-      return optimizeBuild({ ...request, fast: false, dpsCurve: true }, findCurve).curve.dps;
-    } catch (error) {
-      console.error(`Calculating ${request.weapon.name}'s DPS curve failed:`, error);
-      return undefined;
-    }
-  });
+  const curves: (Float64Array | undefined)[] = rust
+    ? (rust.dpsCurves(requests) as (Float64Array | undefined)[])
+    : requests.map((request) => {
+        try {
+          return optimizeBuild({ ...request, fast: false, dpsCurve: true }, findCurve).curve.dps;
+        } catch (error) {
+          console.error(`Calculating ${request.weapon.name}'s DPS curve failed:`, error);
+          return undefined;
+        }
+      });
   const response: DpsCurveResponse = { dpsId, curves };
   self.postMessage(response, {
     transfer: curves.flatMap((curve) => (curve ? [curve.buffer] : [])) as ArrayBuffer[],
@@ -190,7 +215,7 @@ function handleDpsRequest({ dpsId, requests }: DpsCurveRequest) {
 
 self.onmessage = (evt: MessageEvent<WorkerRequest | DpsCurveRequest>) => {
   if ("dpsId" in evt.data) {
-    handleDpsRequest(evt.data);
+    void handleDpsRequest(evt.data);
     return;
   }
   latestId = evt.data.id;

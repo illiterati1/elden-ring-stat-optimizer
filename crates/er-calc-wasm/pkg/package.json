@@ -1,0 +1,16 @@
+{
+  "name": "er-calc-wasm",
+  "type": "module",
+  "description": "wasm-bindgen shim over er-calc, for the app's workers and the TS-vs-Rust tests",
+  "version": "0.1.0",
+  "files": [
+    "er_calc_wasm_bg.wasm",
+    "er_calc_wasm.js",
+    "er_calc_wasm.d.ts"
+  ],
+  "main": "er_calc_wasm.js",
+  "types": "er_calc_wasm.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

@@ -1,0 +1,86 @@
+/* tslint:disable */
+/* eslint-disable */
+
+/**
+ * The DPS curves of some requests (the worker's handleDpsRequest): each one's damage per second at
+ * every level as a Float64Array, through the curve cache, or undefined if its attack's timing isn't
+ * known or the calculation fails (logged to the console)
+ */
+export function dpsCurves(requests: any): Array<any>;
+
+/**
+ * getBreakdown: where the objective value comes from for the given leveled attributes
+ */
+export function getBreakdown(options: any, leveled: any): any;
+
+/**
+ * getWeaponAttack for one weapon with each set of options (`{attributes, twoHanding, upgradeLevel,
+ * …}`), so the weapon is converted once
+ */
+export function getWeaponAttacks(weapon: any, options: any): any;
+
+/**
+ * optimizeAttributes: the best attributes at every level (`OptimizationCurve`, allocations a
+ * Uint8Array), or null if the objective doesn't apply to the weapon
+ */
+export function optimizeAttributes(options: any): any;
+
+/**
+ * optimizeBuild with optimizeAttributes finding the curve: one weapon's build (`BuildResult`,
+ * curve.values and dps arrays, curve.allocations a Uint8Array). Throws on a calculation error,
+ * like the TS (the worker turns it into getErrorResult).
+ */
+export function optimizeBuild(request: any): any;
+
+/**
+ * optimizeBuild with the curve cache: one weapon's build, as the worker sends it but for the
+ * worker's own changes to it (attackStepsText etc.). curve.values and dps are Float64Arrays. A
+ * calculation error (a bug) gives a not applicable result saying so, logged to the console, so the
+ * rest of the run still finishes (the worker's optimizeBuildSafely).
+ */
+export function optimizeBuildCached(request: any): any;
+
+export function start(): void;
+
+export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
+
+export interface InitOutput {
+    readonly memory: WebAssembly.Memory;
+    readonly dpsCurves: (a: any) => [number, number, number];
+    readonly getBreakdown: (a: any, b: any) => [number, number, number];
+    readonly getWeaponAttacks: (a: any, b: any) => [number, number, number];
+    readonly optimizeAttributes: (a: any) => [number, number, number];
+    readonly optimizeBuild: (a: any) => [number, number, number];
+    readonly optimizeBuildCached: (a: any) => [number, number, number];
+    readonly start: () => void;
+    readonly __wbindgen_malloc: (a: number, b: number) => number;
+    readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
+    readonly __wbindgen_exn_store: (a: number) => void;
+    readonly __externref_table_alloc: () => number;
+    readonly __wbindgen_externrefs: WebAssembly.Table;
+    readonly __externref_table_dealloc: (a: number) => void;
+    readonly __wbindgen_start: () => void;
+}
+
+export type SyncInitInput = BufferSource | WebAssembly.Module;
+
+/**
+ * Instantiates the given `module`, which can either be bytes or
+ * a precompiled `WebAssembly.Module`.
+ *
+ * @param {{ module: SyncInitInput }} module - Passing `SyncInitInput` directly is deprecated.
+ *
+ * @returns {InitOutput}
+ */
+export function initSync(module: { module: SyncInitInput } | SyncInitInput): InitOutput;
+
+/**
+ * If `module_or_path` is {RequestInfo} or {URL}, makes a request and
+ * for everything else, calls `WebAssembly.instantiate` directly.
+ *
+ * @param {{ module_or_path: InitInput | Promise<InitInput> }} module_or_path - Passing `InitInput` directly is deprecated.
+ *
+ * @returns {Promise<InitOutput>}
+ */
+export default function __wbg_init (module_or_path?: { module_or_path: InitInput | Promise<InitInput> } | InitInput | Promise<InitInput>): Promise<InitOutput>;
