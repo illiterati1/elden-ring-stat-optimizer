@@ -8,8 +8,10 @@ use er_calc::optimizer::build::{get_error_result, optimize_build, BuildRequest, 
 use er_calc::optimizer::curve_cache::CurveCache;
 use er_calc::optimizer::{get_breakdown, optimize_attributes, OptimizeOptions};
 use er_calc::requests::ammo::{get_ammo_key, with_ammo};
+use er_calc::requests::buffs::{buffs_conflict, get_hp_stops};
 use er_calc::requests::buffs::{get_buff_effects, get_buff_key};
 use er_calc::requests::data::Buff;
+use er_calc::requests::enemies::{get_area_settings, get_enemy_key, get_enemy_settings};
 use er_calc::requests::movesets::{get_attack_data, ChainLimit};
 use er_calc::requests::{GameData, GameDataFiles};
 use er_calc::{get_weapon_attack, Attributes, Weapon, WeaponAttackOptions};
@@ -117,6 +119,61 @@ pub fn get_buff_effects_js(
         buffs.push(buff);
     }
     to_js(&get_buff_effects(&buffs, stack_tier, health))
+}
+
+/// getHpStops for the buffs with these keys (getBuffKey)
+#[wasm_bindgen(js_name = getHpStops)]
+pub fn get_hp_stops_js(buff_keys: Vec<String>) -> Result<Vec<f64>, JsError> {
+    let data = game_data()?;
+    Ok(get_hp_stops(&find_buffs(&data, &buff_keys)?))
+}
+
+/// buffsConflict for the buffs with these two keys
+#[wasm_bindgen(js_name = buffsConflict)]
+pub fn buffs_conflict_js(a: &str, b: &str) -> Result<bool, JsError> {
+    let data = game_data()?;
+    let buffs = find_buffs(&data, &[a.to_string(), b.to_string()])?;
+    Ok(buffs_conflict(buffs[0], buffs[1]))
+}
+
+/// getEnemySettings for an enemy (by its getEnemyKey) in an area (by name), or getAreaSettings
+/// without an enemy key; throws above NG+7, as the TS does
+#[wasm_bindgen(js_name = getEnemySettings)]
+pub fn get_enemy_settings_js(
+    area_name: &str,
+    enemy_key: Option<String>,
+    ng_plus: u32,
+    radahn_beaten: bool,
+) -> Result<JsValue, JsError> {
+    let data = game_data()?;
+    let area = data
+        .enemy_areas
+        .iter()
+        .find(|area| area.name == area_name)
+        .ok_or_else(|| JsError::new(&format!("no enemy area named {area_name}")))?;
+    let settings = match enemy_key {
+        None => get_area_settings(area, ng_plus)?,
+        Some(key) => {
+            let enemy = area
+                .enemies
+                .iter()
+                .find(|enemy| get_enemy_key(enemy) == key)
+                .ok_or_else(|| JsError::new(&format!("no enemy {key} in {area_name}")))?;
+            get_enemy_settings(area, enemy, ng_plus, radahn_beaten)?
+        }
+    };
+    to_js(&settings)
+}
+
+fn find_buffs<'a>(data: &'a GameData, keys: &[String]) -> Result<Vec<&'a Buff>, JsError> {
+    keys.iter()
+        .map(|key| {
+            data.buffs
+                .iter()
+                .find(|buff| &get_buff_key(buff) == key)
+                .ok_or_else(|| JsError::new(&format!("no buff {key}")))
+        })
+        .collect()
 }
 
 /// The weapon with this name firing the ammunition with this key (getAmmoKey): TS `withAmmo`

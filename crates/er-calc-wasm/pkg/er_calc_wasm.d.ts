@@ -2,6 +2,11 @@
 /* eslint-disable */
 
 /**
+ * buffsConflict for the buffs with these two keys
+ */
+export function buffsConflict(a: string, b: string): boolean;
+
+/**
  * The DPS curves of some requests (the worker's handleDpsRequest): each one's damage per second at
  * every level as a Float64Array, through the curve cache, or undefined if its attack's timing isn't
  * known or the calculation fails (logged to the console)
@@ -29,6 +34,17 @@ export function getBreakdown(options: any, leveled: any): any;
  * getBuffEffects for the buffs with these keys (getBuffKey), in this order (for tests)
  */
 export function getBuffEffects(buff_keys: string[], stack_tier: number, health: number): any;
+
+/**
+ * getEnemySettings for an enemy (by its getEnemyKey) in an area (by name), or getAreaSettings
+ * without an enemy key; throws above NG+7, as the TS does
+ */
+export function getEnemySettings(area_name: string, enemy_key: string | null | undefined, ng_plus: number, radahn_beaten: boolean): any;
+
+/**
+ * getHpStops for the buffs with these keys (getBuffKey)
+ */
+export function getHpStops(buff_keys: string[]): Float64Array;
 
 /**
  * getWeaponAttack for one weapon with each set of options (`{attributes, twoHanding, upgradeLevel,
@@ -74,11 +90,14 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly buffsConflict: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly dpsCurves: (a: any) => [number, number, number];
     readonly getAmmoWeapon: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly getAttackData: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any, i: number, j: number) => [number, number, number];
     readonly getBreakdown: (a: any, b: any) => [number, number, number];
     readonly getBuffEffects: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly getEnemySettings: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly getHpStops: (a: number, b: number) => [number, number, number, number];
     readonly getWeaponAttacks: (a: any, b: any) => [number, number, number];
     readonly getWeapons: () => [number, number, number];
     readonly loadGameData: (a: any) => [number, number];

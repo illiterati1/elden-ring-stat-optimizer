@@ -5,6 +5,7 @@ use serde::Serialize;
 
 use super::data::{Enemy, EnemyArea};
 use crate::attack_power::{ByType, FIRE, HOLY, LIGHTNING, MAGIC, PHYSICAL};
+use crate::calculator::CalcError;
 use crate::js::{js_max, js_round};
 use crate::optimizer::build::attack::CriticalEffect;
 use crate::optimizer::defense::{ByPhysicalType, Defense, Defenses};
@@ -40,11 +41,15 @@ const NG_PLUS_RATES: [NgPlusRates; 8] = [
     rates(1.4, 1.3, 0.6),
 ];
 
-/// What the TS gives above NG+7 (it throws there); nothing offers more
-const NO_RATES: NgPlusRates = rates(1.0, 1.0, 1.0);
-
-fn ng_plus_rates(ng_plus: u32) -> &'static NgPlusRates {
-    NG_PLUS_RATES.get(ng_plus as usize).unwrap_or(&NO_RATES)
+/// The rates at an NG+ level. The TS reads `ngPlusRates[ngPlus].hp` (or `.defense`) and throws a
+/// TypeError above NG+7 ("Cannot read properties of undefined"); this is an error with a clear
+/// message instead.
+fn ng_plus_rates(ng_plus: u32) -> Result<&'static NgPlusRates, CalcError> {
+    NG_PLUS_RATES.get(ng_plus as usize).ok_or_else(|| {
+        CalcError(format!(
+            "no NG+ rates for NG+{ng_plus} (the highest is NG+{MAX_NG_PLUS})"
+        ))
+    })
 }
 
 /// @returns the multiplier on the stance damage every enemy takes at an NG+ level (0 for NG)
@@ -88,35 +93,40 @@ pub struct EnemyStats {
 
 /// @returns an enemy's HP and defenses at an NG+ level (0 for NG). Enemies with no NG+ scaling
 /// effect (mostly wildlife) start from their NG stats, but later journeys still scale them.
-pub fn get_enemy_stats(enemy: &Enemy, ng_plus: u32, radahn_beaten: bool) -> EnemyStats {
+pub fn get_enemy_stats(
+    enemy: &Enemy,
+    ng_plus: u32,
+    radahn_beaten: bool,
+) -> Result<EnemyStats, CalcError> {
     if ng_plus == 0 {
-        return EnemyStats {
+        return Ok(EnemyStats {
             hp: enemy.hp,
             defense: enemy.defense.clone(),
-        };
+        });
     }
     let (hp, defense, radahn_hp_rate) = match &enemy.ng_plus {
         Some(ng) => (ng.hp, &ng.defense, ng.radahn_hp_rate.unwrap_or(1.0)),
         None => (enemy.hp, &enemy.defense, 1.0),
     };
-    let rates = ng_plus_rates(ng_plus);
-    EnemyStats {
+    let rates = ng_plus_rates(ng_plus)?;
+    Ok(EnemyStats {
         // (NG+ HP is unrounded: the game rounds down after every multiplier)
         hp: (hp * if radahn_beaten { radahn_hp_rate } else { 1.0 } * rates.hp).floor(),
         defense: defense.iter().map(|value| value * rates.defense).collect(),
-    }
+    })
 }
 
 /// @returns the defenses most of an area's enemies have at an NG+ level (0 for NG)
-pub fn get_area_defense(area: &EnemyArea, ng_plus: u32) -> Vec<f64> {
+pub fn get_area_defense(area: &EnemyArea, ng_plus: u32) -> Result<Vec<f64>, CalcError> {
     if ng_plus == 0 {
-        return area.defense.clone();
+        return Ok(area.defense.clone());
     }
-    let rate = ng_plus_rates(ng_plus).defense;
-    area.ng_plus_defense
+    let rate = ng_plus_rates(ng_plus)?.defense;
+    Ok(area
+        .ng_plus_defense
         .iter()
         .map(|defense| defense * rate)
-        .collect()
+        .collect())
 }
 
 /// The settings an area's enemies fill in (TS `EnemySettings`)
@@ -158,12 +168,12 @@ fn defenses(defense: &[f64], negation: [f64; 5]) -> Defenses {
 
 /// @returns the settings for an area without an enemy: the defenses most of its enemies have,
 /// without negation
-pub fn get_area_settings(area: &EnemyArea, ng_plus: u32) -> EnemySettings {
-    let defense: Vec<f64> = get_area_defense(area, ng_plus)
+pub fn get_area_settings(area: &EnemyArea, ng_plus: u32) -> Result<EnemySettings, CalcError> {
+    let defense: Vec<f64> = get_area_defense(area, ng_plus)?
         .into_iter()
         .map(js_round)
         .collect();
-    EnemySettings {
+    Ok(EnemySettings {
         enemy_area: area.name.clone(),
         enemy_key: None,
         enemy_in_realm_of_shadow: None,
@@ -181,7 +191,7 @@ pub fn get_area_settings(area: &EnemyArea, ng_plus: u32) -> EnemySettings {
             strike: 0.0,
             pierce: 0.0,
         },
-    }
+    })
 }
 
 /// @returns the settings for an enemy in an area, at an NG+ level
@@ -190,12 +200,12 @@ pub fn get_enemy_settings(
     enemy: &Enemy,
     ng_plus: u32,
     radahn_beaten: bool,
-) -> EnemySettings {
-    let stats = get_enemy_stats(enemy, ng_plus, radahn_beaten);
+) -> Result<EnemySettings, CalcError> {
+    let stats = get_enemy_stats(enemy, ng_plus, radahn_beaten)?;
     let defense: Vec<f64> = stats.defense.iter().map(|&v| js_round(v)).collect();
     let negation: Vec<f64> = enemy.negation.iter().map(|&v| js_round(v)).collect();
     // Physical's negation is 0 here: physical types have their own (physicalNegation)
-    EnemySettings {
+    Ok(EnemySettings {
         enemy_area: area.name.clone(),
         enemy_key: Some(get_enemy_key(enemy)),
         enemy_in_realm_of_shadow: Some(area.dlc == Some(true)),
@@ -222,7 +232,7 @@ pub fn get_enemy_settings(
             strike: at(&negation, 2),
             pierce: at(&negation, 3),
         },
-    }
+    })
 }
 
 #[cfg(test)]
@@ -238,5 +248,7 @@ mod tests {
         assert_eq!(get_ng_plus_label(0), "NG");
         assert_eq!(get_ng_plus_label(1), "NG+");
         assert_eq!(get_ng_plus_label(3), "NG+3");
+        assert!(ng_plus_rates(8).is_err());
+        assert!(ng_plus_rates(7).is_ok());
     }
 }

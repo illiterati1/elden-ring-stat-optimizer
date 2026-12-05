@@ -1,6 +1,31 @@
 /* @ts-self-types="./er_calc_wasm.d.ts" */
 
 /**
+ * buffsConflict for the buffs with these two keys
+ * @param {string} a
+ * @param {string} b
+ * @returns {boolean}
+ */
+export function buffsConflict(a, b) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passStringToWasm0(a, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(b, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.buffsConflict(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] !== 0;
+}
+
+/**
  * The DPS curves of some requests (the worker's handleDpsRequest): each one's damage per second at
  * every level as a Float64Array, through the curve cache, or undefined if its attack's timing isn't
  * known or the calculation fails (logged to the console)
@@ -109,6 +134,53 @@ export function getBuffEffects(buff_keys, stack_tier, health) {
         throw takeFromExternrefTable0(ret[1]);
     }
     return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * getEnemySettings for an enemy (by its getEnemyKey) in an area (by name), or getAreaSettings
+ * without an enemy key; throws above NG+7, as the TS does
+ * @param {string} area_name
+ * @param {string | null | undefined} enemy_key
+ * @param {number} ng_plus
+ * @param {boolean} radahn_beaten
+ * @returns {any}
+ */
+export function getEnemySettings(area_name, enemy_key, ng_plus, radahn_beaten) {
+    const val3 = +ng_plus;
+    const val4 = +radahn_beaten;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passStringToWasm0(area_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = isLikeNone(enemy_key) ? 0 : passStringToWasm0(enemy_key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.getEnemySettings(ptr0, len0, ptr1, len1, val3, val4);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * getHpStops for the buffs with these keys (getBuffKey)
+ * @param {string[]} buff_keys
+ * @returns {Float64Array}
+ */
+export function getHpStops(buff_keys) {
+    const ptr0 = passArrayJsValueToWasm0(buff_keys, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.getHpStops(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v2;
 }
 
 /**

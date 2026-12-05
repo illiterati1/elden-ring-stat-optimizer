@@ -8,6 +8,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Weapon } from "../src/calculator/calculator.ts";
 import { decodeRegulationData } from "../src/regulationData.ts";
 import type { AttackData } from "../src/optimizer/build.ts";
+import {
+  getAreaSettings,
+  getEnemyKey,
+  getEnemySettings,
+  type EnemyArea,
+} from "../src/app/useEnemies.ts";
+import { buffsConflict, getBuffKey, getHpStops, type Buff } from "../src/app/useBuffs.ts";
 import { differences, FixtureWriter, fixtureFiles, readFixtures } from "./fixtures.ts";
 
 const pkg = new URL("../crates/er-calc-wasm/pkg/", import.meta.url);
@@ -40,6 +47,14 @@ interface ErCalcWasm {
   ): AttackData | null;
   getBuffEffects(buffKeys: string[], stackTier: number, health: number): unknown;
   getAmmoWeapon(weaponName: string, ammoKey: string): unknown;
+  getHpStops(buffKeys: string[]): number[];
+  buffsConflict(a: string, b: string): boolean;
+  getEnemySettings(
+    areaName: string,
+    enemyKey: string | undefined,
+    ngPlus: number,
+    radahnBeaten: boolean,
+  ): unknown;
 }
 
 /** A saved request-building record (test/fixtures.ts readFixtures) */
@@ -167,5 +182,63 @@ describe.skipIf(!built)("Rust request building (WASM) matches TS", () => {
 
   it("getAmmoWeapon matches the saved ammoWeapon records", () => {
     compareRecords("ammoWeapon", 500, (input) => wasm.getAmmoWeapon(input.weapon, input.ammo));
+  });
+
+  it("getEnemySettings and getAreaSettings match for every enemy and NG+ level", () => {
+    const areas = (JSON.parse(files.enemies) as { areas: EnemyArea[] }).areas;
+    const found: string[] = [];
+    let compared = 0;
+    for (const area of areas) {
+      for (let ngPlus = 0; ngPlus <= 7; ngPlus++) {
+        compared++;
+        found.push(
+          ...differences(
+            plain(getAreaSettings(area, ngPlus)),
+            plain(wasm.getEnemySettings(area.name, undefined, ngPlus, false)),
+            `${area.name} NG+${ngPlus}`,
+            tolerance,
+          ),
+        );
+        for (const enemy of area.enemies) {
+          for (const radahnBeaten of [false, true]) {
+            compared++;
+            found.push(
+              ...differences(
+                plain(getEnemySettings(area, enemy, ngPlus, radahnBeaten)),
+                plain(wasm.getEnemySettings(area.name, getEnemyKey(enemy), ngPlus, radahnBeaten)),
+                `${area.name} ${getEnemyKey(enemy)} NG+${ngPlus} ${radahnBeaten}`,
+                tolerance,
+              ),
+            );
+          }
+        }
+      }
+    }
+    expect(compared).toBeGreaterThan(10_000);
+    expect(found.slice(0, 20), `${found.length} differences in ${compared}`).toEqual([]);
+    // Both throw above NG+7
+    const area = areas[0];
+    expect(() => getAreaSettings(area, 8)).toThrow();
+    expect(() => wasm.getEnemySettings(area.name, undefined, 8, false)).toThrow();
+    expect(() => getEnemySettings(area, area.enemies[0], 8, false)).toThrow();
+    expect(() => wasm.getEnemySettings(area.name, getEnemyKey(area.enemies[0]), 8, false)).toThrow();
+  });
+
+  it("getHpStops and buffsConflict match for every buff", () => {
+    const buffs = (JSON.parse(files.buffs) as { buffs: Buff[] }).buffs;
+    const keys = buffs.map(getBuffKey);
+    for (const [i, buff] of buffs.entries()) {
+      expect(Array.from(wasm.getHpStops([keys[i]])), keys[i]).toEqual(getHpStops([buff]));
+    }
+    expect(Array.from(wasm.getHpStops(keys))).toEqual(getHpStops(buffs));
+    const wrong: string[] = [];
+    for (const [i, a] of buffs.entries()) {
+      for (const [j, b] of buffs.entries()) {
+        if (wasm.buffsConflict(keys[i], keys[j]) !== buffsConflict(a, b)) {
+          wrong.push(`${keys[i]} / ${keys[j]}`);
+        }
+      }
+    }
+    expect(wrong.slice(0, 20), `${wrong.length} pairs differ`).toEqual([]);
   });
 });

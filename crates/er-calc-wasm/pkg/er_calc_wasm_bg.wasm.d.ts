@@ -1,11 +1,14 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
+export const buffsConflict: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const dpsCurves: (a: any) => [number, number, number];
 export const getAmmoWeapon: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const getAttackData: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any, i: number, j: number) => [number, number, number];
 export const getBreakdown: (a: any, b: any) => [number, number, number];
 export const getBuffEffects: (a: number, b: number, c: number, d: number) => [number, number, number];
+export const getEnemySettings: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+export const getHpStops: (a: number, b: number) => [number, number, number, number];
 export const getWeaponAttacks: (a: any, b: any) => [number, number, number];
 export const getWeapons: () => [number, number, number];
 export const loadGameData: (a: any) => [number, number];
