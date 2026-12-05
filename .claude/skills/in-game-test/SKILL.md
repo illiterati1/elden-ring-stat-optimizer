@@ -89,8 +89,7 @@ Use these instead of writing your own dumps:
   behaviorVariationId × 1000 + judge % 1000.
 - `python3 -I scripts/diff_data.py public/<file>.json [rev] [--entries]` — what a rebuild changed
   in a data file (ashes, movesets, enemies…), by path (against HEAD by default). movesets.json is
-  compared with its step-list pool expanded, since a rebuild can renumber the pool. For ashes.json,
-  `scripts/diff_ashes.py [rev] [--skills]` is the same thing.
+  compared with its step-list pool expanded, since a rebuild can renumber the pool.
 
 ## Conventions
 

@@ -4682,7 +4682,7 @@ def entry_per_line(output):
     """
     @returns the output as compact JSON with each top-level section's entries (each ash, weapon and
     skill) on a line of their own, so that git diffs and merges of a rebuild show which skills
-    changed instead of one huge line (scripts/diff_ashes.py shows the changes inside them)
+    changed instead of one huge line (scripts/diff_data.py shows the changes inside them)
     """
     compact = lambda value: json.dumps(value, separators=(",", ":"), ensure_ascii=False)
     sections = []
