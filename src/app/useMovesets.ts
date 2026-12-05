@@ -287,7 +287,10 @@ export const attackTimingNotes: Partial<Record<string, string>> = {
   "Rolling R1": movementNote("roll", rollButtonAttackStarts["Rolling R1"]!),
   "Powerstance Rolling L1": movementNote("roll", rollButtonAttackStarts["Powerstance Rolling L1"]!),
   "Backstep R1": movementNote("backstep", rollButtonAttackStarts["Backstep R1"]!),
-  "Powerstance Backstep L1": movementNote("backstep", rollButtonAttackStarts["Powerstance Backstep L1"]!),
+  "Powerstance Backstep L1": movementNote(
+    "backstep",
+    rollButtonAttackStarts["Powerstance Backstep L1"]!,
+  ),
   "Crouching R1": crouchingNote,
   "Powerstance Crouching L1": crouchingNote,
   "Jumping R1": jumpingNote,
@@ -1009,6 +1012,15 @@ function getJumpShotTimes(weapon: Weapon, count = 1): StepTimes | undefined {
 }
 
 /**
+ * Each weapon's attack data by its arguments, as it doesn't depend on the other settings (stats,
+ * enemy, buffs…) that rebuild the requests. Callers don't change what they're given.
+ */
+const attackDataCache = new WeakMap<
+  Movesets,
+  WeakMap<Weapon, Map<string, AttackData | undefined>>
+>();
+
+/**
  * @param chainWeight how much each step of a chain counts relative to the one before it
  * @param sumChains add up a chain's steps rather than taking their weighted average
  * @returns the weapon's data for an attack, or undefined if it doesn't have that attack (or, with a
@@ -1022,6 +1034,26 @@ export function getAttackData(
   chainWeight: number,
   sumChains = false,
   limit?: ChainLimit,
+): AttackData | undefined {
+  let byWeapon = attackDataCache.get(movesets);
+  if (!byWeapon) attackDataCache.set(movesets, (byWeapon = new WeakMap()));
+  let cache = byWeapon.get(weapon);
+  if (!cache) byWeapon.set(weapon, (cache = new Map()));
+  const key = JSON.stringify([attack, twoHanding, chainWeight, sumChains, limit]);
+  if (cache.has(key)) return cache.get(key);
+  const data = buildAttackData(movesets, weapon, attack, twoHanding, chainWeight, sumChains, limit);
+  cache.set(key, data);
+  return data;
+}
+
+function buildAttackData(
+  movesets: Movesets,
+  weapon: Weapon,
+  attack: AttackChoice,
+  twoHanding: boolean,
+  chainWeight: number,
+  sumChains: boolean,
+  limit: ChainLimit | undefined,
 ): AttackData | undefined {
   const moveset = movesets[weapon.weaponName];
   if (!moveset) return undefined;
@@ -1130,25 +1162,27 @@ export function getAttackData(
   const totalWeight = rawWeights.reduce((sum, weight) => sum + weight, 0);
   return withMoveStamina(attack, {
     steps: steps.map((step, stepIndex) =>
-      step.map(([motionValue, statusMotionValue, stanceMotionValue, physicalType, details], hitIndex) => ({
-        ...(details?.flat && { flatAttack: details.flat }),
-        ...(details?.kind && { kind: details.kind }),
-        ...(details?.noTwoHandBonus && { noTwoHandBonus: true }),
-        ...(details?.correct && { attackElementCorrect: details.correct }),
-        ...(details?.categories && { categories: details.categories }),
-        ...(details?.buffMotionValue != null && { buffMotionValue: details.buffMotionValue }),
-        ...(details?.leftHand && { leftHand: true }),
-        ...(details?.judge != null && { judge: details.judge }),
-        // A flail's weapon hits are counted at its sweet spot, where their windows open in one
-        ...(inSweetSpot(timing?.[stepIndex]?.sweetSpot, hitIndex) &&
-          !details?.kind && { damageRates: allDamageTypes.map(() => flailSweetSpotRate) }),
-        ...(Array.isArray(motionValue)
-          ? { motionValue: Math.max(...motionValue), motionValues: motionValue }
-          : { motionValue }),
-        statusMotionValue,
-        stanceMotionValue,
-        physicalType: allPhysicalTypes[physicalType] ?? "standard",
-      })),
+      step.map(
+        ([motionValue, statusMotionValue, stanceMotionValue, physicalType, details], hitIndex) => ({
+          ...(details?.flat && { flatAttack: details.flat }),
+          ...(details?.kind && { kind: details.kind }),
+          ...(details?.noTwoHandBonus && { noTwoHandBonus: true }),
+          ...(details?.correct && { attackElementCorrect: details.correct }),
+          ...(details?.categories && { categories: details.categories }),
+          ...(details?.buffMotionValue != null && { buffMotionValue: details.buffMotionValue }),
+          ...(details?.leftHand && { leftHand: true }),
+          ...(details?.judge != null && { judge: details.judge }),
+          // A flail's weapon hits are counted at its sweet spot, where their windows open in one
+          ...(inSweetSpot(timing?.[stepIndex]?.sweetSpot, hitIndex) &&
+            !details?.kind && { damageRates: allDamageTypes.map(() => flailSweetSpotRate) }),
+          ...(Array.isArray(motionValue)
+            ? { motionValue: Math.max(...motionValue), motionValues: motionValue }
+            : { motionValue }),
+          statusMotionValue,
+          stanceMotionValue,
+          physicalType: allPhysicalTypes[physicalType] ?? "standard",
+        }),
+      ),
     ),
     weights:
       sumChains && chainAttacks.has(attack)
