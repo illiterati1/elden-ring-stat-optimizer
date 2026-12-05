@@ -41,7 +41,7 @@ import {
   weaponTypeLabels,
 } from "./uiUtils.ts";
 import { withAssumedStats } from "./weaponRequests.ts";
-import WorkerPool from "./workerPool.ts";
+import { createSerialEvaluator } from "./workerPool.ts";
 
 /** A tool as WebMCP registers it */
 export interface ModelContextTool {
@@ -184,8 +184,8 @@ export interface WebMcpHost {
   update(settings: Partial<AppState>): Promise<void>;
   /** Resolves with the page once its results are current */
   waitForResults(signal?: AbortSignal): Promise<WebMcpPage>;
-  /** Works out a request (off the page's thread) */
-  evaluate(request: BuildRequest): Promise<BuildResult>;
+  /** Works out requests (off the page's thread), in the same order */
+  evaluate(requests: readonly BuildRequest[]): Promise<BuildResult[]>;
 }
 
 const round = (value: number) => Math.round(value * 100) / 100;
@@ -541,7 +541,8 @@ export function createTools(host: WebMcpHost, { page = true } = {}): ModelContex
           (result) => getResultKey(result) === getRequestKey(request),
         );
         const stats = readStats(statsInput, { ...page.plan, ...optimized?.attributes });
-        return describeDamage(await host.evaluate(withAssumedStats(request, stats)), stats);
+        const [result] = await host.evaluate([withAssumedStats(request, stats)]);
+        return describeDamage(result, stats);
       },
     },
     {
@@ -670,11 +671,7 @@ export function useWebMcp(page: WebMcpPage | undefined, updateAppState: UpdateAp
   const [{ host, renderWaiters, resultWaiters }] = useState(() => {
     const renderWaiters: (() => void)[] = [];
     const resultWaiters = new Set<() => void>();
-    // A worker of its own, from the first request, which works them out one at a time (a newer
-    // request would abandon the one before)
-    let pool: WorkerPool | undefined;
-    let evaluating = Promise.resolve<unknown>(undefined);
-    let evaluateId = 0;
+    const evaluator = createSerialEvaluator();
     const host: WebMcpHost & { terminate(): void } = {
       page: () => latest.current!,
       update: (settings) =>
@@ -699,19 +696,8 @@ export function useWebMcp(page: WebMcpPage | undefined, updateAppState: UpdateAp
           resultWaiters.add(waiter);
           signal?.addEventListener("abort", abort, { once: true });
         }),
-      evaluate: (request) => {
-        const result = evaluating.then(async () => {
-          pool ??= new WorkerPool(1);
-          const [result] = await pool.optimize(++evaluateId, [request]);
-          return result;
-        });
-        evaluating = result.catch(() => undefined);
-        return result;
-      },
-      terminate: () => {
-        pool?.terminate();
-        pool = undefined;
-      },
+      evaluate: evaluator.evaluate,
+      terminate: evaluator.terminate,
     };
     return { host, renderWaiters, resultWaiters };
   });

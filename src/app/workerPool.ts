@@ -305,3 +305,27 @@ export default class WorkerPool {
     pending.resolve(pending.curves);
   }
 }
+
+/**
+ * A worker of its own, from the first call, which works out request lists one at a time (in a
+ * pool, a newer list would abandon the one before)
+ */
+export function createSerialEvaluator(createWorker?: () => OptimizerWorker) {
+  let pool: WorkerPool | undefined;
+  let evaluating = Promise.resolve<unknown>(undefined);
+  let evaluateId = 0;
+  return {
+    evaluate(requests: readonly BuildRequest[]): Promise<BuildResult[]> {
+      const results = evaluating.then(() => {
+        pool ??= new WorkerPool(1, createWorker);
+        return pool.optimize(++evaluateId, requests);
+      });
+      evaluating = results.catch(() => undefined);
+      return results;
+    },
+    terminate() {
+      pool?.terminate();
+      pool = undefined;
+    },
+  };
+}

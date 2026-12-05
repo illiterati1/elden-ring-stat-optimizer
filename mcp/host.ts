@@ -34,7 +34,11 @@ import {
 } from "../src/app/webMcp.ts";
 import { withAssumedStats } from "../src/app/weaponRequests.ts";
 import { gameDataFiles } from "./gameDataFiles.ts";
-import WorkerPool, { getDefaultPoolSize, type OptimizerWorker } from "../src/app/workerPool.ts";
+import WorkerPool, {
+  createSerialEvaluator,
+  getDefaultPoolSize,
+  type OptimizerWorker,
+} from "../src/app/workerPool.ts";
 
 /** @returns the game data the page loads, read from its public folder or a copy of it */
 export function loadGameData(folder: URL): GameData {
@@ -75,12 +79,10 @@ export class McpHost implements WebMcpHost {
   private run: Run | undefined;
   private runId = 0;
   private pool: WorkerPool | undefined;
-  /** A worker of its own for single requests, which it works out one at a time */
-  private evaluatePool: WorkerPool | undefined;
-  private evaluating = Promise.resolve<unknown>(undefined);
-  private evaluateId = 0;
+  private readonly evaluator: ReturnType<typeof createSerialEvaluator>;
 
   constructor(readonly data: GameData, private readonly createWorker: () => OptimizerWorker) {
+    this.evaluator = createSerialEvaluator(createWorker);
     this.settings = this.getSettings(defaultAppState);
   }
 
@@ -181,19 +183,13 @@ export class McpHost implements WebMcpHost {
     this.run = { settings, done, supersede };
   }
 
-  evaluate(request: BuildRequest) {
-    const result = this.evaluating.then(async () => {
-      this.evaluatePool ??= new WorkerPool(1, this.createWorker);
-      const [result] = await this.evaluatePool.optimize(++this.evaluateId, [request]);
-      return result;
-    });
-    this.evaluating = result.catch(() => undefined);
-    return result;
+  evaluate(requests: readonly BuildRequest[]) {
+    return this.evaluator.evaluate(requests);
   }
 
   terminate() {
     this.pool?.terminate();
-    this.evaluatePool?.terminate();
+    this.evaluator.terminate();
   }
 
   /** @returns the rows for these settings, over the current ones (for calculate_damage) */
@@ -275,8 +271,8 @@ function calculateDamageTool(host: McpHost): ModelContextTool {
         throw new Error(`${String(weapon)} has no ${String(ashOfWar ?? attack ?? "R1")}`);
       }
       const fixedStats = readStats(stats, host.page().plan);
-      const results = await Promise.all(
-        requests.map((request) => host.evaluate(withAssumedStats(request, fixedStats))),
+      const results = await host.evaluate(
+        requests.map((request) => withAssumedStats(request, fixedStats)),
       );
       return { rows: results.map((result) => describeDamage(result, fixedStats)) };
     },

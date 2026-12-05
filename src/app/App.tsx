@@ -783,17 +783,13 @@ export default function App() {
 
   // A column for each status effect that any weapon in the table builds up
   const statusTypesShown = useStableArray(
-    useMemo(
-      () =>
-        showStatus
-          ? [...statusTypes.keys()].filter((statusType) =>
-              [...results, ...pinResults].some(
-                (result) => result.applicable && getResultStatus(result)[statusType],
-              ),
-            )
-          : [],
-      [showStatus, results, pinResults],
-    ),
+    useMemo(() => {
+      if (!showStatus) return [];
+      const allResults = [...results, ...pinResults];
+      return [...statusTypes.keys()].filter((statusType) =>
+        allResults.some((result) => result.applicable && getResultStatus(result)[statusType]),
+      );
+    }, [showStatus, results, pinResults]),
   );
 
   // Sorting by a hidden column falls back to the highest total first
