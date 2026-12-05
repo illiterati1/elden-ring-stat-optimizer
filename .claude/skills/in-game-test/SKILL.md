@@ -107,8 +107,6 @@ Use these instead of writing your own dumps:
   that, and `ng1DummySteps`, `loggedOnNg1Dummy` and `loggedSkill` shape its results. Reuse them; don't
   write another copy.
 - Within 1–2 frames of the game counts as matching; record both numbers rather than fitting.
-- "atk" in a report (e.g. "l1 1644 atk 1744") is the frame the stamina drops, which is when the hit
-  window opens. Compare it with the calculator's hit frame, not with HP drops (1–4 frames later).
 - A timing about 2 frames off is often a cancel's early window (TAE event 300, "ActivateJumpTableEarly"):
   check `tae_windows.py --full` before fitting.
 - Tests run in the Boss Arena mod. If a whole weapon's damage is off (not one attack), diff its
