@@ -71,18 +71,22 @@ function findCurve(options: OptimizeOptions) {
 
 /**
  * The Rust engine (crates/er-calc-wasm, built to WASM by `npm run wasm`) instead of the TS when
- * WorkerPool names the worker "rust": the page's default (`?engine=ts` for the TS; the MCP server's
- * workers have no name, so run the TS). Its curves have their own cache, in the WASM instance.
+ * the worker is named "rust": the page's default (`?engine=ts` for the TS), and always on the MCP
+ * server's Node workers (mcp/workerScope.ts). Its curves have their own cache, in the WASM instance.
  * Loaded only then, so the TS engine's workers don't fetch it.
  */
 const rustEngine = self.name === "rust" ? loadRustEngine() : undefined;
 
+/** The WASM file's bytes, when the scope has them (Node, which can't fetch a file) */
+declare const rustWasm: BufferSource | undefined;
+
 async function loadRustEngine() {
-  const [engine, { default: wasmUrl }] = await Promise.all([
-    import("../../crates/er-calc-wasm/pkg/er_calc_wasm.js"),
-    import("../../crates/er-calc-wasm/pkg/er_calc_wasm_bg.wasm?url"),
-  ]);
-  await engine.default({ module_or_path: wasmUrl });
+  const engine = await import("../../crates/er-calc-wasm/pkg/er_calc_wasm.js");
+  const wasm =
+    typeof rustWasm !== "undefined"
+      ? rustWasm
+      : (await import("../../crates/er-calc-wasm/pkg/er_calc_wasm_bg.wasm?url")).default;
+  await engine.default({ module_or_path: wasm });
   return engine;
 }
 
