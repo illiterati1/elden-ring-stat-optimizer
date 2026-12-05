@@ -1446,14 +1446,23 @@ function getComponentChoices(
 }
 
 /**
- * The best of a + b for every total length, with the length of b used for each
+ * Writes the best of a + b for every total length into curve, with the length of b used for each
+ * into split (buffers reused between calls, so only their first `length` values count)
+ * @returns the length of the combined curve
  */
-function combineCurves(a: Float64Array, b: Float64Array, maxLength: number) {
-  const length = Math.min(a.length + b.length - 1, maxLength);
-  const curve = new Float64Array(length).fill(-Infinity);
-  const split = new Int16Array(length);
-  for (let i = 0; i < a.length && i < length; i++) {
-    for (let j = 0; j < b.length && i + j < length; j++) {
+function combineCurves(
+  a: Float64Array,
+  aLength: number,
+  b: Float64Array,
+  bLength: number,
+  maxLength: number,
+  curve: Float64Array,
+  split: Int16Array,
+) {
+  const length = Math.min(aLength + bLength - 1, maxLength);
+  curve.fill(-Infinity, 0, length);
+  for (let i = 0; i < aLength && i < length; i++) {
+    for (let j = 0; j < bLength && i + j < length; j++) {
       const value = a[i] + b[j];
       if (value > curve[i + j]) {
         curve[i + j] = value;
@@ -1461,7 +1470,7 @@ function combineCurves(a: Float64Array, b: Float64Array, maxLength: number) {
       }
     }
   }
-  return { curve, split };
+  return length;
 }
 
 /**
@@ -1508,6 +1517,10 @@ function optimizeSeparable(model: Model, maxLevels: number, fixed: number): numb
     const choices = components.map((component) =>
       getComponentChoices(model, component, lower, maxLevels - forcedLevels),
     );
+    // Buffers for each component's curve, and for the curves combined up to it and their splits
+    const componentCurves = choices.map(({ levels }) => new Float64Array(levels + 1));
+    const combinedCurves = choices.map(() => new Float64Array(maxLevels - forcedLevels + 1));
+    const splits = choices.map(() => new Int16Array(maxLevels - forcedLevels + 1));
 
     // Try every combination of the fixed attributes' values, starting from their lower bounds.
     // Attributes in no component only matter for their requirements, so stay at their lower bound.
@@ -1528,13 +1541,15 @@ function optimizeSeparable(model: Model, maxLevels: number, fixed: number): numb
 
         // Each component's damage for every number of extra levels, added up
         const budget = maxLevels - fixedLevels;
-        let total: Float64Array | null = null;
-        const splits: Int16Array[] = [];
-        components.forEach(({ terms, entries }, c) => {
+        let total = new Float64Array(1);
+        let totalLength = 1;
+        for (let c = 0; c < components.length; c++) {
+          const { terms, entries } = components[c];
           const { attributes: componentAttributes, values: componentValues } = choices[c];
           const count = componentAttributes.length;
-          const curve = new Float64Array(Math.min(choices[c].levels, budget) + 1);
-          for (let m = 0; m < curve.length; m++) {
+          const curve = componentCurves[c];
+          const curveLength = Math.min(choices[c].levels, budget) + 1;
+          for (let m = 0; m < curveLength; m++) {
             for (const t of terms) {
               let attackPower = fixedAttackPowers[t];
               if (!penalized[t]) {
@@ -1549,25 +1564,32 @@ function optimizeSeparable(model: Model, maxLevels: number, fixed: number): numb
             for (const e of entries) damage += getEntryDamage(plan, attackPowers, e);
             curve[m] = damage;
           }
-          if (!total) {
+          if (c === 0) {
             total = curve;
+            totalLength = curveLength;
           } else {
-            const combined = combineCurves(total, curve, budget + 1);
-            total = combined.curve;
-            splits.push(combined.split);
+            totalLength = combineCurves(
+              total,
+              totalLength,
+              curve,
+              curveLength,
+              budget + 1,
+              combinedCurves[c],
+              splits[c],
+            );
+            total = combinedCurves[c];
           }
-        });
+        }
 
-        const curve = total ?? new Float64Array(1);
-        for (let r = 0; r < curve.length; r++) {
+        for (let r = 0; r < totalLength; r++) {
           const n = fixedLevels + r;
-          if (!(curve[r] > best[n] + epsilon)) continue;
-          best[n] = curve[r];
+          if (!(total[r] > best[n] + epsilon)) continue;
+          best[n] = total[r];
           // Each component's share of the extra levels, from the last combined to the first
           const allocation = [...values];
           let remaining = r;
           for (let c = components.length - 1; c >= 0; c--) {
-            const m = c > 0 ? splits[c - 1][remaining] : remaining;
+            const m = c > 0 ? splits[c][remaining] : remaining;
             remaining -= m;
             const { attributes: componentAttributes, values: componentValues } = choices[c];
             componentAttributes.forEach((i, j) => {
