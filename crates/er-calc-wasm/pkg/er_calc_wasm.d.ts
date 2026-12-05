@@ -7,7 +7,8 @@
 export function buffsConflict(a: string, b: string): boolean;
 
 /**
- * Whether the weapon with this name can be two handed, for the attack if given (TS `canTwoHand`)
+ * Whether the weapon with this name can be two handed, for the attack if given (TS `canTwoHand`).
+ * A ranged weapon can be named with its ammunition, e.g. "Longbow (Arrow)" (as pins name it).
  */
 export function canTwoHand(weapon_name: string, attack?: string | null): boolean;
 

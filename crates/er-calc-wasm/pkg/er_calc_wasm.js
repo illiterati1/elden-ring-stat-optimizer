@@ -26,7 +26,8 @@ export function buffsConflict(a, b) {
 }
 
 /**
- * Whether the weapon with this name can be two handed, for the attack if given (TS `canTwoHand`)
+ * Whether the weapon with this name can be two handed, for the attack if given (TS `canTwoHand`).
+ * A ranged weapon can be named with its ammunition, e.g. "Longbow (Arrow)" (as pins name it).
  * @param {string} weapon_name
  * @param {string | null} [attack]
  * @returns {boolean}

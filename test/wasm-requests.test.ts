@@ -24,7 +24,14 @@ import {
   withFollowUp,
   type Ashes,
 } from "../src/app/useAshes.ts";
-import { allAttacks, canTwoHand, expandMovesets } from "../src/app/useMovesets.ts";
+import {
+  allAttacks,
+  canTwoHand,
+  expandMovesets,
+  getAttackData,
+  type ChainLimit,
+} from "../src/app/useMovesets.ts";
+import { getAmmoKey, withAmmo, type AmmoGroup } from "../src/app/useAmmo.ts";
 import {
   getAttackChoices,
   getPickedWeaponList,
@@ -490,5 +497,80 @@ describe.skipIf(!built)("Rust request building (WASM) matches TS", () => {
     expect(states.length).toBeGreaterThanOrEqual(1_427);
     expect(twoHandChecks).toBeGreaterThanOrEqual(9_090);
     expect(found.slice(0, 20), `${found.length} differences`).toEqual([]);
+  });
+
+  it("chain limits of any number of steps (2.5, 0, -1) and seconds match", () => {
+    // (a scenario can set any finite number; the TS uses Math.max(1, Math.floor(steps)))
+    const ashes = JSON.parse(files.ashes) as Ashes;
+    const movesets = expandMovesets(JSON.parse(files.movesets));
+    const weapons = decodeRegulationData(JSON.parse(files.regulation));
+    const firstOfEach = [...new Map(weapons.map((weapon) => [weapon.weaponName, weapon])).values()];
+    const limits: ChainLimit[] = [
+      { steps: 2.5 },
+      { steps: 1.9 },
+      { steps: 0 },
+      { steps: -1 },
+      { seconds: 0 },
+      { seconds: -1 },
+    ];
+    const found: string[] = [];
+    let compared = 0;
+    for (const [i, weapon] of firstOfEach.entries()) {
+      for (const twoHanding of [false, true]) {
+        for (const limit of limits) {
+          const label = `${weapon.name} ${twoHanding} ${JSON.stringify(limit)}`;
+          for (const attack of ["R1", "R2", "Charged R2", "Powerstance L1"] as const) {
+            const expected = getAttackData(movesets, weapon, attack, twoHanding, 0.5, false, limit);
+            const actual = wasm.getAttackData(weapon.name, attack, twoHanding, 0.5, false, limit);
+            compared++;
+            found.push(
+              ...differences(
+                plain(expected ?? null),
+                plain(actual),
+                `${label} ${attack}`,
+                tolerance,
+              ),
+            );
+          }
+          if (i % 4 !== 0) continue;
+          const expected = getAshAttacks(
+            ashes,
+            movesets,
+            weapon,
+            fixedSkillsChoice,
+            twoHanding,
+            0.5,
+            false,
+            limit,
+          );
+          const actual = wasm.getAshAttacks(
+            weapon.name,
+            fixedSkillsChoice,
+            twoHanding,
+            0.5,
+            false,
+            limit,
+          );
+          compared++;
+          found.push(...differences(plain(expected), plain(actual), `${label} fixed`, tolerance));
+        }
+      }
+    }
+    expect(compared).toBeGreaterThanOrEqual(24_888);
+    expect(found.slice(0, 20), `${found.length} differences in ${compared}`).toEqual([]);
+  });
+
+  it("canTwoHand finds a ranged weapon by its name with ammunition", () => {
+    const movesets = expandMovesets(JSON.parse(files.movesets));
+    const weapons = decodeRegulationData(JSON.parse(files.regulation));
+    const ammo = JSON.parse(files.ammo) as AmmoGroup[];
+    const arrows = ammo.find((group) => group.class === "arrow")!;
+    const longbow = weapons.find((weapon) => weapon.name === "Longbow")!;
+    const ranged = withAmmo(longbow, arrows);
+    const name = (wasm.getAmmoWeapon("Longbow", getAmmoKey(arrows)) as Weapon).name;
+    expect(name).toBe(ranged.name);
+    for (const attack of [undefined, "Standard Shot", "R1"]) {
+      expect(wasm.canTwoHand(name, attack)).toBe(canTwoHand(movesets, ranged, attack));
+    }
   });
 });

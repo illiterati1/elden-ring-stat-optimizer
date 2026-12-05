@@ -277,11 +277,14 @@ pub fn get_usable_ash_choices_js(state: JsValue) -> Result<JsValue, JsError> {
     to_js(&get_usable_ash_choices(&data, &state))
 }
 
-/// Whether the weapon with this name can be two handed, for the attack if given (TS `canTwoHand`)
+/// Whether the weapon with this name can be two handed, for the attack if given (TS `canTwoHand`).
+/// A ranged weapon can be named with its ammunition, e.g. "Longbow (Arrow)" (as pins name it).
 #[wasm_bindgen(js_name = canTwoHand)]
 pub fn can_two_hand_js(weapon_name: &str, attack: Option<String>) -> Result<bool, JsError> {
     let data = game_data()?;
-    let weapon = find_weapon(&data, weapon_name, None)?;
+    let weapon = er_calc::requests::find_weapon(&data, weapon_name)
+        .ok_or_else(|| JsError::new(&format!("no weapon named {weapon_name}")))?
+        .weapon;
     Ok(can_two_hand(&data, &weapon, attack.as_deref()))
 }
 

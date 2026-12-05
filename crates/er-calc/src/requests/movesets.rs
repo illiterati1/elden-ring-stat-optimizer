@@ -249,14 +249,16 @@ pub const TOO_SLOW_REASON: &str =
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(from = "ChainLimitJson", into = "ChainLimitJson")]
 pub enum ChainLimit {
-    Steps(u32),
+    /// Any number, as the page can hold (e.g. 2.5, 0 or -1 from a scenario): limit_chain_length
+    /// uses `Math.max(1, Math.floor(steps))` like the TS
+    Steps(f64),
     Seconds(f64),
 }
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(untagged)]
 enum ChainLimitJson {
-    Steps { steps: u32 },
+    Steps { steps: f64 },
     Seconds { seconds: f64 },
 }
 
@@ -509,12 +511,13 @@ pub fn limit_chain_length(
     let seconds = match limit {
         None => return whole,
         Some(&ChainLimit::Steps(steps)) => {
-            let steps = steps.max(1) as usize;
-            return if steps > step_count {
+            // TS `Math.max(1, Math.floor(limit.steps))`
+            let steps = js_max([1.0, steps.floor()]);
+            return if steps > step_count as f64 {
                 whole
             } else {
                 ChainLength {
-                    length: steps,
+                    length: steps as usize,
                     cut: true,
                 }
             };

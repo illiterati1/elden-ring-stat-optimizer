@@ -406,3 +406,48 @@ fn request_state_reads_every_field() {
     }
     assert!(count >= 1_427 + 5_046, "{count} states");
 }
+
+/// A chain limit of any number of steps reads (a scenario can set e.g. 2.5, 0 or -1; the page only
+/// checks it's finite), and works as the TS's `Math.max(1, Math.floor(steps))`: the requests are
+/// the same as with that whole number of steps (the TS reads steps nowhere else)
+#[test]
+fn fractional_and_negative_chain_steps() {
+    let data = game_data();
+    let states: Vec<Value> = records("appRequests")
+        .map(|record| record["input"]["state"].clone())
+        .filter(|state| state["attacks"].as_array().is_some_and(|a| !a.is_empty()))
+        .step_by(50)
+        .take(12)
+        .collect();
+    assert!(states.len() >= 12);
+    let requests = |state: &Value, mode: &str, steps: f64, seconds: f64| {
+        let mut state = state.clone();
+        state["chainLimit"] =
+            serde_json::json!({ "mode": mode, "steps": steps, "seconds": seconds });
+        let state: RequestState = serde_json::from_value(state).expect("state reads");
+        encode(
+            &RequestBuilder::new(data, &state)
+                .unwrap()
+                .app_requests()
+                .unwrap(),
+        )
+    };
+    let mut compared = 0;
+    for state in &states {
+        for (steps, same_as) in [(2.5, 2.0), (1.9, 1.0), (0.0, 1.0), (-1.0, 1.0), (-0.5, 1.0)] {
+            let actual = requests(state, "steps", steps, 2.0);
+            let expected = requests(state, "steps", same_as, 2.0);
+            assert_no_differences(strict_differences(&expected, &actual, "steps").into_iter());
+            compared += 1;
+        }
+        // Seconds were already any number; a negative or zero budget reads too
+        for seconds in [0.0, -1.0, 0.25] {
+            requests(state, "seconds", 3.0, seconds);
+        }
+    }
+    assert_eq!(compared, 60);
+    // Some state's requests change with the limit, so the comparison means something
+    assert!(states
+        .iter()
+        .any(|state| requests(state, "steps", 1.0, 2.0) != requests(state, "none", 1.0, 2.0)));
+}

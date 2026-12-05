@@ -130,7 +130,8 @@ pub enum ChainLimitMode {
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct ChainLimitSetting {
     pub mode: ChainLimitMode,
-    pub steps: u32,
+    /// Any number: a scenario can set e.g. 2.5, 0 or -1 (scenario.ts only checks it's finite)
+    pub steps: f64,
     /// From the press until a roll can start after the last step
     pub seconds: f64,
 }
