@@ -6,8 +6,8 @@ description = "The stat calculator's engine (a port of src/calculator and, later
 publish = false
 
 [dependencies]
-serde = { workspace = true }
+serde = { workspace = true, features = ["rc"] }
 
 [dev-dependencies]
-serde_json = { workspace = true }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 flate2 = "1"

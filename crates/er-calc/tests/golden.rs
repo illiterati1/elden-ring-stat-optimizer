@@ -2,7 +2,11 @@
 
 mod common;
 
-use common::{assert_no_differences, differences, read_fixtures};
+use std::time::Instant;
+
+use common::{assert_no_differences, differences, encode, read_fixtures};
+use er_calc::optimizer::build::{optimize_build, BuildRequest};
+use er_calc::optimizer::optimize_attributes;
 use er_calc::{get_weapon_attack, Weapon, WeaponAttackOptions};
 use serde_json::Value;
 
@@ -31,4 +35,42 @@ fn get_weapon_attack_matches_ts() {
             .collect::<Vec<_>>()
     });
     assert_no_differences(found);
+}
+
+/// optimizeBuild on the saved requests (each file's), with optimizeAttributes finding the curves
+fn optimize_build_matches_ts(file: &str) {
+    let records = read_fixtures(file);
+    assert!(records.len() > 1000, "only {} requests", records.len());
+    let start = Instant::now();
+    let mut found = Vec::new();
+    for record in &records {
+        let label = record["label"].as_str().unwrap();
+        let request: BuildRequest = serde_json::from_value(record["request"].clone())
+            .unwrap_or_else(|e| panic!("{label}: {e}"));
+        let actual = match optimize_build(&request, &mut |options| optimize_attributes(options)) {
+            Ok(result) => encode(&result),
+            Err(error) => Value::String(format!("error: {error}")),
+        };
+        found.extend(
+            differences(&record["result"], &actual, "")
+                .into_iter()
+                .map(|difference| format!("{label}  {difference}")),
+        );
+    }
+    eprintln!(
+        "{file}: {} requests in {} ms",
+        records.len(),
+        start.elapsed().as_millis()
+    );
+    assert_no_differences(found.into_iter());
+}
+
+#[test]
+fn optimize_build_matches_ts_on_generated_requests() {
+    optimize_build_matches_ts("optimizer.jsonl.gz");
+}
+
+#[test]
+fn optimize_build_matches_ts_on_optimizer_tests_requests() {
+    optimize_build_matches_ts("optimizer-tests.jsonl.gz");
 }

@@ -66,4 +66,13 @@ impl Attributes {
             Attribute::Arc => self.arc,
         }
     }
+    pub fn set(&mut self, attribute: Attribute, value: f64) {
+        *match attribute {
+            Attribute::Str => &mut self.str,
+            Attribute::Dex => &mut self.dex,
+            Attribute::Int => &mut self.int,
+            Attribute::Fai => &mut self.fai,
+            Attribute::Arc => &mut self.arc,
+        } = value;
+    }
 }

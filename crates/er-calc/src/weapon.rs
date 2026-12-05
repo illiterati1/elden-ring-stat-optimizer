@@ -2,6 +2,7 @@
 //! skips the rest.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde::{Deserialize, Deserializer};
 
@@ -12,6 +13,8 @@ use crate::calculator::CalcError;
 /// Weapon types that only matter to the calculator (TS `WeaponType`)
 pub mod weapon_type {
     pub const LIGHT_BOW: u32 = 50;
+    pub const GLINTSTONE_STAFF: u32 = 57;
+    pub const SACRED_SEAL: u32 = 61;
     pub const BOW: u32 = 51;
     pub const GREATBOW: u32 = 53;
     pub const BALLISTA: u32 = 56;
@@ -57,6 +60,8 @@ pub struct WeaponLevelOverride {
     pub attribute_scaling_rates: Option<ByAttribute<f64>>,
 }
 
+/// The large fields that don't change are shared (`Arc`), so the optimizer's copies of a weapon with
+/// other scaling (TS `{ ...weapon, attackElementCorrect }`) are cheap
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Weapon {
@@ -65,18 +70,68 @@ pub struct Weapon {
     pub requirements: ByAttribute<f64>,
     pub unupgraded_attack: Vec<(AttackPowerType, f64)>,
     pub unupgraded_scaling: ByAttribute<f64>,
-    pub reinforce: WeaponReinforce,
-    pub status_attack: Option<Vec<ByType<f64>>>,
+    pub reinforce: Arc<WeaponReinforce>,
+    pub status_attack: Option<Arc<Vec<ByType<f64>>>>,
     pub attack_additions: Option<Vec<ByType<f64>>>,
     #[serde(default, deserialize_with = "level_overrides")]
     pub level_overrides: BTreeMap<u32, WeaponLevelOverride>,
     pub fixed_scaling: Option<ByAttribute<f64>>,
     pub attack_element_correct: ByType<ByAttribute<Correct>>,
     pub attack_element_influence: Option<ByType<ByAttribute<f64>>>,
-    pub calc_correct_graphs: ByType<Curve>,
+    pub calc_correct_graphs: Arc<ByType<Curve>>,
     pub paired: Option<bool>,
     pub sorcery_tool: Option<bool>,
     pub incantation_tool: Option<bool>,
+    /// The highest upgrade level: 25, 10 for a somber weapon, or 0 for one that can't be upgraded
+    #[serde(default)]
+    pub max_upgrade_level: u32,
+    /// A wiki link for the weapon (TS `string | null`)
+    #[serde(default)]
+    pub url: Option<String>,
+    /// The weapon's weight, which counts towards equip weight
+    pub weight: Option<f64>,
+    /// Multipliers to damage dealt, by damage type, after enemy defenses
+    pub damage_multipliers: Option<ByType<f64>>,
+    /// Damage multipliers against enemy types
+    pub enemy_type_rates: Option<EnemyTypeRates>,
+}
+
+/// Enemy types some weapons and buffs do more damage to (TS `EnemyType`)
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum EnemyType {
+    Star,
+    Death,
+    AncientDragon,
+    Dragon,
+}
+
+/// Damage multipliers against enemy types (TS `EnemyTypeRates`)
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EnemyTypeRates {
+    pub star: Option<f64>,
+    pub death: Option<f64>,
+    pub ancient_dragon: Option<f64>,
+    pub dragon: Option<f64>,
+}
+
+impl EnemyTypeRates {
+    pub fn get(&self, enemy_type: EnemyType) -> Option<f64> {
+        match enemy_type {
+            EnemyType::Star => self.star,
+            EnemyType::Death => self.death,
+            EnemyType::AncientDragon => self.ancient_dragon,
+            EnemyType::Dragon => self.dragon,
+        }
+    }
+}
+
+/// @returns the product of the rates against any of the enemy's types
+pub fn get_enemy_type_rate(rates: Option<&EnemyTypeRates>, enemy_types: &[EnemyType]) -> f64 {
+    enemy_types.iter().fold(1.0, |rate, &enemy_type| {
+        rate * rates.and_then(|rates| rates.get(enemy_type)).unwrap_or(1.0)
+    })
 }
 
 /// A CalcCorrectGraph evaluated at each attribute value, 0 to 148. Attributes start at 1, so index

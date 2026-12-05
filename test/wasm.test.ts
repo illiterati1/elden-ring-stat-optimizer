@@ -7,8 +7,16 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import getWeaponAttack, { type Attributes, type Weapon } from "../src/calculator/calculator.ts";
+import { optimizeBuild, type BuildRequest } from "../src/optimizer/build.ts";
+import {
+  getBreakdown,
+  optimizeAttributes,
+  type OptimizationCurve,
+  type OptimizeOptions,
+} from "../src/optimizer/optimizer.ts";
+import { getAllocation, getAllocationCount } from "../src/optimizer/allocations.ts";
 import { decodeRegulationData } from "../src/regulationData.ts";
-import { FixtureWriter, differences } from "./fixtures.ts";
+import { FixtureWriter, differences, fixtureFiles, readFixtures } from "./fixtures.ts";
 
 const pkg = new URL("../crates/er-calc-wasm/pkg/", import.meta.url);
 const built = existsSync(new URL("er_calc_wasm_bg.wasm", pkg));
@@ -16,6 +24,17 @@ const built = existsSync(new URL("er_calc_wasm_bg.wasm", pkg));
 interface ErCalcWasm {
   initSync(options: { module: BufferSource }): unknown;
   getWeaponAttacks(weapon: Weapon, options: unknown[]): unknown[];
+  optimizeAttributes(options: OptimizeOptions): OptimizationCurve | null;
+  getBreakdown(options: OptimizeOptions, leveled: Attributes): unknown;
+  optimizeBuild(request: BuildRequest): unknown;
+}
+
+async function loadWasm() {
+  const wasm = (await import(
+    /* @vite-ignore */ new URL("er_calc_wasm.js", pkg).href
+  )) as ErCalcWasm;
+  wasm.initSync({ module: readFileSync(new URL("er_calc_wasm_bg.wasm", pkg)) });
+  return wasm;
 }
 
 /** Rust and V8 can differ in the last bit of e.g. `pow` */
@@ -35,10 +54,7 @@ const spreads: Attributes[] = [
 
 describe.skipIf(!built)("Rust engine (WASM) matches TS", () => {
   it("getWeaponAttack", async () => {
-    const wasm = (await import(
-      /* @vite-ignore */ new URL("er_calc_wasm.js", pkg).href
-    )) as ErCalcWasm;
-    wasm.initSync({ module: readFileSync(new URL("er_calc_wasm_bg.wasm", pkg)) });
+    const wasm = await loadWasm();
     const weapons = decodeRegulationData(
       JSON.parse(
         readFileSync(new URL("../public/regulation-vanilla-v1.17.js", import.meta.url), "utf8"),
@@ -79,4 +95,151 @@ describe.skipIf(!built)("Rust engine (WASM) matches TS", () => {
     }
     expect(found).toEqual([]);
   }, 120_000);
+
+  // Every optimizeAttributes call the saved optimizeBuild requests make, given to both engines,
+  // plus variants for the paths those calls don't reach: onlyLevels, spell scaling, and
+  // Influence*CorrectRate on every scaling attribute from low stats (exhaustive and local searches).
+  // Also getBreakdown at each curve's last allocation.
+  it("optimizeAttributes and getBreakdown", async () => {
+    const wasm = await loadWasm();
+    const encoder = new FixtureWriter();
+    const found: string[] = [];
+    const counts: Record<string, number> = {};
+    let calls = 0;
+    let tsTime = 0;
+    let wasmTime = 0;
+    const check = (label: string, expected: unknown, actual: () => unknown) => {
+      let result: unknown;
+      try {
+        result = actual();
+      } catch (error) {
+        result = `error: ${error}`;
+      }
+      for (const difference of differences(
+        encoder.encode(expected),
+        encoder.encode(result),
+        "",
+        tolerance,
+      )) {
+        if (found.length < 20) found.push(`${label}  ${difference}`);
+      }
+    };
+    const compare = (label: string, options: OptimizeOptions, timed = false) => {
+      let start = performance.now();
+      const expected = optimizeAttributes(options);
+      if (timed) tsTime += performance.now() - start;
+      start = performance.now();
+      let actual: unknown;
+      try {
+        actual = wasm.optimizeAttributes(options);
+      } catch (error) {
+        actual = `error: ${error}`;
+      }
+      if (timed) wasmTime += performance.now() - start;
+      const kind = !expected ? "null" : expected.exact ? "exact" : "approximate";
+      counts[kind] = (counts[kind] ?? 0) + 1;
+      for (const difference of differences(
+        encoder.encode(expected),
+        encoder.encode(actual),
+        "",
+        tolerance,
+      )) {
+        if (found.length < 20) found.push(`${label}  ${difference}`);
+      }
+      return expected;
+    };
+    const lowStats = { str: 10, dex: 10, int: 10, fai: 10, arc: 10 };
+    for (const file of [fixtureFiles.optimizer, fixtureFiles.optimizerTests]) {
+      const records = readFixtures<{ label: string; request: BuildRequest }>(file);
+      expect(records.length).toBeGreaterThan(0);
+      for (const { label, request } of records) {
+        optimizeBuild(request, (options) => {
+          calls++;
+          compare(`${label} [${calls}] onlyLevels`, { ...options, onlyLevels: 40 });
+          if (calls % 10 === 0) {
+            compare(`${label} [${calls}] spellScaling`, { ...options, objective: "spellScaling" });
+          }
+          if (calls % 25 === 0) {
+            const { weapon } = options;
+            const influenced: OptimizeOptions = {
+              ...options,
+              attributes: lowStats,
+              weapon: {
+                ...weapon,
+                attackElementInfluence: Object.fromEntries(
+                  Object.entries(weapon.attackElementCorrect).map(([type, correct]) => [
+                    type,
+                    Object.fromEntries(Object.keys(correct ?? {}).map((a) => [a, 0.9])),
+                  ]),
+                ),
+              },
+            };
+            compare(`${label} [${calls}] influenced`, influenced);
+            compare(`${label} [${calls}] influenced onlyLevels`, { ...influenced, onlyLevels: 60 });
+          }
+          const curve = compare(`${label} [${calls}]`, options, true);
+          // The breakdown at the curve's last allocation
+          const leveled = curve
+            ? getAllocation(curve.allocations, getAllocationCount(curve.allocations) - 1)
+            : options.attributes;
+          check(`${label} [${calls}] breakdown`, getBreakdown(options, leveled), () =>
+            wasm.getBreakdown(options, leveled),
+          );
+          return curve;
+        });
+      }
+    }
+    console.log(
+      `optimizeAttributes: ${calls} calls, TS ${Math.round(tsTime)} ms, WASM ${Math.round(
+        wasmTime,
+      )} ms`,
+      counts,
+    );
+    expect(calls).toBeGreaterThan(1000);
+    expect(counts.approximate).toBeGreaterThan(0);
+    expect(found).toEqual([]);
+  }, 600_000);
+
+  // Every saved optimizeBuild request (as sent to a worker), given to both engines
+  it("optimizeBuild", async () => {
+    const wasm = await loadWasm();
+    const encoder = new FixtureWriter();
+    const found: string[] = [];
+    let requests = 0;
+    let tsTime = 0;
+    let wasmTime = 0;
+    for (const file of [fixtureFiles.optimizer, fixtureFiles.optimizerTests]) {
+      for (const { label, request } of readFixtures<{ label: string; request: BuildRequest }>(
+        file,
+      )) {
+        requests++;
+        let start = performance.now();
+        const expected = optimizeBuild(request);
+        tsTime += performance.now() - start;
+        start = performance.now();
+        let actual: unknown;
+        try {
+          actual = wasm.optimizeBuild(request);
+        } catch (error) {
+          actual = `error: ${error}`;
+        }
+        wasmTime += performance.now() - start;
+        for (const difference of differences(
+          encoder.encode(expected),
+          encoder.encode(actual),
+          "",
+          tolerance,
+        )) {
+          if (found.length < 20) found.push(`${label}  ${difference}`);
+        }
+      }
+    }
+    console.log(
+      `optimizeBuild: ${requests} requests, TS ${Math.round(tsTime)} ms, WASM ${Math.round(
+        wasmTime,
+      )} ms`,
+    );
+    expect(requests).toBeGreaterThan(2000);
+    expect(found).toEqual([]);
+  }, 600_000);
 });
