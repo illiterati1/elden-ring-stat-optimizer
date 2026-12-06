@@ -1242,7 +1242,14 @@ function buildAttackData(
   });
 }
 
+let movesetsTextPromise: Promise<string> | undefined;
 let movesetsPromise: Promise<Movesets> | undefined;
+
+/** The moveset data file's text (fetched once: the Rust engine reads it too) */
+export function loadMovesetsText() {
+  movesetsTextPromise ??= fetch("/movesets.json").then((res) => res.text());
+  return movesetsTextPromise;
+}
 
 /**
  * Loads the moveset data
@@ -1250,8 +1257,8 @@ let movesetsPromise: Promise<Movesets> | undefined;
 export default function useMovesets() {
   const [movesets, setMovesets] = useState<Movesets>({});
   useEffect(() => {
-    movesetsPromise ??= fetch("/movesets.json")
-      .then((res) => res.json())
+    movesetsPromise ??= loadMovesetsText()
+      .then((text) => JSON.parse(text))
       .then(expandMovesets);
     movesetsPromise.then(setMovesets).catch(() => setMovesets({}));
   }, []);

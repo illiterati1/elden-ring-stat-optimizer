@@ -35,7 +35,7 @@ import BuffSettings from "./BuffSettings.tsx";
 import ReportIssueDialog from "./ReportIssueDialog.tsx";
 import useAshes, { ashAttack, getAshChoices } from "./useAshes.ts";
 import useMovesets, { attackTimingNotes, mountedAttacks, oneOffAttacks } from "./useMovesets.ts";
-import useAmmo, { getAmmoLabel, weaponTypeAmmoClasses, withAmmo } from "./useAmmo.ts";
+import useAmmo, { getAmmoKey, getAmmoLabel, weaponTypeAmmoClasses, withAmmo } from "./useAmmo.ts";
 import useBuildResults, { useDpsCurves } from "./useBuildResults.ts";
 import useStableArray from "./useStableArray.ts";
 import useStableObject from "./useStableObject.ts";
@@ -125,6 +125,18 @@ import {
   withGrip,
   withUpgradeLevel,
 } from "./weaponRequests.ts";
+import { useRustEngine } from "./workerPool.ts";
+import useRustRequests from "./useRustRequests.ts";
+import {
+  getAmmoWeapon,
+  requestStateKeys,
+  RustRequestBuilder,
+  StableRequests,
+  type RequestState,
+} from "./rustRequests.ts";
+
+/** No requests (the same array each time) */
+const noRequests: BuildRequest[] = [];
 
 /** A row's final stats assumed for every other row (see App's assumed) */
 interface AssumedStats {
@@ -220,7 +232,13 @@ export default function App() {
   const showStanceBreak = savedShowStanceBreak && !spellScalingMode;
   const showDps = savedShowDps && !spellScalingMode;
 
-  const { weapons, loading, error } = useWeapons();
+  const { weapons, loading: weaponsLoading, error: weaponsError } = useWeapons();
+  // With the Rust engine (the default), requests are built in Rust on the page too: none before it
+  // has loaded (?engine=ts loads nothing for it)
+  const { loading: rustLoading, error: rustError } = useRustRequests(useRustEngine);
+  const loading = weaponsLoading || rustLoading;
+  const error = weaponsError ?? rustError;
+  const rustReady = useRustEngine && !loading && !error;
   const ammo = useAmmo();
   const movesets = useMovesets();
   const ashes = useAshes();
@@ -440,16 +458,17 @@ export default function App() {
   /**
    * The requests for one weapon with an attack (each version of a fixed skill that has several is its
    * own), with the other settings: for the table's weapons with the chosen attack, and for each
-   * pinned row with its own
+   * pinned row with its own (the TS engine's, for ?engine=ts: the Rust engine builds its own)
    */
   const getWeaponRequests = useMemo(
-    () => getWeaponRequestBuilder(requestBuilderInputs),
+    () => (useRustEngine ? undefined : getWeaponRequestBuilder(requestBuilderInputs)),
     [requestBuilderInputs],
   );
 
   // (and whether a weapon was left out because it has none of the chosen attacks or skills)
-  const { unfilteredRequests, movesetsMissing } = useMemo(
+  const tsTableRequests = useMemo(
     () =>
+      getWeaponRequests &&
       getTableRequests({
         weapons,
         validSelectedWeapons,
@@ -496,7 +515,8 @@ export default function App() {
     scalesWith,
     physicalTypes: filterPhysicalTypes,
   } = weaponFilters;
-  const requests = useMemo(() => {
+  const tsRequests = useMemo(() => {
+    if (!tsTableRequests) return undefined;
     const filters = {
       ...defaultWeaponFilters,
       baseGameOnly,
@@ -507,9 +527,11 @@ export default function App() {
       scalesWith,
       physicalTypes: filterPhysicalTypes,
     };
-    return unfilteredRequests.filter((request) => passesFilters(request, filters, movesets));
+    return tsTableRequests.unfilteredRequests.filter((request) =>
+      passesFilters(request, filters, movesets),
+    );
   }, [
-    unfilteredRequests,
+    tsTableRequests,
     baseGameOnly,
     filterDamageTypes,
     filterStatusTypes,
@@ -519,6 +541,54 @@ export default function App() {
     filterPhysicalTypes,
     movesets,
   ]);
+
+  // The Rust engine's requests: built from the settings they read (the same object while none of
+  // them change), by one builder per settings, freed once replaced
+  const weaponsByName = useMemo(
+    () => new Map(weapons.map((weapon) => [weapon.name, weapon])),
+    [weapons],
+  );
+  const requestFilters = useMemo(
+    () => ({
+      ...defaultWeaponFilters,
+      baseGameOnly,
+      damageTypes: filterDamageTypes,
+      statusTypes: filterStatusTypes,
+      maxWeight,
+      maxRequirements,
+      scalesWith,
+      physicalTypes: filterPhysicalTypes,
+    }),
+    [
+      baseGameOnly,
+      filterDamageTypes,
+      filterStatusTypes,
+      maxWeight,
+      maxRequirements,
+      scalesWith,
+      filterPhysicalTypes,
+    ],
+  );
+  const requestState = useStableObject({
+    ...(Object.fromEntries(requestStateKeys.map((key) => [key, appState[key]])) as RequestState),
+    // (without top N, which is applied after optimizing)
+    weaponFilters: requestFilters,
+  });
+  const rustBuilder = useMemo(
+    () => (rustReady ? new RustRequestBuilder(requestState) : undefined),
+    [requestState, rustReady],
+  );
+  useEffect(() => () => rustBuilder?.free(), [rustBuilder]);
+  // (the previous request objects, and array, while their values are the same)
+  const [stableRequests] = useState(() => new StableRequests());
+  const rustTableRequests = useMemo(() => {
+    if (!rustBuilder) return undefined;
+    const { requests, movesetsMissing } = rustBuilder.appRequests(weaponsByName);
+    return { requests: stableRequests.update(requests), movesetsMissing };
+  }, [rustBuilder, weaponsByName, stableRequests]);
+  const requests = (useRustEngine ? rustTableRequests?.requests : tsRequests) ?? noRequests;
+  const movesetsMissing =
+    (useRustEngine ? rustTableRequests : tsTableRequests)?.movesetsMissing ?? false;
 
   // Weapons that are no longer picked come off the chart, rather than coming back if they're picked
   // again (or taking up its slots). Only after the selection changes, since on page load the data
@@ -588,12 +658,8 @@ export default function App() {
   // settings with its own weapon and attack, and a frozen pin's the request it was frozen with.
   // They're worked out by a worker of their own, so they don't wait for the table or count towards
   // top N.
-  const weaponsByName = useMemo(
-    () => new Map(weapons.map((weapon) => [weapon.name, weapon])),
-    [weapons],
-  );
   // (a ranged weapon's name includes its ammunition, e.g. "Longbow (Arrow)")
-  const findPinWeapon = useCallback(
+  const tsFindPinWeapon = useCallback(
     (name: string) => {
       const weapon = weaponsByName.get(name);
       if (weapon) return weapon;
@@ -607,6 +673,38 @@ export default function App() {
       return undefined;
     },
     [weaponsByName, ammo],
+  );
+  // The Rust engine's: a ranged weapon with its ammunition from Rust's data, the same object for a
+  // name while the weapon data is the same
+  const rustFindPinWeapon = useMemo(() => {
+    const ammoWeapons = new Map<string, Weapon>();
+    return (name: string) => {
+      const weapon = weaponsByName.get(name);
+      if (weapon || !rustReady) return weapon;
+      const cached = ammoWeapons.get(name);
+      if (cached) return cached;
+      for (const group of ammo) {
+        const suffix = ` (${getAmmoLabel(group)})`;
+        const base = name.endsWith(suffix) && weaponsByName.get(name.slice(0, -suffix.length));
+        if (base && weaponTypeAmmoClasses.get(base.weaponType) === group.class) {
+          const ammoWeapon = getAmmoWeapon(base.name, getAmmoKey(group));
+          ammoWeapons.set(name, ammoWeapon);
+          return ammoWeapon;
+        }
+      }
+      return undefined;
+    };
+  }, [weaponsByName, ammo, rustReady]);
+  const findPinWeapon = useRustEngine ? rustFindPinWeapon : tsFindPinWeapon;
+  /** A pinned row's weapon's requests with its own choices */
+  const getPinRequests = useMemo(
+    () =>
+      useRustEngine
+        ? (weapon: Weapon, pin: Pin) =>
+            rustBuilder?.weaponRequests({ get: findPinWeapon }, weapon.name, undefined, pin)
+              .requests ?? []
+        : (weapon: Weapon, pin: Pin) => getWeaponRequests?.(weapon, undefined, pin) ?? [],
+    [rustBuilder, findPinWeapon, getWeaponRequests],
   );
   // Which pin each request sent to the pins' worker is for, so results are matched to pins even
   // when they're for earlier requests
@@ -632,7 +730,7 @@ export default function App() {
             : (() => {
                 const weapon = findPinWeapon(pin.weaponName);
                 return weapon
-                  ? getWeaponRequests(weapon, undefined, pin).find(
+                  ? getPinRequests(weapon, pin).find(
                       (candidate) => candidate.skillVariant?.short === pin.skillVariant,
                     )
                   : undefined;
@@ -642,7 +740,7 @@ export default function App() {
           return [[pin.id, request]];
         }),
       ),
-    [pins, frozenRequests, findPinWeapon, getWeaponRequests, pinRequestIds],
+    [pins, frozenRequests, findPinWeapon, getPinRequests, pinRequestIds],
   );
   const pinRequestList = useMemo(() => [...pinRequests.values()], [pinRequests]);
   // The settings the pinned rows are shown with: other settings, like the chart's range, don't
@@ -782,16 +880,19 @@ export default function App() {
         : undefined,
     [weapons, allBuffs, ammo, ashes, enemyAreas, movesets, buffable],
   );
+  // (once the requests can be built: the Rust engine's load after the data)
   useWebMcp(
-    scenarioData && {
-      appState,
-      data: scenarioData,
-      requests,
-      results: sortedOptimizedResults,
-      resultsCurrent: optimizedResultsCurrent,
-      plan,
-      perSecond: showDps,
-    },
+    scenarioData && !loading
+      ? {
+          appState,
+          data: scenarioData,
+          requests,
+          results: sortedOptimizedResults,
+          resultsCurrent: optimizedResultsCurrent,
+          plan,
+          perSecond: showDps,
+        }
+      : undefined,
     updateAppState,
   );
 

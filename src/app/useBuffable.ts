@@ -11,7 +11,14 @@ export function isBuffable(buffable: Buffable, { weaponName, affinityId }: Weapo
   return buffable[weaponName]?.includes(affinityId) ?? false;
 }
 
+let buffableTextPromise: Promise<string> | undefined;
 let buffablePromise: Promise<Buffable> | undefined;
+
+/** The buffable data file's text (fetched once: the Rust engine reads it too) */
+export function loadBuffableText() {
+  buffableTextPromise ??= fetch("/buffable.json").then((res) => res.text());
+  return buffableTextPromise;
+}
 
 /**
  * Loads which weapons can be buffed
@@ -19,7 +26,7 @@ let buffablePromise: Promise<Buffable> | undefined;
 export default function useBuffable() {
   const [buffable, setBuffable] = useState<Buffable>({});
   useEffect(() => {
-    buffablePromise ??= fetch("/buffable.json").then((res) => res.json());
+    buffablePromise ??= loadBuffableText().then((text) => JSON.parse(text));
     buffablePromise.then(setBuffable).catch(() => setBuffable({}));
   }, []);
   return buffable;

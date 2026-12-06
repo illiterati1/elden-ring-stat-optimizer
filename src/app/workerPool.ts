@@ -51,7 +51,7 @@ export interface OptimizerWorker {
  * page's URL runs the TS engine instead, as a fallback and for comparing the two. Read when the page
  * loads, before anything rewrites the URL.
  */
-const rustEngine =
+export const useRustEngine =
   typeof location === "undefined" || new URLSearchParams(location.search).get("engine") !== "ts";
 
 /**
@@ -59,7 +59,7 @@ const rustEngine =
  * options are written out.)
  */
 const createWebWorker = (): OptimizerWorker =>
-  rustEngine
+  useRustEngine
     ? new Worker(new URL("../optimizer/worker.ts", import.meta.url), {
         type: "module",
         name: "rust",

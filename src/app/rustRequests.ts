@@ -28,8 +28,61 @@ export interface GameDataTexts {
   enemies: string;
 }
 
-/** The settings requests are built from: the app state (Rust ignores the fields it doesn't read) */
-export type RequestState = AppState;
+/**
+ * The app state's fields requests are built from (crates/er-calc RequestState: every field
+ * appRequests.ts reads)
+ */
+export const requestStateKeys = [
+  "startingClass",
+  "stats",
+  "plannedStats",
+  "buffs",
+  "stackTier",
+  "health",
+  "catalyst",
+  "catalystUpgradeLevel",
+  "equipWeight",
+  "selectedWeapons",
+  "weaponTypes",
+  "enemyRipostes",
+  "attacks",
+  "ashesOfWar",
+  "objective",
+  "offhandWeapon",
+  "offhandAffinityId",
+  "offhandUpgradeLevel",
+  "offhandBuff",
+  "chainWeight",
+  "sumChains",
+  "physicalNegation",
+  "criticalEffects",
+  "hpBurnDamageRate",
+  "enemyTypes",
+  "limits",
+  "fastMode",
+  "meetRequirements",
+  "chainLimit",
+  "enemyHp",
+  "stanceDamageRate",
+  "ngPlus",
+  "enemyKey",
+  "enemyInRealmOfShadow",
+  "scadutreeBlessing",
+  "scadutreeBlessingLevel",
+  "defenses",
+  "affinityIds",
+  "selectedAmmo",
+  "onlyBuffable",
+  "grips",
+  "upgradeLevels",
+  "weaponFilters",
+] as const;
+
+/** The settings requests are built from (the whole app state does too: Rust ignores the rest) */
+export type RequestState = Pick<AppState, typeof requestStateKeys[number]>;
+
+/** The weapon a name stands for, e.g. the page's weapons by name */
+export type WeaponLookup = Pick<ReadonlyMap<string, Weapon>, "get">;
 
 /** A request as Rust gives it: its weapon, off hand weapon and catalyst by name */
 export type RawRequest = Omit<BuildRequest, "weapon" | "offhand" | "catalyst"> & {
@@ -86,10 +139,7 @@ const rawJson = new WeakMap<BuildRequest, string>();
  * returned for names the page doesn't have
  * @throws if a name is neither's
  */
-export function joinRequests(
-  raw: RawRequests,
-  weaponsByName: ReadonlyMap<string, Weapon>,
-): JoinedRequests {
+export function joinRequests(raw: RawRequests, weaponsByName: WeaponLookup): JoinedRequests {
   const derived = raw.derivedWeapons ?? {};
   const byName = (name: string) =>
     weaponsByName.get(name) ?? (Object.hasOwn(derived, name) ? derived[name] : undefined);
@@ -158,6 +208,16 @@ export class StableRequests {
   }
 }
 
+/**
+ * The weapon with this name firing this ammunition (TS withAmmo), from the game data Rust has
+ * @param ammoKey the ammunition's getAmmoKey
+ * @throws before loadRustRequests, or for a name or key Rust doesn't know
+ */
+export function getAmmoWeapon(weaponName: string, ammoKey: string): Weapon {
+  if (!dataLoaded) throw new Error("game data not loaded");
+  return engine.getAmmoWeapon(weaponName, ammoKey) as Weapon;
+}
+
 /** The table's requests for the settings (TS getAppRequests) */
 export interface AppRequests extends JoinedRequests {
   /** Whether a weapon was left out because it has none of the chosen attacks or skills */
@@ -180,7 +240,7 @@ export class RustRequestBuilder {
   }
 
   /** The table's requests, filtered (TS getAppRequests) */
-  appRequests(weaponsByName: ReadonlyMap<string, Weapon>): AppRequests {
+  appRequests(weaponsByName: WeaponLookup): AppRequests {
     const raw = this.builder.appRequests() as RawRequests & {
       movesetsMissing: boolean;
       plan: Stats;
@@ -200,7 +260,7 @@ export class RustRequestBuilder {
    * @throws for a name Rust doesn't know
    */
   weaponRequests(
-    weaponsByName: ReadonlyMap<string, Weapon>,
+    weaponsByName: WeaponLookup,
     weaponName: string,
     unavailableReason: string | undefined,
     choice: RowChoice,
