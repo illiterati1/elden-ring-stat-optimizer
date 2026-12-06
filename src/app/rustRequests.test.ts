@@ -18,6 +18,8 @@ import {
   loadRustRequests,
   RustRequestBuilder,
   StableRequests,
+  StableRequestsById,
+  getAmmoWeapon,
   type GameDataTexts,
 } from "./rustRequests.ts";
 
@@ -191,6 +193,143 @@ describe("Rust request building on the page", () => {
       expect(copied.every((request) => request.weapon === copies.get(request.weapon.name))).toBe(
         true,
       );
+    });
+
+    it("doesn't reuse a request whose attack data changed", () => {
+      const stable = new StableRequests();
+      const appRequests = (state: AppState) => {
+        const builder = new RustRequestBuilder(state);
+        try {
+          return builder.appRequests(weaponsByName, stable).requests;
+        } finally {
+          builder.free();
+        }
+      };
+      const state: AppState = {
+        ...defaultState,
+        weaponTypes: [],
+        selectedWeapons: ["Uchigatana", "Longsword"],
+        attacks: ["R1"],
+      };
+      // (a chain limit only changes the attack data)
+      const limited: AppState = {
+        ...state,
+        chainLimit: { ...state.chainLimit, mode: "steps", steps: 2 },
+      };
+      const first = appRequests(state);
+      const second = appRequests(limited);
+      expect(second.length).toBe(first.length);
+      const withoutAttack = ({ attack: _, ...rest }: BuildRequest) =>
+        JSON.stringify({ ...rest, weapon: rest.weapon.name });
+      const changed = second.filter(
+        (request, i) =>
+          withoutAttack(request) === withoutAttack(first[i]) &&
+          JSON.stringify(request.attack) !== JSON.stringify(first[i].attack),
+      );
+      expect(changed.length).toBeGreaterThan(0);
+      expect(changed.some((request) => first.includes(request))).toBe(false);
+      expect(compare(build(limited), second)).toEqual([]);
+    });
+
+    it("reuses a ranged weapon's requests with its ammunition", () => {
+      const arrow = data.ammo.find((group) => group.class === "arrow")!;
+      const stable = new StableRequests();
+      const appRequests = (state: AppState) => {
+        const builder = new RustRequestBuilder(state);
+        try {
+          return builder.appRequests(weaponsByName, stable).requests;
+        } finally {
+          builder.free();
+        }
+      };
+      const bow: AppState = {
+        ...defaultState,
+        weaponTypes: [],
+        selectedWeapons: ["Longbow"],
+        attacks: ["Standard Shot"],
+        selectedAmmo: [getAmmoKey(arrow)],
+      };
+      const first = appRequests(bow);
+      expect(first.length).toBeGreaterThan(0);
+      expect(first.every((request) => !weaponsByName.has(request.weapon.name))).toBe(true);
+      const more = appRequests({ ...bow, selectedWeapons: ["Longbow", "Shortbow"] });
+      expect(first.every((request) => more.includes(request))).toBe(true);
+      expect(more.length).toBeGreaterThan(first.length);
+      expect(compare(build({ ...bow, selectedWeapons: ["Longbow", "Shortbow"] }), more)).toEqual(
+        [],
+      );
+    });
+
+    it("keeps live pins' requests and their map through a table-only change", () => {
+      const pins: [string, RowChoice & { weaponName: string }][] = [
+        [
+          "a",
+          {
+            weaponName: "Uchigatana",
+            attack: "R1",
+            ashOfWar: "",
+            upgradeLevel: 25,
+            twoHanding: false,
+          },
+        ],
+        [
+          "b",
+          {
+            weaponName: "Longbow (Arrow)",
+            attack: "Standard Shot",
+            ashOfWar: "",
+            upgradeLevel: 25,
+            twoHanding: true,
+          },
+        ],
+      ];
+      // (as the page looks pins' weapons up: a ranged weapon with its ammunition made once)
+      const arrow = data.ammo.find(
+        (group) => group.class === "arrow" && getAmmoLabel(group) === "Arrow",
+      )!;
+      const longbowArrow = getAmmoWeapon("Longbow", getAmmoKey(arrow));
+      const pinWeapons = {
+        get: (name: string) =>
+          weaponsByName.get(name) ?? (name === "Longbow (Arrow)" ? longbowArrow : undefined),
+      };
+      const pinRequests = (state: AppState) => {
+        const builder = new RustRequestBuilder(state);
+        try {
+          return new Map(
+            pins.map(([id, pin]) => [
+              id,
+              builder.weaponRequests(pinWeapons, pin.weaponName, undefined, pin).requests[0],
+            ]),
+          );
+        } finally {
+          builder.free();
+        }
+      };
+      const stable = new StableRequestsById();
+      const first = stable.update(pinRequests(defaultState));
+      expect(first.size).toBe(2);
+      expect(first.get("b")!.weapon).toBe(longbowArrow);
+      // Table-only settings: each pin is built again as a new object, with the same values
+      const tableOnly: AppState = {
+        ...defaultState,
+        selectedWeapons: ["Dagger"],
+        weaponTypes: [],
+        grips: ["1h", "2h"],
+        upgradeLevels: [10],
+      };
+      const rebuilt = pinRequests(tableOnly);
+      expect(rebuilt.get("a")).not.toBe(first.get("a"));
+      expect(stable.update(rebuilt)).toBe(first);
+      // A setting pins use: new objects for both
+      const changed = stable.update(pinRequests({ ...tableOnly, enemyHp: 5_000 }));
+      expect(changed).not.toBe(first);
+      expect([...changed].every(([id, request]) => request !== first.get(id))).toBe(true);
+      // One pin fewer: the other keeps its object
+      const fewer = stable.update(
+        new Map([["a", pinRequests({ ...tableOnly, enemyHp: 5_000 }).get("a")!]]),
+      );
+      expect(fewer).not.toBe(changed);
+      expect(fewer.get("a")).toBe(changed.get("a"));
     });
 
     it("keeps identity when nothing changed", () => {

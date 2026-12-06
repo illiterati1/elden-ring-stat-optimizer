@@ -90,6 +90,28 @@ const bonusesFromEitherHand = new Set(["Lion Greatbow"]);
  * extra status buildup the weapon gives it. A damage bonus for the weapon multiplies damage after
  * enemy defenses, as tested in game.
  */
+/**
+ * @returns the weapon with this name: one of the weapons, or a ranged weapon's with its
+ * ammunition's label ("Longbow (Arrow)") made by withAmmoWeapon (e.g. withAmmo)
+ */
+export function findWeaponWithAmmo(
+  name: string,
+  weaponsByName: ReadonlyMap<string, Weapon>,
+  ammo: readonly AmmoGroup[],
+  withAmmoWeapon: (weapon: Weapon, group: AmmoGroup) => Weapon,
+): Weapon | undefined {
+  const weapon = weaponsByName.get(name);
+  if (weapon) return weapon;
+  for (const group of ammo) {
+    const suffix = ` (${getAmmoLabel(group)})`;
+    const base = name.endsWith(suffix) && weaponsByName.get(name.slice(0, -suffix.length));
+    if (base && weaponTypeAmmoClasses.get(base.weaponType) === group.class) {
+      return withAmmoWeapon(base, group);
+    }
+  }
+  return undefined;
+}
+
 export function withAmmo(weapon: Weapon, group: AmmoGroup): Weapon {
   const bonus = group.weaponBonuses?.[weapon.weaponName];
   const offhandMultipliers = Object.entries(group.weaponBonuses ?? {}).flatMap(

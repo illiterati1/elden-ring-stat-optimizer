@@ -35,7 +35,7 @@ import BuffSettings from "./BuffSettings.tsx";
 import ReportIssueDialog from "./ReportIssueDialog.tsx";
 import useAshes, { ashAttack, getAshChoices } from "./useAshes.ts";
 import useMovesets, { attackTimingNotes, mountedAttacks, oneOffAttacks } from "./useMovesets.ts";
-import useAmmo, { getAmmoKey, getAmmoLabel, weaponTypeAmmoClasses, withAmmo } from "./useAmmo.ts";
+import useAmmo, { findWeaponWithAmmo, getAmmoKey, withAmmo } from "./useAmmo.ts";
 import useBuildResults, { useDpsCurves } from "./useBuildResults.ts";
 import useStableArray from "./useStableArray.ts";
 import useStableObject from "./useStableObject.ts";
@@ -132,6 +132,7 @@ import {
   requestStateKeys,
   RustRequestBuilder,
   StableRequests,
+  StableRequestsById,
   type RequestState,
 } from "./rustRequests.ts";
 
@@ -515,39 +516,7 @@ export default function App() {
     scalesWith,
     physicalTypes: filterPhysicalTypes,
   } = weaponFilters;
-  const tsRequests = useMemo(() => {
-    if (!tsTableRequests) return undefined;
-    const filters = {
-      ...defaultWeaponFilters,
-      baseGameOnly,
-      damageTypes: filterDamageTypes,
-      statusTypes: filterStatusTypes,
-      maxWeight,
-      maxRequirements,
-      scalesWith,
-      physicalTypes: filterPhysicalTypes,
-    };
-    return tsTableRequests.unfilteredRequests.filter((request) =>
-      passesFilters(request, filters, movesets),
-    );
-  }, [
-    tsTableRequests,
-    baseGameOnly,
-    filterDamageTypes,
-    filterStatusTypes,
-    maxWeight,
-    maxRequirements,
-    scalesWith,
-    filterPhysicalTypes,
-    movesets,
-  ]);
-
-  // The Rust engine's requests: built from the settings they read (the same object while none of
-  // them change), by one builder per settings, freed once replaced
-  const weaponsByName = useMemo(
-    () => new Map(weapons.map((weapon) => [weapon.name, weapon])),
-    [weapons],
-  );
+  // (without top N)
   const requestFilters = useMemo(
     () => ({
       ...defaultWeaponFilters,
@@ -568,6 +537,20 @@ export default function App() {
       scalesWith,
       filterPhysicalTypes,
     ],
+  );
+  const tsRequests = useMemo(
+    () =>
+      tsTableRequests?.unfilteredRequests.filter((request) =>
+        passesFilters(request, requestFilters, movesets),
+      ),
+    [tsTableRequests, requestFilters, movesets],
+  );
+
+  // The Rust engine's requests: built from the settings they read (the same object while none of
+  // them change), by one builder per settings, freed once replaced
+  const weaponsByName = useMemo(
+    () => new Map(weapons.map((weapon) => [weapon.name, weapon])),
+    [weapons],
   );
   const requestState = useStableObject({
     ...(Object.fromEntries(requestStateKeys.map((key) => [key, appState[key]])) as RequestState),
@@ -660,18 +643,7 @@ export default function App() {
   // top N.
   // (a ranged weapon's name includes its ammunition, e.g. "Longbow (Arrow)")
   const tsFindPinWeapon = useCallback(
-    (name: string) => {
-      const weapon = weaponsByName.get(name);
-      if (weapon) return weapon;
-      for (const group of ammo) {
-        const suffix = ` (${getAmmoLabel(group)})`;
-        const base = name.endsWith(suffix) && weaponsByName.get(name.slice(0, -suffix.length));
-        if (base && weaponTypeAmmoClasses.get(base.weaponType) === group.class) {
-          return withAmmo(base, group);
-        }
-      }
-      return undefined;
-    },
+    (name: string) => findWeaponWithAmmo(name, weaponsByName, ammo, withAmmo),
     [weaponsByName, ammo],
   );
   // The Rust engine's: a ranged weapon with its ammunition from Rust's data, the same object for a
@@ -683,16 +655,11 @@ export default function App() {
       if (weapon || !rustReady) return weapon;
       const cached = ammoWeapons.get(name);
       if (cached) return cached;
-      for (const group of ammo) {
-        const suffix = ` (${getAmmoLabel(group)})`;
-        const base = name.endsWith(suffix) && weaponsByName.get(name.slice(0, -suffix.length));
-        if (base && weaponTypeAmmoClasses.get(base.weaponType) === group.class) {
-          const ammoWeapon = getAmmoWeapon(base.name, getAmmoKey(group));
-          ammoWeapons.set(name, ammoWeapon);
-          return ammoWeapon;
-        }
-      }
-      return undefined;
+      const ammoWeapon = findWeaponWithAmmo(name, weaponsByName, ammo, (base, group) =>
+        getAmmoWeapon(base.name, getAmmoKey(group)),
+      );
+      if (ammoWeapon) ammoWeapons.set(name, ammoWeapon);
+      return ammoWeapon;
     };
   }, [weaponsByName, ammo, rustReady]);
   const findPinWeapon = useRustEngine ? rustFindPinWeapon : tsFindPinWeapon;
@@ -721,27 +688,29 @@ export default function App() {
       ),
     [pins, findPinWeapon],
   );
-  const pinRequests = useMemo(
-    () =>
-      new Map(
-        pins.flatMap((pin): [string, BuildRequest][] => {
-          const request = pin.frozen
-            ? frozenRequests.get(pin.id)
-            : (() => {
-                const weapon = findPinWeapon(pin.weaponName);
-                return weapon
-                  ? getPinRequests(weapon, pin).find(
-                      (candidate) => candidate.skillVariant?.short === pin.skillVariant,
-                    )
-                  : undefined;
-              })();
-          if (!request) return [];
-          pinRequestIds.set(request, pin.id);
-          return [[pin.id, request]];
-        }),
-      ),
-    [pins, frozenRequests, findPinWeapon, getPinRequests, pinRequestIds],
-  );
+  // (with the Rust engine, a live pin's request is kept while its values are the same, as each
+  // settings change builds it again)
+  const [stablePinRequests] = useState(() => new StableRequestsById());
+  const pinRequests = useMemo(() => {
+    const built = new Map(
+      pins.flatMap((pin): [string, BuildRequest][] => {
+        const request = pin.frozen
+          ? frozenRequests.get(pin.id)
+          : (() => {
+              const weapon = findPinWeapon(pin.weaponName);
+              return weapon
+                ? getPinRequests(weapon, pin).find(
+                    (candidate) => candidate.skillVariant?.short === pin.skillVariant,
+                  )
+                : undefined;
+            })();
+        if (!request) return [];
+        pinRequestIds.set(request, pin.id);
+        return [[pin.id, request]];
+      }),
+    );
+    return useRustEngine ? stablePinRequests.update(built) : built;
+  }, [pins, frozenRequests, findPinWeapon, getPinRequests, pinRequestIds, stablePinRequests]);
   const pinRequestList = useMemo(() => [...pinRequests.values()], [pinRequests]);
   // The settings the pinned rows are shown with: other settings, like the chart's range, don't
   // change them, and they're kept with the pins' results like the table's

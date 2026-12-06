@@ -172,7 +172,11 @@ export function joinRequests(
   const exact = raw.nonFinite.length ? new Map(raw.nonFinite) : undefined;
   const requests = raw.requests.map((requestJson, i): BuildRequest => {
     const attackId = raw.attackIds[i];
-    const json = attackId < 0 ? requestJson : `${requestJson}\n${attackKeys[attackId]}`;
+    // (a request with a NaN or infinite number has null for it in its JSON, as for a missing value,
+    // so it's never taken for a request without one)
+    const json =
+      (attackId < 0 ? requestJson : `${requestJson}\n${attackKeys[attackId]}`) +
+      (exact?.has(i) ? "\nnon-finite" : "");
     const kept = reuse?.get(json);
     if (kept) return kept;
     let request = exact?.get(i);
@@ -280,6 +284,43 @@ export class StableRequests {
 export function getAmmoWeapon(weaponName: string, ammoKey: string): Weapon {
   if (!dataLoaded) throw new Error("game data not loaded");
   return engine.getAmmoWeapon(weaponName, ammoKey) as Weapon;
+}
+
+/** Whether two requests have the same values and weapons (e.g. one built again for the same pin) */
+const sameRequest = (a: BuildRequest, b: BuildRequest) =>
+  a === b ||
+  (a.weapon === b.weapon &&
+    a.offhand?.weapon === b.offhand?.weapon &&
+    a.catalyst === b.catalyst &&
+    requestJson(a) === requestJson(b));
+
+/**
+ * Keeps requests by ID (e.g. the pinned rows', built again with each settings change) the same
+ * objects while their values and weapons are, and the map while all of them are: a request that's
+ * a new object is optimized again
+ */
+export class StableRequestsById {
+  private previous = new Map<string, BuildRequest>();
+
+  /** @returns the requests, with the previous object for each ID whose request is the same */
+  update(next: ReadonlyMap<string, BuildRequest>): Map<string, BuildRequest> {
+    const kept = new Map<string, BuildRequest>();
+    for (const [id, request] of next) {
+      const old = this.previous.get(id);
+      kept.set(id, old && sameRequest(old, request) ? old : request);
+    }
+    const previousIds = [...this.previous.keys()];
+    if (
+      kept.size === this.previous.size &&
+      [...kept].every(
+        ([id, request], i) => id === previousIds[i] && request === this.previous.get(id),
+      )
+    ) {
+      return this.previous;
+    }
+    this.previous = kept;
+    return kept;
+  }
 }
 
 /** The table's requests for the settings (TS getAppRequests) */
