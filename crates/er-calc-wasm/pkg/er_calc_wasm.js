@@ -18,8 +18,8 @@ export class RequestBuilder {
         wasm.__wbg_requestbuilder_free(ptr, 0);
     }
     /**
-     * The table's requests (TS getAppRequests): `{requests, derivedWeapons?, movesetsMissing,
-     * plan}`
+     * The table's requests (TS getAppRequests): `{requests, nonFinite, derivedWeapons?,
+     * movesetsMissing, plan}`, the requests as JSON strings (see requests_to_js)
      * @returns {any}
      */
     appRequests() {
@@ -46,7 +46,8 @@ export class RequestBuilder {
     /**
      * One weapon's requests with a row's choices (`{attack, ashOfWar, upgradeLevel, twoHanding}`,
      * e.g. a pin), as TS getAppRequests' getWeaponRequests(weapon, unavailableReason, choice):
-     * `{requests, derivedWeapons?}`. `weapon_name` is a game data weapon's name or a ranged
+     * `{requests, nonFinite, derivedWeapons?}` (see requests_to_js). `weapon_name` is a game data
+     * weapon's name or a ranged
      * weapon's with its ammunition's label, e.g. "Longbow (Arrow)".
      * @param {string} weapon_name
      * @param {string | null | undefined} unavailable_reason
@@ -666,6 +667,10 @@ function __wbg_get_imports() {
             const ret = Symbol.iterator;
             return ret;
         },
+        __wbg_keys_105f5c0857898f84: function(arg0) {
+            const ret = Object.keys(arg0);
+            return ret;
+        },
         __wbg_length_186163212ffe79c3: function(arg0) {
             const ret = arg0.length;
             return ret;
@@ -698,6 +703,14 @@ function __wbg_get_imports() {
             const ret = new Float64Array(getArrayF64FromWasm0(arg0, arg1));
             return ret;
         },
+        __wbg_new_from_slice_e0c60a796e12bb7c: function(arg0, arg1) {
+            const ret = new Int32Array(getArrayI32FromWasm0(arg0, arg1));
+            return ret;
+        },
+        __wbg_new_with_length_a3dc62dea6e2e158: function(arg0) {
+            const ret = new Array(arg0 >>> 0);
+            return ret;
+        },
         __wbg_next_178c1651c11432b3: function(arg0) {
             const ret = arg0.next;
             return ret;
@@ -706,6 +719,10 @@ function __wbg_get_imports() {
             const ret = arg0.next();
             return ret;
         }, arguments); },
+        __wbg_of_e7ea0fcd535c1444: function(arg0, arg1) {
+            const ret = Array.of(arg0, arg1);
+            return ret;
+        },
         __wbg_prototypesetcall_13162965d1fe7aa3: function(arg0, arg1, arg2) {
             Uint8Array.prototype.set.call(getArrayU8FromWasm0(arg0, arg1), arg2);
         },
@@ -851,6 +868,11 @@ function getArrayF64FromWasm0(ptr, len) {
     return getFloat64ArrayMemory0().subarray(ptr / 8, ptr / 8 + len);
 }
 
+function getArrayI32FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getInt32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
+}
+
 function getArrayJsValueFromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     const mem = getDataViewMemory0();
@@ -881,6 +903,14 @@ function getFloat64ArrayMemory0() {
         cachedFloat64ArrayMemory0 = new Float64Array(wasm.memory.buffer);
     }
     return cachedFloat64ArrayMemory0;
+}
+
+let cachedInt32ArrayMemory0 = null;
+function getInt32ArrayMemory0() {
+    if (cachedInt32ArrayMemory0 === null || cachedInt32ArrayMemory0.byteLength === 0) {
+        cachedInt32ArrayMemory0 = new Int32Array(wasm.memory.buffer);
+    }
+    return cachedInt32ArrayMemory0;
 }
 
 function getStringFromWasm0(ptr, len) {
@@ -998,6 +1028,7 @@ function __wbg_finalize_init(instance, module) {
     wasmModule = module;
     cachedDataViewMemory0 = null;
     cachedFloat64ArrayMemory0 = null;
+    cachedInt32ArrayMemory0 = null;
     cachedUint8ArrayMemory0 = null;
     wasm.__wbindgen_start();
     return wasm;

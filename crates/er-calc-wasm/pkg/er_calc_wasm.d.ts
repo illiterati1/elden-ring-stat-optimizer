@@ -11,8 +11,8 @@ export class RequestBuilder {
     free(): void;
     [Symbol.dispose](): void;
     /**
-     * The table's requests (TS getAppRequests): `{requests, derivedWeapons?, movesetsMissing,
-     * plan}`
+     * The table's requests (TS getAppRequests): `{requests, nonFinite, derivedWeapons?,
+     * movesetsMissing, plan}`, the requests as JSON strings (see requests_to_js)
      */
     appRequests(): any;
     /**
@@ -23,7 +23,8 @@ export class RequestBuilder {
     /**
      * One weapon's requests with a row's choices (`{attack, ashOfWar, upgradeLevel, twoHanding}`,
      * e.g. a pin), as TS getAppRequests' getWeaponRequests(weapon, unavailableReason, choice):
-     * `{requests, derivedWeapons?}`. `weapon_name` is a game data weapon's name or a ranged
+     * `{requests, nonFinite, derivedWeapons?}` (see requests_to_js). `weapon_name` is a game data
+     * weapon's name or a ranged
      * weapon's with its ammunition's label, e.g. "Longbow (Arrow)".
      */
     weaponRequests(weapon_name: string, unavailable_reason: string | null | undefined, choice: any): any;

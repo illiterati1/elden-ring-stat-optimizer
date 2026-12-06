@@ -1,10 +1,15 @@
 //! JS entry points to er-calc. Values cross as plain JS objects shaped like the TS engine's
 //! (serde-wasm-bindgen), so callers pass the same weapons and options they'd give the TS.
 
+mod interned;
+mod non_finite;
+
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use er_calc::optimizer::build::{get_error_result, optimize_build, BuildRequest, BuildResult};
+use er_calc::optimizer::build::{
+    get_error_result, optimize_build, BuildRequest, BuildResult, WeaponRef,
+};
 use er_calc::optimizer::curve_cache::CurveCache;
 use er_calc::optimizer::{get_breakdown, optimize_attributes, OptimizeOptions};
 use er_calc::requests::ammo::{get_ammo_key, with_ammo};
@@ -322,20 +327,28 @@ impl RequestBuilderJs {
         Ok(builder)
     }
 
-    /// The table's requests (TS getAppRequests): `{requests, derivedWeapons?, movesetsMissing,
-    /// plan}`
+    /// The table's requests (TS getAppRequests): `{requests, nonFinite, derivedWeapons?,
+    /// movesetsMissing, plan}`, the requests as JSON strings (see requests_to_js)
     #[wasm_bindgen(js_name = appRequests)]
     pub fn app_requests(&self) -> Result<JsValue, JsError> {
         let requests = self
             .builder()?
             .app_requests()
             .map_err(|error| JsError::new(&error.0))?;
-        to_js(&requests)
+        let object = requests_to_js(&requests.requests, &requests.derived_weapons)?;
+        set(
+            &object,
+            "movesetsMissing",
+            &requests.movesets_missing.into(),
+        )?;
+        set(&object, "plan", &to_js(&requests.plan)?)?;
+        Ok(object.into())
     }
 
     /// One weapon's requests with a row's choices (`{attack, ashOfWar, upgradeLevel, twoHanding}`,
     /// e.g. a pin), as TS getAppRequests' getWeaponRequests(weapon, unavailableReason, choice):
-    /// `{requests, derivedWeapons?}`. `weapon_name` is a game data weapon's name or a ranged
+    /// `{requests, nonFinite, derivedWeapons?}` (see requests_to_js). `weapon_name` is a game data
+    /// weapon's name or a ranged
     /// weapon's with its ammunition's label, e.g. "Longbow (Arrow)".
     #[wasm_bindgen(js_name = weaponRequests)]
     pub fn weapon_requests(
@@ -349,8 +362,60 @@ impl RequestBuilderJs {
             .builder()?
             .weapon_requests(weapon_name, unavailable_reason.as_deref(), &choice)
             .map_err(|error| JsError::new(&error.0))?;
-        to_js(&requests)
+        Ok(requests_to_js(&requests.requests, &requests.derived_weapons)?.into())
     }
+}
+
+/// Sets an object's property
+fn set(object: &js_sys::Object, key: &str, value: &JsValue) -> Result<(), JsError> {
+    Reflect::set(object, &JsValue::from_str(key), value)
+        .map(|_| ())
+        .map_err(|_| JsError::new("couldn't set a property"))
+}
+
+/// Requests for the page, cheaper to send than objects: `{requests, attacks, attackIds, nonFinite,
+/// derivedWeapons?}`. `requests` holds each request's JSON (serde_json), so the page can compare it
+/// with the last call's and parse only the ones that changed. Its attack data is 0 there; its index
+/// into `attacks` (each attack's JSON, written once: many requests share one) is in `attackIds` (-1
+/// for none). JSON writes NaN and
+/// infinite numbers as null, so a request holding one is also in `nonFinite` as `[index, request
+/// object]`, to use in its place.
+fn requests_to_js<D: Serialize>(
+    requests: &[BuildRequest<WeaponRef>],
+    derived_weapons: &D,
+) -> Result<js_sys::Object, JsError> {
+    let strings = Array::new_with_length(requests.len() as u32);
+    let non_finite = Array::new();
+    let mut attacks = interned::Attacks::default();
+    let mut attack_ids = Vec::with_capacity(requests.len());
+    for (i, request) in requests.iter().enumerate() {
+        let (json, attack) = interned::to_json(request, &mut attacks)
+            .map_err(|error| JsError::new(&error.to_string()))?;
+        attack_ids.push(attack.map_or(-1, |index| index as i32));
+        strings.set(i as u32, JsValue::from_str(&json));
+        if non_finite::has_non_finite(request) {
+            non_finite.push(&Array::of2(&JsValue::from(i as u32), &to_js(request)?));
+        }
+    }
+    let object = js_sys::Object::new();
+    set(&object, "requests", &strings)?;
+    let attack_strings = Array::new_with_length(attacks.list.len() as u32);
+    for (i, json) in attacks.list.iter().enumerate() {
+        attack_strings.set(i as u32, JsValue::from_str(json));
+    }
+    set(&object, "attacks", &attack_strings)?;
+    set(
+        &object,
+        "attackIds",
+        &js_sys::Int32Array::from(&attack_ids[..]),
+    )?;
+    set(&object, "nonFinite", &non_finite)?;
+    let derived = to_js(derived_weapons)?;
+    // (left out when there are none, as the derived weapons are an empty map then)
+    if js_sys::Object::keys(derived.unchecked_ref::<js_sys::Object>()).length() > 0 {
+        set(&object, "derivedWeapons", &derived)?;
+    }
+    Ok(object)
 }
 
 #[wasm_bindgen(start)]

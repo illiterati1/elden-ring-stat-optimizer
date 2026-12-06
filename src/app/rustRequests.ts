@@ -91,9 +91,20 @@ export type RawRequest = Omit<BuildRequest, "weapon" | "offhand" | "catalyst"> &
   catalyst?: string;
 };
 
-/** Requests as Rust gives them, with the weapons made while building them (not the game data's) */
+/**
+ * Requests as Rust gives them, with the weapons made while building them (not the game data's):
+ * each request's JSON (cheaper to send than objects, and compared with the last call's so only the
+ * ones that changed are parsed). JSON writes NaN and infinite numbers as null, so a request holding
+ * one is in nonFinite too, as `[index, request]`, to use in place of its JSON.
+ */
 export interface RawRequests {
-  requests: RawRequest[];
+  /** Each request's JSON, with 0 in place of its attack (see attackIds) */
+  requests: string[];
+  /** Each attack's JSON, once (many requests share one) */
+  attacks: string[];
+  /** Each request's index into attacks, or -1 for none */
+  attackIds: Int32Array;
+  nonFinite: [number, RawRequest][];
   derivedWeapons?: Record<string, Weapon>;
 }
 
@@ -128,18 +139,28 @@ export async function loadRustRequests(texts: GameDataTexts, wasm?: BufferSource
 }
 
 /**
- * Each joined request's JSON as Rust gave it (weapons by name), for StableRequests. (Plain
- * JSON.stringify, the fastest: it writes Infinity and NaN as null, which no request holds; none of
- * the 6,473 saved in fixtures/requests.jsonl.gz does.)
+ * Each joined request's values as Rust gave them, for StableRequests: its JSON (weapons by name,
+ * NaN and infinite numbers as null) and its attack's
  */
 const rawJson = new WeakMap<BuildRequest, string>();
 
 /**
  * @returns the requests with the page's weapons for their names, or the derived weapons Rust
  * returned for names the page doesn't have
+ * @param reuse requests already joined, by their JSON: one with the same JSON is used as it is
+ * (instead of parsing and joining it again)
  * @throws if a name is neither's
  */
-export function joinRequests(raw: RawRequests, weaponsByName: WeaponLookup): JoinedRequests {
+export function joinRequests(
+  raw: RawRequests,
+  weaponsByName: WeaponLookup,
+  stable?: StableRequests,
+): JoinedRequests {
+  const reuse = stable?.reusable(weaponsByName);
+  // (a request's values are its JSON and its attack's: the attack's JSON, or for a StableRequests
+  // a number it gives each attack's JSON)
+  const attackKeys = stable ? stable.attackKeys(raw.attacks) : raw.attacks;
+  const attacks: BuildRequest["attack"][] = [];
   const derived = raw.derivedWeapons ?? {};
   const byName = (name: string) =>
     weaponsByName.get(name) ?? (Object.hasOwn(derived, name) ? derived[name] : undefined);
@@ -148,12 +169,26 @@ export function joinRequests(raw: RawRequests, weaponsByName: WeaponLookup): Joi
     if (!found) throw new Error(`unknown weapon: ${name}`);
     return found;
   };
-  const requests = raw.requests.map((request): BuildRequest => {
+  const exact = raw.nonFinite.length ? new Map(raw.nonFinite) : undefined;
+  const requests = raw.requests.map((requestJson, i): BuildRequest => {
+    const attackId = raw.attackIds[i];
+    const json = attackId < 0 ? requestJson : `${requestJson}\n${attackKeys[attackId]}`;
+    const kept = reuse?.get(json);
+    if (kept) return kept;
+    let request = exact?.get(i);
+    if (!request) {
+      request = JSON.parse(requestJson) as RawRequest;
+      // (in its place, and the same object for the requests that share it)
+      if (attackId >= 0)
+        request.attack = attacks[attackId] ??= JSON.parse(
+          raw.attacks[attackId],
+        ) as BuildRequest["attack"];
+    }
     const joined = { ...request, weapon: weapon(request.weapon) } as BuildRequest;
     if (request.offhand)
       joined.offhand = { ...request.offhand, weapon: weapon(request.offhand.weapon) };
     if (request.catalyst !== undefined) joined.catalyst = weapon(request.catalyst);
-    rawJson.set(joined, JSON.stringify(request));
+    rawJson.set(joined, json);
     return joined;
   });
   return { requests, byName };
@@ -178,6 +213,38 @@ const requestJson = (request: BuildRequest) =>
 export class StableRequests {
   private previous: BuildRequest[] = [];
   private byKey = new Map<string, { json: string; request: BuildRequest }>();
+  private weapons?: WeaponLookup;
+  /** A number for each attack's JSON in the last call (so requests are compared without it) */
+  private attackNumbers = new Map<string, number>();
+  private nextAttackNumber = 0;
+
+  /**
+   * @returns a key for each attack's JSON, the same for the same JSON as in the last call
+   */
+  attackKeys(attacks: readonly string[]): string[] {
+    const numbers = new Map<string, number>();
+    const keys = attacks.map((json) => {
+      const number = this.attackNumbers.get(json) ?? this.nextAttackNumber++;
+      numbers.set(json, number);
+      return `#${number}`;
+    });
+    this.attackNumbers = numbers;
+    return keys;
+  }
+
+  /**
+   * @returns the requests kept, by their JSON, for joinRequests to reuse: none if the weapons
+   * aren't the last call's (then none is kept, as they'd hold the old weapons)
+   */
+  reusable(weaponsByName: WeaponLookup): Map<string, BuildRequest> | undefined {
+    if (this.weapons !== weaponsByName) {
+      this.weapons = weaponsByName;
+      this.byKey = new Map();
+      this.previous = [];
+      return undefined;
+    }
+    return new Map([...this.byKey.values()].map(({ json, request }) => [json, request]));
+  }
 
   /**
    * @returns the requests, with the previous request object in place of each one whose key
@@ -185,19 +252,16 @@ export class StableRequests {
    */
   update(next: readonly BuildRequest[]): BuildRequest[] {
     const byKey = new Map<string, { json: string; request: BuildRequest }>();
-    let reused = 0;
     const requests = next.map((request) => {
       const key = getRequestKey(request);
       const json = requestJson(request);
       const old = this.byKey.get(key);
       const kept = old && old.json === json ? old.request : request;
-      if (kept !== request) reused++;
       byKey.set(key, { json, request: kept });
       return kept;
     });
     this.byKey = byKey;
     if (
-      reused === next.length &&
       requests.length === this.previous.length &&
       requests.every((request, i) => request === this.previous[i])
     ) {
@@ -239,14 +303,20 @@ export class RustRequestBuilder {
     this.builder = new engine.RequestBuilder(state);
   }
 
-  /** The table's requests, filtered (TS getAppRequests) */
-  appRequests(weaponsByName: WeaponLookup): AppRequests {
+  /**
+   * The table's requests, filtered (TS getAppRequests)
+   * @param stable keeps the request objects (and the array) the same while their values are; only
+   * the requests that changed are parsed and joined
+   */
+  appRequests(weaponsByName: WeaponLookup, stable?: StableRequests): AppRequests {
     const raw = this.builder.appRequests() as RawRequests & {
       movesetsMissing: boolean;
       plan: Stats;
     };
+    const joined = joinRequests(raw, weaponsByName, stable);
     return {
-      ...joinRequests(raw, weaponsByName),
+      ...joined,
+      requests: stable ? stable.update(joined.requests) : joined.requests,
       movesetsMissing: raw.movesetsMissing,
       plan: raw.plan,
     };

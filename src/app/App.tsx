@@ -583,8 +583,8 @@ export default function App() {
   const [stableRequests] = useState(() => new StableRequests());
   const rustTableRequests = useMemo(() => {
     if (!rustBuilder) return undefined;
-    const { requests, movesetsMissing } = rustBuilder.appRequests(weaponsByName);
-    return { requests: stableRequests.update(requests), movesetsMissing };
+    const { requests, movesetsMissing } = rustBuilder.appRequests(weaponsByName, stableRequests);
+    return { requests, movesetsMissing };
   }, [rustBuilder, weaponsByName, stableRequests]);
   const requests = (useRustEngine ? rustTableRequests?.requests : tsRequests) ?? noRequests;
   const movesetsMissing =

@@ -155,6 +155,44 @@ describe("Rust request building on the page", () => {
       expect(found).toEqual([]);
     });
 
+    it("keeps a request holding an infinite number exact (JSON would make it null)", () => {
+      const state: AppState = { ...defaultState, enemyHp: Infinity };
+      const ts = getAppRequests(state, data).requests;
+      const rust = build(state);
+      expect(rust.length).toBeGreaterThan(0);
+      expect(rust.every((request) => request.enemyHp === Infinity)).toBe(true);
+      expect(compare(ts, rust)).toEqual([]);
+    });
+
+    it("reuses unchanged requests when given a StableRequests, unless the weapons change", () => {
+      const stable = new StableRequests();
+      const appRequests = (state: AppState, weapons = weaponsByName) => {
+        const builder = new RustRequestBuilder(state);
+        try {
+          return builder.appRequests(weapons, stable).requests;
+        } finally {
+          builder.free();
+        }
+      };
+      const one: AppState = { ...defaultState, weaponTypes: [], selectedWeapons: ["Uchigatana"] };
+      const two: AppState = { ...one, selectedWeapons: ["Uchigatana", "Dagger"] };
+      const first = appRequests(one);
+      expect(first.length).toBeGreaterThan(0);
+      expect(appRequests({ ...one, showStatus: true })).toBe(first);
+      // Another weapon added: the first's rows keep their objects
+      const both = appRequests(two);
+      expect(both.length).toBeGreaterThan(first.length);
+      expect(first.every((request) => both.includes(request))).toBe(true);
+      expect(compare(build(two), both)).toEqual([]);
+      // New weapon objects: nothing is reused
+      const copies = new Map([...weaponsByName].map(([name, weapon]) => [name, { ...weapon }]));
+      const copied = appRequests(two, copies);
+      expect(copied.some((request) => both.includes(request))).toBe(false);
+      expect(copied.every((request) => request.weapon === copies.get(request.weapon.name))).toBe(
+        true,
+      );
+    });
+
     it("keeps identity when nothing changed", () => {
       const stable = new StableRequests();
       const first = stable.update(build(defaultState));
