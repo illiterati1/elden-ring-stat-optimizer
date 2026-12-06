@@ -5,7 +5,10 @@ import type { WorkerRequest } from "../src/optimizer/worker.ts";
 import { formatAttackSteps } from "../src/app/hitsText.ts";
 import { createServerTools, loadGameData, McpHost } from "./host.ts";
 
-const data = loadGameData(new URL("../public/", import.meta.url));
+const data = loadGameData(
+  new URL("../public/", import.meta.url),
+  new URL("../crates/er-calc-wasm/pkg/er_calc_wasm_bg.wasm", import.meta.url),
+);
 
 /** The optimizer's worker, on this thread */
 function createWorker(): OptimizerWorker {

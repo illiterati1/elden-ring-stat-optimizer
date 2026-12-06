@@ -18,6 +18,8 @@ import { loadGameData } from "../mcp/host.ts";
 import { generateAppStates, mulberry32, randomStats } from "./appStates.ts";
 import { getAppRequests } from "../src/app/appRequests.ts";
 import { withAssumedStats } from "../src/app/weaponRequests.ts";
+import { RustRequestBuilder } from "../src/app/rustRequests.ts";
+import type { Weapon } from "../src/calculator/weapon.ts";
 
 const pkg = new URL("../crates/er-calc-wasm/pkg/", import.meta.url);
 const built = existsSync(new URL("er_calc_wasm_bg.wasm", pkg));
@@ -103,6 +105,24 @@ class Group {
 
 const encoder = new FixtureWriter();
 const enc = (value: unknown) => encoder.encode(value);
+/**
+ * Requests as JSON gives them, but with the game data's weapons by name (the same objects on both
+ * sides; derived ones, like a bow with its arrows, whole), non-finite numbers as strings and typed
+ * arrays as arrays, so a field only one side has still differs
+ */
+const encodeRequests = (value: unknown, weaponsByName: ReadonlyMap<string, Weapon>): unknown =>
+  JSON.parse(
+    JSON.stringify(value, (_, v: unknown) =>
+      typeof v === "number" && !Number.isFinite(v)
+        ? String(v)
+        : ArrayBuffer.isView(v)
+        ? Array.from(v as Float64Array)
+        : v && typeof v === "object" && weaponsByName.get((v as { name?: string }).name!) === v
+        ? `game data weapon: ${(v as Weapon).name}`
+        : v,
+    ),
+  );
+
 const isErrorResult = (r: unknown) =>
   typeof (r as { unavailableReason?: string })?.unavailableReason === "string" &&
   (r as { unavailableReason: string }).unavailableReason.startsWith("Calculation error");
@@ -266,8 +286,75 @@ describe.skipIf(!built || !process.env.HEAVY)("heavy TS vs WASM comparison", () 
         const target = env("COMBOS", 14000);
         const maxRows = env("MAX_ROWS", 30);
         const group = new Group(`3. buff combos via getAppRequests (target ${target})`);
-        groups.push(group);
-        const data = loadGameData(new URL("../public/", import.meta.url));
+        // Each state's requests built by the TS getAppRequests and by Rust (RustRequestBuilder, as
+        // the page and the MCP server build them), before optimizing the TS's
+        const requestGroup = new Group("3q. each state's requests: TS getAppRequests vs Rust");
+        groups.push(requestGroup, group);
+        const data = loadGameData(
+          new URL("../public/", import.meta.url),
+          new URL("er_calc_wasm_bg.wasm", pkg),
+        );
+        const weaponsByName = new Map(data.weapons.map((weapon) => [weapon.name, weapon]));
+        let requestsCompared = 0;
+        const compareRequests = (label: string, state: Parameters<typeof getAppRequests>[0]) => {
+          requestGroup.cases++;
+          let start = performance.now();
+          let ts: ReturnType<typeof getAppRequests> | undefined;
+          let tsError: unknown;
+          try {
+            ts = getAppRequests(state, data);
+          } catch (error) {
+            tsError = error;
+            requestGroup.tsErrors++;
+          }
+          requestGroup.tsMs += performance.now() - start;
+          start = performance.now();
+          let rust: ReturnType<RustRequestBuilder["appRequests"]> | undefined;
+          let rustError: unknown;
+          try {
+            const builder = new RustRequestBuilder(state);
+            try {
+              rust = builder.appRequests(weaponsByName);
+            } finally {
+              builder.free();
+            }
+          } catch (error) {
+            rustError = error;
+            requestGroup.wasmThrows++;
+          }
+          requestGroup.wasmMs += performance.now() - start;
+          if (tsError !== undefined || rustError !== undefined) {
+            const describe = (error: unknown) =>
+              error === undefined
+                ? "no error"
+                : error instanceof Error
+                ? `Error: ${error.message}`
+                : `not an Error: ${String(error)}`;
+            requestGroup.record(
+              label,
+              differences(describe(tsError), describe(rustError), ".error", tolerance),
+            );
+            return;
+          }
+          requestsCompared += ts!.requests.length;
+          const { requests, movesetsMissing, plan } = ts!;
+          requestGroup.record(
+            label,
+            differences(
+              encodeRequests({ requests, movesetsMissing, plan }, weaponsByName),
+              encodeRequests(
+                {
+                  requests: rust!.requests,
+                  movesetsMissing: rust!.movesetsMissing,
+                  plan: rust!.plan,
+                },
+                weaponsByName,
+              ),
+              "",
+              tolerance,
+            ),
+          );
+        };
         const rng = mulberry32(20261205);
         const shuffle = <T>(list: readonly T[]) => {
           const out = [...list];
@@ -291,6 +378,10 @@ describe.skipIf(!built || !process.env.HEAVY)("heavy TS vs WASM comparison", () 
           sizes[maximal ? "maximal" : String(selected.length)] =
             (sizes[maximal ? "maximal" : String(selected.length)] ?? 0) + 1;
           const catalyst = state.catalyst;
+          compareRequests(
+            `state ${states} | ${kind} | ${selected.map((b) => b.name).join("+")}`,
+            state,
+          );
           let requests: BuildRequest[];
           try {
             requests = getAppRequests(state, data).requests;
@@ -336,12 +427,16 @@ describe.skipIf(!built || !process.env.HEAVY)("heavy TS vs WASM comparison", () 
             stats.hits
           }, misses ${stats.misses}`,
         );
+        requestGroup.notes.push(`${requestsCompared} requests compared`);
+        console.log(requestGroup.summary());
         console.log(group.summary());
       }
 
       groups.push(fresh);
       console.log("\n\n######## SUMMARY\n" + groups.map((g) => g.summary()).join("\n"));
       expect(groups.every((g) => g.cases > 0)).toBe(true);
+      // (the requests are compared before optimizing: the rest are reported only)
+      expect(groups.find((g) => g.name.startsWith("3q."))!.diffCases).toBe(0);
     },
     6 * 3600_000,
   );

@@ -3,9 +3,15 @@
  * optimizer's results worked out on Node workers when asked for (the page's job in WebMCP)
  */
 import { readFileSync } from "node:fs";
+import type { Weapon } from "../src/calculator/weapon.ts";
 import type { BuildRequest, BuildResult } from "../src/optimizer/build.ts";
 import { decodeRegulationData } from "../src/regulationData.ts";
-import { getAppRequests, type GameData } from "../src/app/appRequests.ts";
+import type { GameData } from "../src/app/appRequests.ts";
+import {
+  loadRustRequestsSync,
+  RustRequestBuilder,
+  type GameDataTexts,
+} from "../src/app/rustRequests.ts";
 import {
   getStatusTypesBuiltUp,
   getTableResults,
@@ -40,18 +46,45 @@ import WorkerPool, {
   type OptimizerWorker,
 } from "../src/app/workerPool.ts";
 
-/** @returns the game data the page loads, read from its public folder or a copy of it */
-export function loadGameData(folder: URL): GameData {
-  const read = (file: string) => JSON.parse(readFileSync(new URL(file, folder), "utf8"));
-  return {
-    weapons: decodeRegulationData(read(gameDataFiles.weapons)),
-    buffs: read(gameDataFiles.buffs).buffs,
+/**
+ * @returns the game data the page loads, read from its public folder or a copy of it, which the
+ * Rust engine on this thread is given too (the same texts), to build the requests
+ * @param wasmFile the Rust engine's WASM file (next to the built server, or crates/er-calc-wasm/pkg)
+ */
+export function loadGameData(folder: URL, wasmFile: URL): GameData {
+  const read = (file: string) => readFileSync(new URL(file, folder), "utf8");
+  const texts: GameDataTexts = {
+    regulation: read(gameDataFiles.weapons),
+    movesets: read(gameDataFiles.movesets),
+    buffs: read(gameDataFiles.buffs),
     ammo: read(gameDataFiles.ammo),
     ashes: read(gameDataFiles.ashes),
-    enemyAreas: read(gameDataFiles.enemyAreas).areas,
-    movesets: expandMovesets(read(gameDataFiles.movesets)),
     buffable: read(gameDataFiles.buffable),
+    enemies: read(gameDataFiles.enemyAreas),
   };
+  loadRustRequestsSync(texts, readFileSync(wasmFile));
+  return {
+    weapons: decodeRegulationData(JSON.parse(texts.regulation)),
+    buffs: JSON.parse(texts.buffs).buffs,
+    ammo: JSON.parse(texts.ammo),
+    ashes: JSON.parse(texts.ashes),
+    enemyAreas: JSON.parse(texts.enemies).areas,
+    movesets: expandMovesets(JSON.parse(texts.movesets)),
+    buffable: JSON.parse(texts.buffable),
+  };
+}
+
+/**
+ * @returns the requests for the settings, built by the Rust engine (as the page's), with the game
+ * data's weapons (TS getAppRequests)
+ */
+function buildRequests(state: AppState, weaponsByName: ReadonlyMap<string, Weapon>) {
+  const builder = new RustRequestBuilder(state);
+  try {
+    return builder.appRequests(weaponsByName);
+  } finally {
+    builder.free();
+  }
 }
 
 /** The settings, and what's worked out from them */
@@ -80,14 +113,17 @@ export class McpHost implements WebMcpHost {
   private runId = 0;
   private pool: WorkerPool | undefined;
   private readonly evaluator: ReturnType<typeof createSerialEvaluator>;
+  private readonly weaponsByName: ReadonlyMap<string, Weapon>;
 
+  /** @param data loadGameData's (which loads the Rust engine's game data too) */
   constructor(readonly data: GameData, private readonly createWorker: () => OptimizerWorker) {
+    this.weaponsByName = new Map(data.weapons.map((weapon) => [weapon.name, weapon]));
     this.evaluator = createSerialEvaluator(createWorker);
     this.settings = this.getSettings(defaultAppState);
   }
 
   private getSettings(state: AppState): Settings {
-    const { requests, plan } = getAppRequests(state, this.data);
+    const { requests, plan } = buildRequests(state, this.weaponsByName);
     return {
       state,
       requests,
@@ -192,7 +228,7 @@ export class McpHost implements WebMcpHost {
 
   /** @returns the rows for these settings, over the current ones (for calculate_damage) */
   getRequests(settings: Partial<AppState>) {
-    return getAppRequests({ ...this.settings.state, ...settings }, this.data).requests;
+    return buildRequests({ ...this.settings.state, ...settings }, this.weaponsByName).requests;
   }
 }
 

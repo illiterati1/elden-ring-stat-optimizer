@@ -139,6 +139,16 @@ export async function loadRustRequests(texts: GameDataTexts, wasm?: BufferSource
 }
 
 /**
+ * loadRustRequests at once, with the WASM file's bytes (e.g. the MCP server's, read from a file)
+ * @throws if the WASM or the game data can't be loaded
+ */
+export function loadRustRequestsSync(texts: GameDataTexts, wasm: BufferSource) {
+  engine.initSync({ module: wasm });
+  engine.loadGameData(texts);
+  dataLoaded = true;
+}
+
+/**
  * Each joined request's values as Rust gave them, for StableRequests: its JSON (weapons by name,
  * NaN and infinite numbers as null) and its attack's
  */

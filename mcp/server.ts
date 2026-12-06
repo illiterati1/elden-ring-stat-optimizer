@@ -12,7 +12,14 @@ import { createServerTools, loadGameData, McpHost } from "./host.ts";
 import { createNodeWorker } from "./nodeWorker.ts";
 import { name, version } from "./package.json";
 
-const host = new McpHost(loadGameData(new URL("./data/", import.meta.url)), createNodeWorker);
+const host = new McpHost(
+  loadGameData(
+    new URL("./data/", import.meta.url),
+    // (copied next to it by vite.config.ts, as for the workers)
+    new URL("./er_calc_wasm_bg.wasm", import.meta.url),
+  ),
+  createNodeWorker,
+);
 const tools = createServerTools(host);
 
 const server = new Server({ name, version }, { capabilities: { tools: {} } });
