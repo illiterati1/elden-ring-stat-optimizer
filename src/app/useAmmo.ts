@@ -85,12 +85,6 @@ export function getAmmoLabel({ names }: AmmoGroup) {
 const bonusesFromEitherHand = new Set(["Lion Greatbow"]);
 
 /**
- * A ranged weapon firing the given ammunition. The ammunition's base attack and status buildup are
- * added to the weapon's at every upgrade level, and scaled by the weapon like its own, as is any
- * extra status buildup the weapon gives it. A damage bonus for the weapon multiplies damage after
- * enemy defenses, as tested in game.
- */
-/**
  * @returns the weapon with this name: one of the weapons, or a ranged weapon's with its
  * ammunition's label ("Longbow (Arrow)") made by withAmmoWeapon (e.g. withAmmo)
  */
@@ -112,6 +106,12 @@ export function findWeaponWithAmmo(
   return undefined;
 }
 
+/**
+ * A ranged weapon firing the given ammunition. The ammunition's base attack and status buildup are
+ * added to the weapon's at every upgrade level, and scaled by the weapon like its own, as is any
+ * extra status buildup the weapon gives it. A damage bonus for the weapon multiplies damage after
+ * enemy defenses, as tested in game.
+ */
 export function withAmmo(weapon: Weapon, group: AmmoGroup): Weapon {
   const bonus = group.weaponBonuses?.[weapon.weaponName];
   const offhandMultipliers = Object.entries(group.weaponBonuses ?? {}).flatMap(

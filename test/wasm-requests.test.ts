@@ -429,14 +429,24 @@ describe.skipIf(!built)("Rust request building (WASM) matches TS", () => {
     }
     expect(compared).toBeGreaterThan(10_000);
     expect(found.slice(0, 20), `${found.length} differences in ${compared}`).toEqual([]);
-    // Both throw above NG+7
+    // Both throw above NG+7, with the same message
     const area = areas[0];
-    expect(() => getAreaSettings(area, 8)).toThrow();
-    expect(() => wasm.getEnemySettings(area.name, undefined, 8, false)).toThrow();
-    expect(() => getEnemySettings(area, area.enemies[0], 8, false)).toThrow();
-    expect(() =>
-      wasm.getEnemySettings(area.name, getEnemyKey(area.enemies[0]), 8, false),
-    ).toThrow();
+    const message = (run: () => unknown) => {
+      try {
+        run();
+      } catch (error) {
+        return (error as Error).message;
+      }
+      return "no error";
+    };
+    const areaError = message(() => getAreaSettings(area, 8));
+    expect(areaError).toMatch(/^Cannot read properties of undefined/);
+    expect(message(() => wasm.getEnemySettings(area.name, undefined, 8, false))).toBe(areaError);
+    const enemyError = message(() => getEnemySettings(area, area.enemies[0], 8, false));
+    expect(enemyError).toMatch(/^Cannot read properties of undefined/);
+    expect(
+      message(() => wasm.getEnemySettings(area.name, getEnemyKey(area.enemies[0]), 8, false)),
+    ).toBe(enemyError);
   });
 
   it("getHpStops and buffsConflict match for every buff", () => {

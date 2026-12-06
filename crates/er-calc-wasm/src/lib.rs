@@ -46,7 +46,7 @@ thread_local! {
 fn game_data() -> Result<Rc<GameData>, JsError> {
     GAME_DATA
         .with_borrow(|data| data.clone())
-        .ok_or_else(|| JsError::new("no game data: call loadGameData first"))
+        .ok_or_else(|| JsError::new("game data not loaded"))
 }
 
 /// Reads the game data files (`{regulation, movesets, buffs, ammo, ashes, buffable, enemies}`,
@@ -258,6 +258,18 @@ fn find_buffs<'a>(data: &'a GameData, keys: &[String]) -> Result<Vec<&'a Buff>, 
         .collect()
 }
 
+/// The weapon with this name, or a ranged weapon's with its ammunition's label, e.g. "Longbow
+/// (Arrow)" (TS `findWeaponWithAmmo` with `withAmmo`, as pins name weapons), whole; undefined for a
+/// name that's neither
+#[wasm_bindgen(js_name = findWeapon)]
+pub fn find_weapon_js(name: &str) -> Result<JsValue, JsError> {
+    let data = game_data()?;
+    match er_calc::requests::find_weapon(&data, name) {
+        Some(found) => to_js(&*found.weapon),
+        None => Ok(JsValue::UNDEFINED),
+    }
+}
+
 /// The weapon with this name firing the ammunition with this key (getAmmoKey): TS `withAmmo`
 #[wasm_bindgen(js_name = getAmmoWeapon)]
 pub fn get_ammo_weapon(weapon_name: &str, ammo_key: &str) -> Result<JsValue, JsError> {
@@ -297,18 +309,20 @@ pub fn can_two_hand_js(weapon_name: &str, attack: Option<String>) -> Result<bool
 
 /// Builds the optimizer's requests for one app state (er_calc RequestBuilder), with weapons by name:
 /// `{requests, derivedWeapons?, …}`, the page joining the names with its own weapons
-/// (src/app/rustRequests.ts). Holds the state and the game data it was made with; free() it when
-/// done.
+/// (src/app/rustRequests.ts). Holds the builder, made once for the state, and the game data it was
+/// made with; free() it when done.
 #[wasm_bindgen(js_name = RequestBuilder)]
 pub struct RequestBuilderJs {
-    data: Rc<GameData>,
-    state: RequestState,
+    /// Borrows `data` (not for 'static: see `builder`). Declared first, so it's dropped first.
+    builder: RequestBuilder<'static>,
+    /// The game data `builder` borrows, kept alive (and never changed) as long as it is
+    _data: Rc<GameData>,
 }
 
 impl RequestBuilderJs {
-    /// The builder for the state (borrowing the game data, so made for each call)
-    fn builder(&self) -> Result<RequestBuilder<'_>, JsError> {
-        RequestBuilder::new(&self.data, &self.state).map_err(|error| JsError::new(&error.0))
+    /// The builder, borrowing the game data for as long as `self` (so its borrow can't outlive it)
+    fn builder(&self) -> &RequestBuilder<'_> {
+        &self.builder
     }
 }
 
@@ -318,13 +332,20 @@ impl RequestBuilderJs {
     /// not loaded" before loadGameData, and where the TS getAppRequests would throw for the state.
     #[wasm_bindgen(constructor)]
     pub fn new(state: JsValue) -> Result<RequestBuilderJs, JsError> {
-        let data = GAME_DATA
-            .with_borrow(|data| data.clone())
-            .ok_or_else(|| JsError::new("game data not loaded"))?;
+        let data = game_data()?;
         let state: RequestState = serde_wasm_bindgen::from_value(state)?;
-        let builder = RequestBuilderJs { data, state };
-        builder.builder()?;
-        Ok(builder)
+        // SAFETY: the GameData is in an Rc's heap allocation, so it doesn't move, and nothing
+        // changes it after loadGameData (which replaces the Rc in GAME_DATA, not the data in it).
+        // The builder that borrows it is stored next to that Rc and dropped before it (field
+        // order), and is only lent out for as long as `self` (`builder()`), so the borrow never
+        // outlives the data.
+        let borrowed: &'static GameData = unsafe { &*Rc::as_ptr(&data) };
+        let builder =
+            RequestBuilder::new(borrowed, &state).map_err(|error| JsError::new(&error.0))?;
+        Ok(RequestBuilderJs {
+            builder,
+            _data: data,
+        })
     }
 
     /// The table's requests (TS getAppRequests): `{requests, nonFinite, derivedWeapons?,
@@ -332,7 +353,7 @@ impl RequestBuilderJs {
     #[wasm_bindgen(js_name = appRequests)]
     pub fn app_requests(&self) -> Result<JsValue, JsError> {
         let requests = self
-            .builder()?
+            .builder()
             .app_requests()
             .map_err(|error| JsError::new(&error.0))?;
         let object = requests_to_js(&requests.requests, &requests.derived_weapons)?;
@@ -359,7 +380,7 @@ impl RequestBuilderJs {
     ) -> Result<JsValue, JsError> {
         let choice: RowChoice = serde_wasm_bindgen::from_value(choice)?;
         let requests = self
-            .builder()?
+            .builder()
             .weapon_requests(weapon_name, unavailable_reason.as_deref(), &choice)
             .map_err(|error| JsError::new(&error.0))?;
         Ok(requests_to_js(&requests.requests, &requests.derived_weapons)?.into())

@@ -3,8 +3,8 @@
 /**
  * Builds the optimizer's requests for one app state (er_calc RequestBuilder), with weapons by name:
  * `{requests, derivedWeapons?, …}`, the page joining the names with its own weapons
- * (src/app/rustRequests.ts). Holds the state and the game data it was made with; free() it when
- * done.
+ * (src/app/rustRequests.ts). Holds the builder, made once for the state, and the game data it was
+ * made with; free() it when done.
  */
 export class RequestBuilder {
     __destroy_into_raw() {
@@ -135,6 +135,23 @@ export function canTwoHand(weapon_name, attack) {
  */
 export function dpsCurves(requests) {
     const ret = wasm.dpsCurves(requests);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * The weapon with this name, or a ranged weapon's with its ammunition's label, e.g. "Longbow
+ * (Arrow)" (TS `findWeaponWithAmmo` with `withAmmo`, as pins name weapons), whole; undefined for a
+ * name that's neither
+ * @param {string} name
+ * @returns {any}
+ */
+export function findWeapon(name) {
+    const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.findWeapon(ptr0, len0);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }

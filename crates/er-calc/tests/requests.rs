@@ -345,7 +345,8 @@ fn weapon_requests_match() {
 }
 
 /// RequestState has every AppState field getAppRequests and its steps read (appRequests.ts: each
-/// `state.` and the `pick(state, …)` lists), so none is dropped when the page's state is read
+/// `state.` and the `pick(state, …)` lists), and only those, so none is dropped when the page's
+/// state is read
 #[test]
 fn request_state_reads_every_field() {
     const READ: [&str; 43] = [
@@ -398,6 +399,13 @@ fn request_state_reads_every_field() {
         count += 1;
         let state = encode(&input_state(&record["input"]));
         let state = state.as_object().expect("state object");
+        // (and nothing else: src/app/rustRequests.ts requestStateKeys, the fields the page sends,
+        // is checked against READ in rustRequests.test.ts)
+        let mut keys: Vec<&str> = state.keys().map(String::as_str).collect();
+        let mut read = READ.to_vec();
+        keys.sort_unstable();
+        read.sort_unstable();
+        assert_eq!(keys, read, "RequestState's fields");
         for key in READ {
             assert!(state.contains_key(key), "RequestState has no {key}");
             // (the value read back, e.g. not a default)
@@ -405,7 +413,7 @@ fn request_state_reads_every_field() {
             assert_no_differences(strict_differences(expected, &state[key], key).into_iter());
         }
     }
-    assert!(count >= 1_427 + 5_046, "{count} states");
+    assert!(count >= 2_827 + 5_046, "{count} states");
 }
 
 /// A chain limit of any number of steps reads (a scenario can set e.g. 2.5, 0 or -1; the page only

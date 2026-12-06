@@ -35,7 +35,7 @@ import BuffSettings from "./BuffSettings.tsx";
 import ReportIssueDialog from "./ReportIssueDialog.tsx";
 import useAshes, { ashAttack, getAshChoices } from "./useAshes.ts";
 import useMovesets, { attackTimingNotes, mountedAttacks, oneOffAttacks } from "./useMovesets.ts";
-import useAmmo, { findWeaponWithAmmo, getAmmoKey, withAmmo } from "./useAmmo.ts";
+import useAmmo, { findWeaponWithAmmo, withAmmo } from "./useAmmo.ts";
 import useBuildResults, { useDpsCurves } from "./useBuildResults.ts";
 import useStableArray from "./useStableArray.ts";
 import useStableObject from "./useStableObject.ts";
@@ -128,7 +128,7 @@ import {
 import { useRustEngine } from "./workerPool.ts";
 import useRustRequests from "./useRustRequests.ts";
 import {
-  getAmmoWeapon,
+  findWeapon as findRustWeapon,
   requestStateKeys,
   RustRequestBuilder,
   StableRequests,
@@ -561,6 +561,8 @@ export default function App() {
     () => (rustReady ? new RustRequestBuilder(requestState) : undefined),
     [requestState, rustReady],
   );
+  // (in development, StrictMode and Fast Refresh run this cleanup and keep the memo: a builder used
+  // after free() builds its WASM builder again, freed here again later)
   useEffect(() => () => rustBuilder?.free(), [rustBuilder]);
   // (the previous request objects, and array, while their values are the same)
   const [stableRequests] = useState(() => new StableRequests());
@@ -646,8 +648,8 @@ export default function App() {
     (name: string) => findWeaponWithAmmo(name, weaponsByName, ammo, withAmmo),
     [weaponsByName, ammo],
   );
-  // The Rust engine's: a ranged weapon with its ammunition from Rust's data, the same object for a
-  // name while the weapon data is the same
+  // The Rust engine's: a ranged weapon with its ammunition found by Rust (which reads the name),
+  // the same object for a name while the weapon data is the same
   const rustFindPinWeapon = useMemo(() => {
     const ammoWeapons = new Map<string, Weapon>();
     return (name: string) => {
@@ -655,13 +657,11 @@ export default function App() {
       if (weapon || !rustReady) return weapon;
       const cached = ammoWeapons.get(name);
       if (cached) return cached;
-      const ammoWeapon = findWeaponWithAmmo(name, weaponsByName, ammo, (base, group) =>
-        getAmmoWeapon(base.name, getAmmoKey(group)),
-      );
+      const ammoWeapon = findRustWeapon(name);
       if (ammoWeapon) ammoWeapons.set(name, ammoWeapon);
       return ammoWeapon;
     };
-  }, [weaponsByName, ammo, rustReady]);
+  }, [weaponsByName, rustReady]);
   const findPinWeapon = useRustEngine ? rustFindPinWeapon : tsFindPinWeapon;
   /** A pinned row's weapon's requests with its own choices */
   const getPinRequests = useMemo(

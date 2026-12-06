@@ -4,8 +4,8 @@
 /**
  * Builds the optimizer's requests for one app state (er_calc RequestBuilder), with weapons by name:
  * `{requests, derivedWeapons?, …}`, the page joining the names with its own weapons
- * (src/app/rustRequests.ts). Holds the state and the game data it was made with; free() it when
- * done.
+ * (src/app/rustRequests.ts). Holds the builder, made once for the state, and the game data it was
+ * made with; free() it when done.
  */
 export class RequestBuilder {
     free(): void;
@@ -47,6 +47,13 @@ export function canTwoHand(weapon_name: string, attack?: string | null): boolean
  * known or the calculation fails (logged to the console)
  */
 export function dpsCurves(requests: any): Array<any>;
+
+/**
+ * The weapon with this name, or a ranged weapon's with its ammunition's label, e.g. "Longbow
+ * (Arrow)" (TS `findWeaponWithAmmo` with `withAmmo`, as pins name weapons), whole; undefined for a
+ * name that's neither
+ */
+export function findWeapon(name: string): any;
 
 /**
  * The weapon with this name firing the ammunition with this key (getAmmoKey): TS `withAmmo`
@@ -160,6 +167,7 @@ export interface InitOutput {
     readonly buffsConflict: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly canTwoHand: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly dpsCurves: (a: any) => [number, number, number];
+    readonly findWeapon: (a: number, b: number) => [number, number, number];
     readonly getAmmoWeapon: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly getAshAttack: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any, i: number, j: number, k: number, l: number) => [number, number, number];
     readonly getAshAttacks: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any, i: number, j: number) => [number, number, number];

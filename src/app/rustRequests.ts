@@ -296,6 +296,18 @@ export function getAmmoWeapon(weaponName: string, ammoKey: string): Weapon {
   return engine.getAmmoWeapon(weaponName, ammoKey) as Weapon;
 }
 
+/**
+ * The weapon with this name, or a ranged weapon's with its ammunition's label ("Longbow (Arrow)",
+ * as pins name them), from the game data Rust has (TS findWeaponWithAmmo with withAmmo): a new
+ * object each call
+ * @returns undefined for a name that's neither
+ * @throws before loadRustRequests
+ */
+export function findWeapon(name: string): Weapon | undefined {
+  if (!dataLoaded) throw new Error("game data not loaded");
+  return engine.findWeapon(name) as Weapon | undefined;
+}
+
 /** Whether two requests have the same values and weapons (e.g. one built again for the same pin) */
 const sameRequest = (a: BuildRequest, b: BuildRequest) =>
   a === b ||
@@ -343,15 +355,24 @@ export interface AppRequests extends JoinedRequests {
 
 /**
  * Builds requests for one app state (Rust's RequestBuilder), with the page's weapons. It holds WASM
- * memory: free() it when done (e.g. when the state changes and a new one is made).
+ * memory: free() it when done (e.g. when the state changes and a new one is made). Used after
+ * free(), it builds the WASM builder again (React's StrictMode and Fast Refresh run an effect's
+ * cleanup and then keep using the memoized object), so it must be freed again after that.
  */
 export class RustRequestBuilder {
-  private readonly builder: engine.RequestBuilder;
+  private builder: engine.RequestBuilder | undefined;
+  private readonly state: RequestState;
 
   /** @throws Error("game data not loaded") before loadRustRequests */
   constructor(state: RequestState) {
     if (!dataLoaded) throw new Error("game data not loaded");
+    this.state = state;
     this.builder = new engine.RequestBuilder(state);
+  }
+
+  /** The WASM builder, built again if it was freed */
+  private live(): engine.RequestBuilder {
+    return (this.builder ??= new engine.RequestBuilder(this.state));
   }
 
   /**
@@ -360,7 +381,7 @@ export class RustRequestBuilder {
    * the requests that changed are parsed and joined
    */
   appRequests(weaponsByName: WeaponLookup, stable?: StableRequests): AppRequests {
-    const raw = this.builder.appRequests() as RawRequests & {
+    const raw = this.live().appRequests() as RawRequests & {
       movesetsMissing: boolean;
       plan: Stats;
     };
@@ -386,12 +407,13 @@ export class RustRequestBuilder {
     unavailableReason: string | undefined,
     choice: RowChoice,
   ): JoinedRequests {
-    const raw = this.builder.weaponRequests(weaponName, unavailableReason, choice) as RawRequests;
+    const raw = this.live().weaponRequests(weaponName, unavailableReason, choice) as RawRequests;
     return joinRequests(raw, weaponsByName);
   }
 
-  /** Frees the WASM memory it holds (it can't be used after) */
+  /** Frees the WASM memory it holds (again or not: using it after builds the WASM builder again) */
   free() {
-    this.builder.free();
+    this.builder?.free();
+    this.builder = undefined;
   }
 }

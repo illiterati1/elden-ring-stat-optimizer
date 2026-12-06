@@ -16,6 +16,7 @@ pub const MAX_NG_PLUS: u32 = 7;
 
 /// Multipliers on NG+ HP and defenses, and on the stance damage every enemy takes, for each later
 /// journey, by NG+ level (ClearCountCorrectParam rows 1-7)
+#[derive(Debug)]
 struct NgPlusRates {
     hp: f64,
     defense: f64,
@@ -41,13 +42,13 @@ const NG_PLUS_RATES: [NgPlusRates; 8] = [
     rates(1.4, 1.3, 0.6),
 ];
 
-/// The rates at an NG+ level. The TS reads `ngPlusRates[ngPlus].hp` (or `.defense`) and throws a
-/// TypeError above NG+7 ("Cannot read properties of undefined"); this is an error with a clear
-/// message instead.
-fn ng_plus_rates(ng_plus: u32) -> Result<&'static NgPlusRates, CalcError> {
+/// The rates at an NG+ level, for reading `field` of. The TS reads `ngPlusRates[ngPlus].hp` (or
+/// `.defense`), so above NG+7 it throws V8's TypeError for that field; this is an error with the
+/// same message.
+fn ng_plus_rates(ng_plus: u32, field: &str) -> Result<&'static NgPlusRates, CalcError> {
     NG_PLUS_RATES.get(ng_plus as usize).ok_or_else(|| {
         CalcError(format!(
-            "no NG+ rates for NG+{ng_plus} (the highest is NG+{MAX_NG_PLUS})"
+            "Cannot read properties of undefined (reading '{field}')"
         ))
     })
 }
@@ -108,7 +109,7 @@ pub fn get_enemy_stats(
         Some(ng) => (ng.hp, &ng.defense, ng.radahn_hp_rate.unwrap_or(1.0)),
         None => (enemy.hp, &enemy.defense, 1.0),
     };
-    let rates = ng_plus_rates(ng_plus)?;
+    let rates = ng_plus_rates(ng_plus, "hp")?;
     Ok(EnemyStats {
         // (NG+ HP is unrounded: the game rounds down after every multiplier)
         hp: (hp * if radahn_beaten { radahn_hp_rate } else { 1.0 } * rates.hp).floor(),
@@ -121,7 +122,7 @@ pub fn get_area_defense(area: &EnemyArea, ng_plus: u32) -> Result<Vec<f64>, Calc
     if ng_plus == 0 {
         return Ok(area.defense.clone());
     }
-    let rate = ng_plus_rates(ng_plus)?.defense;
+    let rate = ng_plus_rates(ng_plus, "defense")?.defense;
     Ok(area
         .ng_plus_defense
         .iter()
@@ -248,7 +249,10 @@ mod tests {
         assert_eq!(get_ng_plus_label(0), "NG");
         assert_eq!(get_ng_plus_label(1), "NG+");
         assert_eq!(get_ng_plus_label(3), "NG+3");
-        assert!(ng_plus_rates(8).is_err());
-        assert!(ng_plus_rates(7).is_ok());
+        assert_eq!(
+            ng_plus_rates(8, "hp").unwrap_err().0,
+            "Cannot read properties of undefined (reading 'hp')"
+        );
+        assert!(ng_plus_rates(7, "hp").is_ok());
     }
 }

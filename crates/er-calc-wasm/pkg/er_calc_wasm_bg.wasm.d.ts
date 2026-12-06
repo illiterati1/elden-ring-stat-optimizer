@@ -5,6 +5,7 @@ export const __wbg_requestbuilder_free: (a: number, b: number) => void;
 export const buffsConflict: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const canTwoHand: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const dpsCurves: (a: any) => [number, number, number];
+export const findWeapon: (a: number, b: number) => [number, number, number];
 export const getAmmoWeapon: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const getAshAttack: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any, i: number, j: number, k: number, l: number) => [number, number, number];
 export const getAshAttacks: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any, i: number, j: number) => [number, number, number];

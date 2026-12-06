@@ -10,7 +10,13 @@ import type { BuildRequest } from "../optimizer/build.ts";
 import { differences, fixtureFiles, readFixtures } from "../../test/fixtures.ts";
 import { readGameData } from "../../test/requestFixtures.ts";
 import { getAppRequests } from "./appRequests.ts";
-import { getAmmoKey, getAmmoLabel, weaponTypeAmmoClasses, withAmmo } from "./useAmmo.ts";
+import {
+  findWeaponWithAmmo,
+  getAmmoKey,
+  getAmmoLabel,
+  weaponTypeAmmoClasses,
+  withAmmo,
+} from "./useAmmo.ts";
 import { defaultAppState, type AppState } from "./useAppState.ts";
 import type { RowChoice } from "./pins.ts";
 import { getRequestKey } from "./results.ts";
@@ -20,7 +26,11 @@ import {
   StableRequests,
   StableRequestsById,
   getAmmoWeapon,
+  findWeapon,
+  requestStateKeys,
   type GameDataTexts,
+  type RawRequests,
+  type RequestState,
 } from "./rustRequests.ts";
 
 const pkg = new URL("../../crates/er-calc-wasm/pkg/", import.meta.url);
@@ -84,8 +94,12 @@ describe("Rust request building on the page", () => {
   });
 
   it("throws before the data is loaded", () => {
+    // (every call that reads the game data, with the same message)
     expect(() => new engine.RequestBuilder(defaultState)).toThrow("game data not loaded");
     expect(() => new RustRequestBuilder(defaultState)).toThrow("game data not loaded");
+    expect(() => engine.findWeapon("Longbow (Arrow)")).toThrow("game data not loaded");
+    expect(() => engine.getAshChoices()).toThrow("game data not loaded");
+    expect(() => findWeapon("Longbow (Arrow)")).toThrow("game data not loaded");
   });
 
   describe("once loaded", () => {
@@ -155,6 +169,111 @@ describe("Rust request building on the page", () => {
       }
       expect(compared).toBeGreaterThan(100);
       expect(found).toEqual([]);
+    });
+
+    it("builds the same requests from the fields the page sends (requestStateKeys)", () => {
+      // The page sends Rust only requestStateKeys' fields; the tests and the MCP server send the
+      // whole state
+      const states = readFixtures<{ kind: string; input: { state: AppState } }>(
+        fixtureFiles.requests,
+      )
+        .filter((record) => record.kind === "appRequests")
+        .map((record) => record.input.state);
+      expect(states.length).toBeGreaterThanOrEqual(2_827);
+      const raw = (state: RequestState) => {
+        const builder = new engine.RequestBuilder(state);
+        try {
+          const { requests, attacks, attackIds, nonFinite, derivedWeapons, ...rest } =
+            builder.appRequests() as RawRequests;
+          return encode({
+            requests,
+            attacks,
+            attackIds,
+            nonFinite,
+            derivedWeapons: Object.keys(derivedWeapons ?? {}),
+            ...rest,
+          });
+        } catch (error) {
+          return { error: String(error) };
+        }
+      };
+      const found: string[] = [];
+      let requests = 0;
+      for (const [i, state] of states.entries()) {
+        const picked = Object.fromEntries(
+          requestStateKeys.map((key) => [key, state[key]]),
+        ) as RequestState;
+        expect(Object.keys(picked).length).toBeLessThan(Object.keys(state).length);
+        const whole = raw(state);
+        requests += (whole as { requests?: unknown[] }).requests?.length ?? 0;
+        found.push(...differences(whole, raw(picked), `state ${i}`, 0).slice(0, 20 - found.length));
+      }
+      expect(requests).toBeGreaterThan(5_000);
+      expect(found).toEqual([]);
+    });
+
+    it("requestStateKeys are the fields Rust's RequestState reads", () => {
+      // (crates/er-calc/tests/requests.rs request_state_reads_every_field checks its READ list is
+      // exactly what RequestState reads and writes)
+      const rustTest = readFileSync(
+        new URL("../../crates/er-calc/tests/requests.rs", import.meta.url),
+        "utf8",
+      );
+      const list = /const READ: \[&str; \d+\] = \[([^\]]*)\]/.exec(rustTest)?.[1];
+      expect(list).toBeDefined();
+      const read = [...list!.matchAll(/"(\w+)"/g)].map((match) => match[1]);
+      expect([...requestStateKeys].sort()).toEqual(read.sort());
+    });
+
+    it("can be used again after free(), building the WASM builder again", () => {
+      // (StrictMode and Fast Refresh run an effect's cleanup, then keep using the memoized builder)
+      const builder = new RustRequestBuilder(defaultState);
+      const before = builder.appRequests(weaponsByName).requests;
+      builder.free();
+      builder.free();
+      expect(compare(before, builder.appRequests(weaponsByName).requests)).toEqual([]);
+      const pin: RowChoice = { attack: "R1", ashOfWar: "", upgradeLevel: 25, twoHanding: false };
+      builder.free();
+      expect(
+        builder.weaponRequests(weaponsByName, "Uchigatana", undefined, pin).requests.length,
+      ).toBeGreaterThan(0);
+      builder.free();
+    });
+
+    it("findWeapon finds the weapons findWeaponWithAmmo does, by every bow and ammunition name", () => {
+      const names = new Set<string>();
+      for (const weapon of data.weapons) {
+        if (!weaponTypeAmmoClasses.has(weapon.weaponType)) continue;
+        for (const group of data.ammo) names.add(`${weapon.name} (${getAmmoLabel(group)})`);
+      }
+      const ammoClasses = new Set(data.ammo.map((group) => group.class));
+      expect(ammoClasses.size).toBeGreaterThan(2);
+      // ... plus names that aren't: a melee weapon with arrows, cut short, unknown, empty, doubled
+      const nonMatches = [
+        "Uchigatana (Arrow)",
+        "Longbow (Arrow",
+        "Longbow Arrow",
+        "No such weapon",
+        "No such weapon (Arrow)",
+        "",
+        "Longbow (Arrow) (Arrow)",
+        "longbow (arrow)",
+      ];
+      let found = 0;
+      let notFound = 0;
+      const wrong: string[] = [];
+      for (const name of [...names, ...nonMatches, "Longbow", "Uchigatana"]) {
+        const expected = findWeaponWithAmmo(name, weaponsByName, data.ammo, withAmmo);
+        const actual = findWeapon(name);
+        if (expected) found++;
+        else notFound++;
+        wrong.push(...compare(expected ?? null, actual ?? null).map((d) => `${name}  ${d}`));
+      }
+      for (const name of nonMatches) expect(findWeapon(name), name).toBeUndefined();
+      // (a bow only fires its own class of ammunition, so many of the names are neither)
+      expect(found).toBeGreaterThan(500);
+      expect(notFound).toBeGreaterThan(nonMatches.length);
+      expect(wrong.slice(0, 20), `${wrong.length} differences`).toEqual([]);
     });
 
     it("keeps a request holding an infinite number exact (JSON would make it null)", () => {
