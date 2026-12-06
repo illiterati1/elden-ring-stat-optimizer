@@ -309,7 +309,8 @@ fn app_requests_match() {
             Err(error) => serde_json::json!({ "error": error.0 }),
         }
     });
-    assert!(count >= 1_427, "{count} appRequests records");
+    // (1,400 of them with weapon filters on, test/appStates.ts withFilterVariant)
+    assert!(count >= 2_827, "{count} appRequests records");
 }
 
 /// getWeaponRequests (one weapon's rows, as for a pinned row) on every saved input. A ranged

@@ -10,7 +10,7 @@ import { fixedSkillsChoice, getAshChoices, ashAttack } from "../src/app/useAshes
 import { getBuffKey, getHpStops, stackTiers, type Buff } from "../src/app/useBuffs.ts";
 import { defaultAppState, type AppState } from "../src/app/useAppState.ts";
 import type { Weapon } from "../src/calculator/weapon.ts";
-import { appStates, mulberry32 } from "../test/appStates.ts";
+import { appStates, mulberry32, withFilterVariant } from "../test/appStates.ts";
 import { FixtureWriter, fixtureFiles } from "../test/fixtures.ts";
 import {
   Lookup,
@@ -270,6 +270,23 @@ for (const line of recorded) {
   const record = JSON.parse(line);
   counts.set(record.kind, (counts.get(record.kind) ?? 0) + 1);
   writer.add(record);
+}
+
+// ---- appRequests with weapon filters on: other states of heavy-compare's (the ones between those
+// above), each with a kind of filter or a few (withFilterVariant). After the rest, so the records
+// above stay as they were.
+{
+  let index = 0;
+  let variant = 0;
+  for (const state of appStates(data, undefined, stateCount)) {
+    if (index % appRequestsEvery === appRequestsEvery / 2) {
+      const filtered = withFilterVariant(state, variant++);
+      save(`appRequests state ${index} filters ${filtered.name}`, "appRequests", {
+        state: filtered.state,
+      });
+    }
+    index++;
+  }
 }
 
 writer.write(fixtureFiles.requests);

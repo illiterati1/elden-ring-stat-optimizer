@@ -1,5 +1,5 @@
 /**
- * TEMPORARY one-off heavyweight comparison of the TS engine vs the Rust/WASM engine (not tracked).
+ * Heavyweight comparison of the TS engine vs the Rust/WASM engine, skipped unless HEAVY is set.
  * Run: HEAVY=1 npx vitest run test/heavy-compare.test.ts
  * Env: STEP1 (default 4), STEP2 (20), COMBOS (14000), FRESH_EVERY (30), MAX_ROWS (30 per combo state)
  */
@@ -15,7 +15,7 @@ import { optimizeAttributes, type OptimizeOptions } from "../src/optimizer/optim
 import { FixtureWriter, differences } from "./fixtures.ts";
 import { allCases } from "./cases.ts";
 import { loadGameData } from "../mcp/host.ts";
-import { generateAppStates, mulberry32, randomStats } from "./appStates.ts";
+import { generateAppStates, mulberry32, randomStats, withFilterVariant } from "./appStates.ts";
 import { getAppRequests } from "../src/app/appRequests.ts";
 import { withAssumedStats } from "../src/app/weaponRequests.ts";
 import { RustRequestBuilder } from "../src/app/rustRequests.ts";
@@ -382,6 +382,9 @@ describe.skipIf(!built || !process.env.HEAVY)("heavy TS vs WASM comparison", () 
             `state ${states} | ${kind} | ${selected.map((b) => b.name).join("+")}`,
             state,
           );
+          // and with weapon filters on (no random numbers drawn, so the states stay the same)
+          const filtered = withFilterVariant(state, states);
+          compareRequests(`state ${states} | ${kind} | filters ${filtered.name}`, filtered.state);
           let requests: BuildRequest[];
           try {
             requests = getAppRequests(state, data).requests;

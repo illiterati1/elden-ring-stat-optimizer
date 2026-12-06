@@ -3,7 +3,8 @@
  * different states: buff stacks that follow the pickers' rules, with weapons of each kind (melee,
  * catalysts, bows, powerstance pairs, paired and unique-skill weapons), attacks, skills, enemies
  * and limits. Seeded, so the same states come out every time (heavy-compare.test.ts and the saved
- * request-building outputs, fixtures/requests.jsonl.gz, both use them).
+ * request-building outputs, fixtures/requests.jsonl.gz, both use them). withFilterVariant gives
+ * a state with weapon filters on, as the generated ones all have none.
  */
 import type { GameData } from "../src/app/appRequests.ts";
 import { getOffhandBuffChoices, getCatalysts } from "../src/app/appRequests.ts";
@@ -22,6 +23,10 @@ import { getAmmoKey, weaponTypeAmmoClasses } from "../src/app/useAmmo.ts";
 import { getEnemySettings } from "../src/app/useEnemies.ts";
 import { startingClasses } from "../src/optimizer/startingClasses.ts";
 import { powerstancesWith } from "../src/app/weaponRequests.ts";
+import { allDamageTypes, allStatusTypes } from "../src/calculator/attackPowerTypes.ts";
+import { allAttributes } from "../src/calculator/attributes.ts";
+import { allPhysicalTypes } from "../src/optimizer/defense.ts";
+import { defaultWeaponFilters, type WeaponFilters } from "../src/app/filters.ts";
 
 export function mulberry32(seed: number) {
   return () => {
@@ -348,4 +353,105 @@ export function* generateAppStates(
 /** The states, generated from the seed */
 export function* appStates(data: GameData, seed = 20261205, count = 14000): Generator<AppState> {
   for (const { state } of generateAppStates(data, mulberry32(seed), count)) yield state;
+}
+
+/**
+ * The weapon filters (and Only buffable) a state's filtered copy gets: one kind of filter, or a
+ * few at once. The generated states all keep the default (no) filters, so request building's
+ * filtering (passesFilters) is tested on these copies. No random numbers: the n-th copy of a state
+ * always gets the same filters, whatever else draws from the states' rng.
+ */
+const filterVariants: {
+  name: string;
+  filters: (n: number) => Partial<WeaponFilters>;
+  onlyBuffable?: boolean;
+}[] = [
+  { name: "baseGameOnly", filters: () => ({ baseGameOnly: true }) },
+  {
+    name: "damageTypes",
+    filters: (n) => ({ damageTypes: [allDamageTypes[n % allDamageTypes.length]] }),
+  },
+  {
+    name: "statusTypes",
+    filters: (n) => ({ statusTypes: [allStatusTypes[n % allStatusTypes.length]] }),
+  },
+  {
+    name: "maxWeight",
+    filters: (n) => ({ maxWeight: { enabled: true, value: [1.5, 3, 4.5, 6, 9, 12.5][n % 6] } }),
+  },
+  {
+    name: "maxRequirements",
+    filters: (n) => ({
+      maxRequirements: {
+        enabled: true,
+        value: {
+          str: [10, 16, 25, 99][n % 4],
+          dex: [12, 20, 99][n % 3],
+          int: [0, 15, 99, 30, 99][n % 5],
+          fai: [99, 0, 20, 99][n % 4],
+          arc: [99, 10, 99][n % 3],
+        },
+      },
+    }),
+  },
+  {
+    name: "scalesWith",
+    filters: (n) => ({
+      scalesWith:
+        n % 3 === 2
+          ? [allAttributes[n % 5], allAttributes[(n + 1) % 5]]
+          : [allAttributes[n % allAttributes.length]],
+    }),
+  },
+  {
+    name: "physicalTypes",
+    filters: (n) => ({
+      physicalTypes:
+        n % 3 === 2
+          ? [allPhysicalTypes[n % 4], allPhysicalTypes[(n + 2) % 4]]
+          : [allPhysicalTypes[n % allPhysicalTypes.length]],
+    }),
+  },
+  {
+    name: "damageTypes+physicalTypes+maxWeight",
+    filters: (n) => ({
+      damageTypes: [allDamageTypes[n % 5], allDamageTypes[(n + 2) % 5]],
+      physicalTypes: [allPhysicalTypes[n % 4]],
+      maxWeight: { enabled: true, value: 8 },
+    }),
+  },
+  {
+    name: "baseGameOnly+statusTypes+scalesWith+maxRequirements",
+    filters: (n) => ({
+      baseGameOnly: true,
+      statusTypes: [allStatusTypes[n % 7], allStatusTypes[(n + 3) % 7]],
+      scalesWith: [allAttributes[n % 5]],
+      maxRequirements: {
+        enabled: true,
+        value: { str: 30, dex: 30, int: 30, fai: 30, arc: 30 },
+      },
+    }),
+  },
+  {
+    name: "onlyBuffable+damageTypes",
+    filters: (n) => ({ damageTypes: [allDamageTypes[n % 5]] }),
+    onlyBuffable: true,
+  },
+];
+
+/**
+ * @returns the state with weapon filters on (see filterVariants), the n-th kind of them, and a
+ * label for them
+ */
+export function withFilterVariant(state: AppState, n: number): { name: string; state: AppState } {
+  const variant = filterVariants[n % filterVariants.length];
+  const round = Math.floor(n / filterVariants.length);
+  return {
+    name: variant.name,
+    state: {
+      ...state,
+      weaponFilters: { ...defaultWeaponFilters, ...variant.filters(round) },
+      onlyBuffable: variant.onlyBuffable ?? state.onlyBuffable,
+    },
+  };
 }
