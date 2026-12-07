@@ -76,7 +76,7 @@ export interface EncodedWeaponJson {
   calcCorrectGraphIds?: Partial<Record<AttackPowerType, number>>;
   paired?: boolean;
   enemyTypeRates?: EnemyTypeRates;
-  weight?: number;
+  weight: number;
   sorceryTool?: boolean;
   incantationTool?: boolean;
   dlc?: boolean;

@@ -14,7 +14,7 @@ use crate::attack_power::{
 use crate::attributes::{Attribute, ByAttribute};
 use crate::calculator::CalcError;
 use crate::js::{js_max, js_min};
-use crate::weapon::{Correct, Curve, EnemyTypeRates, NameParts, Weapon, WeaponReinforce};
+use crate::weapon::{Correct, Curve, EnemyTypeRates, NameParts, Tenths, Weapon, WeaponReinforce};
 
 pub const DEFAULT_DAMAGE_CALC_CORRECT_GRAPH_ID: i32 = 0;
 pub const DEFAULT_STATUS_CALC_CORRECT_GRAPH_ID: i32 = 6;
@@ -72,7 +72,7 @@ pub struct EncodedWeapon {
     pub calc_correct_graph_ids: Option<ByType<i32>>,
     pub paired: Option<bool>,
     pub enemy_type_rates: Option<EnemyTypeRates>,
-    pub weight: Option<f64>,
+    pub weight: Tenths,
     pub sorcery_tool: Option<bool>,
     pub incantation_tool: Option<bool>,
     pub dlc: Option<bool>,

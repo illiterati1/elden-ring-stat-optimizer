@@ -34,12 +34,6 @@ fn ten_thousandths(value: f64) -> Option<u16> {
     (k >= 0.0 && k <= 65535.0 && k / 10000.0 == value && value.is_sign_positive()).then_some(k as u16)
 }
 
-/// Whole tenths in 0..=max, if `value` is exactly one (not -0.0)
-fn tenths(value: f64, max: u16) -> Option<u16> {
-    let k = (value * 10.0).round();
-    (k >= 0.0 && k <= max as f64 && k / 10.0 == value && value.is_sign_positive()).then_some(k as u16)
-}
-
 fn whole(value: f64, max: u8) -> Option<u8> {
     (value.fract() == 0.0 && value >= 0.0 && value <= max as f64).then_some(value as u8)
 }
@@ -92,12 +86,6 @@ adapter!(
     OptMillis, Option<f64>, u16, "thousandths",
     encode: |v| match v { None => Some(0xFFFF), Some(v) => thousandths(*v, 0xFFFE) },
     decode: |k| (k != 0xFFFF).then(|| k as f64 / 1000.0)
-);
-adapter!(
-    /// An optional number of tenths 0 to 6553.4 (weights); 0xFFFF is None
-    OptTenths, Option<f64>, u16, "tenths",
-    encode: |v| match v { None => Some(0xFFFF), Some(v) => tenths(*v, 0xFFFE) },
-    decode: |k| (k != 0xFFFF).then(|| k as f64 / 10.0)
 );
 adapter!(
     /// A damage type (high byte) and a whole amount 0 to 255 (low byte): unupgraded attack
@@ -612,26 +600,32 @@ mod tests {
     struct Niched {
         #[rkyv(with = rkyv::with::MapNiche<Shared<StatusBytes>, NullRc>)]
         status: Option<Arc<Vec<ByType<f64>>>>,
-        #[rkyv(with = OptTenths)]
-        weight: Option<f64>,
     }
 
     #[test]
-    fn niched_status_and_tenths_round_trip() {
-        assert_eq!(std::mem::size_of::<ArchivedNiched>(), 8);
+    fn niched_status_round_trips() {
+        assert_eq!(std::mem::size_of::<ArchivedNiched>(), 4);
         let mut level = ByType::default();
         level.0[MADNESS] = Some(90.0);
         for value in [
-            Niched { status: None, weight: None },
-            Niched { status: Some(Arc::new(vec![level])), weight: Some(29.0) },
-            Niched { status: Some(Arc::new(vec![])), weight: Some(0.1) },
+            Niched { status: None },
+            Niched { status: Some(Arc::new(vec![level])) },
+            Niched { status: Some(Arc::new(vec![])) },
         ] {
             let bytes = rkyv::to_bytes::<rkyv::rancor::Error>(&value).unwrap();
             assert_eq!(rkyv::from_bytes::<Niched, rkyv::rancor::Error>(&bytes).unwrap(), value);
         }
-        for weight in [0.05, -0.0, -1.0, 6553.5] {
-            let value = Niched { status: None, weight: Some(weight) };
-            assert!(rkyv::to_bytes::<rkyv::rancor::Error>(&value).is_err(), "{weight}");
+    }
+
+    #[test]
+    fn tenths_are_exact() {
+        use crate::weapon::Tenths;
+        for (value, k) in [(0.0, 0), (0.1, 1), (2.3, 23), (29.0, 290), (6553.5, 65535)] {
+            assert_eq!(Tenths::try_from(value), Ok(Tenths(k)));
+            assert_eq!(Tenths(k).get(), value);
+        }
+        for value in [0.05, -0.0, -1.0, 6553.6, f64::NAN] {
+            assert!(Tenths::try_from(value).is_err(), "{value}");
         }
     }
 }

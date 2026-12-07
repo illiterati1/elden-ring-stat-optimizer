@@ -257,11 +257,7 @@ pub fn passes_filters(
             return false;
         }
     }
-    if filters.max_weight.enabled
-        && weapon
-            .weight
-            .is_some_and(|weight| weight > filters.max_weight.value + 1e-9)
-    {
+    if filters.max_weight.enabled && weapon.weight.get() > filters.max_weight.value + 1e-9 {
         return false;
     }
     if filters.damage_types.is_empty() && filters.status_types.is_empty() {

@@ -1938,7 +1938,7 @@ export function optimizeBuild(
   const upgradeLevel = getWeaponUpgradeLevel(requestedWeapon, regularUpgradeLevel);
   // The weapons held count towards equip weight
   const totalEquipWeight =
-    equipWeight + (requestedWeapon.weight ?? 0) + (offhand?.weapon.weight ?? 0);
+    equipWeight + requestedWeapon.weight + (offhand?.weapon.weight ?? 0);
   const buffs = applyEnemyTypes(applyEquipWeight(requestedBuffs, totalEquipWeight), enemyTypes);
   // Whether two handing's Strength bonus applies is decided by each hit (isDisableBothHandsAtkBonus):
   // e.g. paired weapons' two handed R1s don't get it, but the Golem Fist's charged R2s do. Without a

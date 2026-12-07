@@ -183,9 +183,7 @@ pub struct Weapon {
     #[rkyv(with = crate::keyed::Dense<crate::archive::OptMillis>)]
     pub unupgraded_scaling: ByAttribute<f64>,
     /// The weapon's weight, which counts towards equip weight
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = crate::archive::OptTenths)]
-    pub weight: Option<f64>,
+    pub weight: Tenths,
     /// Where the affinity goes in `weapon_name` to make `name` (set by the regulation decoder)
     #[serde(skip)]
     pub name_parts: NameParts,
@@ -220,6 +218,41 @@ pub enum EnemyType {
     Death,
     AncientDragon,
     Dragon,
+}
+
+/// A number of tenths, e.g. a weapon's weight 3.5 = Tenths(35). In JSON, the number (3.5).
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Tenths(pub u16);
+
+impl Tenths {
+    pub fn get(self) -> f64 {
+        f64::from(self.0) / 10.0
+    }
+}
+
+impl TryFrom<f64> for Tenths {
+    type Error = String;
+    /// Refuses a value that isn't exactly a whole number of tenths 0 to 6553.5 (or is -0.0)
+    fn try_from(value: f64) -> Result<Self, String> {
+        let k = (value * 10.0).round();
+        if k >= 0.0 && k <= f64::from(u16::MAX) && k / 10.0 == value && value.is_sign_positive() {
+            Ok(Self(k as u16))
+        } else {
+            Err(format!("{value} isn't a whole number of tenths 0 to 6553.5"))
+        }
+    }
+}
+
+impl Serialize for Tenths {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_f64(self.get())
+    }
+}
+
+impl<'de> Deserialize<'de> for Tenths {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Self::try_from(f64::deserialize(deserializer)?).map_err(serde::de::Error::custom)
+    }
 }
 
 /// The word each vanilla affinity adds to a weapon's name, by affinity id (TS `uiUtils.ts`)

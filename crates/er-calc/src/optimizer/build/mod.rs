@@ -605,12 +605,8 @@ pub fn optimize_build(
     let upgrade_level = get_weapon_upgrade_level(requested_weapon, request.regular_upgrade_level);
     // The weapons held count towards equip weight
     let total_equip_weight = request.equip_weight.unwrap_or(0.0)
-        + requested_weapon.weight.unwrap_or(0.0)
-        + request
-            .offhand
-            .as_ref()
-            .and_then(|offhand| offhand.weapon.weight)
-            .unwrap_or(0.0);
+        + requested_weapon.weight.get()
+        + request.offhand.as_ref().map_or(0.0, |offhand| offhand.weapon.weight.get());
     let buffs = apply_enemy_types(
         apply_equip_weight(
             request.buffs.clone().unwrap_or_default(),

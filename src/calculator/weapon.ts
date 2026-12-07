@@ -254,7 +254,7 @@ export interface Weapon {
   enemyTypeRates?: EnemyTypeRates;
 
   /** The weapon's weight, which counts towards equip weight (e.g. for the Blue Dancer Charm) */
-  weight?: number;
+  weight: number;
 
   /** Stance damage of the ammunition a ranged weapon is firing, which replaces the weapon's own */
   ammoStance?: number;
