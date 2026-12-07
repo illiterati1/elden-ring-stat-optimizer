@@ -1,0 +1,501 @@
+//! Spike: where the archived (.rkyv) bytes go, by field, from a serde walk that mirrors rkyv's layout.
+//!
+//! - A record's fixed part (size_of its archived type) is counted where it's stored out of line:
+//!   as a list item, map value or shared table → row "Struct (records)". Fields inside it cost
+//!   nothing more unless they have out-of-line data.
+//! - Out-of-line data: list contents (items × item size) → row "<field>[]"; keyed tables
+//!   (ByType/ByAttribute, stored sparse) → "<field>{}"; IndexMaps (entries + hash table, estimated)
+//!   → "<field>{}"; strings longer than 8 bytes → "<field> (text)".
+//! - Shared weapon parts (Arc) count once per distinct value.
+//! Totals are checked against the real files in /tmp/rkyv-spike (written by rkyv_spike).
+//!
+//! cargo run --release -p er-calc --example stored_size
+
+use er_calc::optimizer::build::attack::{CriticalEffect, HpDamage, SkillUpkeep};
+use er_calc::optimizer::build::buffs::BuffEffect;
+use er_calc::requests::data::*;
+use er_calc::weapon::*;
+use serde::ser::{self, Serialize};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fmt;
+use std::mem::size_of;
+
+#[derive(Debug)]
+struct E(String);
+impl fmt::Display for E {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+impl std::error::Error for E {}
+impl ser::Error for E {
+    fn custom<T: fmt::Display>(msg: T) -> Self {
+        E(msg.to_string())
+    }
+}
+
+/// A serialized value as rkyv would hold it inline: size, alignment, and the struct it is
+const fn v(size: usize, align: usize) -> Val {
+    Val { size, align, name: None }
+}
+#[derive(Clone, Copy)]
+struct Val {
+    size: usize,
+    align: usize,
+    name: Option<&'static str>,
+}
+
+const SHARED: [&str; 5] = [
+    "Weapon.reinforce",
+    "Weapon.statusAttack",
+    "Weapon.calcCorrectGraphs",
+    "Weapon.attackElementCorrect",
+    "Weapon.scalingTiers",
+];
+const KEYED_KEYS: [&str; 17] =
+    ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "str", "dex", "int", "fai", "arc"];
+
+struct Sizer {
+    path: String,
+    /// row → (items, bytes)
+    rows: BTreeMap<String, (usize, usize)>,
+    sizes: HashMap<&'static str, (usize, usize)>,
+    hit: &'static str,
+    seen_shared: HashSet<String>,
+    missing: HashSet<&'static str>,
+}
+
+fn round_up(n: usize, align: usize) -> usize {
+    n.div_ceil(align.max(1)) * align.max(1)
+}
+
+impl Sizer {
+    fn add(&mut self, row: String, items: usize, bytes: usize) {
+        let r = self.rows.entry(row).or_default();
+        r.0 += items;
+        r.1 += bytes;
+    }
+    fn named(&mut self, name: &'static str) -> Val {
+        let name = if name == "Hit" { self.hit } else { name };
+        match self.sizes.get(name) {
+            Some(&(size, align)) => Val { size, align, name: Some(name) },
+            None => {
+                self.missing.insert(name);
+                Val { size: 0, align: 1, name: Some(name) }
+            }
+        }
+    }
+    fn at<T: ?Sized + Serialize>(&mut self, path: String, value: &T) -> Result<Val, E> {
+        let saved = std::mem::replace(&mut self.path, path);
+        let result = value.serialize(&mut *self);
+        self.path = saved;
+        result
+    }
+    /// Items stored out of line, together: struct items count as "<Struct> (records)"
+    fn items(&mut self, row: String, items: &[Val]) {
+        let Some(first) = items.first() else { return };
+        let stride = round_up(first.size, first.align);
+        let row = match first.name {
+            Some(name) => format!("{name} (records)"),
+            None => row,
+        };
+        self.add(row, items.len(), stride * items.len());
+    }
+}
+
+struct Compound<'a> {
+    s: &'a mut Sizer,
+    base: String,
+    kind: Kind,
+    vals: Vec<Val>,
+    keys: Vec<String>,
+}
+enum Kind {
+    Seq,
+    Tuple,
+    Map,
+    Fixed(Val),
+}
+
+/// Captures a map key as text
+struct KeyText;
+impl ser::Serializer for KeyText {
+    type Ok = String;
+    type Error = E;
+    type SerializeSeq = ser::Impossible<String, E>;
+    type SerializeTuple = ser::Impossible<String, E>;
+    type SerializeTupleStruct = ser::Impossible<String, E>;
+    type SerializeTupleVariant = ser::Impossible<String, E>;
+    type SerializeMap = ser::Impossible<String, E>;
+    type SerializeStruct = ser::Impossible<String, E>;
+    type SerializeStructVariant = ser::Impossible<String, E>;
+    fn serialize_str(self, v: &str) -> Result<String, E> {
+        Ok(v.to_string())
+    }
+    fn serialize_u32(self, v: u32) -> Result<String, E> {
+        Ok(v.to_string())
+    }
+    fn serialize_u64(self, v: u64) -> Result<String, E> {
+        Ok(v.to_string())
+    }
+    fn serialize_i32(self, v: i32) -> Result<String, E> {
+        Ok(v.to_string())
+    }
+    fn serialize_i64(self, v: i64) -> Result<String, E> {
+        Ok(v.to_string())
+    }
+    fn serialize_u8(self, v: u8) -> Result<String, E> {
+        Ok(v.to_string())
+    }
+    fn serialize_bool(self, _: bool) -> Result<String, E> { Err(E("key".into())) }
+    fn serialize_i8(self, _: i8) -> Result<String, E> { Err(E("key".into())) }
+    fn serialize_i16(self, _: i16) -> Result<String, E> { Err(E("key".into())) }
+    fn serialize_u16(self, _: u16) -> Result<String, E> { Err(E("key".into())) }
+    fn serialize_f32(self, _: f32) -> Result<String, E> { Err(E("key".into())) }
+    fn serialize_f64(self, _: f64) -> Result<String, E> { Err(E("key".into())) }
+    fn serialize_char(self, _: char) -> Result<String, E> { Err(E("key".into())) }
+    fn serialize_bytes(self, _: &[u8]) -> Result<String, E> { Err(E("key".into())) }
+    fn serialize_none(self) -> Result<String, E> { Err(E("key".into())) }
+    fn serialize_some<T: ?Sized + Serialize>(self, _: &T) -> Result<String, E> { Err(E("key".into())) }
+    fn serialize_unit(self) -> Result<String, E> { Err(E("key".into())) }
+    fn serialize_unit_struct(self, _: &'static str) -> Result<String, E> { Err(E("key".into())) }
+    fn serialize_unit_variant(self, _: &'static str, _: u32, v: &'static str) -> Result<String, E> { Ok(v.into()) }
+    fn serialize_newtype_struct<T: ?Sized + Serialize>(self, _: &'static str, v: &T) -> Result<String, E> { v.serialize(self) }
+    fn serialize_newtype_variant<T: ?Sized + Serialize>(self, _: &'static str, _: u32, _: &'static str, _: &T) -> Result<String, E> { Err(E("key".into())) }
+    fn serialize_seq(self, _: Option<usize>) -> Result<Self::SerializeSeq, E> { Err(E("key".into())) }
+    fn serialize_tuple(self, _: usize) -> Result<Self::SerializeTuple, E> { Err(E("key".into())) }
+    fn serialize_tuple_struct(self, _: &'static str, _: usize) -> Result<Self::SerializeTupleStruct, E> { Err(E("key".into())) }
+    fn serialize_tuple_variant(self, _: &'static str, _: u32, _: &'static str, _: usize) -> Result<Self::SerializeTupleVariant, E> { Err(E("key".into())) }
+    fn serialize_map(self, _: Option<usize>) -> Result<Self::SerializeMap, E> { Err(E("key".into())) }
+    fn serialize_struct(self, _: &'static str, _: usize) -> Result<Self::SerializeStruct, E> { Err(E("key".into())) }
+    fn serialize_struct_variant(self, _: &'static str, _: u32, _: &'static str, _: usize) -> Result<Self::SerializeStructVariant, E> { Err(E("key".into())) }
+}
+
+impl Compound<'_> {
+    fn element<T: ?Sized + Serialize>(&mut self, path: String, v: &T) -> Result<(), E> {
+        let val = self.s.at(path, v)?;
+        self.vals.push(val);
+        Ok(())
+    }
+    fn finish(self) -> Result<Val, E> {
+        match self.kind {
+            Kind::Fixed(val) => Ok(val),
+            Kind::Tuple => {
+                let align = self.vals.iter().map(|v| v.align).max().unwrap_or(1);
+                let mut size = 0;
+                for v in &self.vals {
+                    size = round_up(size, v.align) + v.size;
+                }
+                Ok(v(round_up(size, align), align))
+            }
+            Kind::Seq => {
+                self.s.items(format!("{}[]", self.base), &self.vals);
+                Ok(v(8, 4))
+            }
+            Kind::Map => {
+                let keyed = self.keys.iter().all(|k| KEYED_KEYS.contains(&k.as_str()));
+                let row = format!("{}{{}}", self.base);
+                if keyed {
+                    // sparse: (u8 key, value) entries
+                    let Some(first) = self.vals.first().copied() else { return Ok(v(8, 4)) };
+                    let entry = round_up(1, first.align) + first.size;
+                    let entry = round_up(entry, first.align);
+                    self.s.add(row, self.vals.len(), entry * self.vals.len());
+                    Ok(v(8, 4))
+                } else {
+                    // IndexMap: (key string, value) entries + a swiss table of u32 indexes
+                    let n = self.vals.len();
+                    let value = self.vals.first().copied().unwrap_or(v(0, 1));
+                    let entry = round_up(8 + round_up(0, value.align) + value.size, value.align.max(4));
+                    let capacity = (n * 8).div_ceil(7).next_power_of_two().max(n);
+                    let table = capacity * 5 + 16;
+                    let text: usize = self.keys.iter().map(|k| if k.len() > 8 { k.len() } else { 0 }).sum();
+                    self.s.add(row.clone(), n, entry * n + table);
+                    if text > 0 {
+                        self.s.add(format!("{row} key text"), n, text);
+                    }
+                    if let Some(name) = value.name {
+                        // the values' own records are inside the entries; count them under the struct
+                        let bytes = value.size * n;
+                        self.s.add(format!("{name} (records)"), n, bytes);
+                        self.s.rows.get_mut(&row).unwrap().1 -= bytes;
+                    }
+                    Ok(v(8, 4))
+                }
+            }
+        }
+    }
+}
+
+macro_rules! compound_impls {
+    ($($trait:ident :: $method:ident),*) => {$(
+        impl ser::$trait for Compound<'_> {
+            type Ok = Val;
+            type Error = E;
+            fn $method<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), E> {
+                let path = match self.kind {
+                    Kind::Seq => format!("{}[]", self.base),
+                    _ => format!("{}.{}", self.base, self.vals.len()),
+                };
+                self.element(path, value)
+            }
+            fn end(self) -> Result<Val, E> {
+                self.finish()
+            }
+        }
+    )*};
+}
+compound_impls!(SerializeSeq::serialize_element, SerializeTuple::serialize_element, SerializeTupleStruct::serialize_field, SerializeTupleVariant::serialize_field);
+
+impl ser::SerializeMap for Compound<'_> {
+    type Ok = Val;
+    type Error = E;
+    fn serialize_key<T: ?Sized + Serialize>(&mut self, k: &T) -> Result<(), E> {
+        self.keys.push(k.serialize(KeyText).unwrap_or_default());
+        Ok(())
+    }
+    fn serialize_value<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), E> {
+        let path = match self.kind {
+            Kind::Fixed(_) => format!("{}.{}", self.base, self.keys.last().cloned().unwrap_or_default()),
+            _ => format!("{}{{}}", self.base),
+        };
+        self.element(path, value)
+    }
+    fn end(self) -> Result<Val, E> {
+        self.finish()
+    }
+}
+
+fn struct_field<T: ?Sized + Serialize>(c: &mut Compound, key: &'static str, value: &T) -> Result<(), E> {
+    let path = format!("{}.{key}", c.base);
+    if SHARED.contains(&path.as_str()) {
+        let content = serde_json::to_string(value).map_err(|e| E(e.to_string()))?;
+        if !c.s.seen_shared.insert(format!("{path}={content}")) {
+            return Ok(()); // already stored: this weapon just points at it
+        }
+        let val = c.s.at(path.clone(), value)?;
+        c.s.add(format!("{path} (shared, inline part)"), 1, val.size);
+        return Ok(());
+    }
+    c.s.at(path, value)?;
+    Ok(())
+}
+impl ser::SerializeStruct for Compound<'_> {
+    type Ok = Val;
+    type Error = E;
+    fn serialize_field<T: ?Sized + Serialize>(&mut self, key: &'static str, value: &T) -> Result<(), E> {
+        struct_field(self, key, value)
+    }
+    fn end(self) -> Result<Val, E> {
+        self.finish()
+    }
+}
+impl ser::SerializeStructVariant for Compound<'_> {
+    type Ok = Val;
+    type Error = E;
+    fn serialize_field<T: ?Sized + Serialize>(&mut self, key: &'static str, value: &T) -> Result<(), E> {
+        struct_field(self, key, value)
+    }
+    fn end(self) -> Result<Val, E> {
+        self.finish()
+    }
+}
+
+impl<'a> ser::Serializer for &'a mut Sizer {
+    type Ok = Val;
+    type Error = E;
+    type SerializeSeq = Compound<'a>;
+    type SerializeTuple = Compound<'a>;
+    type SerializeTupleStruct = Compound<'a>;
+    type SerializeTupleVariant = Compound<'a>;
+    type SerializeMap = Compound<'a>;
+    type SerializeStruct = Compound<'a>;
+    type SerializeStructVariant = Compound<'a>;
+
+    fn serialize_bool(self, _: bool) -> Result<Val, E> { Ok(v(1, 1)) }
+    fn serialize_i8(self, _: i8) -> Result<Val, E> { Ok(v(1, 1)) }
+    fn serialize_i16(self, _: i16) -> Result<Val, E> { Ok(v(2, 2)) }
+    fn serialize_i32(self, _: i32) -> Result<Val, E> { Ok(v(4, 4)) }
+    fn serialize_i64(self, _: i64) -> Result<Val, E> { Ok(v(8, 8)) }
+    fn serialize_u8(self, _: u8) -> Result<Val, E> { Ok(v(1, 1)) }
+    fn serialize_u16(self, _: u16) -> Result<Val, E> { Ok(v(2, 2)) }
+    fn serialize_u32(self, _: u32) -> Result<Val, E> { Ok(v(4, 4)) }
+    // usize/u64 archive as 4 bytes in rkyv's default (32-bit) layout for usize; u64 fields are rare
+    fn serialize_u64(self, _: u64) -> Result<Val, E> { Ok(v(4, 4)) }
+    fn serialize_f32(self, _: f32) -> Result<Val, E> { Ok(v(4, 4)) }
+    fn serialize_f64(self, _: f64) -> Result<Val, E> { Ok(v(8, 8)) }
+    fn serialize_char(self, _: char) -> Result<Val, E> { Ok(v(4, 4)) }
+    fn serialize_str(self, s: &str) -> Result<Val, E> {
+        if s.len() > 8 {
+            let row = format!("{} (text)", self.path);
+            self.add(row, 1, s.len());
+        }
+        Ok(v(8, 4))
+    }
+    fn serialize_bytes(self, b: &[u8]) -> Result<Val, E> {
+        let row = format!("{} (bytes)", self.path);
+        self.add(row, 1, b.len());
+        Ok(v(8, 4))
+    }
+    // Option: in lists only for curves (NaN holes), as plain f64
+    fn serialize_none(self) -> Result<Val, E> { Ok(v(8, 8)) }
+    fn serialize_some<T: ?Sized + Serialize>(self, value: &T) -> Result<Val, E> { value.serialize(self) }
+    fn serialize_unit(self) -> Result<Val, E> { Ok(v(0, 1)) }
+    fn serialize_unit_struct(self, name: &'static str) -> Result<Val, E> { Ok(self.named(name)) }
+    fn serialize_unit_variant(self, name: &'static str, _: u32, _: &'static str) -> Result<Val, E> {
+        Ok(self.named(name))
+    }
+    fn serialize_newtype_struct<T: ?Sized + Serialize>(self, name: &'static str, value: &T) -> Result<Val, E> {
+        let path = self.path.clone();
+        self.at(path, value)?;
+        Ok(self.named(name))
+    }
+    fn serialize_newtype_variant<T: ?Sized + Serialize>(
+        self,
+        name: &'static str,
+        _: u32,
+        variant: &'static str,
+        value: &T,
+    ) -> Result<Val, E> {
+        self.at(format!("{name}::{variant}"), value)?;
+        Ok(self.named(name))
+    }
+    fn serialize_seq(self, _: Option<usize>) -> Result<Compound<'a>, E> {
+        let base = self.path.clone();
+        Ok(Compound { s: self, base, kind: Kind::Seq, vals: vec![], keys: vec![] })
+    }
+    fn serialize_tuple(self, _: usize) -> Result<Compound<'a>, E> {
+        let base = self.path.clone();
+        Ok(Compound { s: self, base, kind: Kind::Tuple, vals: vec![], keys: vec![] })
+    }
+    fn serialize_tuple_struct(self, name: &'static str, _: usize) -> Result<Compound<'a>, E> {
+        let val = self.named(name);
+        Ok(Compound { s: self, base: name.into(), kind: Kind::Fixed(val), vals: vec![], keys: vec![] })
+    }
+    fn serialize_tuple_variant(self, name: &'static str, _: u32, variant: &'static str, _: usize) -> Result<Compound<'a>, E> {
+        let val = self.named(name);
+        Ok(Compound { s: self, base: format!("{name}::{variant}"), kind: Kind::Fixed(val), vals: vec![], keys: vec![] })
+    }
+    fn serialize_map(self, _: Option<usize>) -> Result<Compound<'a>, E> {
+        if self.path == "Buff.effects[]" {
+            // BuffDataEffect has a #[serde(flatten)] field, so serde writes it as a map
+            let val = self.named("BuffDataEffect");
+            return Ok(Compound { s: self, base: "BuffDataEffect".into(), kind: Kind::Fixed(val), vals: vec![], keys: vec![] });
+        }
+        let base = self.path.clone();
+        Ok(Compound { s: self, base, kind: Kind::Map, vals: vec![], keys: vec![] })
+    }
+    fn serialize_struct(self, name: &'static str, _: usize) -> Result<Compound<'a>, E> {
+        let val = self.named(name);
+        Ok(Compound { s: self, base: name.into(), kind: Kind::Fixed(val), vals: vec![], keys: vec![] })
+    }
+    fn serialize_struct_variant(self, name: &'static str, _: u32, variant: &'static str, _: usize) -> Result<Compound<'a>, E> {
+        let val = self.named(name);
+        Ok(Compound { s: self, base: format!("{name}::{variant}"), kind: Kind::Fixed(val), vals: vec![], keys: vec![] })
+    }
+}
+
+macro_rules! sizes {
+    ($($t:ty),* $(,)?) => {{
+        let mut m = HashMap::new();
+        $(
+            let name = stringify!($t).rsplit("::").next().unwrap();
+            m.insert(name, (size_of::<rkyv::Archived<$t>>(), std::mem::align_of::<rkyv::Archived<$t>>()));
+        )*
+        m
+    }};
+}
+
+fn main() {
+    let mut sizes = sizes!(
+        Weapon, WeaponReinforce, WeaponLevelOverride, AmmoShots, Correct, EnemyType, EnemyTypeRates,
+        Curve, MotionValue, MovesetHitDetails, SweetSpot, Cancels, Landing, StepTiming, PoolEntry,
+        PooledTiming, LeftHandRow, PooledMoveset, MovesetsFile, BuffKind, ArmorSlot, BuffType,
+        HpRange, BuffDataEffect, Buff, AmmoClass, AmmoWeaponBonus, AmmoGroup, AshOfWar, AshWeapon,
+        AshHitDetails, Hands, SkillButton, FollowUp, ExtraHit, SkillPartTiming, SkillHits, Skill,
+        Ashes, EnemyNgPlus, Enemy, EnemyArea, BuffEffect, SkillUpkeep, CriticalEffect, HpDamage,
+        er_calc::optimizer::defense::PhysicalType, er_calc::attributes::Attribute,
+        er_calc::optimizer::build::buffs::Hand,
+    );
+    sizes.insert("MovesetHit", (size_of::<rkyv::Archived<MovesetHit>>(), std::mem::align_of::<rkyv::Archived<MovesetHit>>()));
+    sizes.insert("AshHit", (size_of::<rkyv::Archived<AshHit>>(), std::mem::align_of::<rkyv::Archived<AshHit>>()));
+
+    let read = |f: &str| std::fs::read_to_string(format!("public/{f}")).unwrap();
+    let files = GameDataFiles {
+        regulation: read("regulation-vanilla-v1.17.js"),
+        movesets: read("movesets.json"),
+        buffs: read("buffs.json"),
+        ammo: read("ammo.json"),
+        ashes: read("ashes.json"),
+        buffable: read("buffable.json"),
+        enemies: read("enemies.json"),
+    };
+    let data = GameData::from_json(&files).unwrap();
+    let parts: [(&str, &dyn erased::Ser, &'static str); 7] = [
+        ("weapons", &data.weapons, "MovesetHit"),
+        ("movesets", &data.movesets, "MovesetHit"),
+        ("ashes", &data.ashes, "AshHit"),
+        ("enemies", &data.enemy_areas, "MovesetHit"),
+        ("buffs", &data.buffs, "MovesetHit"),
+        ("ammo", &data.ammo, "MovesetHit"),
+        ("buffable", &data.buffable, "MovesetHit"),
+    ];
+    let mut all: Vec<(String, usize, usize)> = vec![];
+    let mut missing = HashSet::new();
+    println!("# Stored size of the .rkyv files by field (spike, approach B)\n");
+    println!("| file | estimated | actual | |\n|---|---|---|---|");
+    let (mut est_total, mut act_total) = (0, 0);
+    for (name, part, hit) in parts {
+        let mut s = Sizer {
+            path: name.into(),
+            rows: BTreeMap::new(),
+            sizes: sizes.clone(),
+            hit,
+            seen_shared: HashSet::new(),
+            missing: HashSet::new(),
+        };
+        part.run(&mut s).unwrap();
+        let est: usize = s.rows.values().map(|r| r.1).sum();
+        let actual = std::fs::metadata(format!("/tmp/rkyv-spike/{name}.rkyv")).map_or(0, |m| m.len() as usize);
+        println!("| {name} | {est} | {actual} | {:+.1}% |", (est as f64 / actual as f64 - 1.0) * 100.0);
+        est_total += est;
+        act_total += actual;
+        for (row, (items, bytes)) in s.rows {
+            all.push((format!("{name}: {row}"), items, bytes));
+        }
+        missing.extend(s.missing);
+    }
+    println!("| **total** | {est_total} | {act_total} | {:+.1}% |\n", (est_total as f64 / act_total as f64 - 1.0) * 100.0);
+    if !missing.is_empty() {
+        println!("Types without a size (counted as 0): {missing:?}\n");
+    }
+    all.sort_by(|a, b| b.2.cmp(&a.2));
+    println!("| # | row | items | bytes | % of total | cumulative |\n|---|---|---|---|---|---|");
+    let mut cumulative = 0;
+    for (i, (row, items, bytes)) in all.iter().enumerate() {
+        if *bytes == 0 {
+            continue;
+        }
+        cumulative += bytes;
+        println!(
+            "| {} | `{row}` | {items} | {bytes} | {:.1}% | {:.1}% |",
+            i + 1,
+            *bytes as f64 * 100.0 / est_total as f64,
+            cumulative as f64 * 100.0 / est_total as f64
+        );
+    }
+}
+
+mod erased {
+    pub trait Ser {
+        fn run(&self, s: &mut super::Sizer) -> Result<(), super::E>;
+    }
+    impl<T: serde::Serialize> Ser for T {
+        fn run(&self, s: &mut super::Sizer) -> Result<(), super::E> {
+            let val = self.serialize(&mut *s)?;
+            // the root record itself
+            s.add("(root)".into(), 1, val.size);
+            Ok(())
+        }
+    }
+}

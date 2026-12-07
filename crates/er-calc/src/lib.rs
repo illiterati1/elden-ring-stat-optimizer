@@ -4,6 +4,7 @@
 //! checks this crate against them.
 
 mod keyed;
+pub mod archive;
 
 pub mod attack_power;
 pub mod attributes;

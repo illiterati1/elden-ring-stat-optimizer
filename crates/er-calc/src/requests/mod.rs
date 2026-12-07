@@ -13,6 +13,7 @@ pub mod ranged;
 pub mod regulation;
 pub mod weapon_requests;
 
+use std::num::NonZeroU8;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -25,7 +26,7 @@ pub use regulation::{decode_regulation_data, EncodedRegulationData};
 use crate::attack_power::PHYSICAL;
 use crate::attributes::{Attribute, ByAttribute};
 use crate::calculator::CalcError;
-use crate::js::{self, js_max};
+use crate::js;
 use crate::optimizer::build::attack::CriticalEffects;
 use crate::optimizer::build::buffs::{BuffEffect, Hand};
 use crate::optimizer::build::weapons::MAX_REGULAR_UPGRADE_LEVEL;
@@ -150,19 +151,19 @@ pub struct RequestState {
     pub health: f64,
     /// The staff or seal weapon buff spells are cast with, by weapon name ("" for none)
     pub catalyst: String,
-    pub catalyst_upgrade_level: u32,
+    pub catalyst_upgrade_level: u8,
     pub equip_weight: f64,
     /// Base weapon names
     pub selected_weapons: Vec<String>,
-    pub weapon_types: Vec<u32>,
+    pub weapon_types: Vec<u8>,
     /// The picked enemy's ripostes, or null without an enemy
     pub enemy_ripostes: Option<Vec<String>>,
     pub attacks: Vec<String>,
     pub ashes_of_war: Vec<String>,
     pub objective: Objective,
     pub offhand_weapon: Option<String>,
-    pub offhand_affinity_id: Option<i32>,
-    pub offhand_upgrade_level: u32,
+    pub offhand_affinity_id: Option<i8>,
+    pub offhand_upgrade_level: u8,
     /// The off hand weapon's weapon buff (a buff key), or null for none
     pub offhand_buff: Option<String>,
     pub chain_weight: f64,
@@ -185,12 +186,12 @@ pub struct RequestState {
     pub scadutree_blessing_level: f64,
     /// Physical defense is here, but negation depends on the attack's physical type
     pub defenses: Defenses,
-    pub affinity_ids: Vec<i32>,
+    pub affinity_ids: Vec<i8>,
     /// Ammunition fired from ranged weapons (getAmmoKey)
     pub selected_ammo: Vec<String>,
     pub only_buffable: bool,
     pub grips: Vec<Grip>,
-    pub upgrade_levels: Vec<u32>,
+    pub upgrade_levels: Vec<u8>,
     pub weapon_filters: WeaponFilters,
 }
 
@@ -253,7 +254,7 @@ pub fn get_casting(
     catalysts: &[&Arc<Weapon>],
     catalyst_name: &str,
     weapon_buff: Option<&Buff>,
-) -> Option<(Option<Arc<Weapon>>, ByAttribute<f64>)> {
+) -> Option<(Option<Arc<Weapon>>, ByAttribute<NonZeroU8>)> {
     let weapon_buff = weapon_buff?;
     let spell_scaling = get_spell_scaling_attribute(&[weapon_buff])?;
     let catalyst = catalysts
@@ -267,7 +268,7 @@ pub fn get_casting(
                 }
         })
         .map(|weapon| (*weapon).clone());
-    let mut casting_requirements: ByAttribute<f64> = ByAttribute::default();
+    let mut casting_requirements: ByAttribute<NonZeroU8> = ByAttribute::default();
     let none = ByAttribute::default();
     for requirements in [
         catalyst
@@ -276,8 +277,7 @@ pub fn get_casting(
         weapon_buff.requirements.as_ref().unwrap_or(&none),
     ] {
         for (index, &value) in requirements.entries() {
-            let previous = casting_requirements.0[index].unwrap_or(0.0);
-            casting_requirements.0[index] = Some(js_max([previous, value]));
+            casting_requirements.0[index] = casting_requirements.0[index].max(Some(value));
         }
     }
     Some((catalyst, casting_requirements))
@@ -302,9 +302,9 @@ pub fn get_valid_selected_weapons(data: &GameData, selected: &[String]) -> Vec<S
 pub fn get_picked_weapon_list<'a>(
     data: &'a GameData,
     valid_selected_weapons: &[String],
-    weapon_types: &[u32],
+    weapon_types: &[u8],
 ) -> Vec<&'a Arc<Weapon>> {
-    let has_type = |weapon_type: u32| weapon_types.contains(&weapon_type);
+    let has_type = |weapon_type: u8| weapon_types.contains(&weapon_type);
     let mut picked: HashSet<&str> = valid_selected_weapons.iter().map(String::as_str).collect();
     for weapon in &data.weapons {
         if has_type(weapon.weapon_type)
@@ -366,7 +366,7 @@ fn usable_ash_choices(
         };
         usable.insert(&info.skill);
         for ash in &data.ashes.ashes {
-            if ash.mounts.contains(&(weapon.weapon_type as i32)) {
+            if ash.mounts.contains(&weapon.weapon_type) {
                 usable.insert(&ash.name);
             }
         }
@@ -426,8 +426,8 @@ pub fn get_chosen_ashes(saved_ashes_of_war: &[String], ash_choices: &[Choice]) -
 }
 
 /// The picked upgrade levels, each once, lowest first (TS `getUpgradeLevels`)
-pub fn get_upgrade_levels(saved_upgrade_levels: &[u32]) -> Vec<u32> {
-    let mut levels: Vec<u32> = Vec::new();
+pub fn get_upgrade_levels(saved_upgrade_levels: &[u8]) -> Vec<u8> {
+    let mut levels: Vec<u8> = Vec::new();
     for &level in saved_upgrade_levels {
         if level <= MAX_REGULAR_UPGRADE_LEVEL && !levels.contains(&level) {
             levels.push(level);
@@ -466,7 +466,7 @@ pub fn get_plan(state: &RequestState) -> Stats {
 pub fn get_offhand_weapon_data(
     data: &GameData,
     offhand_weapon_name: Option<&str>,
-    offhand_affinity_id: Option<i32>,
+    offhand_affinity_id: Option<i8>,
 ) -> Option<Arc<Weapon>> {
     let name = offhand_weapon_name?;
     let versions: Vec<&Arc<Weapon>> = data
@@ -505,7 +505,7 @@ pub fn get_offhand_buff_choices<'a>(
                 .get(&offhand.weapon_name)
                 .is_some_and(|info| info.can_change)
                 && ash.is_some_and(|ash| {
-                    ash.mounts.contains(&(offhand.weapon_type as i32))
+                    ash.mounts.contains(&offhand.weapon_type)
                         && ash.affinities.contains(&offhand.affinity_id)
                 })
         })
@@ -607,7 +607,7 @@ pub struct RequestBuilder<'a> {
     valid_selected_weapons: Vec<String>,
     attacks: Vec<String>,
     ashes_of_war: Vec<String>,
-    upgrade_levels: Vec<u32>,
+    upgrade_levels: Vec<u8>,
     plan: Stats,
 }
 

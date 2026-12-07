@@ -154,9 +154,11 @@ export function decodeRegulationData(
         [AttackPowerType.BLEED]: { arc: true },
         [AttackPowerType.MADNESS]: { arc: true },
         [AttackPowerType.SLEEP]: { arc: true },
-        [AttackPowerType.SCARLET_ROT]: { arc: reforgedQuirks },
-        [AttackPowerType.FROST]: { arc: reforgedQuirks },
-        [AttackPowerType.DEATH_BLIGHT]: { arc: reforgedQuirks },
+        ...(reforgedQuirks && {
+          [AttackPowerType.SCARLET_ROT]: { arc: true },
+          [AttackPowerType.FROST]: { arc: true },
+          [AttackPowerType.DEATH_BLIGHT]: { arc: true },
+        }),
       },
     ]),
   );

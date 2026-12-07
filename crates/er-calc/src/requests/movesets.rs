@@ -51,7 +51,7 @@ pub const ALL_ATTACKS: &[&str] = &[
 ];
 
 /// Ranged weapons, whose Standard Shot fires their ammunition (TS `rangedWeaponTypes`)
-fn is_ranged_weapon_type(weapon_type: u32) -> bool {
+fn is_ranged_weapon_type(weapon_type: u8) -> bool {
     matches!(
         weapon_type,
         weapon_type::LIGHT_BOW
@@ -739,7 +739,7 @@ fn physical_type_at(index: f64) -> Option<PhysicalType> {
 }
 
 /// Weapons that are always two handed (TS `twoHandedWeaponTypes`)
-fn is_two_handed_weapon_type(weapon_type: u32) -> bool {
+fn is_two_handed_weapon_type(weapon_type: u8) -> bool {
     matches!(
         weapon_type,
         weapon_type::LIGHT_BOW | weapon_type::BOW | weapon_type::GREATBOW | weapon_type::BALLISTA

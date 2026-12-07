@@ -4,6 +4,7 @@
 //! Requests name their weapons (`BuildRequest<WeaponRef>`); while they're built, each is kept with
 //! its weapon and the TS's per-request flags ([`WorkingRequest`]).
 
+use std::num::NonZeroU8;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -41,7 +42,7 @@ use crate::weapon::{get_level_scaling, weapon_type, EnemyType, Weapon};
 pub const MIN_EQUIP_WEIGHT: f64 = 0.9;
 
 /// The affinity id of weapons that can't be infused (TS `uniqueAffinityId`)
-pub const UNIQUE_AFFINITY_ID: i32 = -1;
+pub const UNIQUE_AFFINITY_ID: i8 = -1;
 
 /// Between a row's weapon and its attack in its name (non-breaking; RowName lets it wrap)
 pub const LABEL_SEPARATOR: &str = "\u{a0}·\u{a0}";
@@ -52,7 +53,7 @@ pub const LABEL_SEPARATOR: &str = "\u{a0}·\u{a0}";
 pub struct RowChoice {
     pub attack: String,
     pub ash_of_war: String,
-    pub upgrade_level: u32,
+    pub upgrade_level: u8,
     /// The grip picked
     pub two_handing: bool,
 }
@@ -135,7 +136,7 @@ fn with_grip_label(mut working: WorkingRequest) -> WorkingRequest {
     working
 }
 
-const ALWAYS_TWO_HANDED_TYPES: [u32; 4] = [
+const ALWAYS_TWO_HANDED_TYPES: [u8; 4] = [
     weapon_type::LIGHT_BOW,
     weapon_type::BOW,
     weapon_type::GREATBOW,
@@ -145,7 +146,7 @@ const ALWAYS_TWO_HANDED_TYPES: [u32; 4] = [
 /// @returns true if any of a weapon's damage types scales with Strength
 fn scales_with_strength(weapon: &Weapon) -> bool {
     ALL_DAMAGE_TYPES.iter().any(|&damage_type| {
-        weapon.attack_element_correct.0[damage_type]
+        weapon.attack_element_correct.0.0[damage_type]
             .as_ref()
             .and_then(|correct| correct.get(Attribute::Str))
             .is_some_and(|correct| correct.applies())
@@ -206,9 +207,7 @@ pub fn same_with_either_grip(
     if weapon.paired != Some(true) && !ALWAYS_TWO_HANDED_TYPES.contains(&weapon.weapon_type) {
         let requirement = weapon
             .requirements
-            .get(Attribute::Str)
-            .copied()
-            .unwrap_or(0.0);
+            .requirement(Attribute::Str);
         let requirement_met =
             two_handed.attributes.str + two_handed.bonus_attributes.str >= requirement;
         let uses_bonus = match &two_handed.attack {
@@ -246,7 +245,7 @@ pub fn same_with_either_grip(
 pub fn with_upgrade_level(
     weapon: Option<&Weapon>,
     name: &str,
-    regular_upgrade_level: u32,
+    regular_upgrade_level: u8,
 ) -> String {
     let level = match weapon {
         Some(weapon) => get_weapon_upgrade_level(weapon, regular_upgrade_level),
@@ -257,7 +256,7 @@ pub fn with_upgrade_level(
 
 /// Weapons that also powerstance with another weapon type, in the left hand only or either hand
 /// (exceptions in the game; see the TS): (weapon name, the other weapon type, left hand only)
-const POWERSTANCE_EXCEPTIONS: [(&str, u32, bool); 3] = [
+const POWERSTANCE_EXCEPTIONS: [(&str, u8, bool); 3] = [
     ("Wakizashi", weapon_type::KATANA, true),
     ("Main-gauche", weapon_type::THRUSTING_SWORD, true),
     ("Pickaxe", weapon_type::GREATAXE, false),
@@ -448,8 +447,8 @@ pub struct WeaponRequestContext<'a> {
     pub stance_damage_rate: f64,
     pub hp_burn_damage_rate: f64,
     pub enemy_types: Vec<EnemyType>,
-    pub offhand_upgrade_level: u32,
-    pub catalyst_upgrade_level: u32,
+    pub offhand_upgrade_level: u8,
+    pub catalyst_upgrade_level: u8,
     pub equip_weight: f64,
     pub stack_tier: u8,
     pub health: f64,
@@ -474,7 +473,7 @@ pub struct WeaponRequestContext<'a> {
     pub class_attributes: Attributes,
     pub selected_buffs: Vec<&'a Buff>,
     pub catalyst: Option<Arc<Weapon>>,
-    pub casting_requirements: Option<ByAttribute<f64>>,
+    pub casting_requirements: Option<ByAttribute<NonZeroU8>>,
     /// False for spell scaling, which doesn't use an attack
     pub attack_active: bool,
     pub enemy_defenses: Defenses,
@@ -487,7 +486,7 @@ pub struct WeaponRequestContext<'a> {
     pub passives: HashMap<&'a str, &'a Buff>,
 }
 
-const CATALYST_TYPES: [u32; 2] = [weapon_type::GLINTSTONE_STAFF, weapon_type::SACRED_SEAL];
+const CATALYST_TYPES: [u8; 2] = [weapon_type::GLINTSTONE_STAFF, weapon_type::SACRED_SEAL];
 
 impl WeaponRequestContext<'_> {
     /// The requests for one weapon with an attack (each version of a fixed skill that has several
@@ -524,7 +523,7 @@ impl WeaponRequestContext<'_> {
                     .get(&weapon.weapon_name)
                     .is_some_and(|info| info.can_change)
                     && ash_info.is_some_and(|ash| {
-                        ash.mounts.contains(&(weapon.weapon_type as i32))
+                        ash.mounts.contains(&weapon.weapon_type)
                             && ash.affinities.contains(&weapon.affinity_id)
                     })
             }
@@ -937,10 +936,10 @@ pub struct TableRequestInput<'a> {
     pub data: &'a GameData,
     /// The weapons picked by name that exist
     pub valid_selected_weapons: &'a [String],
-    pub affinity_ids: &'a [i32],
+    pub affinity_ids: &'a [i8],
     pub selected_ammo: &'a [String],
     pub only_buffable: bool,
-    pub weapon_types: &'a [u32],
+    pub weapon_types: &'a [u8],
     pub grips: &'a [Grip],
     pub attack_active: bool,
     /// The picked attacks that are choices
@@ -948,7 +947,7 @@ pub struct TableRequestInput<'a> {
     /// The picked skills that are choices
     pub ashes_of_war: &'a [String],
     /// The picked upgrade levels, each once, lowest first
-    pub upgrade_levels: &'a [u32],
+    pub upgrade_levels: &'a [u8],
 }
 
 /// The table's requests (before filters), and whether a weapon was left out because it has none
@@ -967,8 +966,8 @@ pub fn get_table_requests(
     let data = input.data;
     let weapons = &data.weapons;
     let selected = |name: &str| input.valid_selected_weapons.iter().any(|n| n == name);
-    let has_type = |weapon_type: u32| input.weapon_types.contains(&weapon_type);
-    let has_affinity = |affinity_id: i32| input.affinity_ids.contains(&affinity_id);
+    let has_type = |weapon_type: u8| input.weapon_types.contains(&weapon_type);
+    let has_affinity = |affinity_id: i8| input.affinity_ids.contains(&affinity_id);
 
     let weapons_in_selection: Vec<&Arc<Weapon>> = weapons
         .iter()
@@ -1160,7 +1159,7 @@ pub fn get_table_requests(
         let unavailable_reason = unavailable_reason.as_deref();
         let choices = get_choices(weapon);
         // Somber weapons' levels are coarser, so several picked levels can be the same one
-        let mut seen: Vec<(u32, &str, &str, Option<String>, bool)> = Vec::new();
+        let mut seen: Vec<(u8, &str, &str, Option<String>, bool)> = Vec::new();
         let mut weapon_requests: Vec<WorkingRequest> = Vec::new();
         for &upgrade_level in input.upgrade_levels {
             for (attack, ash_of_war) in &choices {

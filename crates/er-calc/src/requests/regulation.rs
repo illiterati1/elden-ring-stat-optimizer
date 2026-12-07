@@ -1,6 +1,7 @@
 //! ← src/regulationData.ts: the game's regulation data (public/regulation-vanilla-v1.17.js, JSON
 //! despite the name) decoded into weapons
 
+use std::num::NonZeroU8;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
@@ -64,9 +65,9 @@ pub struct EncodedWeapon {
     /// Absent (None) for the wiki's page for the weapon, or null (Some(None)) for no link
     #[serde(default, deserialize_with = "present")]
     pub url: Option<Option<String>>,
-    pub affinity_id: i32,
-    pub weapon_type: u32,
-    pub requirements: ByAttribute<f64>,
+    pub affinity_id: i8,
+    pub weapon_type: u8,
+    pub requirements: ByAttribute<NonZeroU8>,
     pub attribute_scaling: Vec<(Attribute, f64)>,
     pub attack: Vec<(AttackPowerType, f64)>,
     pub status_sp_effect_param_ids: Option<Vec<i64>>,
@@ -154,7 +155,7 @@ pub fn decode_regulation_data(
         }
         correct
     };
-    let corrects: BTreeMap<i32, ByType<ByAttribute<Correct>>> = json
+    let corrects: BTreeMap<i32, Arc<crate::weapon::CorrectTable>> = json
         .attack_element_corrects
         .iter()
         .map(|(&id, correct)| {
@@ -163,10 +164,12 @@ pub fn decode_regulation_data(
             for status in [POISON, BLEED, MADNESS, SLEEP] {
                 correct.0[status] = Some(arc(true));
             }
-            for status in [SCARLET_ROT, FROST, DEATH_BLIGHT] {
-                correct.0[status] = Some(arc(reforged_quirks));
+            if reforged_quirks {
+                for status in [SCARLET_ROT, FROST, DEATH_BLIGHT] {
+                    correct.0[status] = Some(arc(true));
+                }
             }
-            (id, correct)
+            (id, Arc::new(crate::weapon::CorrectTable(correct)))
         })
         .collect();
 
@@ -314,7 +317,7 @@ pub fn decode_regulation_data(
                 affinity_id: weapon.affinity_id,
                 weapon_type: weapon.weapon_type,
                 requirements: weapon.requirements.clone(),
-                max_upgrade_level: reinforce_params.len().saturating_sub(1) as u32,
+                max_upgrade_level: u8::try_from(reinforce_params.len().saturating_sub(1)).expect("upgrade levels fit a u8"),
                 unupgraded_attack: weapon.attack.clone(),
                 unupgraded_scaling,
                 reinforce,

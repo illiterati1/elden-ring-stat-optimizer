@@ -9,6 +9,7 @@ pub mod attack;
 pub mod buffs;
 pub mod weapons;
 
+use std::num::NonZeroU8;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -85,7 +86,7 @@ pub struct WeaponRef(pub String);
 #[serde(rename_all = "camelCase")]
 pub struct Offhand<W = Weapon> {
     pub weapon: W,
-    pub regular_upgrade_level: u32,
+    pub regular_upgrade_level: u8,
     pub stance_base: f64,
 }
 
@@ -110,7 +111,7 @@ pub struct Row {
 #[serde(rename_all = "camelCase")]
 pub struct BuildRequest<W = Weapon> {
     pub weapon: W,
-    pub regular_upgrade_level: u32,
+    pub regular_upgrade_level: u8,
     pub two_handing: bool,
     pub start_level: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -178,9 +179,9 @@ pub struct BuildRequest<W = Weapon> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub catalyst: Option<W>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub catalyst_upgrade_level: Option<u32>,
+    pub catalyst_upgrade_level: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub casting_requirements: Option<ByAttribute<f64>>,
+    pub casting_requirements: Option<ByAttribute<NonZeroU8>>,
 }
 
 /// The best value achievable at each character level (TS `ValueCurve`)
@@ -227,7 +228,7 @@ pub struct BuildResult {
     pub attributes: Attributes,
     pub effective_attributes: Attributes,
     pub ineffective_attributes: Vec<Attribute>,
-    pub requirements: ByAttribute<f64>,
+    pub requirements: ByAttribute<NonZeroU8>,
     pub breakdown: Vec<BreakdownRow>,
     pub status_buildup: StatusBuildup,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -300,7 +301,7 @@ fn get_required_attributes(
 ) -> Attributes {
     let mut required = attributes.clone();
     for attribute in Attribute::ALL {
-        let requirement = weapon.requirements.get(attribute).copied().unwrap_or(0.0);
+        let requirement = weapon.requirements.requirement(attribute);
         let meets_requirement = |required: &Attributes| {
             adjust_attributes_for_two_handing(
                 weapon,
@@ -392,9 +393,7 @@ fn get_status_by_arcane(
         std::iter::once(class_arcane).chain(weapons.iter().map(|weapon| {
             weapon
                 .requirements
-                .get(Attribute::Arc)
-                .copied()
-                .unwrap_or(0.0)
+                .requirement(Attribute::Arc)
                 - bonus_arcane
         })),
     );
@@ -662,22 +661,12 @@ pub fn optimize_build(
         Some(offhand) => {
             let mut requirements = ByAttribute::default();
             for attribute in Attribute::ALL {
-                let value = js_max2(
-                    paired_weapon
-                        .requirements
-                        .get(attribute)
-                        .copied()
-                        .unwrap_or(0.0),
-                    offhand
-                        .weapon
-                        .requirements
-                        .get(attribute)
-                        .copied()
-                        .unwrap_or(0.0),
-                );
-                if truthy(value) {
-                    requirements.0[attribute as usize] = Some(value);
-                }
+                // None (no requirement) is below every Some
+                requirements.0[attribute as usize] = paired_weapon
+                    .requirements
+                    .get(attribute)
+                    .max(offhand.weapon.requirements.get(attribute))
+                    .copied();
             }
             requirements
         }
@@ -1106,8 +1095,7 @@ pub fn optimize_build(
             >= request
                 .casting_requirements
                 .as_ref()
-                .and_then(|requirements| requirements.get(attribute).copied())
-                .unwrap_or(0.0)
+                .map_or(0.0, |requirements| requirements.requirement(attribute))
     });
     let status_weapon = with_buff_status(
         &weapon,

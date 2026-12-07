@@ -2,12 +2,13 @@
 //! type serializes back to the file's JSON (fields a file leaves out are left out), and object maps
 //! keep the file's order (IndexMap).
 
+use std::num::NonZeroU8;
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use indexmap::IndexMap;
 use serde::de::{self, Deserializer, SeqAccess, Visitor};
-use serde::ser::{SerializeSeq, Serializer};
+use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
 
 use super::regulation::{decode_regulation_data, EncodedRegulationData};
@@ -21,7 +22,7 @@ use crate::optimizer::defense::PhysicalType;
 use crate::weapon::{AmmoShots, Correct, EnemyType, EnemyTypeRates, Weapon};
 
 /// The texts of the game data files in public/ (mcp/host.ts gameDataFiles)
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, Deserialize)]
 pub struct GameDataFiles {
     /// regulation-vanilla-v1.17.js (JSON)
     pub regulation: String,
@@ -50,7 +51,7 @@ pub struct GameData {
     pub ammo: Vec<AmmoGroup>,
     pub ashes: Ashes,
     /// The affinity ids (-1 for unique weapons) each weapon can be buffed in, by weapon name
-    pub buffable: IndexMap<String, Vec<i32>>,
+    pub buffable: IndexMap<String, Vec<i8>>,
     pub enemy_areas: Vec<EnemyArea>,
     /// Index in `weapons` by name (names are unique; lookups only)
     weapon_index: HashMap<String, usize>,
@@ -61,11 +62,11 @@ impl GameData {
         fn parse<'a, T: Deserialize<'a>>(file: &str, text: &'a str) -> Result<T, CalcError> {
             serde_json::from_str(text).map_err(|e| CalcError(format!("{file}: {e}")))
         }
-        #[derive(Deserialize)]
+        #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Deserialize)]
         struct BuffsFile {
             buffs: Vec<Buff>,
         }
-        #[derive(Deserialize)]
+        #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Deserialize)]
         struct EnemiesFile {
             areas: Vec<EnemyArea>,
         }
@@ -102,7 +103,7 @@ impl GameData {
 // Hits: [motion value, status motion value, stance motion value, physical type, details?]
 
 /// A hit's motion value: one for every damage type, or one per damage type (by AttackPowerType)
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(untagged)]
 pub enum MotionValue {
     One(f64),
@@ -111,7 +112,7 @@ pub enum MotionValue {
 
 /// A hit as the data files write it, a 4 or 5 element array (TS `MovesetHit` / `AshHit`), with the
 /// details its file has
-#[derive(Clone, Debug, PartialEq)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
 pub struct Hit<D> {
     pub motion_value: MotionValue,
     pub status_motion_value: f64,
@@ -124,13 +125,15 @@ pub struct Hit<D> {
 impl<D: Serialize> Serialize for Hit<D> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let len = if self.details.is_some() { 5 } else { 4 };
-        let mut seq = serializer.serialize_seq(Some(len))?;
-        seq.serialize_element(&self.motion_value)?;
-        seq.serialize_element(&self.status_motion_value)?;
-        seq.serialize_element(&self.stance_motion_value)?;
-        seq.serialize_element(&self.physical_type)?;
+        // spike: a tuple struct (JSON: the same array) so field_stats can name the positions
+        use serde::ser::SerializeTupleStruct;
+        let mut seq = serializer.serialize_tuple_struct("Hit", len)?;
+        seq.serialize_field(&self.motion_value)?;
+        seq.serialize_field(&self.status_motion_value)?;
+        seq.serialize_field(&self.stance_motion_value)?;
+        seq.serialize_field(&self.physical_type)?;
         if let Some(details) = &self.details {
-            seq.serialize_element(details)?;
+            seq.serialize_field(details)?;
         }
         seq.end()
     }
@@ -170,7 +173,7 @@ pub type AttackElementCorrect = ByType<ByAttribute<Correct>>;
 // movesets.json (← src/app/useMovesets.ts)
 
 /// A moveset hit's details (TS `MovesetHit`'s fifth element)
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MovesetHitDetails {
     /// Flat attack for each damage type
@@ -190,6 +193,7 @@ pub struct MovesetHitDetails {
     pub categories: Option<Vec<f64>>,
     /// How much of a weapon buff's flat attack the hit gets, in percent, if not 100
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub buff_motion_value: Option<f64>,
     /// True for a powerstance hit with the left hand's weapon
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -202,7 +206,7 @@ pub struct MovesetHitDetails {
 pub type MovesetHit = Hit<MovesetHitDetails>;
 
 /// Whether a step's hits are in a flail's sweet spot: all of them, or by hit
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(untagged)]
 pub enum SweetSpot {
     All(bool),
@@ -210,67 +214,89 @@ pub enum SweetSpot {
 }
 
 /// When a step can be cancelled into each of R1, R2 and L1 that it can
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct Cancels {
     #[serde(rename = "R1", skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub r1: Option<f64>,
     #[serde(rename = "R2", skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub r2: Option<f64>,
     #[serde(rename = "L1", skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub l1: Option<f64>,
 }
 
 /// For jumping attacks, when things can start after landing
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Landing {
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub right_hand_attack: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub roll: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub block: Option<f64>,
     #[serde(rename = "move", skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub move_: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub jump: Option<f64>,
 }
 
 /// When things happen in an attack step, in seconds (TS `StepTiming`)
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StepTiming {
     /// For tapped R2s, how long after the press the step starts (the rest are from its start)
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub start: Option<f64>,
+    #[rkyv(with = rkyv::with::Map<crate::archive::Millis>)]
     pub hits: Vec<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptWhole8)]
     pub stamina: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptWhole8)]
     pub left_stamina: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::Map<rkyv::with::Map<crate::archive::Whole8>>)]
     pub hit_stamina: Option<Vec<f64>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sweet_spot: Option<SweetSpot>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cancels: Option<Cancels>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub end: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub right_hand_attack: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub left_hand_attack: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub quick_l2: Option<f64>,
     #[serde(rename = "L2", skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub l2: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub roll: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub block: Option<f64>,
     #[serde(rename = "move", skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub move_: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub jump: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub landing: Option<Landing>,
@@ -278,7 +304,7 @@ pub struct StepTiming {
 
 /// One of the pool's step lists: an attack's steps' hits, or its steps' timing. An empty list reads
 /// as `Hits`; [`MovesetsFile::steps`] and [`MovesetsFile::timing`] give it as either.
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(untagged)]
 pub enum PoolEntry {
     Hits(Vec<Vec<MovesetHit>>),
@@ -289,7 +315,7 @@ pub enum PoolEntry {
 pub type PooledAttacks = IndexMap<String, usize>;
 
 /// A moveset's timing by hands, as pool indices
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct PooledTiming {
     #[serde(
         rename = "1h",
@@ -309,19 +335,28 @@ pub struct PooledTiming {
 
 /// The weapon's own motion value, stance motion value, stamina cost and physical type (if its row
 /// has one) for a behavior judge ID of the left hand's powerstance hits
-#[derive(Clone, Debug, PartialEq)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
 pub struct LeftHandRow {
     pub motion_value: f64,
     pub stance_motion_value: f64,
     pub stamina: f64,
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub physical_type: Option<f64>,
 }
 
 impl Serialize for LeftHandRow {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut values = vec![self.motion_value, self.stance_motion_value, self.stamina];
-        values.extend(self.physical_type);
-        values.serialize(serializer)
+        // spike: a tuple struct (JSON: the same array) so field_stats can name the positions
+        use serde::ser::SerializeTupleStruct;
+        let len = if self.physical_type.is_some() { 4 } else { 3 };
+        let mut seq = serializer.serialize_tuple_struct("LeftHandRow", len)?;
+        seq.serialize_field(&self.motion_value)?;
+        seq.serialize_field(&self.stance_motion_value)?;
+        seq.serialize_field(&self.stamina)?;
+        if let Some(physical_type) = &self.physical_type {
+            seq.serialize_field(physical_type)?;
+        }
+        seq.end()
     }
 }
 
@@ -348,12 +383,13 @@ impl<'de> Deserialize<'de> for LeftHandRow {
 
 /// A weapon's basic attacks with its step lists as pool indices (TS `MovesetsFile["weapons"]`
 /// entries; `Moveset` once expanded)
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PooledMoveset {
     pub stance: f64,
     /// The base stance damage of the weapon's other affinities, if not the standard affinity's
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub affinity_stance: Option<f64>,
     /// The weapon's own physical damage type, as an index into ALL_PHYSICAL_TYPES
     #[serde(rename = "type")]
@@ -363,6 +399,7 @@ pub struct PooledMoveset {
     pub one_handed: Option<bool>,
     /// A ranged weapon's stamina rate, which its shots' cost (its ammunition's) is multiplied by
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub stamina_rate: Option<f64>,
     #[serde(
         rename = "1h",
@@ -391,7 +428,7 @@ pub struct PooledMoveset {
 
 /// public/movesets.json (TS `MovesetsFile`): each distinct step list once in the pool, and the
 /// weapons' attacks as indices into it, by weapon name (Weapon weapon_name)
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct MovesetsFile {
     pub pool: Vec<PoolEntry>,
     #[serde(deserialize_with = "js::js_object")]
@@ -421,7 +458,7 @@ impl MovesetsFile {
 // ---------------------------------------------------------------------------------------------
 // buffs.json (← src/app/useBuffs.ts)
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum BuffKind {
     Talisman,
@@ -460,7 +497,7 @@ impl BuffKind {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ArmorSlot {
     Head,
@@ -470,7 +507,7 @@ pub enum ArmorSlot {
 }
 
 /// Consumables', spells', skills' and spirit ashes' in-game stacking groups
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum BuffType {
     Weapon,
@@ -480,16 +517,18 @@ pub enum BuffType {
 }
 
 /// The HP percentages an effect applies at: at least min, below max
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct HpRange {
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub min: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub max: Option<f64>,
 }
 
 /// One of a buff's effects (TS `Buff["effects"][number]`): a BuffEffect and the data's extras
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BuffDataEffect {
     #[serde(flatten)]
@@ -499,6 +538,7 @@ pub struct BuffDataEffect {
     pub stats: Option<ByAttribute<f64>>,
     /// Effects of the same group replace each other, e.g. 162 for weapon buffs
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub group: Option<f64>,
     /// True if it only applies to counterattacks (the Spear Talisman)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -512,7 +552,7 @@ pub struct BuffDataEffect {
 }
 
 /// A buff (TS `Buff`)
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Buff {
     pub kind: BuffKind,
@@ -520,6 +560,7 @@ pub struct Buff {
     pub effects: Vec<BuffDataEffect>,
     /// For talismans, armor and off-hand weapons, their weight
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub weight: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub slot: Option<ArmorSlot>,
@@ -540,7 +581,7 @@ pub struct Buff {
     pub skill_of: Option<String>,
     /// For spells, the stats needed to cast them
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub requirements: Option<ByAttribute<f64>>,
+    pub requirements: Option<ByAttribute<NonZeroU8>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub upkeep: Option<SkillUpkeep>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -553,7 +594,7 @@ pub struct Buff {
 // ---------------------------------------------------------------------------------------------
 // ammo.json (← src/app/useAmmo.ts)
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum AmmoClass {
     Arrow,
@@ -575,7 +616,7 @@ impl AmmoClass {
 }
 
 /// A bonus for some weapons firing an ammunition
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AmmoWeaponBonus {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -587,7 +628,7 @@ pub struct AmmoWeaponBonus {
 }
 
 /// Ammunition of one class with identical damage (TS `AmmoGroup`)
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AmmoGroup {
     #[serde(rename = "class")]
@@ -599,9 +640,11 @@ pub struct AmmoGroup {
     pub status: ByType<f64>,
     /// Stance damage, which replaces the weapon's
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub stance: Option<f64>,
     /// Each shot's stamina cost, before the weapon's stamina rate
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub stamina: Option<f64>,
     /// Physical damage type, which replaces the weapon's
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -621,15 +664,15 @@ pub struct AmmoGroup {
 // ashes.json (← src/app/useAshes.ts)
 
 /// An Ash of War: what it can go on and the affinities it allows
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct AshOfWar {
     pub name: String,
-    pub mounts: Vec<i32>,
-    pub affinities: Vec<i32>,
+    pub mounts: Vec<u8>,
+    pub affinities: Vec<i8>,
 }
 
 /// A weapon's skill (TS `Ashes["weapons"][string]`)
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AshWeapon {
     pub skill: String,
@@ -639,13 +682,15 @@ pub struct AshWeapon {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub skill_range: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub stamina_rate: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub critical_rate: Option<f64>,
 }
 
 /// A skill hit's details (TS `AshHit`'s fifth element)
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AshHitDetails {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -665,18 +710,23 @@ pub struct AshHitDetails {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tick: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub tick_interval: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub tick_duration: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub tick_delay: Option<f64>,
     /// Flat stance damage
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub stance: Option<f64>,
     /// The skill's own weapon buff's flat attack by damage type
     #[serde(skip_serializing_if = "Option::is_none")]
     pub buff: Option<Vec<f64>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub buff_motion_value: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub damage_rates: Option<Vec<f64>>,
@@ -699,7 +749,7 @@ pub struct AshHitDetails {
 pub type AshHit = Hit<AshHitDetails>;
 
 /// One handed or two handed
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
 pub enum Hands {
     #[serde(rename = "1h")]
     One,
@@ -708,14 +758,14 @@ pub enum Hands {
 }
 
 /// A button a skill's step is done with
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub enum SkillButton {
     R1,
     R2,
 }
 
 /// A skill's follow-up
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct FollowUp {
     pub label: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -729,7 +779,7 @@ pub struct FollowUp {
 }
 
 /// A hit a weapon buff skill adds to one of the weapon's steps
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct ExtraHit {
     pub hit: String,
     pub time: f64,
@@ -738,10 +788,11 @@ pub struct ExtraHit {
 }
 
 /// A skill part's timing, in seconds from when its animation starts (TS `SkillPartTiming`)
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SkillPartTiming {
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub start: Option<f64>,
     pub hits: Vec<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -749,43 +800,55 @@ pub struct SkillPartTiming {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approximate: Option<Vec<f64>>,
     #[serde(rename = "L2", skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub l2: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub no_stack: Option<f64>,
     #[serde(rename = "R1", skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub r1: Option<f64>,
     #[serde(rename = "R2", skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub r2: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub right_hand_attack: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub roll: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub early_rolls: Option<Vec<f64>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub early_roll_stays_open: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub block: Option<f64>,
     #[serde(rename = "move", skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub move_: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stamina: Option<Vec<f64>>,
     #[serde(rename = "loop", skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub loop_: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub opening: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub opening_hits: Option<Vec<f64>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub loop_from: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub opening_stamina: Option<Vec<f64>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub hold_wait: Option<f64>,
 }
 
 /// One version of a skill's hits (TS `SkillHits`)
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SkillHits {
     /// Empty for skills that only do damage with follow-ups, e.g. stances like Unsheathe
@@ -822,7 +885,7 @@ pub struct SkillHits {
 }
 
 /// A skill's versions (TS `Ashes["skills"][string]`)
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Skill {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -850,7 +913,7 @@ pub struct Skill {
 }
 
 /// public/ashes.json: Ashes of War and skills (TS `Ashes`)
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct Ashes {
     pub ashes: Vec<AshOfWar>,
     /// By weapon name
@@ -865,17 +928,18 @@ pub struct Ashes {
 // enemies.json (← src/app/useEnemies.ts)
 
 /// An enemy's HP and defenses in NG+ (journey 2)
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EnemyNgPlus {
     pub hp: f64,
     pub defense: Vec<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub radahn_hp_rate: Option<f64>,
 }
 
 /// An enemy (TS `Enemy`)
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Enemy {
     pub name: String,
@@ -905,12 +969,15 @@ pub struct Enemy {
     )]
     pub critical_effects: Option<IndexMap<String, CriticalEffect>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub stance_damage_rate: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stance_note: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub weak_part_damage_rate: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub hp_burn_damage_rate: Option<f64>,
     /// The ripostes the player can do to it, e.g. ["Large Riposte"]
     pub ripostes: Vec<String>,
@@ -923,7 +990,7 @@ pub struct Enemy {
 }
 
 /// An area's enemies (TS `EnemyArea`)
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EnemyArea {
     pub name: String,

@@ -1,6 +1,7 @@
 //! ← src/calculator/weapon.ts, weaponTypes.ts. A weapon serializes as the TS object: fields the TS
 //! leaves out (`undefined`) are left out.
 
+use std::num::NonZeroU8;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -14,21 +15,21 @@ use crate::optimizer::defense::PhysicalType;
 
 /// Weapon types that only matter to the calculator (TS `WeaponType`)
 pub mod weapon_type {
-    pub const THRUSTING_SWORD: u32 = 15;
-    pub const KATANA: u32 = 13;
-    pub const GREATAXE: u32 = 19;
-    pub const LIGHT_BOW: u32 = 50;
-    pub const GLINTSTONE_STAFF: u32 = 57;
-    pub const SACRED_SEAL: u32 = 61;
-    pub const BOW: u32 = 51;
-    pub const GREATBOW: u32 = 53;
-    pub const CROSSBOW: u32 = 55;
-    pub const BALLISTA: u32 = 56;
+    pub const THRUSTING_SWORD: u8 = 15;
+    pub const KATANA: u8 = 13;
+    pub const GREATAXE: u8 = 19;
+    pub const LIGHT_BOW: u8 = 50;
+    pub const GLINTSTONE_STAFF: u8 = 57;
+    pub const SACRED_SEAL: u8 = 61;
+    pub const BOW: u8 = 51;
+    pub const GREATBOW: u8 = 53;
+    pub const CROSSBOW: u8 = 55;
+    pub const BALLISTA: u8 = 56;
 }
 
 /// An AttackElementCorrect entry: `true` scales with the weapon's own scaling, a number overwrites
 /// the rate (which then grows with upgrades like the weapon's own)
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(untagged)]
 pub enum Correct {
     Own(bool),
@@ -45,8 +46,13 @@ impl Correct {
     }
 }
 
+/// A weapon's AttackElementCorrect table, shared between weapons; archived as bits
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[serde(transparent)]
+pub struct CorrectTable(#[rkyv(with = crate::archive::CorrectAsBits)] pub ByType<ByAttribute<Correct>>);
+
 /// How weapons of one reinforce type grow with upgrades (TS `WeaponReinforce`)
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WeaponReinforce {
     /// The multiplier to each type's unupgraded attack at each upgrade level, at level * 12 + type
@@ -56,7 +62,7 @@ pub struct WeaponReinforce {
 }
 
 /// A weapon's attack and scaling at one upgrade level, replacing its own (TS `WeaponLevelOverride`)
-#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WeaponLevelOverride {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -70,7 +76,7 @@ pub struct WeaponLevelOverride {
 }
 
 /// For a weapon firing several bolts per shot, how many and their motion values (TS `AmmoShots`)
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AmmoShots {
     pub count: f64,
@@ -79,13 +85,14 @@ pub struct AmmoShots {
     pub stance_motion_value: f64,
     /// The shot's stamina cost, for all its bolts (before the weapon's stamina rate)
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub stamina: Option<f64>,
 }
 
 /// The large fields that don't change are shared (`Arc`), so the optimizer's copies of a weapon with
 /// other scaling (TS `{ ...weapon, attackElementCorrect }`) are cheap. Fields only the request
 /// building reads default, so the calculator's and optimizer's saved weapons read without them.
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Weapon {
     /// The full unique name, e.g. "Heavy Nightrider Glaive"
@@ -101,13 +108,16 @@ pub struct Weapon {
     pub url: Option<String>,
     /// The affinity, for filtering (uiUtils.tsx lists the vanilla ones)
     #[serde(default)]
-    pub affinity_id: i32,
-    pub weapon_type: u32,
-    pub requirements: ByAttribute<f64>,
+    pub affinity_id: i8,
+    pub weapon_type: u8,
+    #[rkyv(with = crate::keyed::Dense<rkyv::with::Niche>)]
+    pub requirements: ByAttribute<NonZeroU8>,
     /// The highest upgrade level: 25, 10 for a somber weapon, or 0 for one that can't be upgraded
     #[serde(default)]
-    pub max_upgrade_level: u32,
+    pub max_upgrade_level: u8,
+    #[rkyv(with = rkyv::with::Map<crate::archive::TypedWhole8>)]
     pub unupgraded_attack: Vec<(AttackPowerType, f64)>,
+    #[rkyv(with = crate::keyed::Dense<crate::archive::OptMillis>)]
     pub unupgraded_scaling: ByAttribute<f64>,
     pub reinforce: Arc<WeaponReinforce>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -120,10 +130,10 @@ pub struct Weapon {
         serialize_with = "serialize_level_overrides",
         skip_serializing_if = "BTreeMap::is_empty"
     )]
-    pub level_overrides: BTreeMap<u32, WeaponLevelOverride>,
+    pub level_overrides: BTreeMap<u8, WeaponLevelOverride>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fixed_scaling: Option<ByAttribute<f64>>,
-    pub attack_element_correct: ByType<ByAttribute<Correct>>,
+    pub attack_element_correct: Arc<CorrectTable>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attack_element_influence: Option<ByType<ByAttribute<f64>>>,
     pub calc_correct_graphs: Arc<ByType<Curve>>,
@@ -144,12 +154,15 @@ pub struct Weapon {
     pub enemy_type_rates: Option<EnemyTypeRates>,
     /// The weapon's weight, which counts towards equip weight
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub weight: Option<f64>,
     /// Stance damage of the ammunition a ranged weapon is firing, which replaces the weapon's own
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub ammo_stance: Option<f64>,
     /// Each shot's stamina cost with the ammunition a ranged weapon is firing (before its rate)
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub ammo_stamina: Option<f64>,
     /// Names of the ammunition a ranged weapon is firing, for skills that fire some differently
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -173,7 +186,7 @@ pub struct Weapon {
 }
 
 /// Enemy types some weapons and buffs do more damage to (TS `EnemyType`)
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum EnemyType {
     Star,
@@ -183,16 +196,20 @@ pub enum EnemyType {
 }
 
 /// Damage multipliers against enemy types (TS `EnemyTypeRates`)
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EnemyTypeRates {
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub star: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub death: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub ancient_dragon: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub dragon: Option<f64>,
 }
 
@@ -216,7 +233,7 @@ pub fn get_enemy_type_rate(rates: Option<&EnemyTypeRates>, enemy_types: &[EnemyT
 
 /// A CalcCorrectGraph evaluated at each attribute value, 0 to 148. Attributes start at 1, so index
 /// 0 is a hole in the TS array (`null` in JSON): NaN here, as `undefined` gives in JS arithmetic.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
 pub struct Curve(pub Vec<f64>);
 
 impl<'de> Deserialize<'de> for Curve {
@@ -238,7 +255,7 @@ impl Serialize for Curve {
 /// Object keys are strings, even upgrade levels
 fn level_overrides<'de, D: Deserializer<'de>>(
     deserializer: D,
-) -> Result<BTreeMap<u32, WeaponLevelOverride>, D::Error> {
+) -> Result<BTreeMap<u8, WeaponLevelOverride>, D::Error> {
     let by_name =
         Option::<BTreeMap<String, Option<WeaponLevelOverride>>>::deserialize(deserializer)?;
     let mut out = BTreeMap::new();
@@ -252,7 +269,7 @@ fn level_overrides<'de, D: Deserializer<'de>>(
 }
 
 fn serialize_level_overrides<S: Serializer>(
-    overrides: &BTreeMap<u32, WeaponLevelOverride>,
+    overrides: &BTreeMap<u8, WeaponLevelOverride>,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
     serializer.collect_map(overrides.iter().map(|(level, o)| (level.to_string(), o)))
@@ -263,13 +280,13 @@ impl Weapon {
         self.sorcery_tool == Some(true) || self.incantation_tool == Some(true)
     }
 
-    fn level_override(&self, upgrade_level: u32) -> Option<&WeaponLevelOverride> {
+    fn level_override(&self, upgrade_level: u8) -> Option<&WeaponLevelOverride> {
         self.level_overrides.get(&upgrade_level)
     }
 
     /// The upgrade level of the weapon's reinforce tables that applies at an upgrade level; None if
     /// the tables are empty (a weapon sent to a worker with only the levels it uses)
-    fn table_level(&self, upgrade_level: u32) -> Option<usize> {
+    fn table_level(&self, upgrade_level: u8) -> Option<usize> {
         let last = self.reinforce.scaling_rates.len().checked_sub(1)?;
         Some((upgrade_level as usize).min(last))
     }
@@ -277,7 +294,7 @@ impl Weapon {
 
 /// The weapon's base attack power for each damage type, status effect and spell scaling at an
 /// upgrade level
-pub fn get_level_attack(weapon: &Weapon, upgrade_level: u32) -> Result<ByType<f64>, CalcError> {
+pub fn get_level_attack(weapon: &Weapon, upgrade_level: u8) -> Result<ByType<f64>, CalcError> {
     if let Some(attack) = weapon
         .level_override(upgrade_level)
         .and_then(|o| o.attack.as_ref())
@@ -308,7 +325,7 @@ pub fn get_level_attack(weapon: &Weapon, upgrade_level: u32) -> Result<ByType<f6
 }
 
 /// The weapon's scaling for one attribute at an upgrade level, if it scales with it
-pub fn get_level_scaling(weapon: &Weapon, upgrade_level: u32, attribute: Attribute) -> Option<f64> {
+pub fn get_level_scaling(weapon: &Weapon, upgrade_level: u8, attribute: Attribute) -> Option<f64> {
     if let Some(scaling) = weapon
         .level_override(upgrade_level)
         .and_then(|o| o.attribute_scaling.as_ref())
@@ -329,7 +346,7 @@ pub fn get_level_scaling(weapon: &Weapon, upgrade_level: u32, attribute: Attribu
 
 /// The upgrade multipliers to each attribute's scaling at an upgrade level, if any (None with
 /// fixedScaling)
-pub fn get_level_scaling_rates(weapon: &Weapon, upgrade_level: u32) -> Option<&ByAttribute<f64>> {
+pub fn get_level_scaling_rates(weapon: &Weapon, upgrade_level: u8) -> Option<&ByAttribute<f64>> {
     if let Some(rates) = weapon
         .level_override(upgrade_level)
         .and_then(|o| o.attribute_scaling_rates.as_ref())
@@ -347,7 +364,7 @@ pub fn get_level_scaling_rates(weapon: &Weapon, upgrade_level: u32) -> Option<&B
 /// The upgrade multiplier for one attribute's scaling at an upgrade level
 pub fn get_level_scaling_rate(
     weapon: &Weapon,
-    upgrade_level: u32,
+    upgrade_level: u8,
     attribute: Attribute,
 ) -> Option<f64> {
     get_level_scaling_rates(weapon, upgrade_level)?

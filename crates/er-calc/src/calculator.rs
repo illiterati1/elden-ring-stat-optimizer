@@ -32,7 +32,7 @@ pub struct WeaponAttackOptions {
     /// True if two handing's Strength bonus counts towards the requirements but not scaling, like
     /// critical hits (the weapon is still wielded two handed)
     pub no_two_handing_scaling: Option<bool>,
-    pub upgrade_level: u32,
+    pub upgrade_level: u8,
     /// The base attack power to scale, if not the weapon's at the upgrade level
     pub base_attack: Option<ByType<f64>>,
 }
@@ -40,7 +40,7 @@ pub struct WeaponAttackOptions {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WeaponAttackResult {
-    pub upgrade_level: u32,
+    pub upgrade_level: u8,
     pub attack_power: ByType<f64>,
     pub spell_scaling: ByType<f64>,
     pub ineffective_attributes: Vec<Attribute>,
@@ -75,11 +75,11 @@ pub fn adjust_attributes_for_two_handing(
 /// scaling, or an overwritten rate that grows with upgrades like the weapon's own scaling
 pub fn get_attribute_scaling(
     weapon: &Weapon,
-    upgrade_level: u32,
+    upgrade_level: u8,
     attack_power_type: AttackPowerType,
     attribute: Attribute,
 ) -> Result<f64, CalcError> {
-    let correct = weapon.attack_element_correct.0[attack_power_type]
+    let correct = weapon.attack_element_correct.0.0[attack_power_type]
         .as_ref()
         .and_then(|correct| correct.get(attribute))
         .filter(|correct| correct.applies());
@@ -110,7 +110,7 @@ pub fn get_attribute_scaling(
 /// `value` is the attribute's value after bonuses and (if it applies) two handing
 pub fn get_attribute_bonus(
     weapon: &Weapon,
-    upgrade_level: u32,
+    upgrade_level: u8,
     attack_power_type: AttackPowerType,
     attribute: Attribute,
     value: f64,
@@ -131,7 +131,7 @@ pub fn get_attribute_bonus(
 /// times 1 + its bonus, or times the requirement penalty if its requirement isn't met
 pub fn get_influenced_multiplier(
     weapon: &Weapon,
-    upgrade_level: u32,
+    upgrade_level: u8,
     attack_power_type: AttackPowerType,
     attribute: Attribute,
     influence: f64,
@@ -165,7 +165,7 @@ pub fn combine_influenced_multipliers(multipliers: impl IntoIterator<Item = f64>
 
 fn get_influenced_scaling(
     weapon: &Weapon,
-    upgrade_level: u32,
+    upgrade_level: u8,
     attack_power_type: AttackPowerType,
     influence: &ByAttribute<f64>,
     attributes: &Attributes,
@@ -191,7 +191,7 @@ fn get_influenced_scaling(
 
 /// True if the weapon's AttackElementCorrectParam scales the damage type with the attribute
 fn scales_with(weapon: &Weapon, attack_power_type: AttackPowerType, attribute: Attribute) -> bool {
-    weapon.attack_element_correct.0[attack_power_type]
+    weapon.attack_element_correct.0.0[attack_power_type]
         .as_ref()
         .and_then(|correct| correct.get(attribute))
         .is_some_and(|correct| correct.applies())
@@ -225,7 +225,7 @@ pub fn get_weapon_attack(
         .requirements
         .entries()
         .map(|(i, &requirement)| (Attribute::ALL[i], requirement))
-        .filter(|&(attribute, requirement)| requirement_attributes.get(attribute) < requirement)
+        .filter(|&(attribute, requirement)| requirement_attributes.get(attribute) < f64::from(requirement.get()))
         .map(|(attribute, _)| attribute)
         .collect();
 

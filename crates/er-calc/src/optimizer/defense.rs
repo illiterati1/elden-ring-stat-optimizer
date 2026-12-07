@@ -20,7 +20,7 @@ pub struct Defense {
 pub type Defenses = ByType<Defense>;
 
 /// Physical damage is split into these types, each with its own enemy negation
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PhysicalType {
     Standard,

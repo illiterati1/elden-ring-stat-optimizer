@@ -67,7 +67,7 @@ struct RequestSources<'a> {
 
 /// The weapon's base attack at the request's upgrade level (an error, as the TS throws, only for a
 /// weapon without reinforce tables, which request building never has)
-fn base_attack(weapon: &Weapon, regular_upgrade_level: u32) -> ByType<f64> {
+fn base_attack(weapon: &Weapon, regular_upgrade_level: u8) -> ByType<f64> {
     get_level_attack(
         weapon,
         get_weapon_upgrade_level(weapon, regular_upgrade_level),
@@ -230,7 +230,7 @@ pub fn passes_filters(
             .chain(offhand.map(|weapon| &**weapon))
             .any(|weapon| {
                 Attribute::ALL.iter().any(|&attribute| {
-                    weapon.requirements.get(attribute).copied().unwrap_or(0.0)
+                    weapon.requirements.requirement(attribute)
                         > filters.max_requirements.value.get(attribute)
                 })
             });

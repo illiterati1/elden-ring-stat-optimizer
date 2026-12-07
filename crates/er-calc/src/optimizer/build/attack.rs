@@ -145,7 +145,7 @@ impl AttackDataHit {
 }
 
 /// Damage over time of a percentage of the enemy's max HP (TS `HpDamage`)
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HpDamage {
     pub label: String,
@@ -220,7 +220,7 @@ pub struct StepTimes {
 }
 
 /// A buff an attack casts again when it runs out (TS `SkillUpkeep`)
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SkillUpkeep {
     pub cast: f64,
@@ -337,7 +337,7 @@ impl AttackData {
 }
 
 /// What an enemy's own animation does to it when a critical hit plays it (TS `CriticalEffect`)
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CriticalEffect {
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -6,7 +6,7 @@ use super::data::{AmmoClass, AmmoGroup};
 use crate::weapon::{weapon_type, EnemyTypeRates, Weapon};
 
 /// The ammunition each ranged weapon type uses
-pub const WEAPON_TYPE_AMMO_CLASSES: [(u32, AmmoClass); 5] = [
+pub const WEAPON_TYPE_AMMO_CLASSES: [(u8, AmmoClass); 5] = [
     (weapon_type::LIGHT_BOW, AmmoClass::Arrow),
     (weapon_type::BOW, AmmoClass::Arrow),
     (weapon_type::GREATBOW, AmmoClass::Greatarrow),
@@ -15,7 +15,7 @@ pub const WEAPON_TYPE_AMMO_CLASSES: [(u32, AmmoClass); 5] = [
 ];
 
 /// @returns the class of ammunition a weapon type fires, if it's a ranged weapon
-pub fn weapon_type_ammo_class(weapon_type: u32) -> Option<AmmoClass> {
+pub fn weapon_type_ammo_class(weapon_type: u8) -> Option<AmmoClass> {
     WEAPON_TYPE_AMMO_CLASSES
         .iter()
         .find(|(t, _)| *t == weapon_type)

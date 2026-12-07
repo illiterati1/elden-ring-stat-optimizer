@@ -111,7 +111,7 @@ pub struct OptimizeOptions {
     pub weapon: Arc<Weapon>,
 
     /// The actual upgrade level of this weapon (i.e. already converted for somber weapons)
-    pub upgrade_level: u32,
+    pub upgrade_level: u8,
 
     #[serde(default)]
     pub two_handing: bool,
@@ -591,10 +591,7 @@ fn get_terms_damage(
 /// The weapon with a hit's own scaling (overwriteAttackElementCorrectId)
 fn get_hit_scaling_weapon(weapon: &Weapon, hit: &AttackHit) -> Arc<Weapon> {
     Arc::new(Weapon {
-        attack_element_correct: hit
-            .attack_element_correct
-            .clone()
-            .expect("only for hits with their own scaling"),
+        attack_element_correct: Arc::new(crate::weapon::CorrectTable(hit.attack_element_correct.clone().expect("only for hits with their own scaling"))),
         attack_element_influence: hit.attack_element_influence.clone(),
         ..weapon.clone()
     })
@@ -689,7 +686,7 @@ fn get_flat_terms(options: &OptimizeOptions, damage_types: &[AttackPowerType]) -
         unscaled_weapon
             .get_or_insert_with(|| {
                 Arc::new(Weapon {
-                    attack_element_correct: ByType::default(),
+                    attack_element_correct: Arc::default(),
                     ..(**weapon).clone()
                 })
             })
@@ -1367,7 +1364,7 @@ fn curve_at(curve: &Curve, value: f64) -> f64 {
 
 /// True if the weapon's attack element correction scales the damage type with the attribute
 fn scales_with(weapon: &Weapon, damage_type: AttackPowerType, attribute: Attribute) -> bool {
-    weapon.attack_element_correct.0[damage_type]
+    weapon.attack_element_correct.0.0[damage_type]
         .as_ref()
         .and_then(|correct| correct.get(attribute))
         .is_some_and(Correct::applies)
@@ -1424,7 +1421,7 @@ fn build_model<'a>(options: &'a OptimizeOptions, terms: Vec<Term>) -> Result<Mod
                         weapon
                             .requirements
                             .get(attribute)
-                            .is_some_and(|&r| truthy(r))
+                            .is_some()
                     } else {
                         !term.no_requirements
                             && scales_with(term_weapon, term.damage_type, attribute)
@@ -1439,7 +1436,7 @@ fn build_model<'a>(options: &'a OptimizeOptions, terms: Vec<Term>) -> Result<Mod
     let mut unmet = Vec::with_capacity(attribute_set.len());
     let two_hand_bonus = gets_two_hand_bonus(weapon, two_handing);
     for (i, &attribute) in attribute_set.iter().enumerate() {
-        let requirement = weapon.requirements.get(attribute).copied().unwrap_or(0.0);
+        let requirement = weapon.requirements.requirement(attribute);
         let mut attribute_unmet = vec![false; VALUE_COUNT];
         // Each term's scaling with the attribute and its curve (as get_attribute_bonus reads them)
         let term_scalings = terms
@@ -1529,7 +1526,7 @@ fn build_model<'a>(options: &'a OptimizeOptions, terms: Vec<Term>) -> Result<Mod
                 }
                 .get(attribute),
                 adjusted.get(attribute)
-                    < weapon.requirements.get(attribute).copied().unwrap_or(0.0),
+                    < weapon.requirements.requirement(attribute),
             )
         };
         let scaling: Vec<Attribute> = Attribute::ALL
