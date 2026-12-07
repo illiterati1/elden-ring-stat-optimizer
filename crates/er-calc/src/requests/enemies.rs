@@ -3,10 +3,10 @@
 use indexmap::IndexMap;
 use serde::Serialize;
 
-use super::data::{Enemy, EnemyArea};
+use super::data::{EnemiesFile, Enemy, EnemyArea, EnemyRole};
 use crate::attack_power::{ByType, FIRE, HOLY, LIGHTNING, MAGIC, PHYSICAL};
 use crate::calculator::CalcError;
-use crate::js::{js_max, js_round};
+use crate::js::js_round;
 use crate::optimizer::build::attack::CriticalEffect;
 use crate::optimizer::defense::{ByPhysicalType, Defense, Defenses};
 use crate::weapon::EnemyType;
@@ -70,15 +70,14 @@ pub fn get_ng_plus_label(ng_plus: u32) -> String {
 }
 
 /// Uniquely identifies an enemy within its area
-pub fn get_enemy_key(enemy: &Enemy) -> String {
+pub fn get_enemy_key(file: &EnemiesFile, enemy: &Enemy) -> String {
     format!(
         "{}|{}{}",
-        enemy.name,
-        enemy
-            .npc_param_ids
+        file.name(enemy),
+        file.npc_param_ids(enemy)
             .first()
             .map_or("undefined".to_string(), |id| id.to_string()),
-        if enemy.friendly == Some(true) {
+        if enemy.role == EnemyRole::Friendly {
             "|friendly"
         } else {
             ""
@@ -89,45 +88,43 @@ pub fn get_enemy_key(enemy: &Enemy) -> String {
 /// An enemy's HP and defenses at an NG+ level
 pub struct EnemyStats {
     pub hp: f64,
-    pub defense: Vec<f64>,
+    /// Physical, magic, fire, lightning, holy
+    pub defense: [f64; 5],
 }
 
 /// @returns an enemy's HP and defenses at an NG+ level (0 for NG). Enemies with no NG+ scaling
 /// effect (mostly wildlife) start from their NG stats, but later journeys still scale them.
 pub fn get_enemy_stats(
+    file: &EnemiesFile,
     enemy: &Enemy,
     ng_plus: u32,
     radahn_beaten: bool,
 ) -> Result<EnemyStats, CalcError> {
     if ng_plus == 0 {
         return Ok(EnemyStats {
-            hp: enemy.hp,
-            defense: enemy.defense.clone(),
+            hp: f64::from(enemy.hp),
+            defense: *file.defense(enemy.defense),
         });
     }
     let (hp, defense, radahn_hp_rate) = match &enemy.ng_plus {
-        Some(ng) => (ng.hp, &ng.defense, ng.radahn_hp_rate.unwrap_or(1.0)),
-        None => (enemy.hp, &enemy.defense, 1.0),
+        Some(ng) => (ng.hp, ng.defense, ng.radahn_hp_rate.unwrap_or(1.0)),
+        None => (f64::from(enemy.hp), enemy.defense, 1.0),
     };
     let rates = ng_plus_rates(ng_plus, "hp")?;
     Ok(EnemyStats {
         // (NG+ HP is unrounded: the game rounds down after every multiplier)
         hp: (hp * if radahn_beaten { radahn_hp_rate } else { 1.0 } * rates.hp).floor(),
-        defense: defense.iter().map(|value| value * rates.defense).collect(),
+        defense: file.defense(defense).map(|value| value * rates.defense),
     })
 }
 
 /// @returns the defenses most of an area's enemies have at an NG+ level (0 for NG)
-pub fn get_area_defense(area: &EnemyArea, ng_plus: u32) -> Result<Vec<f64>, CalcError> {
+pub fn get_area_defense(file: &EnemiesFile, area: &EnemyArea, ng_plus: u32) -> Result<[f64; 5], CalcError> {
     if ng_plus == 0 {
-        return Ok(area.defense.clone());
+        return Ok(*file.defense(area.defense));
     }
     let rate = ng_plus_rates(ng_plus, "defense")?.defense;
-    Ok(area
-        .ng_plus_defense
-        .iter()
-        .map(|defense| defense * rate)
-        .collect())
+    Ok(file.defense(area.ng_plus_defense).map(|defense| defense * rate))
 }
 
 /// The settings an area's enemies fill in (TS `EnemySettings`)
@@ -148,32 +145,23 @@ pub struct EnemySettings {
     pub physical_negation: ByPhysicalType,
 }
 
-/// An array's element as destructuring gives it: undefined (NaN here) past the end
-fn at(values: &[f64], index: usize) -> f64 {
-    values.get(index).copied().unwrap_or(f64::NAN)
-}
-
-fn defenses(defense: &[f64], negation: [f64; 5]) -> Defenses {
+/// Physical, magic, fire, lightning and holy defenses with their negations
+fn defenses(defense: [f64; 5], negation: [f64; 5]) -> Defenses {
     let mut out = ByType::default();
-    for (damage_type, negation) in [PHYSICAL, MAGIC, FIRE, LIGHTNING, HOLY]
+    for ((damage_type, defense), negation) in [PHYSICAL, MAGIC, FIRE, LIGHTNING, HOLY]
         .into_iter()
+        .zip(defense)
         .zip(negation)
     {
-        out.0[damage_type] = Some(Defense {
-            defense: at(defense, damage_type),
-            negation,
-        });
+        out.0[damage_type] = Some(Defense { defense, negation });
     }
     out
 }
 
 /// @returns the settings for an area without an enemy: the defenses most of its enemies have,
 /// without negation
-pub fn get_area_settings(area: &EnemyArea, ng_plus: u32) -> Result<EnemySettings, CalcError> {
-    let defense: Vec<f64> = get_area_defense(area, ng_plus)?
-        .into_iter()
-        .map(js_round)
-        .collect();
+pub fn get_area_settings(file: &EnemiesFile, area: &EnemyArea, ng_plus: u32) -> Result<EnemySettings, CalcError> {
+    let defense = get_area_defense(file, area, ng_plus)?.map(js_round);
     Ok(EnemySettings {
         enemy_area: area.name.clone(),
         enemy_key: None,
@@ -185,7 +173,7 @@ pub fn get_area_settings(area: &EnemyArea, ng_plus: u32) -> Result<EnemySettings
         hp_burn_damage_rate: 1.0,
         enemy_ripostes: None,
         enemy_types: Vec::new(),
-        defenses: defenses(&defense, [0.0; 5]),
+        defenses: defenses(defense, [0.0; 5]),
         physical_negation: ByPhysicalType {
             standard: 0.0,
             slash: 0.0,
@@ -197,41 +185,35 @@ pub fn get_area_settings(area: &EnemyArea, ng_plus: u32) -> Result<EnemySettings
 
 /// @returns the settings for an enemy in an area, at an NG+ level
 pub fn get_enemy_settings(
+    file: &EnemiesFile,
     area: &EnemyArea,
     enemy: &Enemy,
     ng_plus: u32,
     radahn_beaten: bool,
 ) -> Result<EnemySettings, CalcError> {
-    let stats = get_enemy_stats(enemy, ng_plus, radahn_beaten)?;
-    let defense: Vec<f64> = stats.defense.iter().map(|&v| js_round(v)).collect();
-    let negation: Vec<f64> = enemy.negation.iter().map(|&v| js_round(v)).collect();
+    let stats = get_enemy_stats(file, enemy, ng_plus, radahn_beaten)?;
+    let defense = stats.defense.map(js_round);
+    let negation = file.negation(enemy).map(js_round);
+    let rare = enemy.rare();
     // Physical's negation is 0 here: physical types have their own (physicalNegation)
     Ok(EnemySettings {
         enemy_area: area.name.clone(),
-        enemy_key: Some(get_enemy_key(enemy)),
-        enemy_in_realm_of_shadow: Some(area.dlc == Some(true)),
+        enemy_key: Some(get_enemy_key(file, enemy)),
+        enemy_in_realm_of_shadow: Some(area.dlc),
         enemy_hp: stats.hp,
-        enemy_stance: js_max([enemy.stance, 0.0]),
-        critical_effects: enemy.critical_effects.clone().unwrap_or_default(),
-        stance_damage_rate: enemy.stance_damage_rate.unwrap_or(1.0),
-        hp_burn_damage_rate: enemy.hp_burn_damage_rate.unwrap_or(1.0),
-        enemy_ripostes: Some(enemy.ripostes.clone()),
-        enemy_types: enemy.types.clone().unwrap_or_default(),
-        defenses: defenses(
-            &defense,
-            [
-                0.0,
-                at(&negation, 4),
-                at(&negation, 5),
-                at(&negation, 6),
-                at(&negation, 7),
-            ],
-        ),
+        // (TS max(stance, 0): -1 for no stance gives 0)
+        enemy_stance: enemy.stance.map_or(0.0, f64::from),
+        critical_effects: file.critical_effects(enemy).cloned().unwrap_or_default(),
+        stance_damage_rate: rare.stance_damage_rate.unwrap_or(1.0),
+        hp_burn_damage_rate: rare.hp_burn_damage_rate.unwrap_or(1.0),
+        enemy_ripostes: Some(file.ripostes(enemy).to_vec()),
+        enemy_types: enemy.types.list(),
+        defenses: defenses(defense, [0.0, negation[4], negation[5], negation[6], negation[7]]),
         physical_negation: ByPhysicalType {
-            standard: at(&negation, 0),
-            slash: at(&negation, 1),
-            strike: at(&negation, 2),
-            pierce: at(&negation, 3),
+            standard: negation[0],
+            slash: negation[1],
+            strike: negation[2],
+            pierce: negation[3],
         },
     })
 }

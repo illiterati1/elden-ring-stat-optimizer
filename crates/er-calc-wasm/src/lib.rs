@@ -229,19 +229,20 @@ pub fn get_enemy_settings_js(
 ) -> Result<JsValue, JsError> {
     let data = game_data()?;
     let area = data
-        .enemy_areas
+        .enemies
+        .areas
         .iter()
         .find(|area| area.name == area_name)
         .ok_or_else(|| JsError::new(&format!("no enemy area named {area_name}")))?;
     let settings = match enemy_key {
-        None => get_area_settings(area, ng_plus)?,
+        None => get_area_settings(&data.enemies, area, ng_plus)?,
         Some(key) => {
             let enemy = area
                 .enemies
                 .iter()
-                .find(|enemy| get_enemy_key(enemy) == key)
+                .find(|enemy| get_enemy_key(&data.enemies, enemy) == key)
                 .ok_or_else(|| JsError::new(&format!("no enemy {key} in {area_name}")))?;
-            get_enemy_settings(area, enemy, ng_plus, radahn_beaten)?
+            get_enemy_settings(&data.enemies, area, enemy, ng_plus, radahn_beaten)?
         }
     };
     to_js(&settings)

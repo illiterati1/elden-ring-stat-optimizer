@@ -369,7 +369,7 @@ fn main() {
         ("weapons", &data.weapons),
         ("movesets", &data.movesets),
         ("ashes", &data.ashes),
-        ("enemies", &data.enemy_areas),
+        ("enemies", &data.enemies),
         ("buffs", &data.buffs),
         ("ammo", &data.ammo),
         ("buffable", &data.buffable),

@@ -51,13 +51,13 @@ fn whole(value: f64, max: u8) -> Option<u8> {
 }
 
 /// A whole number 0 to max (not -0.0)
-fn whole16(value: f64, max: u16) -> Option<u16> {
+pub(crate) fn whole16(value: f64, max: u16) -> Option<u16> {
     (value.fract() == 0.0 && value >= 0.0 && value <= max as f64 && value.is_sign_positive())
         .then_some(value as u16)
 }
 
 /// Whole tenths 0 to max, if `value` is exactly one (not -0.0)
-fn tenths(value: f64, max: u16) -> Option<u16> {
+pub(crate) fn tenths(value: f64, max: u16) -> Option<u16> {
     let k = (value * 10.0).round();
     (k >= 0.0 && k <= max as f64 && k / 10.0 == value && value.is_sign_positive()).then_some(k as u16)
 }
@@ -74,6 +74,31 @@ fn signed_thousandths(value: f64) -> Option<i16> {
 fn hundredths(value: f64, max: u32) -> Option<u32> {
     let k = (value * 100.0).round();
     (k >= 0.0 && k <= max as f64 && k / 100.0 == value && value.is_sign_positive()).then_some(k as u32)
+}
+
+/// Whole thousandths in 0..=max as a u32, if `value` is exactly one (not -0.0)
+pub(crate) fn thousandths32(value: f64, max: u32) -> Option<u32> {
+    let k = (value * 1000.0).round();
+    (k >= 0.0 && k <= max as f64 && k / 1000.0 == value && value.is_sign_positive()).then_some(k as u32)
+}
+
+/// Whole millionths in 0..=max, if `value` is exactly one (not -0.0)
+pub(crate) fn millionths(value: f64, max: u32) -> Option<u32> {
+    let k = (value * 1_000_000.0).round();
+    (k >= 0.0 && k <= max as f64 && k / 1_000_000.0 == value && value.is_sign_positive()).then_some(k as u32)
+}
+
+/// Whole tenths -3276.7 to 3276.7, if `value` is exactly one (not -0.0)
+pub(crate) fn signed_tenths(value: f64) -> Option<i16> {
+    let k = (value * 10.0).round();
+    (k.abs() <= i16::MAX as f64 && k / 10.0 == value && (value != 0.0 || value.is_sign_positive()))
+        .then_some(k as i16)
+}
+
+/// Whole hundredths 0 to 655.34 as a u16 (0xFFFF is left for None), if `value` is exactly one
+/// (not -0.0)
+pub(crate) fn hundredths16(value: f64) -> Option<u16> {
+    hundredths(value, 0xFFFE).map(|k| k as u16)
 }
 
 macro_rules! adapter {
@@ -188,6 +213,12 @@ adapter!(
     decode: |k| (k != 0xFFFF).then_some(k)
 );
 adapter!(
+    /// An optional number 0 to 65534; 0xFFFF is None
+    OptU16, Option<u16>, u16, "a number 0 to 65534",
+    encode: |v| match *v { None => Some(0xFFFF), Some(k) => (k != 0xFFFF).then_some(k) },
+    decode: |k| (k != 0xFFFF).then_some(k)
+);
+adapter!(
     /// Attack subcategories, up to 4 of them, each 1 to 255: a byte each (first in the low byte),
     /// 0 past the last
     Categories4, Vec<u8>, u32, "up to 4 numbers 1 to 255",
@@ -222,6 +253,156 @@ adapter!(
         }
     }
 );
+
+adapter!(
+    /// An optional rate as whole hundredths 0 to 655.34; 0xFFFF is None
+    OptHundredths, Option<f64>, u16, "hundredths",
+    encode: |v| match v { None => Some(0xFFFF), Some(v) => hundredths16(*v) },
+    decode: |k| (k != 0xFFFF).then(|| k as f64 / 100.0)
+);
+
+/// Fixed-length arrays of f64s, each as a whole number of tenths
+macro_rules! tenths_array {
+    ($(#[$meta:meta])* $name:ident, $len:expr, $int:ty, $label:expr, encode: $encode:expr) => {
+        $(#[$meta])*
+        pub struct $name;
+
+        impl $name {
+            /// The values as stored, if each is exactly one
+            pub fn encode(values: &[f64; $len]) -> Result<[$int; $len], NotExact> {
+                let encode: fn(f64) -> Option<$int> = $encode;
+                let mut out = [0; $len];
+                for (out, &value) in out.iter_mut().zip(values) {
+                    *out = encode(value).ok_or(NotExact($label, value))?;
+                }
+                Ok(out)
+            }
+        }
+
+        impl ArchiveWith<[f64; $len]> for $name {
+            type Archived = Archived<[$int; $len]>;
+            type Resolver = [(); $len];
+            fn resolve_with(field: &[f64; $len], resolver: Self::Resolver, out: Place<Self::Archived>) {
+                Self::encode(field).expect("checked when serializing").resolve(resolver, out);
+            }
+        }
+
+        impl<S: Fallible + ?Sized> SerializeWith<[f64; $len], S> for $name
+        where
+            S::Error: Source,
+        {
+            fn serialize_with(field: &[f64; $len], _: &mut S) -> Result<Self::Resolver, S::Error> {
+                Self::encode(field).map_err(S::Error::new)?;
+                Ok([(); $len])
+            }
+        }
+
+        impl<D: Fallible + ?Sized> DeserializeWith<Archived<[$int; $len]>, [f64; $len], D> for $name {
+            fn deserialize_with(archived: &Archived<[$int; $len]>, _: &mut D) -> Result<[f64; $len], D::Error> {
+                Ok(archived.map(|k| <$int>::from(k) as f64 / 10.0))
+            }
+        }
+    };
+}
+
+tenths_array!(
+    /// An enemy's defenses (physical, magic, fire, lightning, holy) as whole tenths 0 to 6553.5
+    DefenseTenths, 5, u16, "tenths 0 to 6553.5",
+    encode: |v| tenths(v, 0xFFFF)
+);
+tenths_array!(
+    /// An enemy's negations (standard, slash, strike, pierce, magic, fire, lightning, holy) as
+    /// whole tenths -3276.7 to 3276.7
+    NegationTenths, 8, i16, "signed tenths",
+    encode: signed_tenths
+);
+
+/// An enemy's NG+ stats as archived: HP in whole thousandths (u32::MAX: the enemy has no NG+
+/// stats), the Radahn HP rate in whole millionths (u32::MAX: none) and the defense set's index
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StoredNgPlus {
+    pub hp: u32,
+    pub radahn_hp_rate: u32,
+    pub defense: u16,
+}
+
+type EnemyNgPlus = crate::requests::data::EnemyNgPlus;
+
+impl StoredNgPlus {
+    const NONE: StoredNgPlus = StoredNgPlus { hp: u32::MAX, radahn_hp_rate: u32::MAX, defense: 0 };
+
+    /// The stored form, if every value can be stored exactly
+    pub fn encode(ng_plus: Option<&EnemyNgPlus>) -> Result<Self, NotExact> {
+        let Some(ng_plus) = ng_plus else { return Ok(Self::NONE) };
+        Ok(StoredNgPlus {
+            hp: thousandths32(ng_plus.hp, u32::MAX - 1).ok_or(NotExact("thousandths", ng_plus.hp))?,
+            radahn_hp_rate: match ng_plus.radahn_hp_rate {
+                None => u32::MAX,
+                Some(rate) => millionths(rate, u32::MAX - 1).ok_or(NotExact("millionths", rate))?,
+            },
+            defense: ng_plus.defense,
+        })
+    }
+
+    fn decode(self) -> Result<Option<EnemyNgPlus>, InvalidNgPlus> {
+        if self.hp == u32::MAX {
+            return if self == Self::NONE { Ok(None) } else { Err(InvalidNgPlus(self)) };
+        }
+        Ok(Some(EnemyNgPlus {
+            hp: self.hp as f64 / 1000.0,
+            defense: self.defense,
+            radahn_hp_rate: (self.radahn_hp_rate != u32::MAX).then(|| self.radahn_hp_rate as f64 / 1_000_000.0),
+        }))
+    }
+}
+
+/// Archived NG+ stats marked as none (HP u32::MAX) but with other fields set
+#[derive(Debug)]
+pub struct InvalidNgPlus(pub StoredNgPlus);
+impl std::fmt::Display for InvalidNgPlus {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "archived NG+ stats with no HP but other fields set: {:?}", self.0)
+    }
+}
+impl std::error::Error for InvalidNgPlus {}
+
+/// `#[rkyv(with = NgPlusStored)]` on an enemy's `Option<EnemyNgPlus>`: archived as a
+/// [`StoredNgPlus`] (12 bytes, not 16 for an option)
+pub struct NgPlusStored;
+
+impl ArchiveWith<Option<EnemyNgPlus>> for NgPlusStored {
+    type Archived = ArchivedStoredNgPlus;
+    type Resolver = StoredNgPlusResolver;
+    fn resolve_with(field: &Option<EnemyNgPlus>, resolver: Self::Resolver, out: Place<Self::Archived>) {
+        StoredNgPlus::encode(field.as_ref()).expect("checked when serializing").resolve(resolver, out);
+    }
+}
+
+impl<S> SerializeWith<Option<EnemyNgPlus>, S> for NgPlusStored
+where
+    S: Fallible + ?Sized,
+    S::Error: Source,
+{
+    fn serialize_with(field: &Option<EnemyNgPlus>, serializer: &mut S) -> Result<Self::Resolver, S::Error> {
+        let stored = StoredNgPlus::encode(field.as_ref()).map_err(S::Error::new)?;
+        rkyv::Serialize::serialize(&stored, serializer)
+    }
+}
+
+impl<D> DeserializeWith<ArchivedStoredNgPlus, Option<EnemyNgPlus>, D> for NgPlusStored
+where
+    D: Fallible + ?Sized,
+    D::Error: Source,
+{
+    fn deserialize_with(archived: &ArchivedStoredNgPlus, _: &mut D) -> Result<Option<EnemyNgPlus>, D::Error> {
+        let stored = StoredNgPlus {
+            hp: archived.hp.to_native(),
+            radahn_hp_rate: archived.radahn_hp_rate.to_native(),
+            defense: archived.defense.to_native(),
+        };
+        stored.decode().map_err(D::Error::new)
+    }
+}
 
 /// A motion value as stored: one in whole hundredths (146.05 isn't exact as an f32), or a whole
 /// number for each damage type: a byte each if all are 0 to 255, else (some skills' 800) a u16 each

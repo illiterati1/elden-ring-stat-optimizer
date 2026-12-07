@@ -414,7 +414,7 @@ fn main() {
         LeftHandRow, PooledMoveset, MovesetsFile, BuffKind, ArmorSlot, BuffType,
         HpRange, BuffDataEffect, Buff, AmmoClass, AmmoWeaponBonus, AmmoGroup, AshOfWar, AshWeapon,
         Hands, SkillButton, FollowUp, ExtraHit, SkillPartTiming, SkillHits, Skill,
-        Ashes, EnemyNgPlus, Enemy, EnemyArea, BuffEffect, SkillUpkeep, CriticalEffect, HpDamage,
+        Ashes, Enemy, RareEnemy, EnemyArea, EnemiesFile, BuffEffect, SkillUpkeep, CriticalEffect, HpDamage,
         er_calc::optimizer::defense::PhysicalType, er_calc::attributes::Attribute,
         er_calc::optimizer::build::buffs::Hand,
     );
@@ -437,7 +437,7 @@ fn main() {
         ("weapons", &data.weapons, "MovesetHit"),
         ("movesets", &data.movesets, "MovesetHit"),
         ("ashes", &data.ashes, "AshHit"),
-        ("enemies", &data.enemy_areas, "MovesetHit"),
+        ("enemies", &data.enemies, "MovesetHit"),
         ("buffs", &data.buffs, "MovesetHit"),
         ("ammo", &data.ammo, "MovesetHit"),
         ("buffable", &data.buffable, "MovesetHit"),
@@ -461,6 +461,8 @@ fn main() {
             s.rows = movesets_rows(&data.movesets);
         } else if name == "ashes" {
             s.rows = ashes_rows(&data.ashes);
+        } else if name == "enemies" {
+            s.rows = enemies_rows(&data.enemies);
         } else {
             part.run(&mut s).unwrap();
         }
@@ -561,6 +563,43 @@ fn map_bytes(n: usize, value_size: usize) -> usize {
     let entry = (8 + value_size).next_multiple_of(8);
     let capacity = (n * 8).div_ceil(7).next_power_of_two().max(n);
     entry * n + capacity * 5 + 16
+}
+
+/// The enemies file's archived bytes by field, from its archived records' sizes
+fn enemies_rows(f: &EnemiesFile) -> BTreeMap<String, (usize, usize)> {
+    use rkyv::Archived;
+    let mut rows = BTreeMap::new();
+    let mut add = |row: &str, items: usize, bytes: usize| {
+        let r: &mut (usize, usize) = rows.entry(row.to_string()).or_default();
+        r.0 += items;
+        r.1 += bytes;
+    };
+    fn text<'a>(texts: impl Iterator<Item = &'a String>) -> (usize, usize) {
+        let long: Vec<usize> = texts.map(|t| t.len()).filter(|&n| n > 8).collect();
+        (long.len(), long.iter().sum())
+    }
+    add("(root)", 1, size_of::<Archived<EnemiesFile>>());
+    add("EnemyArea (records)", f.areas.len(), f.areas.len() * size_of::<Archived<EnemyArea>>());
+    let (k, b) = text(f.areas.iter().flat_map(|a| [&a.name, &a.region]));
+    add("EnemyArea.{name,region} (text)", k, b);
+    let enemies: Vec<&Enemy> = f.areas.iter().flat_map(|a| &a.enemies).collect();
+    add("Enemy (records)", enemies.len(), enemies.len() * size_of::<Archived<Enemy>>());
+    let rare = enemies.iter().filter(|e| e.rare.is_some()).count();
+    add("RareEnemy (records)", rare, rare * size_of::<Archived<RareEnemy>>());
+    add("names[]", f.names.len(), f.names.len() * 8);
+    let (k, b) = text(f.names.iter());
+    add("names[] (text)", k, b);
+    add("defenses[]", f.defenses.len(), f.defenses.len() * 10);
+    add("negations[]", f.negations.len(), f.negations.len() * 16);
+    add("npc_param_ids[]", f.npc_param_ids.len(), f.npc_param_ids.len() * 4);
+    let riposte_items: usize = f.ripostes.iter().map(Vec::len).sum();
+    add("ripostes[][]", f.ripostes.len() + riposte_items, f.ripostes.len() * 8 + riposte_items * 8);
+    let effects: usize = f.critical_effects.iter().map(|m| m.len()).sum();
+    add("critical_effects[]{}", effects, f.critical_effects.iter().map(|m| 8 + map_bytes(m.len(), size_of::<Archived<CriticalEffect>>())).sum());
+    let (k, b) = text(f.stance_notes.iter());
+    add("stance_notes[] (text)", k, f.stance_notes.len() * 8 + b);
+    add("riposte_notes[]{}", f.riposte_notes.len(), f.riposte_notes.iter().map(|m| 8 + map_bytes(m.len(), 8) + text(m.values()).1 + text(m.keys()).1).sum());
+    rows
 }
 
 /// The ashes file's archived bytes by field, from its archived records' sizes

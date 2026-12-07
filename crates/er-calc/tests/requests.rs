@@ -61,8 +61,8 @@ fn data_files_round_trip() {
         ("buffable", parse(&files.buffable), encode(&data.buffable)),
         (
             "enemies",
-            enemies["areas"].clone(),
-            encode(&data.enemy_areas),
+            enemies,
+            encode(&data.enemies),
         ),
     ];
     assert_no_differences(

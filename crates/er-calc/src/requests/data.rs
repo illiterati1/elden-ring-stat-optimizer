@@ -57,7 +57,7 @@ pub struct GameData {
     pub ashes: Ashes,
     /// The affinity ids (-1 for unique weapons) each weapon can be buffed in, by weapon name
     pub buffable: IndexMap<String, Vec<i8>>,
-    pub enemy_areas: Vec<EnemyArea>,
+    pub enemies: EnemiesFile,
     /// Index in `weapons` by name (names are unique; lookups only)
     weapon_index: HashMap<String, usize>,
 }
@@ -70,10 +70,6 @@ impl GameData {
         #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Deserialize)]
         struct BuffsFile {
             buffs: Vec<Buff>,
-        }
-        #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Deserialize)]
-        struct EnemiesFile {
-            areas: Vec<EnemyArea>,
         }
         let regulation: EncodedRegulationData = parse("regulation data", &files.regulation)?;
         let weapons: Vec<Arc<Weapon>> = decode_regulation_data(&regulation, false)?
@@ -94,7 +90,7 @@ impl GameData {
             ammo: parse("ammo.json", &files.ammo)?,
             ashes: parse("ashes.json", &files.ashes)?,
             buffable: js::js_property_order(parse("buffable.json", &files.buffable)?),
-            enemy_areas: parse::<EnemiesFile>("enemies.json", &files.enemies)?.areas,
+            enemies: parse("enemies.json", &files.enemies)?,
             weapon_index,
         })
     }
@@ -2494,81 +2490,533 @@ fn json_part_timing(file: &Ashes, timing: &SkillPartTiming) -> ashes_json::Skill
 // ---------------------------------------------------------------------------------------------
 // enemies.json (← src/app/useEnemies.ts)
 
-/// An enemy's HP and defenses in NG+ (journey 2)
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
+/// Which side an enemy is on, or that it's a boss (TS `Enemy`'s `boss`, `neutral` and `friendly`
+/// flags, of which the data sets at most one)
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum EnemyRole {
+    #[default]
+    Normal,
+    Boss,
+    Neutral,
+    Friendly,
+}
+
+/// The enemy types, in the order a type list is written
+const ENEMY_TYPES: [EnemyType; 4] = [EnemyType::Star, EnemyType::Death, EnemyType::AncientDragon, EnemyType::Dragon];
+
+/// A set of enemy types: bit i is [`ENEMY_TYPES`]`[i]`
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct EnemyTypes(u8);
+
+impl EnemyTypes {
+    /// The set of a type list, which has to be in [`ENEMY_TYPES`]' order without repeats (so that
+    /// it's written back the same)
+    pub fn from_list(types: &[EnemyType]) -> Result<Self, String> {
+        let mut bits = 0u8;
+        let mut last = None;
+        for &t in types {
+            let i = ENEMY_TYPES.iter().position(|&known| known == t).expect("every type is listed");
+            if last.is_some_and(|last| i <= last) {
+                return Err(format!("types {types:?} not in the order {ENEMY_TYPES:?} without repeats"));
+            }
+            last = Some(i);
+            bits |= 1 << i;
+        }
+        Ok(EnemyTypes(bits))
+    }
+
+    pub fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+
+    /// The types, in [`ENEMY_TYPES`]' order
+    pub fn list(self) -> Vec<EnemyType> {
+        (0..ENEMY_TYPES.len()).filter(|i| self.0 >> i & 1 == 1).map(|i| ENEMY_TYPES[i]).collect()
+    }
+}
+
+/// An enemy's HP and defenses in NG+ (journey 2). Archived as a [`crate::archive::StoredNgPlus`].
+#[derive(Clone, Debug, PartialEq)]
 pub struct EnemyNgPlus {
+    /// Unrounded: the game rounds down after every multiplier (whole thousandths)
     pub hp: f64,
-    pub defense: Vec<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
+    /// The defense set (physical, magic, fire, lightning, holy): an index into
+    /// [`EnemiesFile::defenses`]
+    pub defense: u16,
+    /// What its HP is multiplied by once Radahn is beaten, if anything (whole millionths)
     pub radahn_hp_rate: Option<f64>,
 }
 
-/// An enemy (TS `Enemy`)
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
+/// An enemy (TS `Enemy`), with its name, defenses, negations, NPC param IDs and riposte list in
+/// [`EnemiesFile`]'s tables
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
 pub struct Enemy {
-    pub name: String,
-    pub npc_param_ids: Vec<i64>,
-    pub hp: f64,
-    /// How much stance damage breaks its stance, or -1 if it has none
-    pub stance: f64,
-    /// Physical, magic, fire, lightning, holy
-    pub defense: Vec<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    // Archived layout (see examples/enemy_layout.rs): 36 bytes; 4-byte aligned fields first, then 2 and 1
+    /// The fields few enemies have, if it has any
+    #[rkyv(with = rkyv::with::Niche)]
+    pub rare: Option<Box<RareEnemy>>,
+    pub hp: u32,
+    #[rkyv(with = crate::archive::NgPlusStored)]
     pub ng_plus: Option<EnemyNgPlus>,
-    /// Standard, slash, strike, pierce, magic, fire, lightning, holy (percent)
-    pub negation: Vec<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub types: Option<Vec<EnemyType>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub friendly: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub boss: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub neutral: Option<bool>,
-    /// By critical attack, and "Grab"
-    #[serde(
-        default,
-        deserialize_with = "js::opt_js_object",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub critical_effects: Option<IndexMap<String, CriticalEffect>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
+    /// An index into [`EnemiesFile::names`]
+    pub name: u16,
+    /// The defense set (physical, magic, fire, lightning, holy): an index into
+    /// [`EnemiesFile::defenses`]
+    pub defense: u16,
+    /// The negation set (standard, slash, strike, pierce, magic, fire, lightning, holy, percent):
+    /// an index into [`EnemiesFile::negations`]
+    pub negation: u16,
+    /// How much stance damage breaks its stance, if it has a stance (JSON -1 if not)
+    #[rkyv(with = crate::archive::OptU16)]
+    pub stance: Option<u16>,
+    /// Its NPC param IDs in [`EnemiesFile::npc_param_ids`]
+    pub npc_param_ids: ItemRange,
+    /// The ripostes the player can do to it, e.g. ["Large Riposte"]: an index into
+    /// [`EnemiesFile::ripostes`] (the empty list is an entry like any other)
+    pub ripostes: u8,
+    pub types: EnemyTypes,
+    pub role: EnemyRole,
+}
+
+/// The enemy fields that at most 85 enemies have
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct RareEnemy {
+    #[rkyv(with = crate::archive::OptHundredths)]
     pub stance_damage_rate: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub stance_note: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
+    #[rkyv(with = crate::archive::OptHundredths)]
     pub weak_part_damage_rate: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
+    #[rkyv(with = crate::archive::OptHundredths)]
     pub hp_burn_damage_rate: Option<f64>,
-    /// The ripostes the player can do to it, e.g. ["Large Riposte"]
-    pub ripostes: Vec<String>,
-    #[serde(
-        default,
-        deserialize_with = "js::opt_js_object",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub riposte_notes: Option<IndexMap<String, String>>,
+    /// By critical attack, and "Grab": an index into [`EnemiesFile::critical_effects`]
+    #[rkyv(with = crate::archive::OptId8)]
+    pub critical_effects: Option<u8>,
+    /// An index into [`EnemiesFile::stance_notes`]
+    #[rkyv(with = crate::archive::OptId8)]
+    pub stance_note: Option<u8>,
+    /// Notes by riposte: an index into [`EnemiesFile::riposte_notes`]
+    #[rkyv(with = crate::archive::OptId8)]
+    pub riposte_notes: Option<u8>,
+}
+
+static NO_RARE_ENEMY: RareEnemy = RareEnemy {
+    stance_damage_rate: None,
+    weak_part_damage_rate: None,
+    hp_burn_damage_rate: None,
+    critical_effects: None,
+    stance_note: None,
+    riposte_notes: None,
+};
+
+impl Enemy {
+    /// Its rare fields (all unset if it has none)
+    pub fn rare(&self) -> &RareEnemy {
+        self.rare.as_deref().unwrap_or(&NO_RARE_ENEMY)
+    }
 }
 
 /// An area's enemies (TS `EnemyArea`)
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
 pub struct EnemyArea {
     pub name: String,
     pub region: String,
-    /// The defenses most of the area's enemies have (physical, magic, fire, lightning, holy)
-    pub defense: Vec<f64>,
-    pub ng_plus_defense: Vec<f64>,
-    /// True for areas in the Realm of Shadow
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub dlc: Option<bool>,
     pub enemies: Vec<Enemy>,
+    /// The defenses most of the area's enemies have: an index into [`EnemiesFile::defenses`]
+    pub defense: u16,
+    /// Their NG+ defenses: an index into [`EnemiesFile::defenses`]
+    pub ng_plus_defense: u16,
+    /// True for areas in the Realm of Shadow
+    pub dlc: bool,
+}
+
+/// public/enemies.json: the enemy areas, with each distinct name, defense set, negation set,
+/// riposte list, critical effect map, stance note and riposte note map once in a table, and the
+/// NPC param IDs in a flat array
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[serde(try_from = "enemies_json::EnemiesFile", into = "enemies_json::EnemiesFile")]
+pub struct EnemiesFile {
+    pub areas: Vec<EnemyArea>,
+    pub names: Vec<String>,
+    /// Defense sets (physical, magic, fire, lightning, holy), NG and NG+, enemies' and areas'
+    #[rkyv(with = rkyv::with::Map<crate::archive::DefenseTenths>)]
+    pub defenses: Vec<[f64; 5]>,
+    /// Negation sets (standard, slash, strike, pierce, magic, fire, lightning, holy; percent)
+    #[rkyv(with = rkyv::with::Map<crate::archive::NegationTenths>)]
+    pub negations: Vec<[f64; 8]>,
+    pub npc_param_ids: Vec<u32>,
+    pub ripostes: Vec<Vec<String>>,
+    pub critical_effects: Vec<IndexMap<String, CriticalEffect>>,
+    pub stance_notes: Vec<String>,
+    pub riposte_notes: Vec<IndexMap<String, String>>,
+}
+
+impl EnemiesFile {
+    /// Reads enemies.rkyv, refusing bytes that aren't an archived file and a file with an index
+    /// or range out of its table
+    pub fn from_archive(bytes: &[u8]) -> Result<Self, String> {
+        let file = rkyv::from_bytes::<Self, rkyv::rancor::Error>(bytes).map_err(|e| format!("enemies.rkyv: {e}"))?;
+        file.check_indices().map_err(|e| format!("enemies.rkyv: {e}"))?;
+        Ok(file)
+    }
+
+    /// Every index and range in the file is in its table, and every type set holds only known
+    /// types
+    pub fn check_indices(&self) -> Result<(), BadIndex> {
+        let defenses = self.defenses.len();
+        for area in &self.areas {
+            check_index("EnemyArea::defense (defenses)", area.defense as usize, defenses)?;
+            check_index("EnemyArea::ng_plus_defense (defenses)", area.ng_plus_defense as usize, defenses)?;
+            for enemy in &area.enemies {
+                check_index("Enemy::name (names)", enemy.name as usize, self.names.len())?;
+                check_index("Enemy::defense (defenses)", enemy.defense as usize, defenses)?;
+                if let Some(ng_plus) = &enemy.ng_plus {
+                    check_index("EnemyNgPlus::defense (defenses)", ng_plus.defense as usize, defenses)?;
+                }
+                check_index("Enemy::negation (negations)", enemy.negation as usize, self.negations.len())?;
+                check_range("Enemy::npc_param_ids (npc_param_ids)", enemy.npc_param_ids, self.npc_param_ids.len())?;
+                check_index("Enemy::ripostes (ripostes)", enemy.ripostes as usize, self.ripostes.len())?;
+                check_index("Enemy::types (bits)", enemy.types.0 as usize, 1 << ENEMY_TYPES.len())?;
+                let rare = enemy.rare();
+                if let Some(index) = rare.critical_effects {
+                    check_index("RareEnemy::critical_effects (critical_effects)", index as usize, self.critical_effects.len())?;
+                }
+                if let Some(index) = rare.stance_note {
+                    check_index("RareEnemy::stance_note (stance_notes)", index as usize, self.stance_notes.len())?;
+                }
+                if let Some(index) = rare.riposte_notes {
+                    check_index("RareEnemy::riposte_notes (riposte_notes)", index as usize, self.riposte_notes.len())?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub fn name(&self, enemy: &Enemy) -> &str {
+        &self.names[enemy.name as usize]
+    }
+
+    /// A defense set (physical, magic, fire, lightning, holy)
+    pub fn defense(&self, index: u16) -> &[f64; 5] {
+        &self.defenses[index as usize]
+    }
+
+    /// The enemy's negations (standard, slash, strike, pierce, magic, fire, lightning, holy)
+    pub fn negation(&self, enemy: &Enemy) -> &[f64; 8] {
+        &self.negations[enemy.negation as usize]
+    }
+
+    pub fn npc_param_ids(&self, enemy: &Enemy) -> &[u32] {
+        &self.npc_param_ids[enemy.npc_param_ids.range()]
+    }
+
+    pub fn ripostes(&self, enemy: &Enemy) -> &[String] {
+        &self.ripostes[enemy.ripostes as usize]
+    }
+
+    /// Its critical effects by critical attack, and "Grab", if it has any
+    pub fn critical_effects(&self, enemy: &Enemy) -> Option<&IndexMap<String, CriticalEffect>> {
+        enemy.rare().critical_effects.map(|index| &self.critical_effects[index as usize])
+    }
+
+    pub fn stance_note(&self, enemy: &Enemy) -> Option<&str> {
+        enemy.rare().stance_note.map(|index| self.stance_notes[index as usize].as_str())
+    }
+
+    pub fn riposte_notes(&self, enemy: &Enemy) -> Option<&IndexMap<String, String>> {
+        enemy.rare().riposte_notes.map(|index| &self.riposte_notes[index as usize])
+    }
+}
+
+/// enemies.json as written: what [`EnemiesFile`] reads from and writes back
+mod enemies_json {
+    use super::{js, CriticalEffect, Deserialize, EnemyType, IndexMap, Serialize};
+
+    #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+    pub struct EnemiesFile {
+        pub areas: Vec<EnemyArea>,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct EnemyNgPlus {
+        pub hp: f64,
+        pub defense: Vec<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub radahn_hp_rate: Option<f64>,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct Enemy {
+        pub name: String,
+        pub npc_param_ids: Vec<u32>,
+        pub hp: u32,
+        pub stance: f64,
+        pub defense: Vec<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub ng_plus: Option<EnemyNgPlus>,
+        pub negation: Vec<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub types: Option<Vec<EnemyType>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub friendly: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub boss: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub neutral: Option<bool>,
+        #[serde(default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        pub critical_effects: Option<IndexMap<String, CriticalEffect>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub stance_damage_rate: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub stance_note: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub weak_part_damage_rate: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub hp_burn_damage_rate: Option<f64>,
+        pub ripostes: Vec<String>,
+        #[serde(default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        pub riposte_notes: Option<IndexMap<String, String>>,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct EnemyArea {
+        pub name: String,
+        pub region: String,
+        pub defense: Vec<f64>,
+        pub ng_plus_defense: Vec<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub dlc: Option<bool>,
+        pub enemies: Vec<Enemy>,
+    }
+}
+
+/// Each distinct value once in a table: a value's index, added if new
+struct Pool<K, T> {
+    index: HashMap<K, usize>,
+    table: Vec<T>,
+}
+
+impl<K, T> Default for Pool<K, T> {
+    fn default() -> Self {
+        Pool { index: HashMap::new(), table: Vec::new() }
+    }
+}
+
+impl<K: std::hash::Hash + Eq, T> Pool<K, T> {
+    /// The index of the value with this key, `value()` added if it's new
+    fn add<I: TryFrom<usize>>(&mut self, key: K, value: impl FnOnce() -> T, what: &str) -> Result<I, String> {
+        let next = self.table.len();
+        let index = *self.index.entry(key).or_insert(next);
+        if index == next {
+            self.table.push(value());
+        }
+        fits(index, what)
+    }
+}
+
+/// Reads enemies.json's areas into an [`EnemiesFile`]'s tables
+#[derive(Default)]
+struct EnemiesReader {
+    npc_param_ids: Vec<u32>,
+    names: Pool<String, String>,
+    /// By the values' bits (which tell -0.0 from 0.0)
+    defenses: Pool<[u64; 5], [f64; 5]>,
+    negations: Pool<[u64; 8], [f64; 8]>,
+    ripostes: Pool<Vec<String>, Vec<String>>,
+    /// By the JSON text (in order)
+    critical_effects: Pool<String, IndexMap<String, CriticalEffect>>,
+    stance_notes: Pool<String, String>,
+    riposte_notes: Pool<Vec<(String, String)>, IndexMap<String, String>>,
+}
+
+impl EnemiesReader {
+    /// A defense set's index: five values, each a whole number of tenths
+    fn defense(&mut self, values: &[f64]) -> Result<u16, String> {
+        let values: [f64; 5] = values.try_into().map_err(|_| format!("{} defenses (5 expected)", values.len()))?;
+        crate::archive::DefenseTenths::encode(&values).map_err(|e| format!("defense: {e}"))?;
+        self.defenses.add(values.map(f64::to_bits), || values, "defense sets")
+    }
+
+    fn negation(&mut self, values: &[f64]) -> Result<u16, String> {
+        let values: [f64; 8] = values.try_into().map_err(|_| format!("{} negations (8 expected)", values.len()))?;
+        crate::archive::NegationTenths::encode(&values).map_err(|e| format!("negation: {e}"))?;
+        self.negations.add(values.map(f64::to_bits), || values, "negation sets")
+    }
+
+    fn enemy(&mut self, json: &enemies_json::Enemy) -> Result<Enemy, String> {
+        use crate::archive::{hundredths16, millionths, thousandths32, whole16};
+        let rate = |rate: Option<f64>, name: &str| match rate {
+            Some(v) if hundredths16(v).is_none() => Err(format!("{name}: {v} isn't a whole number of hundredths 0 to 655.34")),
+            rate => Ok(rate),
+        };
+        let ng_plus = match &json.ng_plus {
+            None => None,
+            Some(ng) => {
+                if thousandths32(ng.hp, u32::MAX - 1).is_none() {
+                    return Err(format!("ngPlus.hp: {} isn't a whole number of thousandths", ng.hp));
+                }
+                if let Some(rate) = ng.radahn_hp_rate.filter(|&rate| millionths(rate, u32::MAX - 1).is_none()) {
+                    return Err(format!("ngPlus.radahnHpRate: {rate} isn't a whole number of millionths"));
+                }
+                Some(EnemyNgPlus {
+                    hp: ng.hp,
+                    defense: self.defense(&ng.defense).map_err(|e| format!("ngPlus: {e}"))?,
+                    radahn_hp_rate: ng.radahn_hp_rate,
+                })
+            }
+        };
+        let stance = match json.stance {
+            v if v == -1.0 => None,
+            v => Some(whole16(v, 0xFFFE).ok_or_else(|| format!("stance: {v} (a whole number 0 to 65534, or -1 for none)"))?),
+        };
+        let mut role = EnemyRole::Normal;
+        for (flag, flag_role, name) in [
+            (json.boss, EnemyRole::Boss, "boss"),
+            (json.neutral, EnemyRole::Neutral, "neutral"),
+            (json.friendly, EnemyRole::Friendly, "friendly"),
+        ] {
+            if only_true(flag, name)? {
+                if role != EnemyRole::Normal {
+                    return Err(format!("both {role:?} and {flag_role:?} (at most one of boss, neutral, friendly)"));
+                }
+                role = flag_role;
+            }
+        }
+        let types = match &json.types {
+            Some(types) if types.is_empty() => return Err("empty types (only left out)".into()),
+            types => EnemyTypes::from_list(types.as_deref().unwrap_or_default())?,
+        };
+        let critical_effects = match &json.critical_effects {
+            Some(map) if map.is_empty() => return Err("empty criticalEffects (only left out)".into()),
+            None => None,
+            Some(map) => {
+                let key = serde_json::to_string(map).expect("serializable");
+                Some(self.critical_effects.add(key, || map.clone(), "critical effect maps")?)
+            }
+        };
+        let riposte_notes = match &json.riposte_notes {
+            Some(map) if map.is_empty() => return Err("empty riposteNotes (only left out)".into()),
+            None => None,
+            Some(map) => {
+                let key = map.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+                Some(self.riposte_notes.add(key, || map.clone(), "riposte note maps")?)
+            }
+        };
+        let stance_note = match &json.stance_note {
+            None => None,
+            Some(note) => Some(self.stance_notes.add(note.clone(), || note.clone(), "stance notes")?),
+        };
+        let rare = RareEnemy {
+            stance_damage_rate: rate(json.stance_damage_rate, "stanceDamageRate")?,
+            weak_part_damage_rate: rate(json.weak_part_damage_rate, "weakPartDamageRate")?,
+            hp_burn_damage_rate: rate(json.hp_burn_damage_rate, "hpBurnDamageRate")?,
+            critical_effects,
+            stance_note,
+            riposte_notes,
+        };
+        Ok(Enemy {
+            rare: (rare != RareEnemy::default()).then(|| Box::new(rare)),
+            hp: json.hp,
+            ng_plus,
+            name: self.names.add(json.name.clone(), || json.name.clone(), "enemy names")?,
+            defense: self.defense(&json.defense)?,
+            negation: self.negation(&json.negation)?,
+            stance,
+            npc_param_ids: push_range(&mut self.npc_param_ids, &json.npc_param_ids, "NPC param IDs")?,
+            ripostes: self.ripostes.add(json.ripostes.clone(), || json.ripostes.clone(), "riposte lists")?,
+            types,
+            role,
+        })
+    }
+}
+
+impl TryFrom<enemies_json::EnemiesFile> for EnemiesFile {
+    type Error = String;
+
+    fn try_from(json: enemies_json::EnemiesFile) -> Result<Self, String> {
+        let mut reader = EnemiesReader::default();
+        let mut areas = Vec::with_capacity(json.areas.len());
+        for area in &json.areas {
+            let at = |e: String| format!("enemies.json {}: {e}", area.name);
+            let mut enemies = Vec::with_capacity(area.enemies.len());
+            for enemy in &area.enemies {
+                enemies.push(reader.enemy(enemy).map_err(|e| at(format!("{}: {e}", enemy.name)))?);
+            }
+            areas.push(EnemyArea {
+                name: area.name.clone(),
+                region: area.region.clone(),
+                enemies,
+                defense: reader.defense(&area.defense).map_err(at)?,
+                ng_plus_defense: reader.defense(&area.ng_plus_defense).map_err(|e| at(format!("ngPlusDefense: {e}")))?,
+                dlc: only_true(area.dlc, "dlc").map_err(at)?,
+            });
+        }
+        let file = EnemiesFile {
+            areas,
+            names: reader.names.table,
+            defenses: reader.defenses.table,
+            negations: reader.negations.table,
+            npc_param_ids: reader.npc_param_ids,
+            ripostes: reader.ripostes.table,
+            critical_effects: reader.critical_effects.table,
+            stance_notes: reader.stance_notes.table,
+            riposte_notes: reader.riposte_notes.table,
+        };
+        // Built here, so only a reader bug could fail this; it's cheap
+        file.check_indices().map_err(|e| format!("enemies.json: {e}"))?;
+        Ok(file)
+    }
+}
+
+impl From<EnemiesFile> for enemies_json::EnemiesFile {
+    fn from(file: EnemiesFile) -> Self {
+        let defense = |index: u16| file.defense(index).to_vec();
+        let areas = file
+            .areas
+            .iter()
+            .map(|area| enemies_json::EnemyArea {
+                name: area.name.clone(),
+                region: area.region.clone(),
+                defense: defense(area.defense),
+                ng_plus_defense: defense(area.ng_plus_defense),
+                dlc: area.dlc.then_some(true),
+                enemies: area
+                    .enemies
+                    .iter()
+                    .map(|enemy| {
+                        let rare = enemy.rare();
+                        let role = |role: EnemyRole| (enemy.role == role).then_some(true);
+                        enemies_json::Enemy {
+                            name: file.name(enemy).to_string(),
+                            npc_param_ids: file.npc_param_ids(enemy).to_vec(),
+                            hp: enemy.hp,
+                            stance: enemy.stance.map_or(-1.0, f64::from),
+                            defense: defense(enemy.defense),
+                            ng_plus: enemy.ng_plus.as_ref().map(|ng| enemies_json::EnemyNgPlus {
+                                hp: ng.hp,
+                                defense: defense(ng.defense),
+                                radahn_hp_rate: ng.radahn_hp_rate,
+                            }),
+                            negation: file.negation(enemy).to_vec(),
+                            types: (!enemy.types.is_empty()).then(|| enemy.types.list()),
+                            friendly: role(EnemyRole::Friendly),
+                            boss: role(EnemyRole::Boss),
+                            neutral: role(EnemyRole::Neutral),
+                            critical_effects: file.critical_effects(enemy).cloned(),
+                            stance_damage_rate: rare.stance_damage_rate,
+                            stance_note: file.stance_note(enemy).map(str::to_string),
+                            weak_part_damage_rate: rare.weak_part_damage_rate,
+                            hp_burn_damage_rate: rare.hp_burn_damage_rate,
+                            ripostes: file.ripostes(enemy).to_vec(),
+                            riposte_notes: file.riposte_notes(enemy).cloned(),
+                        }
+                    })
+                    .collect(),
+            })
+            .collect();
+        enemies_json::EnemiesFile { areas }
+    }
 }
 
 /// The weapons file: the weapons, the CalcCorrectGraphs they name by id (as stages), and each
@@ -2995,5 +3443,182 @@ mod ashes_json_tests {
         let mut json = file(hit(), part(), json!({}), json!({}));
         json["weapons"]["Dagger"].as_object_mut().unwrap().remove("skillRange");
         refused(json, "missing field `skillRange`");
+    }
+}
+
+#[cfg(test)]
+mod enemies_json_tests {
+    use super::*;
+    use serde_json::{json, Value};
+
+    /// An enemy with every field set but the role flags, types and stance note
+    fn enemy() -> Value {
+        json!({
+            "name": "Grafted Scion [Boss]", "npcParamIds": [46900008, 46900009], "hp": 2596, "stance": 80.0,
+            "defense": [107.9, 107.9, 107.9, 107.9, 107.9],
+            "negation": [0.0, -10.0, 0.0, 0.0, 20.0, 20.0, 20.0, 20.0],
+            "ngPlus": { "hp": 4791.162, "defense": [127.1, 127.1, 127.1, 127.1, 127.1], "radahnHpRate": 1.051282 },
+            "criticalEffects": { "Riposte": { "damageRate": 0.7, "to": 240 }, "Backstab": { "damageRate": 0.7, "to": 180 } },
+            "stanceDamageRate": 0.2, "weakPartDamageRate": 2.5, "hpBurnDamageRate": 0.35,
+            "ripostes": ["Riposte", "Small Riposte"],
+            "riposteNotes": { "Small Riposte": "when they fall from their mount" },
+        })
+    }
+
+    /// A file of one area with these enemies
+    fn file(enemies: Vec<Value>) -> Value {
+        json!({ "areas": [{
+            "name": "Chapel of Anticipation", "region": "Limgrave",
+            "defense": [100.0, 100.0, 100.0, 100.0, 100.0], "ngPlusDefense": [107.9, 107.9, 107.9, 107.9, 107.9],
+            "dlc": true, "enemies": enemies,
+        }] })
+    }
+
+    fn with(changes: Value) -> Value {
+        let mut enemy = enemy();
+        for (key, value) in changes.as_object().unwrap() {
+            match value {
+                Value::Null => enemy.as_object_mut().unwrap().remove(key),
+                value => enemy.as_object_mut().unwrap().insert(key.clone(), value.clone()),
+            };
+        }
+        file(vec![enemy])
+    }
+
+    fn read(json: Value) -> Result<EnemiesFile, String> {
+        serde_json::from_value::<EnemiesFile>(json).map_err(|e| e.to_string())
+    }
+
+    /// The file's numbers as f64s, so 100 and 100.0 compare the same
+    fn numbers_as_f64(value: Value) -> Value {
+        match value {
+            Value::Number(n) => json!(n.as_f64().unwrap()),
+            Value::Array(items) => Value::Array(items.into_iter().map(numbers_as_f64).collect()),
+            Value::Object(map) => Value::Object(map.into_iter().map(|(k, v)| (k, numbers_as_f64(v))).collect()),
+            other => other,
+        }
+    }
+
+    fn refused(json: Value, why: &str) {
+        match read(json) {
+            Ok(_) => panic!("read, but should be refused ({why})"),
+            Err(e) => assert!(e.contains(why), "refused for another reason: {e} (expected {why})"),
+        }
+    }
+
+    #[test]
+    fn reads_and_writes_back_the_same() {
+        let json = file(vec![
+            enemy(),
+            json!({ "name": "Wolf", "npcParamIds": [1], "hp": 100, "stance": -1.0, "defense": [100.0, 100.0, 100.0, 100.0, 100.0],
+                    "negation": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "types": ["death", "dragon"], "friendly": true,
+                    "stanceNote": "Some can't be stance broken.", "ripostes": [] }),
+            json!({ "name": "Wolf", "npcParamIds": [2], "hp": 100, "stance": 0.0, "defense": [100.0, 100.0, 100.0, 100.0, 100.0],
+                    "negation": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "boss": true, "ripostes": [] }),
+            json!({ "name": "Wolf", "npcParamIds": [3], "hp": 100, "stance": 1.0, "defense": [100.0, 100.0, 100.0, 100.0, 100.0],
+                    "negation": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "neutral": true, "ripostes": [] }),
+        ]);
+        let enemies = read(json.clone()).unwrap();
+        let back = serde_json::to_value(&enemies).unwrap();
+        assert_eq!(numbers_as_f64(back), numbers_as_f64(json));
+        // Each distinct name, defense set and riposte list once
+        assert_eq!(enemies.names.len(), 2);
+        assert_eq!(enemies.defenses.len(), 3);
+        assert_eq!(enemies.ripostes.len(), 2);
+        let wolves = &enemies.areas[0].enemies[1..];
+        assert_eq!(wolves.iter().map(|e| e.role).collect::<Vec<_>>(), [EnemyRole::Friendly, EnemyRole::Boss, EnemyRole::Neutral]);
+        assert_eq!(wolves.iter().map(|e| e.stance).collect::<Vec<_>>(), [None, Some(0), Some(1)]);
+        assert_eq!(wolves[0].types.list(), [EnemyType::Death, EnemyType::Dragon]);
+        // And the archive gives the same file back
+        let bytes = rkyv::to_bytes::<rkyv::rancor::Error>(&enemies).unwrap();
+        assert_eq!(EnemiesFile::from_archive(&bytes).unwrap(), enemies);
+    }
+
+    #[test]
+    fn refuses_what_it_cant_hold() {
+        refused(with(json!({ "boss": true, "neutral": true })), "both Boss and Neutral");
+        refused(with(json!({ "neutral": true, "friendly": true })), "both Neutral and Friendly");
+        refused(with(json!({ "boss": false })), "boss: false");
+        refused(with(json!({ "friendly": false })), "friendly: false");
+        refused(with(json!({ "stance": -2.0 })), "stance: -2");
+        refused(with(json!({ "stance": 80.5 })), "stance: 80.5");
+        refused(with(json!({ "stance": -0.0 })), "stance: -0");
+        refused(with(json!({ "types": [] })), "empty types");
+        refused(with(json!({ "types": ["dragon", "death"] })), "not in the order");
+        refused(with(json!({ "types": ["death", "death"] })), "not in the order");
+        refused(with(json!({ "defense": [100.0, 100.0, 100.0, 100.0] })), "4 defenses (5 expected)");
+        refused(with(json!({ "negation": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] })), "7 negations (8 expected)");
+        refused(with(json!({ "defense": [100.05, 100.0, 100.0, 100.0, 100.0] })), "100.05 can't be stored exactly");
+        refused(with(json!({ "negation": [-0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] })), "-0 can't be stored exactly");
+        refused(with(json!({ "hp": 2596.5 })), "invalid type");
+        refused(with(json!({ "npcParamIds": [-1] })), "invalid value");
+        refused(with(json!({ "ngPlus": { "hp": 4791.1625, "defense": [127.1, 127.1, 127.1, 127.1, 127.1] } })), "ngPlus.hp: 4791.1625");
+        refused(with(json!({ "ngPlus": { "hp": -0.0, "defense": [127.1, 127.1, 127.1, 127.1, 127.1] } })), "ngPlus.hp: -0");
+        refused(with(json!({ "ngPlus": { "hp": 1.0, "defense": [127.1, 127.1, 127.1, 127.1, 127.1], "radahnHpRate": 1.0512825 } })), "radahnHpRate: 1.0512825");
+        refused(with(json!({ "ngPlus": { "hp": 1.0, "defense": [127.1, 127.1, 127.1, 127.1] } })), "ngPlus: 4 defenses");
+        refused(with(json!({ "stanceDamageRate": 0.205 })), "stanceDamageRate: 0.205");
+        refused(with(json!({ "hpBurnDamageRate": -0.0 })), "hpBurnDamageRate: -0");
+        refused(with(json!({ "criticalEffects": {} })), "empty criticalEffects");
+        refused(with(json!({ "riposteNotes": {} })), "empty riposteNotes");
+        let mut json = with(json!({}));
+        json["areas"][0]["dlc"] = json!(false);
+        refused(json, "dlc: false");
+    }
+
+    #[test]
+    fn archive_load_refuses_indices_out_of_their_tables() {
+        let good = read(with(json!({}))).unwrap();
+        let load = |file: &EnemiesFile| EnemiesFile::from_archive(&rkyv::to_bytes::<rkyv::rancor::Error>(file).unwrap());
+        assert_eq!(load(&good).unwrap(), good);
+        let refused = |change: &dyn Fn(&mut EnemiesFile), why: &str| {
+            let mut file = good.clone();
+            change(&mut file);
+            match load(&file) {
+                Ok(_) => panic!("loaded, but should be refused ({why})"),
+                Err(e) => assert!(e.contains(why), "refused for another reason: {e} (expected {why})"),
+            }
+        };
+        fn enemy(file: &mut EnemiesFile) -> &mut Enemy {
+            &mut file.areas[0].enemies[0]
+        }
+        fn rare(file: &mut EnemiesFile) -> &mut RareEnemy {
+            enemy(file).rare.as_mut().unwrap()
+        }
+        refused(&|f| enemy(f).name = 1, "Enemy::name (names): index 1 out of range (table length 1)");
+        refused(&|f| enemy(f).defense = 3, "Enemy::defense (defenses): index 3");
+        refused(&|f| enemy(f).ng_plus.as_mut().unwrap().defense = 3, "EnemyNgPlus::defense (defenses): index 3");
+        refused(&|f| f.areas[0].defense = 3, "EnemyArea::defense (defenses): index 3");
+        refused(&|f| f.areas[0].ng_plus_defense = 3, "EnemyArea::ng_plus_defense (defenses): index 3");
+        refused(&|f| enemy(f).negation = 1, "Enemy::negation (negations): index 1");
+        refused(&|f| enemy(f).npc_param_ids = ItemRange { start: 1, len: 2 }, "Enemy::npc_param_ids (npc_param_ids): range 1..3");
+        refused(&|f| enemy(f).ripostes = 1, "Enemy::ripostes (ripostes): index 1");
+        refused(&|f| enemy(f).types = EnemyTypes(16), "Enemy::types (bits): index 16");
+        refused(&|f| rare(f).critical_effects = Some(1), "RareEnemy::critical_effects (critical_effects): index 1");
+        refused(&|f| rare(f).stance_note = Some(0), "RareEnemy::stance_note (stance_notes): index 0");
+        refused(&|f| rare(f).riposte_notes = Some(1), "RareEnemy::riposte_notes (riposte_notes): index 1");
+    }
+
+    #[test]
+    fn archive_refuses_ng_plus_marked_none_with_fields_set() {
+        use crate::archive::StoredNgPlus;
+        #[derive(rkyv::Archive, rkyv::Serialize)]
+        struct Raw(StoredNgPlus);
+        #[derive(rkyv::Archive, rkyv::Deserialize, Debug)]
+        #[rkyv(archived = ArchivedStored)]
+        struct Stored(#[rkyv(with = crate::archive::NgPlusStored)] Option<EnemyNgPlus>);
+        let read = |stored: StoredNgPlus| {
+            let bytes = rkyv::to_bytes::<rkyv::rancor::Error>(&Raw(stored)).unwrap();
+            // SAFETY: Raw and Stored archive the same bytes (an ArchivedStoredNgPlus)
+            let archived = unsafe { rkyv::access_unchecked::<ArchivedStored>(&bytes) };
+            rkyv::deserialize::<Stored, rkyv::rancor::Error>(archived).map(|s| s.0)
+        };
+        let none = StoredNgPlus { hp: u32::MAX, radahn_hp_rate: u32::MAX, defense: 0 };
+        assert_eq!(read(none).unwrap(), None);
+        assert!(read(StoredNgPlus { defense: 1, ..none }).is_err());
+        assert!(read(StoredNgPlus { radahn_hp_rate: 0, ..none }).is_err());
+        assert_eq!(
+            read(StoredNgPlus { hp: 1500, radahn_hp_rate: u32::MAX, defense: 2 }).unwrap(),
+            Some(EnemyNgPlus { hp: 1.5, defense: 2, radahn_hp_rate: None })
+        );
     }
 }

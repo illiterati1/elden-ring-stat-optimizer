@@ -101,7 +101,8 @@ fn main() {
     moveset_checks(&data, &files.movesets, &out);
     archive("ashes", &data.ashes, &["ashes.json"], &out);
     ash_checks(&data, &files.ashes, &out);
-    archive("enemies", &data.enemy_areas, &["enemies.json"], &out);
+    archive("enemies", &data.enemies, &["enemies.json"], &out);
+    enemy_checks(&data, &files.enemies, &out);
     archive("buffs", &data.buffs, &["buffs.json"], &out);
     archive("ammo", &data.ammo, &["ammo.json"], &out);
     archive("buffable", &data.buffable, &["buffable.json"], &out);
@@ -110,7 +111,7 @@ fn main() {
     fs::write(format!("{out}/sample-weapon.txt"), format!("{w:#?}")).unwrap();
     fs::write(format!("{out}/sample-movesets.txt"), format!("{:#?}", data.movesets)).unwrap();
     fs::write(format!("{out}/sample-ashes.txt"), format!("{:#?}", data.ashes)).unwrap();
-    fs::write(format!("{out}/sample-enemies.txt"), format!("{:#?}", data.enemy_areas)).unwrap();
+    fs::write(format!("{out}/sample-enemies.txt"), format!("{:#?}", data.enemies)).unwrap();
     fs::write(format!("{out}/sample-buffs.txt"), format!("{:#?}", data.buffs)).unwrap();
 }
 
@@ -446,4 +447,83 @@ fn ash_checks(data: &GameData, json: &str, out: &str) {
     let back = rkyv::from_bytes::<Ashes, rkyv::rancor::Error>(&rkyv::to_bytes::<rkyv::rancor::Error>(&file).unwrap()).unwrap();
     println!("  5 categories with 1000 as list 255, motion values by type to 800, stance 6553.4, part time -32.767, hit time None: stored, reads back {:?} {:?} {:?} {} {:?}",
         back.categories(&back.hits[0]), back.hits[0].motion_value, back.hits[0].stance, back.part_times[0], back.part_hit_times[0]);
+}
+
+/// Enemies: load time vs JSON, the archive gives back the JSON-decoded file, and what it refuses
+fn enemy_checks(data: &GameData, json: &str, out: &str) {
+    use er_calc::requests::data::*;
+    let mut bytes = rkyv::util::AlignedVec::<16>::new();
+    bytes.extend_from_slice(&fs::read(format!("{out}/enemies.rkyv")).unwrap());
+    let t = Instant::now();
+    let from_json: EnemiesFile = serde_json::from_str(json).unwrap();
+    let json_ms = t.elapsed().as_secs_f64() * 1000.0;
+    let t = Instant::now();
+    let loaded = EnemiesFile::from_archive(&bytes).unwrap();
+    let rkyv_ms = t.elapsed().as_secs_f64() * 1000.0;
+    println!("enemies load: JSON {json_ms:.2} ms, rkyv validate + deserialize + index check {rkyv_ms:.2} ms; same as from JSON: {}",
+        loaded == from_json && loaded == data.enemies);
+    let f = &loaded;
+    println!("  {} enemies, {} names, {} defense sets, {} negation sets, {} NPC param IDs, {} riposte lists, {} critical effect maps, {} stance notes, {} riposte note maps",
+        f.areas.iter().map(|a| a.enemies.len()).sum::<usize>(), f.names.len(), f.defenses.len(), f.negations.len(),
+        f.npc_param_ids.len(), f.ripostes.len(), f.critical_effects.len(), f.stance_notes.len(), f.riposte_notes.len());
+    // Written back as JSON, for scripts/diff_data.py public/enemies.json {out}/enemies.json
+    fs::write(format!("{out}/enemies.json"), serde_json::to_string(&loaded).unwrap()).unwrap();
+    let refused = |label: &str, change: &dyn Fn(&mut EnemiesFile)| {
+        let mut file = data.enemies.clone();
+        change(&mut file);
+        match rkyv::to_bytes::<rkyv::rancor::BoxedError>(&file) {
+            Err(e) => println!("  {label}: refused ({e})"),
+            Ok(_) => println!("  {label}: STORED"),
+        }
+    };
+    fn enemy(f: &mut EnemiesFile) -> &mut Enemy {
+        f.areas.iter_mut().flat_map(|a| &mut a.enemies).find(|e| e.ng_plus.is_some()).unwrap()
+    }
+    fn ng_plus(f: &mut EnemiesFile) -> &mut EnemyNgPlus {
+        enemy(f).ng_plus.as_mut().unwrap()
+    }
+    fn rare(f: &mut EnemiesFile) -> &mut RareEnemy {
+        enemy(f).rare.get_or_insert_with(Default::default)
+    }
+    refused("defense 107.95", &|f| f.defenses[0][0] = 107.95);
+    refused("defense -0", &|f| f.defenses[0][0] = -0.0);
+    refused("defense -1", &|f| f.defenses[0][0] = -1.0);
+    refused("negation 20.05", &|f| f.negations[0][0] = 20.05);
+    refused("negation -0", &|f| f.negations[0][0] = -0.0);
+    refused("NG+ hp 4791.1625", &|f| ng_plus(f).hp = 4791.1625);
+    refused("NG+ hp -0", &|f| ng_plus(f).hp = -0.0);
+    refused("Radahn HP rate 1.0512825", &|f| ng_plus(f).radahn_hp_rate = Some(1.0512825));
+    refused("Radahn HP rate -0", &|f| ng_plus(f).radahn_hp_rate = Some(-0.0));
+    refused("stance damage rate 0.205", &|f| rare(f).stance_damage_rate = Some(0.205));
+    refused("hp burn damage rate -0", &|f| rare(f).hp_burn_damage_rate = Some(-0.0));
+    refused("stance 65535", &|f| enemy(f).stance = Some(0xFFFF));
+    refused("critical effects 255", &|f| rare(f).critical_effects = Some(255));
+    // Indices out of their tables: stored, but refused at load
+    let load_refused = |label: &str, change: &dyn Fn(&mut EnemiesFile)| {
+        let mut file = data.enemies.clone();
+        change(&mut file);
+        match EnemiesFile::from_archive(&rkyv::to_bytes::<rkyv::rancor::Error>(&file).unwrap()) {
+            Err(e) => println!("  {label}: refused at load ({e})"),
+            Ok(_) => println!("  {label}: LOADED"),
+        }
+    };
+    load_refused("name past the names", &|f| enemy(f).name = f.names.len() as u16);
+    load_refused("defense past the sets", &|f| enemy(f).defense = f.defenses.len() as u16);
+    load_refused("NG+ defense past the sets", &|f| { let n = f.defenses.len() as u16; ng_plus(f).defense = n });
+    load_refused("area NG+ defense past the sets", &|f| f.areas[0].ng_plus_defense = f.defenses.len() as u16);
+    load_refused("negation past the sets", &|f| enemy(f).negation = f.negations.len() as u16);
+    load_refused("NPC param IDs past the IDs", &|f| enemy(f).npc_param_ids = ItemRange { start: f.npc_param_ids.len() as u16, len: 1 });
+    load_refused("ripostes past the lists", &|f| enemy(f).ripostes = f.ripostes.len() as u8);
+    load_refused("critical effects past the maps", &|f| { let n = f.critical_effects.len() as u8; rare(f).critical_effects = Some(n) });
+    load_refused("stance note past the notes", &|f| { let n = f.stance_notes.len() as u8; rare(f).stance_note = Some(n) });
+    load_refused("riposte notes past the maps", &|f| { let n = f.riposte_notes.len() as u8; rare(f).riposte_notes = Some(n) });
+    // Stored where it fits
+    let mut file = data.enemies.clone();
+    file.defenses[0] = [6553.5, 0.1, 0.0, 229.7, 100.0];
+    file.negations[0] = [-3276.7, 3276.7, -0.1, 0.0, 100.0, -100.0, 20.0, 35.5];
+    *ng_plus(&mut file) = EnemyNgPlus { hp: 221908.468, defense: 0, radahn_hp_rate: Some(2.05) };
+    *rare(&mut file) = RareEnemy { stance_damage_rate: Some(0.2), weak_part_damage_rate: Some(655.34), hp_burn_damage_rate: Some(0.35), ..Default::default() };
+    enemy(&mut file).stance = Some(0xFFFE);
+    let back = EnemiesFile::from_archive(&rkyv::to_bytes::<rkyv::rancor::Error>(&file).unwrap()).unwrap();
+    println!("  extremes (defense 6553.5, negation -3276.7, NG+ hp 221908.468, rates 655.34, stance 65534): stored, reads back the same: {}", back == file);
 }
