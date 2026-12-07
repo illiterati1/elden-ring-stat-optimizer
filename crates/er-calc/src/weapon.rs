@@ -118,8 +118,10 @@ pub struct Weapon {
     pub unupgraded_attack: Vec<(AttackPowerType, f64)>,
     #[rkyv(with = crate::keyed::Dense<crate::archive::OptMillis>)]
     pub unupgraded_scaling: ByAttribute<f64>,
+    #[rkyv(with = crate::archive::Shared<crate::archive::ReinforceAsFixed>)]
     pub reinforce: Arc<WeaponReinforce>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::Map<crate::archive::Shared<crate::archive::StatusBytes>>)]
     pub status_attack: Option<Arc<Vec<ByType<f64>>>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[rkyv(with = crate::archive::Unset)]

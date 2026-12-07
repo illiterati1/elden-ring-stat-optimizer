@@ -75,6 +75,12 @@ fn main() {
         derived.ammo_stance = Some(1.0);
         println!("weapon with ammo_stance set: {}",
             if rkyv::to_bytes::<rkyv::rancor::Error>(&derived).is_err() { "refused" } else { "STORED" });
+        let mut blight = (*data.weapons[0]).clone();
+        let mut levels = vec![er_calc::attack_power::ByType::default()];
+        levels[0].0[11] = Some(100.0);
+        blight.status_attack = Some(std::sync::Arc::new(levels));
+        println!("status level with death blight (type 11) set: {}",
+            match rkyv::to_bytes::<rkyv::rancor::BoxedError>(&blight) { Err(e) => format!("refused ({e})"), Ok(_) => "STORED".into() });
         let t = Instant::now();
         let loaded = file.into_weapons().unwrap();
         println!("weapons load: deserialize {deserialized:.2} ms, rebuild names + attach curves {:.3} ms, same as from JSON: {}",
