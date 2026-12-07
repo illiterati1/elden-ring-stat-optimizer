@@ -34,6 +34,12 @@ fn ten_thousandths(value: f64) -> Option<u16> {
     (k >= 0.0 && k <= 65535.0 && k / 10000.0 == value && value.is_sign_positive()).then_some(k as u16)
 }
 
+/// Whole tenths in 0..=max, if `value` is exactly one (not -0.0)
+fn tenths(value: f64, max: u16) -> Option<u16> {
+    let k = (value * 10.0).round();
+    (k >= 0.0 && k <= max as f64 && k / 10.0 == value && value.is_sign_positive()).then_some(k as u16)
+}
+
 fn whole(value: f64, max: u8) -> Option<u8> {
     (value.fract() == 0.0 && value >= 0.0 && value <= max as f64).then_some(value as u8)
 }
@@ -86,6 +92,12 @@ adapter!(
     OptMillis, Option<f64>, u16, "thousandths",
     encode: |v| match v { None => Some(0xFFFF), Some(v) => thousandths(*v, 0xFFFE) },
     decode: |k| (k != 0xFFFF).then(|| k as f64 / 1000.0)
+);
+adapter!(
+    /// An optional number of tenths 0 to 6553.4 (weights); 0xFFFF is None
+    OptTenths, Option<f64>, u16, "tenths",
+    encode: |v| match v { None => Some(0xFFFF), Some(v) => tenths(*v, 0xFFFE) },
+    decode: |k| (k != 0xFFFF).then(|| k as f64 / 10.0)
 );
 adapter!(
     /// A damage type (high byte) and a whole amount 0 to 255 (low byte): unupgraded attack
@@ -505,6 +517,27 @@ impl<D: Fallible + ?Sized> DeserializeWith<ArchivedReinforceFixed, crate::weapon
     }
 }
 
+/// Niche for an optional shared pointer (`MapNiche<Shared<W>, NullRc>`): `None` is an invalid
+/// relative pointer, so `Option<Arc<T>>` archives in 4 bytes, not 8. rkyv has this for
+/// `ArchivedBox` (`Null`) but not `ArchivedRc`; this is the same.
+pub struct NullRc;
+
+impl<T: rkyv::traits::ArchivePointee + ?Sized, F> rkyv::niche::niching::Niching<ArchivedRc<T, F>>
+    for NullRc
+{
+    unsafe fn is_niched(niched: *const ArchivedRc<T, F>) -> bool {
+        // SAFETY: ArchivedRc is #[repr(transparent)] over a RelPtr<T> (its only non-ZST field),
+        // and the caller guarantees `niched` points to an ArchivedRc's bytes
+        unsafe { (*niched.cast::<rkyv::RelPtr<T>>()).is_invalid() }
+    }
+
+    fn resolve_niched(out: Place<ArchivedRc<T, F>>) {
+        // SAFETY: as above, the same layout
+        let out = unsafe { out.cast_unchecked::<rkyv::RelPtr<T>>() };
+        rkyv::RelPtr::emplace_invalid(out);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -573,5 +606,32 @@ mod tests {
         let mut short = (*ok()).clone();
         short.attack_rates.pop();
         assert!(!stored(&Tables { status: vec![], reinforce: Arc::new(short), others: vec![] }));
+    }
+
+    #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Debug, PartialEq)]
+    struct Niched {
+        #[rkyv(with = rkyv::with::MapNiche<Shared<StatusBytes>, NullRc>)]
+        status: Option<Arc<Vec<ByType<f64>>>>,
+        #[rkyv(with = OptTenths)]
+        weight: Option<f64>,
+    }
+
+    #[test]
+    fn niched_status_and_tenths_round_trip() {
+        assert_eq!(std::mem::size_of::<ArchivedNiched>(), 8);
+        let mut level = ByType::default();
+        level.0[MADNESS] = Some(90.0);
+        for value in [
+            Niched { status: None, weight: None },
+            Niched { status: Some(Arc::new(vec![level])), weight: Some(29.0) },
+            Niched { status: Some(Arc::new(vec![])), weight: Some(0.1) },
+        ] {
+            let bytes = rkyv::to_bytes::<rkyv::rancor::Error>(&value).unwrap();
+            assert_eq!(rkyv::from_bytes::<Niched, rkyv::rancor::Error>(&bytes).unwrap(), value);
+        }
+        for weight in [0.05, -0.0, -1.0, 6553.5] {
+            let value = Niched { status: None, weight: Some(weight) };
+            assert!(rkyv::to_bytes::<rkyv::rancor::Error>(&value).is_err(), "{weight}");
+        }
     }
 }

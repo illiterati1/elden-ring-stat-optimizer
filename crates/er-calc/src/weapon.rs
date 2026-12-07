@@ -95,8 +95,8 @@ pub struct AmmoShots {
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Weapon {
-    // Field order is the archived layout's (rkyv keeps it, like #[repr(C)]): 8-byte aligned
-    // first, then 4, 2 and 1, so padding is only at the end (see examples/weapon_layout.rs). Fields
+    // Field order is the archived layout's (rkyv keeps it, like #[repr(C)]): 4-byte aligned
+    // first, then 2 and 1, so padding is only at the end (see examples/weapon_layout.rs). Fields
     // the archive doesn't store (Skip, Unset: zero-sized) sit next to related ones.
     /// The full unique name, e.g. "Heavy Nightrider Glaive". Not archived: rebuilt from
     /// `weapon_name`, `name_parts` and `affinity_id` at load
@@ -105,16 +105,15 @@ pub struct Weapon {
     /// The base weapon name without an affinity, e.g. "Nightrider Glaive" (shared by its affinities)
     #[serde(default)]
     pub weapon_name: Arc<str>,
-    /// The weapon's weight, which counts towards equip weight
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
-    pub weight: Option<f64>,
     #[rkyv(with = rkyv::with::Map<crate::archive::TypedWhole8>)]
     pub unupgraded_attack: Vec<(AttackPowerType, f64)>,
     #[rkyv(with = crate::archive::Shared<crate::archive::ReinforceAsFixed>)]
     pub reinforce: Arc<WeaponReinforce>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::Map<crate::archive::Shared<crate::archive::StatusBytes>>)]
+    #[rkyv(with = rkyv::with::MapNiche<
+        crate::archive::Shared<crate::archive::StatusBytes>,
+        crate::archive::NullRc,
+    >)]
     pub status_attack: Option<Arc<Vec<ByType<f64>>>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[rkyv(with = crate::archive::Unset)]
@@ -183,6 +182,10 @@ pub struct Weapon {
     pub ammo_physical_type: Option<PhysicalType>,
     #[rkyv(with = crate::keyed::Dense<crate::archive::OptMillis>)]
     pub unupgraded_scaling: ByAttribute<f64>,
+    /// The weapon's weight, which counts towards equip weight
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::OptTenths)]
+    pub weight: Option<f64>,
     /// Where the affinity goes in `weapon_name` to make `name` (set by the regulation decoder)
     #[serde(skip)]
     pub name_parts: NameParts,
