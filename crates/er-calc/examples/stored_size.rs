@@ -623,6 +623,8 @@ fn ashes_rows(m: &Ashes) -> BTreeMap<String, (usize, usize)> {
     let (k, b) = text(m.hit_kinds.iter().chain(&m.part_labels));
     add("hit_kinds[], part_labels[]", m.hit_kinds.len() + m.part_labels.len(), (m.hit_kinds.len() + m.part_labels.len()) * 8 + b);
     let _ = k;
+    let cat_items: usize = m.categories.iter().map(Vec::len).sum();
+    add("categories[][] (lists + numbers)", m.categories.len(), m.categories.len() * 8 + cat_items * 2);
     add("AshHit (records)", m.hits.len(), m.hits.len() * size_of::<Archived<AshHit>>());
     let by_type: usize = m.hits.iter().map(|h| match &h.motion_value {
         MotionValue::ByType(v) if v.iter().all(|&k| k <= 255.0) => 5,

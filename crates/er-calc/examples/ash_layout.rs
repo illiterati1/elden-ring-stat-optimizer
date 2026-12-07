@@ -38,8 +38,8 @@ macro_rules! layout {
 }
 
 fn main() {
-    layout!(AshHit, ArchivedAshHit: motion_value, rare, categories, stance_motion_value,
-        status_motion_value, stance, physical_type, kind, buff_motion_value, no_two_hand_bonus);
+    layout!(AshHit, ArchivedAshHit: motion_value, rare, stance_motion_value,
+        status_motion_value, stance, physical_type, kind, categories, buff_motion_value, no_two_hand_bonus);
     layout!(RareAshHit, ArchivedRareAshHit: flat, buff, correct, scaled_status, rarer);
     layout!(RarerAshHit, ArchivedRarerAshHit: influence, status, hp_damage, damage_rates, tick_interval,
         tick_duration, tick_delay, tick, fixed, critical, uncounted, not_counted);

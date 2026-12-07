@@ -1331,9 +1331,6 @@ pub struct AshHit {
     /// The fields few hits have, if the hit has any
     #[rkyv(with = rkyv::with::Niche)]
     pub rare: Option<Box<RareAshHit>>,
-    /// Attack subcategories, which some buffs only apply to (empty if none)
-    #[rkyv(with = crate::archive::Categories4Wide)]
-    pub categories: Vec<u16>,
     #[rkyv(with = crate::archive::Whole16)]
     pub stance_motion_value: f64,
     #[rkyv(with = crate::archive::Whole16)]
@@ -1347,6 +1344,9 @@ pub struct AshHit {
     /// What kind of hit this is, e.g. "Projectile": an index into [`Ashes::hit_kinds`]
     #[rkyv(with = crate::archive::OptId8)]
     pub kind: Option<u8>,
+    /// Attack subcategories, which some buffs only apply to: an index into [`Ashes::categories`]
+    /// (the empty list is an entry like any other)
+    pub categories: u8,
     /// How much of a weapon buff's flat attack the hit gets, in percent, if not 100
     #[rkyv(with = crate::archive::OptWhole8)]
     pub buff_motion_value: Option<f64>,
@@ -1629,6 +1629,9 @@ pub struct Ashes {
     pub hit_kinds: Vec<String>,
     /// The part timings' labels, which [`TimedPart::label`] indexes
     pub part_labels: Vec<String>,
+    /// Each distinct list of attack subcategories once (the empty list too), which
+    /// [`AshHit::categories`] indexes
+    pub categories: Vec<Vec<u16>>,
     /// Each distinct hit list once
     pub hits: Vec<AshHit>,
     /// Each distinct follow-up list once
@@ -1664,6 +1667,11 @@ impl Ashes {
         hit.kind
             .and_then(|kind| self.hit_kinds.get(kind as usize))
             .map(String::as_str)
+    }
+
+    /// The hit's attack subcategories (empty if none)
+    pub fn categories(&self, hit: &AshHit) -> &[u16] {
+        self.categories.get(hit.categories as usize).map_or(&[], Vec::as_slice)
     }
 
     /// The part timing for this animation range and label, if the version has one
@@ -2010,7 +2018,6 @@ impl<'a> AshesReader<'a> {
         Ok(AshHit {
             motion_value: hit.motion_value.clone(),
             rare: (rare != RareAshHit::default()).then(|| Box::new(rare)),
-            categories: not_empty(&details.categories, "categories").map_err(in_hit)?.to_vec(),
             stance_motion_value: hit.stance_motion_value,
             status_motion_value: hit.status_motion_value,
             stance: details.stance,
@@ -2019,6 +2026,16 @@ impl<'a> AshesReader<'a> {
                 .kind
                 .map(|kind| intern(&mut self.file.hit_kinds, &kind, "hit kinds"))
                 .transpose()?,
+            categories: {
+                let list = not_empty(&details.categories, "categories").map_err(in_hit)?;
+                match self.file.categories.iter().position(|own| own == list) {
+                    Some(index) => fits(index, "category lists")?,
+                    None => {
+                        self.file.categories.push(list.to_vec());
+                        fits(self.file.categories.len() - 1, "category lists")?
+                    }
+                }
+            },
             buff_motion_value: details.buff_motion_value,
             no_two_hand_bonus: only_true(details.no_two_hand_bonus, "noTwoHandBonus").map_err(in_hit)?,
         })
@@ -2290,7 +2307,7 @@ fn json_ash_hit(file: &Ashes, hit: &AshHit) -> ashes_json::AshHit {
         hp_damage: rarer.hp_damage.clone(),
         uncounted: flag(rarer.uncounted),
         not_counted: flag(rarer.not_counted),
-        categories: (!hit.categories.is_empty()).then(|| hit.categories.clone()),
+        categories: Some(file.categories(hit)).filter(|list| !list.is_empty()).map(<[u16]>::to_vec),
         status: rarer.status.clone(),
         scaled_status: rare.scaled_status.clone(),
     };
@@ -2666,7 +2683,7 @@ mod ashes_json_tests {
         let ashes = read(json.clone()).unwrap();
         let first = &ashes.hits[0];
         assert_eq!(first.motion_value, MotionValue::ByType(vec![0.0, 0.0, 800.0, 0.0, 0.0]));
-        assert!(first.no_two_hand_bonus && first.categories == [112, 1000] && first.stance == Some(1.9));
+        assert!(first.no_two_hand_bonus && ashes.categories(first) == [112, 1000] && first.stance == Some(1.9));
         assert!(first.rare().rarer().tick && first.rare().rarer().uncounted && !first.rare().rarer().fixed);
         assert_eq!(ashes.hit_kind(first), Some("Projectile"));
         let version = ashes.skills[0].generic.as_ref().unwrap();
@@ -2694,6 +2711,28 @@ mod ashes_json_tests {
         let ashes = read(json.clone()).unwrap();
         assert_eq!((ashes.hits.len(), ashes.follow_ups.len(), ashes.part_timings.len()), (1, 1, 1));
         assert_eq!(numbers_as_f64(serde_json::to_value(&ashes).unwrap()), numbers_as_f64(json));
+    }
+
+    #[test]
+    fn category_lists_fit_in_a_byte() {
+        // The empty list counts as one of the 256
+        let hits = |n: u32| -> Vec<Value> {
+            let mut hits = vec![hit()];
+            hits.extend((1..n).map(|i| json!([100, 100, 100, 0, { "categories": [i] }])));
+            hits
+        };
+        let with_hits = |hits: Vec<Value>| {
+            let mut json = file(hit(), part(), json!({}), json!({}));
+            // Hit lists are short, so a follow-up for each 100
+            json["skills"]["Lion's Claw"]["generic"]["followUps"] = Value::Array(
+                hits.chunks(100).map(|list| json!({ "label": "R2", "hands": "2h", "hits": list })).collect(),
+            );
+            json
+        };
+        let ashes = read(with_hits(hits(256))).unwrap();
+        assert_eq!(ashes.categories.len(), 256);
+        assert_eq!(ashes.categories[255], [255]);
+        refused(with_hits(hits(257)), "too many category lists");
     }
 
     #[test]

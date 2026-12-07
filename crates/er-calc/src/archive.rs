@@ -223,44 +223,6 @@ adapter!(
     }
 );
 
-/// `#[rkyv(with = Categories4Wide)]` on attack subcategories (`Vec<u16>`): up to 4 of them, each 1
-/// to 65535, in place as 4 u16s, 0 past the last (skills have category 1000, past a byte)
-pub struct Categories4Wide;
-
-fn categories_wide(list: &[u16]) -> Option<[u16; 4]> {
-    let mut out = [0; 4];
-    (list.len() <= 4 && !list.contains(&0)).then(|| {
-        out[..list.len()].copy_from_slice(list);
-        out
-    })
-}
-
-impl ArchiveWith<Vec<u16>> for Categories4Wide {
-    type Archived = Archived<[u16; 4]>;
-    type Resolver = [(); 4];
-    fn resolve_with(field: &Vec<u16>, resolver: Self::Resolver, out: Place<Self::Archived>) {
-        categories_wide(field).expect("checked when serializing").resolve(resolver, out);
-    }
-}
-
-impl<S: Fallible + ?Sized> SerializeWith<Vec<u16>, S> for Categories4Wide
-where
-    S::Error: Source,
-{
-    fn serialize_with(field: &Vec<u16>, _: &mut S) -> Result<Self::Resolver, S::Error> {
-        match categories_wide(field) {
-            Some(_) => Ok([(); 4]),
-            None => Err(S::Error::new(NotStorable("up to 4 numbers 1 to 65535", format!("{field:?}")))),
-        }
-    }
-}
-
-impl<D: Fallible + ?Sized> DeserializeWith<Archived<[u16; 4]>, Vec<u16>, D> for Categories4Wide {
-    fn deserialize_with(archived: &Archived<[u16; 4]>, _: &mut D) -> Result<Vec<u16>, D::Error> {
-        Ok(archived.iter().map(|&k| u16::from(k)).take_while(|&c| c != 0).collect())
-    }
-}
-
 /// A motion value as stored: one in whole hundredths (146.05 isn't exact as an f32), or a whole
 /// number for each damage type: a byte each if all are 0 to 255, else (some skills' 800) a u16 each
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)]

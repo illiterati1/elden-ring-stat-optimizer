@@ -1337,8 +1337,8 @@ fn to_hit(ashes: &Ashes, info: &AshWeapon, hit: &AshHit) -> AttackDataHit {
     }
     result.flat_stance = truthy(hit.stance);
     result.hp_damage = rarer.hp_damage.clone();
-    result.categories = (!hit.categories.is_empty())
-        .then(|| hit.categories.iter().map(|&category| f64::from(category)).collect());
+    let categories = ashes.categories(hit);
+    result.categories = (!categories.is_empty()).then(|| categories.iter().map(|&category| f64::from(category)).collect());
     result.status = rarer.status.clone();
     result.scaled_status = rare.scaled_status.clone();
     result.buff_motion_value = hit.buff_motion_value;

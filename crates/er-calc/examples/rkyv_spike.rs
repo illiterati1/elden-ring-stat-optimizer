@@ -359,8 +359,6 @@ fn ash_checks(data: &GameData, json: &str, out: &str) {
     };
     refused("skill motion value by type 65536", with_hit(&|h| h.motion_value = MotionValue::ByType(vec![65536.0, 0.0, 0.0, 0.0, 0.0])));
     refused("skill motion value by type 4 types", with_hit(&|h| h.motion_value = MotionValue::ByType(vec![800.0, 0.0, 0.0, 0.0])));
-    refused("5 categories", with_hit(&|h| h.categories = vec![100; 5]));
-    refused("category 0", with_hit(&|h| h.categories = vec![112, 0]));
     refused("status motion value 300.5", with_hit(&|h| h.status_motion_value = 300.5));
     refused("flat stance 1.25", with_hit(&|h| h.stance = Some(1.25)));
     refused("flat stance -0", with_hit(&|h| h.stance = Some(-0.0)));
@@ -394,14 +392,16 @@ fn ash_checks(data: &GameData, json: &str, out: &str) {
     refused("critical rate 6.5535", file);
     // Stored where it fits
     let file = with_hit(&|h| {
-        h.categories = vec![112, 128, 111, 1000];
+        h.categories = 255;
         h.motion_value = MotionValue::ByType(vec![800.0, 0.0, 255.0, 0.0, 1.0]);
         h.stance = Some(6553.4);
     });
     let mut file = file;
+    file.categories.resize(255, vec![]);
+    file.categories.push(vec![112, 128, 111, 1000, 7]);
     file.part_times[0] = -32.767;
     file.part_hit_times[0] = None;
     let back = rkyv::from_bytes::<Ashes, rkyv::rancor::Error>(&rkyv::to_bytes::<rkyv::rancor::Error>(&file).unwrap()).unwrap();
-    println!("  4 categories with 1000, motion values by type to 800, stance 6553.4, part time -32.767, hit time None: stored, reads back {:?} {:?} {:?} {} {:?}",
-        back.hits[0].categories, back.hits[0].motion_value, back.hits[0].stance, back.part_times[0], back.part_hit_times[0]);
+    println!("  5 categories with 1000 as list 255, motion values by type to 800, stance 6553.4, part time -32.767, hit time None: stored, reads back {:?} {:?} {:?} {} {:?}",
+        back.categories(&back.hits[0]), back.hits[0].motion_value, back.hits[0].stance, back.part_times[0], back.part_hit_times[0]);
 }
