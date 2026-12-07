@@ -21,6 +21,16 @@ impl std::fmt::Display for NotExact {
 }
 impl std::error::Error for NotExact {}
 
+/// [`NotExact`] for any value, by its Debug text
+#[derive(Debug)]
+pub struct NotStorable(pub &'static str, pub String);
+impl std::fmt::Display for NotStorable {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "{} can't be stored exactly as {}", self.1, self.0)
+    }
+}
+impl std::error::Error for NotStorable {}
+
 /// Whole thousandths in 0..=max, if `value` is exactly one (as the f64 the decimal parses to).
 /// Refuses -0.0, which would come back as +0.0.
 fn thousandths(value: f64, max: u16) -> Option<u16> {
@@ -34,8 +44,21 @@ fn ten_thousandths(value: f64) -> Option<u16> {
     (k >= 0.0 && k <= 65535.0 && k / 10000.0 == value && value.is_sign_positive()).then_some(k as u16)
 }
 
+/// A whole number 0 to max (not -0.0, which would come back as +0.0)
 fn whole(value: f64, max: u8) -> Option<u8> {
-    (value.fract() == 0.0 && value >= 0.0 && value <= max as f64).then_some(value as u8)
+    whole16(value, max as u16).map(|k| k as u8)
+}
+
+/// A whole number 0 to max (not -0.0)
+fn whole16(value: f64, max: u16) -> Option<u16> {
+    (value.fract() == 0.0 && value >= 0.0 && value <= max as f64 && value.is_sign_positive())
+        .then_some(value as u16)
+}
+
+/// Whole hundredths 0 to max, if `value` is exactly one (not -0.0)
+fn hundredths(value: f64, max: u32) -> Option<u32> {
+    let k = (value * 100.0).round();
+    (k >= 0.0 && k <= max as f64 && k / 100.0 == value && value.is_sign_positive()).then_some(k as u32)
 }
 
 macro_rules! adapter {
@@ -61,7 +84,7 @@ macro_rules! adapter {
                 let encode: fn(&$field) -> Option<$int> = $encode;
                 match encode(field) {
                     Some(_) => Ok(()),
-                    None => Err(S::Error::new(NotExact($label, format!("{field:?}").parse().unwrap_or(f64::NAN)))),
+                    None => Err(S::Error::new(NotStorable($label, format!("{field:?}")))),
                 }
             }
         }
@@ -111,6 +134,126 @@ adapter!(
     encode: |v| match v { None => Some(0xFF), Some(v) => whole(*v, 0xFE) },
     decode: |k| (k != 0xFF).then_some(k as f64)
 );
+
+adapter!(
+    /// A whole number 0 to 65535
+    Whole16, f64, u16, "u16",
+    encode: |v| whole16(*v, 0xFFFF),
+    decode: |k| k as f64
+);
+adapter!(
+    /// An optional id 0 to 65534; 0xFFFF is None
+    OptId16, Option<u16>, u16, "an id 0 to 65534",
+    encode: |v| match *v { None => Some(0xFFFF), Some(k) => (k != 0xFFFF).then_some(k) },
+    decode: |k| (k != 0xFFFF).then_some(k)
+);
+adapter!(
+    /// An optional bool: 0 None, 1 false, 2 true
+    OptBool, Option<bool>, u8, "an optional bool",
+    encode: |v| Some(match v { None => 0, Some(false) => 1, Some(true) => 2 }),
+    decode: |k| match k { 0 => None, 1 => Some(false), _ => Some(true) }
+);
+adapter!(
+    /// Optional attack subcategories, 1 to 4 of them, each a whole number 1 to 255: a byte each
+    /// (first in the low byte), 0 past the last; 0 is None. Refuses an empty list.
+    Categories4, Option<Vec<f64>>, u32, "1 to 4 whole numbers 1 to 255",
+    encode: |v| match v {
+        None => Some(0),
+        Some(list) if list.is_empty() || list.len() > 4 => None,
+        Some(list) => list.iter().rev().try_fold(0u32, |bits, &c| {
+            whole(c, 0xFF).filter(|&k| k != 0).map(|k| bits << 8 | k as u32)
+        }),
+    },
+    decode: |k| (k != 0).then(|| {
+        (0..4).map(|i| (k >> (8 * i)) as u8).take_while(|&c| c != 0).map(f64::from).collect()
+    })
+);
+adapter!(
+    /// A flail's optional sweet spot: 0xFFFF None, 0xFE00 / 0xFE01 all hits' (false / true), else
+    /// by hit for up to 8 hits: the count in the high byte and hit i's flag in bit i
+    SweetSpotBits, Option<crate::requests::data::SweetSpot>, u16, "a sweet spot for up to 8 hits",
+    encode: |v| {
+        use crate::requests::data::SweetSpot;
+        match v {
+            None => Some(0xFFFF),
+            Some(SweetSpot::All(all)) => Some(0xFE00 | *all as u16),
+            Some(SweetSpot::ByHit(hits)) if hits.len() <= 8 => Some(
+                (hits.len() as u16) << 8
+                    | hits.iter().enumerate().fold(0, |bits, (i, &hit)| bits | (hit as u16) << i),
+            ),
+            Some(SweetSpot::ByHit(_)) => None,
+        }
+    },
+    decode: |k| {
+        use crate::requests::data::SweetSpot;
+        match k >> 8 {
+            0xFF => None,
+            0xFE => Some(SweetSpot::All(k & 1 == 1)),
+            count => Some(SweetSpot::ByHit((0..count).map(|i| k >> i & 1 == 1).collect())),
+        }
+    }
+);
+
+/// A motion value as stored: one in whole hundredths (146.05 isn't exact as an f32), or a whole
+/// number 0 to 255 for each damage type
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)]
+pub enum MotionValueStored {
+    One(u32),
+    ByType(Box<[u8; ALL_DAMAGE_TYPES.len()]>),
+}
+
+type MotionValue = crate::requests::data::MotionValue;
+
+impl MotionValueStored {
+    fn encode(value: &MotionValue) -> Result<Self, NotExact> {
+        match value {
+            MotionValue::One(v) => hundredths(*v, u32::MAX).map(Self::One).ok_or(NotExact("hundredths", *v)),
+            MotionValue::ByType(values) => {
+                let bytes = values
+                    .iter()
+                    .map(|&v| whole(v, 0xFF).ok_or(NotExact("a whole number 0 to 255", v)))
+                    .collect::<Result<Vec<u8>, _>>()?;
+                let len = bytes.len();
+                Ok(Self::ByType(Box::new(bytes.try_into().map_err(|_| {
+                    NotExact("one motion value for each damage type", len as f64)
+                })?)))
+            }
+        }
+    }
+}
+
+/// `#[rkyv(with = MotionValueFixed)]` on a moveset hit's `MotionValue`
+pub struct MotionValueFixed;
+
+impl ArchiveWith<MotionValue> for MotionValueFixed {
+    type Archived = ArchivedMotionValueStored;
+    type Resolver = MotionValueStoredResolver;
+    fn resolve_with(field: &MotionValue, resolver: Self::Resolver, out: Place<Self::Archived>) {
+        MotionValueStored::encode(field).expect("checked when serializing").resolve(resolver, out);
+    }
+}
+
+impl<S> SerializeWith<MotionValue, S> for MotionValueFixed
+where
+    S: Fallible + rkyv::ser::Allocator + rkyv::ser::Writer + ?Sized,
+    S::Error: Source,
+{
+    fn serialize_with(field: &MotionValue, serializer: &mut S) -> Result<Self::Resolver, S::Error> {
+        let stored = MotionValueStored::encode(field).map_err(S::Error::new)?;
+        rkyv::Serialize::serialize(&stored, serializer)
+    }
+}
+
+impl<D: Fallible + ?Sized> DeserializeWith<ArchivedMotionValueStored, MotionValue, D> for MotionValueFixed {
+    fn deserialize_with(archived: &ArchivedMotionValueStored, _: &mut D) -> Result<MotionValue, D::Error> {
+        Ok(match archived {
+            ArchivedMotionValueStored::One(k) => MotionValue::One(u32::from(*k) as f64 / 100.0),
+            ArchivedMotionValueStored::ByType(values) => {
+                MotionValue::ByType(values.iter().map(|&k| k as f64).collect())
+            }
+        })
+    }
+}
 
 /// An attack element correct table as bits: bit `type * 5 + attribute` of `own` is set where the
 /// type scales with the weapon's own scaling; `rates` holds (bit, whole percent) for fixed rates
