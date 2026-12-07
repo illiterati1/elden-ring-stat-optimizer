@@ -59,10 +59,11 @@ fn main() {
     let out = std::env::args().nth(1).unwrap_or("/tmp/rkyv-spike".into());
     fs::create_dir_all(&out).unwrap();
     adapter_checks();
-    let weapons_file = er_calc::requests::data::WeaponsFile {
-        calc_correct_graphs: data.calc_correct_graphs.clone(),
-        weapons: data.weapons.clone(),
-    };
+    let weapons_file = er_calc::requests::data::WeaponsFile::new(
+        data.calc_correct_graphs.clone(),
+        data.weapons.clone(),
+    )
+    .unwrap();
     archive("weapons", &weapons_file, &["regulation-vanilla-v1.17.js"], &out);
     {
         // The archive skips the curves: check them attached again at load
@@ -85,7 +86,16 @@ fn main() {
         let loaded = file.into_weapons().unwrap();
         println!("weapons load: deserialize {deserialized:.2} ms, rebuild names + attach curves {:.3} ms, same as from JSON: {}",
             t.elapsed().as_secs_f64() * 1000.0,
-            format!("{loaded:?}") == format!("{:?}", data.weapons));
+            format!("{loaded:?}") == format!("{:?}", weapons_file.weapons));
+        // Apart from the set index (only the file sets it), the same as the decoded weapons
+        let unindexed: Vec<_> = loaded.iter().map(|w| {
+            let mut w = (**w).clone();
+            w.calc_correct_graph_set = 0;
+            w
+        }).collect();
+        let decoded: Vec<_> = data.weapons.iter().map(|w| (**w).clone()).collect();
+        println!("weapons load: same as decoded apart from the graph id set index: {}",
+            format!("{unindexed:?}") == format!("{decoded:?}"));
     }
     archive("movesets", &data.movesets, &["movesets.json"], &out);
     archive("ashes", &data.ashes, &["ashes.json"], &out);

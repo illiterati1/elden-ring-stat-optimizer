@@ -1010,19 +1010,55 @@ pub struct EnemyArea {
     pub enemies: Vec<Enemy>,
 }
 
-/// The weapons file: the weapons, and the CalcCorrectGraphs they name by id, as stages
+/// The weapons file: the weapons, the CalcCorrectGraphs they name by id (as stages), and each
+/// distinct set of graph ids the weapons use (a weapon stores its set's index)
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Debug)]
 pub struct WeaponsFile {
     pub calc_correct_graphs: BTreeMap<u8, Vec<CalcCorrectStage>>,
+    #[rkyv(with = rkyv::with::Map<crate::keyed::Dense<crate::archive::OptId8>>)]
+    pub calc_correct_graph_sets: Vec<ByType<u8>>,
     pub weapons: Vec<Arc<Weapon>>,
 }
 
 impl WeaponsFile {
-    /// The weapons with their curves attached
+    /// The file for these weapons: collects their graph id sets and sets each weapon's index
+    pub fn new(
+        calc_correct_graphs: BTreeMap<u8, Vec<CalcCorrectStage>>,
+        mut weapons: Vec<Arc<Weapon>>,
+    ) -> Result<Self, CalcError> {
+        let mut sets: Vec<ByType<u8>> = Vec::new();
+        let mut index_by_ids: HashMap<[Option<u8>; crate::attack_power::ATTACK_POWER_TYPE_COUNT], u8> =
+            HashMap::new();
+        for weapon in &mut weapons {
+            let ids = weapon.calc_correct_graph_ids.0;
+            let index = match index_by_ids.get(&ids) {
+                Some(&index) => index,
+                None => {
+                    let index = u8::try_from(sets.len()).map_err(|_| {
+                        CalcError("More than 256 sets of CalcCorrectGraph ids".to_string())
+                    })?;
+                    sets.push(weapon.calc_correct_graph_ids.clone());
+                    index_by_ids.insert(ids, index);
+                    index
+                }
+            };
+            Arc::make_mut(weapon).calc_correct_graph_set = index;
+        }
+        Ok(Self { calc_correct_graphs, calc_correct_graph_sets: sets, weapons })
+    }
+
+    /// The weapons with their names, graph ids and curves restored
     pub fn into_weapons(mut self) -> Result<Vec<Arc<Weapon>>, CalcError> {
         for weapon in &mut self.weapons {
             let weapon = Arc::make_mut(weapon);
             weapon.name = weapon.name_parts.name(&weapon.weapon_name, weapon.affinity_id);
+            weapon.calc_correct_graph_ids = self
+                .calc_correct_graph_sets
+                .get(usize::from(weapon.calc_correct_graph_set))
+                .ok_or_else(|| {
+                    CalcError(format!("No CalcCorrectGraph id set for weapon={}", weapon.name))
+                })?
+                .clone();
         }
         attach_calc_correct_graphs(self.weapons.iter_mut().map(Arc::make_mut), &self.calc_correct_graphs)?;
         Ok(self.weapons)

@@ -302,6 +302,7 @@ pub fn decode_regulation_data(
                 attack_element_correct,
                 attack_element_influence: None,
                 calc_correct_graph_ids,
+                calc_correct_graph_set: 0,
                 calc_correct_graphs: Arc::default(),
                 paired: weapon.paired,
                 damage_multipliers: None,

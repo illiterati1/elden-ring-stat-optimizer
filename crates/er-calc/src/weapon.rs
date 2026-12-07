@@ -141,11 +141,14 @@ pub struct Weapon {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[rkyv(with = crate::archive::Unset)]
     pub attack_element_influence: Option<ByType<ByAttribute<f64>>>,
-    /// The CalcCorrectGraph id for each type (the weapons file stores these and the graphs'
-    /// stages; the curves are attached at load)
+    /// The CalcCorrectGraph id for each type. Not archived: the weapons file stores each
+    /// distinct set once and the weapon's index into them (`calc_correct_graph_set`)
     #[serde(skip)]
-    #[rkyv(with = crate::keyed::Dense<crate::archive::OptId8>)]
+    #[rkyv(with = rkyv::with::Skip)]
     pub calc_correct_graph_ids: ByType<u8>,
+    /// The index of `calc_correct_graph_ids` in the weapons file's sets (set when writing it)
+    #[serde(skip)]
+    pub calc_correct_graph_set: u8,
     /// The evaluated curves for `calc_correct_graph_ids`
     #[rkyv(with = rkyv::with::Skip)]
     pub calc_correct_graphs: Arc<ByType<Curve>>,
