@@ -96,8 +96,8 @@ pub struct AmmoShots {
 #[serde(rename_all = "camelCase")]
 pub struct Weapon {
     // Field order is the archived layout's (rkyv keeps it, like #[repr(C)]): 8-byte aligned
-    // first, then 4, 2 and 1, so the archived record has no padding. Fields the archive doesn't
-    // store (Skip, Unset: zero-sized) sit next to related ones.
+    // first, then 4, 2 and 1, so padding is only at the end (see examples/weapon_layout.rs). Fields
+    // the archive doesn't store (Skip, Unset: zero-sized) sit next to related ones.
     /// The full unique name, e.g. "Heavy Nightrider Glaive". Not archived: rebuilt from
     /// `weapon_name`, `name_parts` and `affinity_id` at load
     #[rkyv(with = rkyv::with::Skip)]
