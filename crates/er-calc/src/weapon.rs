@@ -100,9 +100,6 @@ pub struct Weapon {
     /// The base weapon name without an affinity, e.g. "Nightrider Glaive"
     #[serde(default)]
     pub weapon_name: String,
-    /// A (rarely used) modifier to tell variants of weapons apart beyond what's shown in game
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub variant: Option<String>,
     /// A wiki link for the weapon (TS `string | null`)
     #[serde(default)]
     pub url: Option<String>,

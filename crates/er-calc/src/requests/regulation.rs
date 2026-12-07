@@ -61,7 +61,6 @@ pub struct EncodedRegulationData {
 pub struct EncodedWeapon {
     pub name: String,
     pub weapon_name: String,
-    pub variant: Option<String>,
     /// Absent (None) for the wiki's page for the weapon, or null (Some(None)) for no link
     #[serde(default, deserialize_with = "present")]
     pub url: Option<Option<String>>,
@@ -306,7 +305,6 @@ pub fn decode_regulation_data(
             Ok(Weapon {
                 name: name.clone(),
                 weapon_name: weapon.weapon_name.clone(),
-                variant: weapon.variant.clone(),
                 url: match &weapon.url {
                     None => Some(format!(
                         "https://eldenring.wiki.gg/wiki/{}",
