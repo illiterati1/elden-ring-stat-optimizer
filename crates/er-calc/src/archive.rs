@@ -4,6 +4,8 @@
 use rkyv::rancor::{Fallible, Source};
 use std::sync::Arc;
 
+use crate::attack_power::{ALL_DAMAGE_TYPES, ATTACK_POWER_TYPE_COUNT, MADNESS, POISON};
+
 use rkyv::de::pooling::{ErasedPtr, Pooling, PoolingState};
 use rkyv::rc::{ArcFlavor, ArchivedRc, RcResolver};
 use rkyv::vec::{ArchivedVec, VecResolver};
@@ -19,16 +21,17 @@ impl std::fmt::Display for NotExact {
 }
 impl std::error::Error for NotExact {}
 
-/// Whole thousandths in 0..=max, if `value` is exactly one (as the f64 the decimal parses to)
+/// Whole thousandths in 0..=max, if `value` is exactly one (as the f64 the decimal parses to).
+/// Refuses -0.0, which would come back as +0.0.
 fn thousandths(value: f64, max: u16) -> Option<u16> {
     let k = (value * 1000.0).round();
-    (k >= 0.0 && k <= max as f64 && k / 1000.0 == value).then_some(k as u16)
+    (k >= 0.0 && k <= max as f64 && k / 1000.0 == value && value.is_sign_positive()).then_some(k as u16)
 }
 
-/// Whole ten-thousandths in 0..=0xFFFF, if `value` is exactly one
+/// Whole ten-thousandths in 0..=0xFFFF, if `value` is exactly one (not -0.0)
 fn ten_thousandths(value: f64) -> Option<u16> {
     let k = (value * 10000.0).round();
-    (k >= 0.0 && k <= 65535.0 && k / 10000.0 == value).then_some(k as u16)
+    (k >= 0.0 && k <= 65535.0 && k / 10000.0 == value && value.is_sign_positive()).then_some(k as u16)
 }
 
 fn whole(value: f64, max: u8) -> Option<u8> {
@@ -87,7 +90,7 @@ adapter!(
 adapter!(
     /// A damage type (high byte) and a whole amount 0 to 255 (low byte): unupgraded attack
     TypedWhole8, (usize, f64), u16, "a damage type and a whole number 0 to 255",
-    encode: |&(t, v)| if t < 12 { whole(v, 0xFF).map(|k| (t as u16) << 8 | k as u16) } else { None },
+    encode: |&(t, v)| if t < ATTACK_POWER_TYPE_COUNT { whole(v, 0xFF).map(|k| (t as u16) << 8 | k as u16) } else { None },
     decode: |k| ((k >> 8) as usize, (k & 0xFF) as f64)
 );
 adapter!(
@@ -244,6 +247,13 @@ impl<F: Empty, D: Fallible + ?Sized> DeserializeWith<(), F, D> for Unset {
 /// `#[rkyv(with = Shared<W>)]` on an `Arc<T>`: the value archived with `W`, still shared. Like
 /// rkyv's own `Arc` support, the serializer stores a value once per `Arc` (by address) and the
 /// deserializer gives back one `Arc` per archived value.
+///
+/// Invariant: sharing is keyed by address only, so every `Arc` pointing at a given value must be
+/// archived through the same `Shared<W>`. Otherwise the same address gets archived twice with
+/// different adapters, and on load two different `T`s with the same archived type through
+/// different adapters would collide in the deserializer's pool: `downcast_unchecked` would be
+/// undefined behaviour, and validation doesn't catch it. Today only `Weapon.status_attack` and
+/// `Weapon.reinforce` use it, each with one adapter.
 pub struct Shared<W>(std::marker::PhantomData<W>);
 
 impl<T, W: ArchiveWith<T>> ArchiveWith<Arc<T>> for Shared<W>
@@ -269,6 +279,33 @@ where
         ArchivedRc::<W::Archived, ArcFlavor>::serialize_from_ref(With::<T, W>::cast(field), serializer)
     }
 }
+
+/// Why a `WeaponReinforce` can't be stored
+#[derive(Debug)]
+enum ReinforceRefused {
+    NotExact(NotExact),
+    MissingScalingRate,
+    PartialAttackRates(usize),
+}
+impl From<NotExact> for ReinforceRefused {
+    fn from(e: NotExact) -> Self {
+        Self::NotExact(e)
+    }
+}
+impl std::fmt::Display for ReinforceRefused {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            Self::NotExact(e) => e.fmt(f),
+            Self::MissingScalingRate => {
+                write!(f, "a scaling rate is unset, but the archive stores one for every attribute")
+            }
+            Self::PartialAttackRates(n) => {
+                write!(f, "{n} attack rates isn't a whole number of levels of {ATTACK_POWER_TYPE_COUNT}")
+            }
+        }
+    }
+}
+impl std::error::Error for ReinforceRefused {}
 
 #[derive(Debug)]
 struct CyclicShared;
@@ -301,7 +338,8 @@ where
                 ptr
             }
             PoolingState::Pending => return Err(D::Error::new(CyclicShared)),
-            // SAFETY: only this impl pools at this address, with a T from Arc::into_raw
+            // SAFETY: only this impl pools at this address, with a T from Arc::into_raw. That holds
+            // only under the invariant on `Shared`: one adapter (so one T) per shared value.
             PoolingState::Finished(ptr) => unsafe { ptr.downcast_unchecked::<T>() },
         };
         // SAFETY: ptr is from Arc::into_raw and the pool holds a count, so it's alive
@@ -312,22 +350,23 @@ where
     }
 }
 
-/// Status buildup by upgrade level, one byte per status type (attack types 5 to 10: scarlet rot,
-/// frost, poison, bleed, sleep, madness), 0 if not set. Refuses other types and values that aren't
+/// Status buildup by upgrade level, one byte per status type (attack types `POISON` to `MADNESS`:
+/// poison, scarlet rot, bleed, frost, sleep, madness), 0 if not set. Refuses other types and values that aren't
 /// whole numbers 1 to 255.
 pub struct StatusBytes;
 
-const STATUS_TYPES: std::ops::RangeInclusive<usize> = 5..=10;
+const STATUS_TYPES: std::ops::RangeInclusive<usize> = POISON..=MADNESS;
+const STATUS_STORED: usize = MADNESS - POISON + 1;
 type StatusLevels = Vec<crate::attack_power::ByType<f64>>;
 
-fn status_bytes(levels: &StatusLevels) -> Result<Vec<[u8; 6]>, NotExact> {
+fn status_bytes(levels: &StatusLevels) -> Result<Vec<[u8; STATUS_STORED]>, NotExact> {
     levels
         .iter()
         .map(|level| {
-            let mut bytes = [0u8; 6];
+            let mut bytes = [0u8; STATUS_STORED];
             for (damage_type, &value) in level.entries() {
                 if !STATUS_TYPES.contains(&damage_type) {
-                    return Err(NotExact("buildup of a status type 5 to 10", value));
+                    return Err(NotExact("buildup of a status type (POISON to MADNESS)", value));
                 }
                 bytes[damage_type - STATUS_TYPES.start()] = whole(value, 0xFF)
                     .filter(|&k| k != 0)
@@ -339,7 +378,7 @@ fn status_bytes(levels: &StatusLevels) -> Result<Vec<[u8; 6]>, NotExact> {
 }
 
 impl ArchiveWith<StatusLevels> for StatusBytes {
-    type Archived = ArchivedVec<[u8; 6]>;
+    type Archived = ArchivedVec<[u8; STATUS_STORED]>;
     type Resolver = VecResolver;
     fn resolve_with(field: &StatusLevels, resolver: VecResolver, out: Place<Self::Archived>) {
         ArchivedVec::resolve_from_len(field.len(), resolver, out);
@@ -353,12 +392,12 @@ where
 {
     fn serialize_with(field: &StatusLevels, serializer: &mut S) -> Result<VecResolver, S::Error> {
         let bytes = status_bytes(field).map_err(S::Error::new)?;
-        ArchivedVec::<[u8; 6]>::serialize_from_slice(&bytes, serializer)
+        ArchivedVec::<[u8; STATUS_STORED]>::serialize_from_slice(&bytes, serializer)
     }
 }
 
-impl<D: Fallible + ?Sized> DeserializeWith<ArchivedVec<[u8; 6]>, StatusLevels, D> for StatusBytes {
-    fn deserialize_with(archived: &ArchivedVec<[u8; 6]>, _: &mut D) -> Result<StatusLevels, D::Error> {
+impl<D: Fallible + ?Sized> DeserializeWith<ArchivedVec<[u8; STATUS_STORED]>, StatusLevels, D> for StatusBytes {
+    fn deserialize_with(archived: &ArchivedVec<[u8; STATUS_STORED]>, _: &mut D) -> Result<StatusLevels, D::Error> {
         Ok(archived
             .iter()
             .map(|bytes| {
@@ -374,31 +413,31 @@ impl<D: Fallible + ?Sized> DeserializeWith<ArchivedVec<[u8; 6]>, StatusLevels, D
     }
 }
 
-/// A `WeaponReinforce` as ten-thousandths (Lightning's attack rates go up by 0.0376 a level): per upgrade level, the attack rates of types 0 to 4 and
-/// the scaling rates of the 5 attributes
+/// A `WeaponReinforce` as ten-thousandths (Lightning's attack rates go up by 0.0376 a level): per
+/// upgrade level, the attack rates of the damage types and the scaling rates of the 5 attributes
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)]
 pub struct ReinforceFixed {
-    pub attack_rates: Vec<[u16; 5]>,
+    pub attack_rates: Vec<[u16; ATTACK_TYPES_STORED]>,
     pub scaling_rates: Vec<[u16; ATTRIBUTES]>,
 }
 
-const ATTACK_TYPES_STORED: usize = 5;
-const ATTACK_TYPES: usize = crate::attack_power::ATTACK_POWER_TYPE_COUNT;
+const ATTACK_TYPES_STORED: usize = ALL_DAMAGE_TYPES.len();
+const ATTACK_TYPES: usize = ATTACK_POWER_TYPE_COUNT;
 
 impl ReinforceFixed {
-    /// Refuses attack rates that aren't 12 per level or are set for types 5 and up, unset scaling
+    /// Refuses attack rates that aren't a whole number of levels or are set for the non-damage types, unset scaling
     /// rates, and rates that aren't whole ten-thousandths 0 to 6.5535
-    fn encode(reinforce: &crate::weapon::WeaponReinforce) -> Result<Self, NotExact> {
+    fn encode(reinforce: &crate::weapon::WeaponReinforce) -> Result<Self, ReinforceRefused> {
         let fixed = |v: f64| ten_thousandths(v).ok_or(NotExact("ten-thousandths", v));
         if reinforce.attack_rates.len() % ATTACK_TYPES != 0 {
-            return Err(NotExact("12 attack rates per level", reinforce.attack_rates.len() as f64));
+            return Err(ReinforceRefused::PartialAttackRates(reinforce.attack_rates.len()));
         }
         let attack_rates = reinforce
             .attack_rates
             .chunks(ATTACK_TYPES)
             .map(|level| {
-                if let Some(&v) = level[ATTACK_TYPES_STORED..].iter().find(|&&v| v != 0.0) {
-                    return Err(NotExact("an attack rate of 0 for types 5 and up", v));
+                if let Some(&v) = level[ATTACK_TYPES_STORED..].iter().find(|v| v.to_bits() != 0) {
+                    return Err(NotExact("an attack rate of 0 for the non-damage types", v).into());
                 }
                 let mut out = [0; ATTACK_TYPES_STORED];
                 for (o, &v) in out.iter_mut().zip(level) {
@@ -406,18 +445,18 @@ impl ReinforceFixed {
                 }
                 Ok(out)
             })
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<_, ReinforceRefused>>()?;
         let scaling_rates = reinforce
             .scaling_rates
             .iter()
             .map(|level| {
                 let mut out = [0; ATTRIBUTES];
                 for (o, v) in out.iter_mut().zip(&level.0) {
-                    *o = fixed(v.ok_or(NotExact("a scaling rate for every attribute", f64::NAN))?)?;
+                    *o = fixed(v.ok_or(ReinforceRefused::MissingScalingRate)?)?;
                 }
                 Ok(out)
             })
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<_, ReinforceRefused>>()?;
         Ok(ReinforceFixed { attack_rates, scaling_rates })
     }
 }
@@ -479,6 +518,8 @@ mod tests {
         status: Vec<Arc<Vec<ByType<f64>>>>,
         #[rkyv(with = Shared<ReinforceAsFixed>)]
         reinforce: Arc<WeaponReinforce>,
+        #[rkyv(with = rkyv::with::Map<Shared<ReinforceAsFixed>>)]
+        others: Vec<Arc<WeaponReinforce>>,
     }
 
     fn status(entries: &[(usize, f64)]) -> Arc<Vec<ByType<f64>>> {
@@ -506,24 +547,31 @@ mod tests {
     #[test]
     fn round_trips_and_keeps_sharing() {
         let shared = status(&[(5, 25.0), (8, 153.0)]);
-        let tables = Tables { status: vec![shared.clone(), shared], reinforce: reinforce(0.8376, 0.0, Some(1.0)) };
+        let rein = reinforce(0.8376, 0.0, Some(1.0));
+        let tables = Tables {
+            status: vec![shared.clone(), shared],
+            reinforce: rein.clone(),
+            others: vec![rein, reinforce(1.0, 0.0, Some(1.0))],
+        };
         let bytes = rkyv::to_bytes::<rkyv::rancor::Error>(&tables).unwrap();
         let back = rkyv::from_bytes::<Tables, rkyv::rancor::Error>(&bytes).unwrap();
         assert_eq!(format!("{back:?}"), format!("{tables:?}"));
         assert!(Arc::ptr_eq(&back.status[0], &back.status[1]));
+        assert!(Arc::ptr_eq(&back.reinforce, &back.others[0]));
+        assert!(!Arc::ptr_eq(&back.reinforce, &back.others[1]));
     }
 
     #[test]
     fn refuses_what_it_cant_store() {
         let ok = || reinforce(1.0, 0.0, Some(1.0));
-        for bad in [&[(11, 100.0)][..], &[(0, 100.0)], &[(6, 25.5)], &[(6, 0.0)], &[(6, 256.0)]] {
-            assert!(!stored(&Tables { status: vec![status(bad)], reinforce: ok() }), "{bad:?}");
+        for bad in [&[(11, 100.0)][..], &[(0, 100.0)], &[(6, 25.5)], &[(6, 0.0)], &[(6, 256.0)], &[(6, -0.0)]] {
+            assert!(!stored(&Tables { status: vec![status(bad)], reinforce: ok(), others: vec![] }), "{bad:?}");
         }
-        for bad in [reinforce(1.00001, 0.0, Some(1.0)), reinforce(1.0, 1.0, Some(1.0)), reinforce(1.0, 0.0, None)] {
-            assert!(!stored(&Tables { status: vec![], reinforce: bad }));
+        for bad in [reinforce(1.00001, 0.0, Some(1.0)), reinforce(1.0, 1.0, Some(1.0)), reinforce(1.0, 0.0, None), reinforce(1.0, 0.0, Some(-0.0)), reinforce(1.0, -0.0, Some(1.0))] {
+            assert!(!stored(&Tables { status: vec![], reinforce: bad, others: vec![] }));
         }
         let mut short = (*ok()).clone();
         short.attack_rates.pop();
-        assert!(!stored(&Tables { status: vec![], reinforce: Arc::new(short) }));
+        assert!(!stored(&Tables { status: vec![], reinforce: Arc::new(short), others: vec![] }));
     }
 }
