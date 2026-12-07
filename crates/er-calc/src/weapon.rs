@@ -133,6 +133,13 @@ pub struct Weapon {
     pub attack_element_correct: Arc<CorrectTable>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attack_element_influence: Option<ByType<ByAttribute<f64>>>,
+    /// The CalcCorrectGraph id for each type (the weapons file stores these and the graphs'
+    /// stages; the curves are attached at load)
+    #[serde(skip)]
+    #[rkyv(with = crate::keyed::Dense<crate::archive::OptId8>)]
+    pub calc_correct_graph_ids: ByType<u8>,
+    /// The evaluated curves for `calc_correct_graph_ids`
+    #[rkyv(with = rkyv::with::Skip)]
     pub calc_correct_graphs: Arc<ByType<Curve>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub paired: Option<bool>,

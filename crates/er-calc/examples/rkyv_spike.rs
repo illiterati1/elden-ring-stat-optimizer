@@ -59,7 +59,24 @@ fn main() {
     let out = std::env::args().nth(1).unwrap_or("/tmp/rkyv-spike".into());
     fs::create_dir_all(&out).unwrap();
     adapter_checks();
-    archive("weapons", &data.weapons, &["regulation-vanilla-v1.17.js"], &out);
+    let weapons_file = er_calc::requests::data::WeaponsFile {
+        calc_correct_graphs: data.calc_correct_graphs.clone(),
+        weapons: data.weapons.clone(),
+    };
+    archive("weapons", &weapons_file, &["regulation-vanilla-v1.17.js"], &out);
+    {
+        // The archive skips the curves: check them attached again at load
+        let bytes = fs::read(format!("{out}/weapons.rkyv")).unwrap();
+        let t = Instant::now();
+        let file: er_calc::requests::data::WeaponsFile =
+            rkyv::from_bytes::<_, rkyv::rancor::Error>(&bytes).unwrap();
+        let deserialized = t.elapsed().as_secs_f64() * 1000.0;
+        let t = Instant::now();
+        let loaded = file.into_weapons().unwrap();
+        println!("weapons load: deserialize {deserialized:.2} ms, attach curves {:.3} ms, same as from JSON: {}",
+            t.elapsed().as_secs_f64() * 1000.0,
+            format!("{loaded:?}") == format!("{:?}", data.weapons));
+    }
     archive("movesets", &data.movesets, &["movesets.json"], &out);
     archive("ashes", &data.ashes, &["ashes.json"], &out);
     archive("enemies", &data.enemy_areas, &["enemies.json"], &out);

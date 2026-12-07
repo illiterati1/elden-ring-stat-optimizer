@@ -73,7 +73,9 @@ pub fn get_spell_buff_weapon(
     correct.0[attribute as usize] = Some(Correct::Own(true));
     let mut attack_element_correct = ByType::default();
     let mut calc_correct_graphs = ByType::default();
+    let mut calc_correct_graph_ids = ByType::default();
     for damage_type in ALL_DAMAGE_TYPES {
+        calc_correct_graph_ids.0[damage_type] = catalyst.calc_correct_graph_ids.0[spell_type];
         attack_element_correct.0[damage_type] = Some(correct.clone());
         calc_correct_graphs.0[damage_type] = catalyst.calc_correct_graphs.0[spell_type].clone();
     }
@@ -83,6 +85,7 @@ pub fn get_spell_buff_weapon(
         name: format!("{} {} +{upgrade_level}", catalyst.name, attribute.name()),
         requirements: ByAttribute::default(),
         attack_element_correct: Arc::new(crate::weapon::CorrectTable(attack_element_correct)),
+        calc_correct_graph_ids,
         calc_correct_graphs: Arc::new(calc_correct_graphs),
         fixed_scaling: Some(fixed_scaling),
         // Only overridden attack is kept: the scaling is the catalyst's at every level

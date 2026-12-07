@@ -80,6 +80,12 @@ adapter!(
     decode: |k| ((k >> 8) as usize, (k & 0xFF) as f64)
 );
 adapter!(
+    /// An optional id 0 to 254; 0xFF is None
+    OptId8, Option<u8>, u8, "an id 0 to 254",
+    encode: |v| match *v { None => Some(0xFF), Some(k) => (k != 0xFF).then_some(k) },
+    decode: |k| (k != 0xFF).then_some(k)
+);
+adapter!(
     /// A whole number 0 to 254
     Whole8, f64, u8, "u8",
     encode: |v| whole(*v, 0xFE),

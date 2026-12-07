@@ -3,7 +3,7 @@
 //! keep the file's order (IndexMap).
 
 use std::num::NonZeroU8;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use indexmap::IndexMap;
@@ -11,7 +11,10 @@ use serde::de::{self, Deserializer, SeqAccess, Visitor};
 use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
 
-use super::regulation::{decode_regulation_data, EncodedRegulationData};
+use super::regulation::{
+    attach_calc_correct_graphs, calc_correct_stages, decode_regulation_data, CalcCorrectStage,
+    EncodedRegulationData,
+};
 use crate::attack_power::ByType;
 use crate::attributes::ByAttribute;
 use crate::calculator::CalcError;
@@ -45,6 +48,8 @@ pub struct GameDataFiles {
 pub struct GameData {
     /// In the regulation data's order (TS `decodeRegulationData`)
     pub weapons: Vec<Arc<Weapon>>,
+    /// The regulation's CalcCorrectGraphs as stages, by id (the weapons file stores these)
+    pub calc_correct_graphs: BTreeMap<u8, Vec<CalcCorrectStage>>,
     /// As in the file: the pool's step lists by index, not expanded (TS `expandMovesets` isn't run)
     pub movesets: MovesetsFile,
     pub buffs: Vec<Buff>,
@@ -83,6 +88,7 @@ impl GameData {
         }
         Ok(GameData {
             weapons,
+            calc_correct_graphs: calc_correct_stages(&regulation)?,
             movesets: parse("movesets.json", &files.movesets)?,
             buffs: parse::<BuffsFile>("buffs.json", &files.buffs)?.buffs,
             ammo: parse("ammo.json", &files.ammo)?,
@@ -1002,4 +1008,19 @@ pub struct EnemyArea {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dlc: Option<bool>,
     pub enemies: Vec<Enemy>,
+}
+
+/// The weapons file: the weapons, and the CalcCorrectGraphs they name by id, as stages
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Debug)]
+pub struct WeaponsFile {
+    pub calc_correct_graphs: BTreeMap<u8, Vec<CalcCorrectStage>>,
+    pub weapons: Vec<Arc<Weapon>>,
+}
+
+impl WeaponsFile {
+    /// The weapons with their curves attached
+    pub fn into_weapons(mut self) -> Result<Vec<Arc<Weapon>>, CalcError> {
+        attach_calc_correct_graphs(self.weapons.iter_mut().map(Arc::make_mut), &self.calc_correct_graphs)?;
+        Ok(self.weapons)
+    }
 }

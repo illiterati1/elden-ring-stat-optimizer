@@ -20,7 +20,7 @@ pub const DEFAULT_DAMAGE_CALC_CORRECT_GRAPH_ID: i32 = 0;
 pub const DEFAULT_STATUS_CALC_CORRECT_GRAPH_ID: i32 = 6;
 
 /// One stage of a CalcCorrectGraph
-#[derive(Clone, Debug, Deserialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CalcCorrectStage {
     /// The highest attribute value where this stage applies (i.e. the "soft cap")
@@ -141,12 +141,6 @@ pub fn decode_regulation_data(
     json: &EncodedRegulationData,
     reforged_quirks: bool,
 ) -> Result<Vec<Weapon>, CalcError> {
-    let graphs: BTreeMap<i32, Curve> = json
-        .calc_correct_graphs
-        .iter()
-        .map(|(&id, graph)| (id, evaluate_calc_correct_graph(graph)))
-        .collect();
-
     let arc = |scales: bool| {
         let mut correct = ByAttribute::default();
         if scales {
@@ -176,10 +170,9 @@ pub fn decode_regulation_data(
     // Shared by the weapons that have the same (lookups only)
     let mut reinforce_by_id: HashMap<i32, Arc<WeaponReinforce>> = HashMap::new();
     let mut status_by_key: HashMap<String, Arc<Vec<ByType<f64>>>> = HashMap::new();
-    let mut graphs_by_ids: HashMap<[i32; ATTACK_POWER_TYPE_COUNT], Arc<ByType<Curve>>> =
-        HashMap::new();
 
-    json.weapons
+    let mut weapons: Vec<Weapon> = json
+        .weapons
         .iter()
         .map(|weapon| {
             let name = &weapon.name;
@@ -211,24 +204,12 @@ pub fn decode_regulation_data(
             for t in ALL_STATUS_TYPES {
                 graph_ids[t] = id_of(t).unwrap_or(DEFAULT_STATUS_CALC_CORRECT_GRAPH_ID);
             }
-            let calc_correct_graphs = match graphs_by_ids.get(&graph_ids) {
-                Some(graphs) => graphs.clone(),
-                None => {
-                    let mut by_type = ByType::default();
-                    for t in ALL_DAMAGE_TYPES.into_iter().chain(ALL_STATUS_TYPES) {
-                        let graph = graphs.get(&graph_ids[t]).ok_or_else(|| {
-                            CalcError(format!(
-                                "No CalcCorrectGraph found for id={} weapon={name}",
-                                graph_ids[t]
-                            ))
-                        })?;
-                        by_type.0[t] = Some(graph.clone());
-                    }
-                    let by_type = Arc::new(by_type);
-                    graphs_by_ids.insert(graph_ids, by_type.clone());
-                    by_type
-                }
-            };
+            let mut calc_correct_graph_ids = ByType::default();
+            for t in ALL_DAMAGE_TYPES.into_iter().chain(ALL_STATUS_TYPES) {
+                calc_correct_graph_ids.0[t] = Some(u8::try_from(graph_ids[t]).map_err(|_| {
+                    CalcError(format!("CalcCorrectGraph id {} is out of range", graph_ids[t]))
+                })?);
+            }
 
             // The status buildup at each upgrade level, from the status SpEffects offset by the
             // level's ReinforceParamWeapon (get_level_attack multiplies the rest of the attack)
@@ -325,7 +306,8 @@ pub fn decode_regulation_data(
                 fixed_scaling: None,
                 attack_element_correct,
                 attack_element_influence: None,
-                calc_correct_graphs,
+                calc_correct_graph_ids,
+                calc_correct_graphs: Arc::default(),
                 paired: weapon.paired,
                 damage_multipliers: None,
                 ammo_offhand_multipliers: None,
@@ -342,5 +324,57 @@ pub fn decode_regulation_data(
                 dlc: weapon.dlc.unwrap_or(false),
             })
         })
+        .collect::<Result<_, CalcError>>()?;
+    attach_calc_correct_graphs(weapons.iter_mut(), &calc_correct_stages(json)?)?;
+    Ok(weapons)
+}
+
+/// The regulation's CalcCorrectGraphs by (u8) id, as stages: what the weapons file stores
+pub fn calc_correct_stages(
+    json: &EncodedRegulationData,
+) -> Result<BTreeMap<u8, Vec<CalcCorrectStage>>, CalcError> {
+    json.calc_correct_graphs
+        .iter()
+        .map(|(&id, stages)| {
+            let id = u8::try_from(id)
+                .map_err(|_| CalcError(format!("CalcCorrectGraph id {id} is out of range")))?;
+            Ok((id, stages.clone()))
+        })
         .collect()
 }
+
+/// Fills in each weapon's curves from its graph ids: the graphs are evaluated once, and weapons
+/// with the same ids share one table
+pub fn attach_calc_correct_graphs<'a>(
+    weapons: impl Iterator<Item = &'a mut Weapon>,
+    stages: &BTreeMap<u8, Vec<CalcCorrectStage>>,
+) -> Result<(), CalcError> {
+    let curves: BTreeMap<u8, Curve> =
+        stages.iter().map(|(&id, graph)| (id, evaluate_calc_correct_graph(graph))).collect();
+    let mut by_ids: HashMap<[Option<u8>; ATTACK_POWER_TYPE_COUNT], Arc<ByType<Curve>>> =
+        HashMap::new();
+    for weapon in weapons {
+        let ids = weapon.calc_correct_graph_ids.0;
+        let table = match by_ids.get(&ids) {
+            Some(table) => table.clone(),
+            None => {
+                let mut table = ByType::default();
+                for (t, id) in weapon.calc_correct_graph_ids.entries() {
+                    let curve = curves.get(id).ok_or_else(|| {
+                        CalcError(format!(
+                            "No CalcCorrectGraph found for id={id} weapon={}",
+                            weapon.name
+                        ))
+                    })?;
+                    table.0[t] = Some(curve.clone());
+                }
+                let table = Arc::new(table);
+                by_ids.insert(ids, table.clone());
+                table
+            }
+        };
+        weapon.calc_correct_graphs = table;
+    }
+    Ok(())
+}
+
