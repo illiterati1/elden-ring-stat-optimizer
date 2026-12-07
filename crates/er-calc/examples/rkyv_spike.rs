@@ -71,6 +71,10 @@ fn main() {
         let file: er_calc::requests::data::WeaponsFile =
             rkyv::from_bytes::<_, rkyv::rancor::Error>(&bytes).unwrap();
         let deserialized = t.elapsed().as_secs_f64() * 1000.0;
+        let mut derived = (*data.weapons[0]).clone();
+        derived.ammo_stance = Some(1.0);
+        println!("weapon with ammo_stance set: {}",
+            if rkyv::to_bytes::<rkyv::rancor::Error>(&derived).is_err() { "refused" } else { "STORED" });
         let t = Instant::now();
         let loaded = file.into_weapons().unwrap();
         println!("weapons load: deserialize {deserialized:.2} ms, attach curves {:.3} ms, same as from JSON: {}",

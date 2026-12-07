@@ -120,6 +120,7 @@ pub struct Weapon {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status_attack: Option<Arc<Vec<ByType<f64>>>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::Unset)]
     pub attack_additions: Option<Vec<ByType<f64>>>,
     #[serde(
         default,
@@ -127,11 +128,14 @@ pub struct Weapon {
         serialize_with = "serialize_level_overrides",
         skip_serializing_if = "BTreeMap::is_empty"
     )]
+    #[rkyv(with = crate::archive::Unset)]
     pub level_overrides: BTreeMap<u8, WeaponLevelOverride>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::Unset)]
     pub fixed_scaling: Option<ByAttribute<f64>>,
     pub attack_element_correct: Arc<CorrectTable>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::Unset)]
     pub attack_element_influence: Option<ByType<ByAttribute<f64>>>,
     /// The CalcCorrectGraph id for each type (the weapons file stores these and the graphs'
     /// stages; the curves are attached at load)
@@ -145,6 +149,7 @@ pub struct Weapon {
     pub paired: Option<bool>,
     /// Multipliers to damage dealt, by damage type, after enemy defenses
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::Unset)]
     pub damage_multipliers: Option<ByType<f64>>,
     /// The ammunition's damage multipliers from a weapon held in the other hand, by its name
     #[serde(
@@ -152,6 +157,7 @@ pub struct Weapon {
         deserialize_with = "crate::js::opt_js_object",
         skip_serializing_if = "Option::is_none"
     )]
+    #[rkyv(with = crate::archive::Unset)]
     pub ammo_offhand_multipliers: Option<IndexMap<String, ByType<f64>>>,
     /// Damage multipliers against enemy types
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -162,20 +168,23 @@ pub struct Weapon {
     pub weight: Option<f64>,
     /// Stance damage of the ammunition a ranged weapon is firing, which replaces the weapon's own
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
+    #[rkyv(with = crate::archive::Unset)]
     pub ammo_stance: Option<f64>,
     /// Each shot's stamina cost with the ammunition a ranged weapon is firing (before its rate)
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
+    #[rkyv(with = crate::archive::Unset)]
     pub ammo_stamina: Option<f64>,
     /// Names of the ammunition a ranged weapon is firing, for skills that fire some differently
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::Unset)]
     pub ammo_names: Option<Vec<String>>,
     /// For a weapon firing several bolts per shot, how many and their motion values
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::Unset)]
     pub ammo_shots: Option<AmmoShots>,
     /// Physical damage type of the ammunition a ranged weapon is firing, e.g. pierce
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = crate::archive::Unset)]
     pub ammo_physical_type: Option<PhysicalType>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sorcery_tool: Option<bool>,

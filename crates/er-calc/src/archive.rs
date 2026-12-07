@@ -176,3 +176,56 @@ impl<D: Fallible + ?Sized> DeserializeWith<ArchivedCorrectBits, CorrectTable, D>
         Ok(table)
     }
 }
+
+/// A field the archive doesn't store because it's always empty there (set only on weapons
+/// derived at runtime). Archiving refuses a value that is set, so nothing is dropped silently.
+pub struct Unset;
+
+#[derive(Debug)]
+pub struct SetButNotStored;
+impl std::fmt::Display for SetButNotStored {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "a field the archive doesn't store is set")
+    }
+}
+impl std::error::Error for SetButNotStored {}
+
+/// Values with an empty state: `None`, an empty map
+pub trait Empty: Default {
+    fn is_empty_value(&self) -> bool;
+}
+impl<T> Empty for Option<T> {
+    fn is_empty_value(&self) -> bool {
+        self.is_none()
+    }
+}
+impl<K, V> Empty for std::collections::BTreeMap<K, V> {
+    fn is_empty_value(&self) -> bool {
+        self.is_empty()
+    }
+}
+
+impl<F: Empty> ArchiveWith<F> for Unset {
+    type Archived = ();
+    type Resolver = ();
+    fn resolve_with(_: &F, _: (), _: Place<()>) {}
+}
+
+impl<F: Empty, S: Fallible + ?Sized> SerializeWith<F, S> for Unset
+where
+    S::Error: Source,
+{
+    fn serialize_with(field: &F, _: &mut S) -> Result<(), S::Error> {
+        if field.is_empty_value() {
+            Ok(())
+        } else {
+            Err(S::Error::new(SetButNotStored))
+        }
+    }
+}
+
+impl<F: Empty, D: Fallible + ?Sized> DeserializeWith<(), F, D> for Unset {
+    fn deserialize_with(_: &(), _: &mut D) -> Result<F, D::Error> {
+        Ok(F::default())
+    }
+}
