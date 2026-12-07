@@ -106,7 +106,7 @@ pub fn field_sizes(data: &GameData) {
         }};
     }
     println!("{} weapons", data.weapons.len());
-    size!("name+weapon_name+url", |w| (w.name.clone(), w.weapon_name.clone(), w.url.clone()));
+    size!("name+weapon_name", |w| (w.name.clone(), w.weapon_name.clone()));
     size!("requirements", |w| w.requirements.clone());
     size!("unupgraded_attack", |w| w.unupgraded_attack.clone());
     size!("unupgraded_scaling", |w| w.unupgraded_scaling.clone());

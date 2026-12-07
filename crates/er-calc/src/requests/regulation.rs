@@ -5,7 +5,7 @@ use std::num::NonZeroU8;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 
 use crate::attack_power::{
     AttackPowerType, ByType, ALL_DAMAGE_TYPES, ALL_STATUS_TYPES, ATTACK_POWER_TYPE_COUNT, BLEED,
@@ -61,9 +61,6 @@ pub struct EncodedRegulationData {
 pub struct EncodedWeapon {
     pub name: String,
     pub weapon_name: String,
-    /// Absent (None) for the wiki's page for the weapon, or null (Some(None)) for no link
-    #[serde(default, deserialize_with = "present")]
-    pub url: Option<String>,
     pub affinity_id: i8,
     pub weapon_type: u8,
     pub requirements: ByAttribute<NonZeroU8>,
@@ -79,13 +76,6 @@ pub struct EncodedWeapon {
     pub sorcery_tool: Option<bool>,
     pub incantation_tool: Option<bool>,
     pub dlc: Option<bool>,
-}
-
-/// A field that's there, even as null (use with `#[serde(default)]`)
-fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
-    deserializer: D,
-) -> Result<Option<T>, D::Error> {
-    T::deserialize(deserializer).map(Some)
 }
 
 /// Precomputes a CalcCorrectGraph into the scaling at each attribute value (TS
@@ -286,7 +276,6 @@ pub fn decode_regulation_data(
             Ok(Weapon {
                 name: name.clone(),
                 weapon_name: weapon.weapon_name.clone(),
-                url: weapon.url.clone(),
                 affinity_id: weapon.affinity_id,
                 weapon_type: weapon.weapon_type,
                 requirements: weapon.requirements.clone(),

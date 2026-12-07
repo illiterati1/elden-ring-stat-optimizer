@@ -160,10 +160,6 @@ export interface Weapon {
    */
   weaponName: string;
 
-  /**
-   * The weapon's wiki link, if it isn't the one derived from `weaponName` (see `wikiUrl`)
-   */
-  url?: string;
 
   /**
    * The affinity of the weapon for filtering, see uiUtils.tsx for a full list of vanilla affinities
@@ -301,8 +297,10 @@ export interface Weapon {
 }
 
 /**
- * @returns the weapon's wiki link: its `url`, or the page named after its base weapon
+ * @returns the wiki page for a base weapon name, e.g. "Nightrider Glaive"
  */
-export function wikiUrl(weapon: Pick<Weapon, "url" | "weaponName">): string {
-  return weapon.url ?? `https://eldenring.wiki.gg/wiki/${weapon.weaponName.replaceAll(" ", "_")}`;
+export function wikiUrl(weaponName: string): string {
+  // Madding Hand's page is the incantation
+  const page = weaponName === "Madding Hand" ? "Madding Hand (weapon)" : weaponName;
+  return `https://eldenring.wiki.gg/wiki/${page.replaceAll(" ", "_")}`;
 }

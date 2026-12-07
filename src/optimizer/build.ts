@@ -1864,7 +1864,7 @@ function getNotApplicableResult(
     weaponName: weapon.name,
     ...(skillVariant && { skillVariant }),
     ...(row && { row }),
-    url: wikiUrl(weapon),
+    url: wikiUrl(weapon.weaponName),
     applicable: false,
     exact: true,
     startValue: 0,
@@ -2480,7 +2480,7 @@ export function optimizeBuild(
   return {
     weaponName: weapon.name,
     ...(row && { row }),
-    url: wikiUrl(weapon),
+    url: wikiUrl(weapon.weaponName),
     applicable: true,
     ...((buffNote || !meetsCastingRequirements) && {
       buffNote:

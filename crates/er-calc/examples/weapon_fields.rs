@@ -48,7 +48,7 @@ fn main() {
             })*
         };
     }
-    fields!(name, weapon_name, url, affinity_id, weapon_type, requirements,
+    fields!(name, weapon_name, affinity_id, weapon_type, requirements,
         max_upgrade_level, unupgraded_attack, unupgraded_scaling, reinforce, status_attack,
         attack_additions, level_overrides, fixed_scaling, attack_element_correct,
         attack_element_influence, calc_correct_graphs, paired, damage_multipliers,

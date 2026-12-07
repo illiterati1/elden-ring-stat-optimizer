@@ -63,6 +63,7 @@ export interface EncodedRegulationDataJson {
 export interface EncodedWeaponJson {
   name: string;
   weaponName: string;
+  /** A wiki link the app doesn't use (see wikiUrl) */
   url?: string;
   affinityId: number;
   weaponType: WeaponType;
@@ -193,6 +194,7 @@ export function decodeRegulationData(
       attack: unupgradedAttack,
       attributeScaling: unupgradedAttributeScaling,
       dlc = false,
+      url: _url,
       ...weapon
     }): Weapon => {
       const attackElementCorrect = attackElementCorrectsById.get(attackElementCorrectId);
