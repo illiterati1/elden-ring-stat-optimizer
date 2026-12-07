@@ -57,6 +57,13 @@ scripts' comments; then remove them from here. `scripts/predict.ts` gives the ca
   and other equip loads (the dash's 24 frames may depend on it). To settle: `presser.exe run` with
   an L1 mode, on a powerstance.
 
+- Claws' powerstance L1 #1 (a22 034000; Raptor Talons, Bloodhound Claws, Claws of Night,
+  Hookclaws, Venomous Fang): its TAE has a block cancel (flag 22) at 54 frames and no jump (flag
+  32), the only powerstance L1 in the game like that (every other step, the claws' #2-#6 included,
+  has a jump and no block), so maybe a 22-for-32 slip. The calculator follows the TAE: no jump
+  after it. To settle: after #1 alone, mash jump from about 40 frames in, and separately hold block
+  (does it start at 54?).
+
 ## Discrepancies to look into
 
 "Minor:" marks ones that are only a frame difference of 4 or fewer.
