@@ -409,8 +409,8 @@ macro_rules! sizes {
 fn main() {
     let mut sizes = sizes!(
         Weapon, WeaponReinforce, WeaponLevelOverride, AmmoShots, Correct, EnemyType, EnemyTypeRates,
-        Curve, MotionValue, MovesetHitDetails, SweetSpot, Cancels, Landing, StepTiming, PoolEntry,
-        PooledTiming, LeftHandRow, PooledMoveset, MovesetsFile, BuffKind, ArmorSlot, BuffType,
+        Curve, MotionValue, HitOwnAttack, Cancels, Landing, StepTiming, RareStepTiming, Attack,
+        LeftHandRow, PooledMoveset, MovesetsFile, BuffKind, ArmorSlot, BuffType,
         HpRange, BuffDataEffect, Buff, AmmoClass, AmmoWeaponBonus, AmmoGroup, AshOfWar, AshWeapon,
         AshHitDetails, Hands, SkillButton, FollowUp, ExtraHit, SkillPartTiming, SkillHits, Skill,
         Ashes, EnemyNgPlus, Enemy, EnemyArea, BuffEffect, SkillUpkeep, CriticalEffect, HpDamage,
@@ -454,7 +454,12 @@ fn main() {
             seen_shared: HashSet::new(),
             missing: HashSet::new(),
         };
-        part.run(&mut s).unwrap();
+        if name == "movesets" {
+            // serializes as the JSON file, not as archived: counted from the archived layout
+            s.rows = movesets_rows(&data.movesets);
+        } else {
+            part.run(&mut s).unwrap();
+        }
         let est: usize = s.rows.values().map(|r| r.1).sum();
         let actual = std::fs::metadata(format!("/tmp/rkyv-spike/{name}.rkyv")).map_or(0, |m| m.len() as usize);
         println!("| {name} | {est} | {actual} | {:+.1}% |", (est as f64 / actual as f64 - 1.0) * 100.0);
@@ -484,6 +489,63 @@ fn main() {
             cumulative as f64 * 100.0 / est_total as f64
         );
     }
+}
+
+/// The movesets file's archived bytes by field, from its archived records' sizes
+fn movesets_rows(m: &MovesetsFile) -> BTreeMap<String, (usize, usize)> {
+    use rkyv::Archived;
+    let mut rows = BTreeMap::new();
+    let mut add = |row: &str, items: usize, bytes: usize| {
+        let r: &mut (usize, usize) = rows.entry(row.to_string()).or_default();
+        r.0 += items;
+        r.1 += bytes;
+    };
+    let text = |texts: &mut dyn Iterator<Item = &String>| -> (usize, usize) {
+        let long: Vec<usize> = texts.map(|t| t.len()).filter(|&n| n > 8).collect();
+        (long.len(), long.iter().sum())
+    };
+    add("(root)", 1, size_of::<Archived<MovesetsFile>>());
+    // IndexMap: (key, value) entries + a swiss table of u32 indexes (estimated, as for other maps)
+    let n = m.weapons.len();
+    let entry = (8 + size_of::<Archived<PooledMoveset>>()).next_multiple_of(8);
+    let capacity = (n * 8).div_ceil(7).next_power_of_two().max(n);
+    add("weapons{} (entries + table)", n, entry * n + capacity * 5 + 16);
+    let (k, b) = text(&mut m.weapons.keys());
+    add("weapons{} key text", k, b);
+    let attacks: usize = m.weapons.values()
+        .flat_map(|w| [&w.one_handed_attacks, &w.two_handed_attacks])
+        .map(|a| a.as_ref().map_or(0, Vec::len))
+        .sum();
+    add("PooledMoveset.{1h,2h}[] (Attack records)", attacks, attacks * size_of::<Archived<Attack>>());
+    add("attack_names[]", m.attack_names.len(), m.attack_names.len() * 8);
+    let (k, b) = text(&mut m.attack_names.iter());
+    add("attack_names[] (text)", k, b);
+    add("hit_kinds[]", m.hit_kinds.len(), m.hit_kinds.len() * 8);
+    add("hit_lists[]", m.hit_lists.len(), m.hit_lists.len() * 2);
+    add("hit_steps[]", m.hit_steps.len(), m.hit_steps.len() * 2);
+    add("MovesetHit (records)", m.hits.len(), m.hits.len() * size_of::<Archived<MovesetHit>>());
+    let by_type = m.hits.iter().filter(|h| matches!(h.motion_value, MotionValue::ByType(_))).count();
+    add("MovesetHit.motion_value by type (boxed [u8; 5])", by_type, by_type * 5);
+    let own: Vec<&HitOwnAttack> = m.hits.iter().filter_map(|h| h.own_attack.as_deref()).collect();
+    add("HitOwnAttack (records)", own.len(), own.len() * size_of::<Archived<HitOwnAttack>>());
+    let flat: usize = own.iter().filter_map(|o| o.flat.as_ref()).map(Vec::len).sum();
+    add("HitOwnAttack.flat[]", flat, flat);
+    let rates: usize = own.iter().filter_map(|o| o.correct.as_ref())
+        .flat_map(|c| c.0.iter().flatten())
+        .flat_map(|a| a.0.iter().flatten())
+        .filter(|c| matches!(c, Correct::Rate(_)))
+        .count();
+    add("HitOwnAttack.correct rates[]", rates, rates * 2);
+    add("timing_lists[]", m.timing_lists.len(), m.timing_lists.len() * 2);
+    add("StepTiming (records)", m.steps.len(), m.steps.len() * size_of::<Archived<StepTiming>>());
+    let rare = m.steps.iter().filter(|s| s.rare.is_some()).count();
+    add("RareStepTiming (records)", rare, rare * size_of::<Archived<RareStepTiming>>());
+    add("hit_times[]", m.hit_times.len(), m.hit_times.len() * 2);
+    add("hit_stamina[]", m.hit_stamina.len(), m.hit_stamina.len());
+    add("left_hand_tables[]", m.left_hand_tables.len(), m.left_hand_tables.len() * 8);
+    let rows_count: usize = m.left_hand_tables.iter().map(Vec::len).sum();
+    add("LeftHandRow (records)", rows_count, rows_count * size_of::<Archived<LeftHandRow>>());
+    rows
 }
 
 mod erased {

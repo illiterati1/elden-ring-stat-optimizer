@@ -5,14 +5,15 @@
 use serde::{Deserialize, Serialize};
 
 use super::data::{
-    Cancels, GameData, MotionValue, MovesetHit, PooledAttacks, PooledMoveset, StepTiming, SweetSpot,
+    Attack, Cancels, GameData, LeftHandRow, MotionValue, MovesetHit, MovesetsFile, PooledMoveset,
+    StepTiming, SweetSpot,
 };
 use super::ranged::{
     get_bow_shot_times, get_jump_landing_shot_times, get_jump_shot_times,
     is_jump_landing_shot_weapon,
 };
 use crate::attack_power::ALL_DAMAGE_TYPES;
-use crate::js::{js_max, js_min, js_number_string, js_round};
+use crate::js::{js_max, js_min, js_round};
 use crate::optimizer::build::attack::{
     AttackData, AttackDataHit, EarliestAttack, MoveStamina, StepTimes,
 };
@@ -340,6 +341,7 @@ pub fn get_earliest_attack(
 
 /// Each step's times, or None if the timings don't have them all (TS `getStepTimes`)
 fn get_step_times(
+    movesets: &MovesetsFile,
     attack: &str,
     timing: Option<&[StepTiming]>,
     step_count: usize,
@@ -354,13 +356,17 @@ fn get_step_times(
     let mounted = is_mounted_attack(attack);
     let times = timing[..step_count].iter().enumerate().map(|(i, step)| {
         // From the jump press: the attack, and its landing recovery once it lands
-        if let Some(landing) = &step.landing {
+        if let Some(landing) = step.landing() {
             let lead = JUMP_ATTACK_START + STEP_START_DELAY;
             let right_hand_attack = landing.right_hand_attack.map(|t| JUMP_AIR_TIME + t);
             let earliest = get_earliest_attack(0.0, None, right_hand_attack, None, false, catalyst);
             return StepTimes {
                 lead,
-                hits: step.hits.iter().map(|&time| lead + time).collect(),
+                hits: movesets
+                    .hit_times(step)
+                    .iter()
+                    .map(|&time| lead + time)
+                    .collect(),
                 earliest,
                 right_hand_attack,
                 roll: landing.roll.map(|t| JUMP_AIR_TIME + t),
@@ -378,16 +384,16 @@ fn get_step_times(
         let crouching_start = crouching_rolling_attack(attack).map(|_| CROUCHING_ATTACK_START);
         let movement_start = rolling_start.or(crouching_start);
         let running = is_running_attack(attack);
-        let lead = step.start.unwrap_or(STEP_START_DELAY)
+        let lead = step.start().unwrap_or(STEP_START_DELAY)
             + movement_start.map_or(0.0, |start| STEP_START_DELAY + start)
             + if running { RUNNING_ATTACK_START } else { 0.0 };
         let cut = cut_short.is_some() && i == step_count - 1;
         let own_cancel = match button {
             Some(Button::L1) if !cut => earlier(
-                Button::L1.cancel(step.cancels.as_ref()),
+                Button::L1.cancel(Some(&step.cancels)),
                 step.left_hand_attack,
             ),
-            Some(button) if !cut => button.cancel(step.cancels.as_ref()),
+            Some(button) if !cut => button.cancel(Some(&step.cancels)),
             _ => None,
         };
         let own = match (own_cancel, step.right_hand_attack) {
@@ -403,13 +409,13 @@ fn get_step_times(
             if button.is_some() {
                 None
             } else {
-                let cancels = step.cancels.as_ref();
+                let cancels = Some(&step.cancels);
                 earliest_known([Button::R1.cancel(cancels), Button::R2.cancel(cancels)])
             }
         });
         let earliest = get_earliest_attack(
             lead,
-            step.cancels.as_ref(),
+            Some(&step.cancels),
             step.right_hand_attack,
             step.left_hand_attack,
             mounted,
@@ -443,11 +449,15 @@ fn get_step_times(
         } else {
             None
         };
-        let repeat = freed.or(moved).or(own).or(right_hand).or(step.end);
+        let repeat = freed.or(moved).or(own).or(right_hand).or(step.end());
         let unless_mounted = |time: Option<f64>| time.filter(|_| !mounted).map(|t| lead + t);
         StepTimes {
             lead,
-            hits: step.hits.iter().map(|&time| lead + time).collect(),
+            hits: movesets
+                .hit_times(step)
+                .iter()
+                .map(|&time| lead + time)
+                .collect(),
             earliest,
             right_hand_attack: step.right_hand_attack.map(|t| lead + t),
             quick_l2: step.quick_l2.map(|t| lead + t),
@@ -474,6 +484,7 @@ pub struct ChainLength {
 
 /// TS `getChainLength`
 fn get_chain_length(
+    movesets: &MovesetsFile,
     attack: &str,
     timing: Option<&[StepTiming]>,
     step_count: usize,
@@ -493,7 +504,7 @@ fn get_chain_length(
     }
     // (the whole chain's times, not as a catalyst's: the TS passes no catalyst flag here)
     limit_chain_length(step_count, Some(limit), || {
-        get_step_times(attack, timing, step_count, None, false)
+        get_step_times(movesets, attack, timing, step_count, None, false)
     })
 }
 
@@ -618,7 +629,7 @@ pub fn with_offhand_rows(
         data.movesets
             .weapons
             .get(name)
-            .and_then(|moveset| moveset.left_hand_rows.as_ref())
+            .and_then(|moveset| data.movesets.left_hand_rows(moveset))
     };
     let (Some(main_rows), Some(offhand_rows)) = (rows(main_weapon_name), rows(offhand_weapon_name))
     else {
@@ -629,8 +640,7 @@ pub fn with_offhand_rows(
     }
     let rows_of = |hit: &AttackDataHit| match hit.judge {
         Some(judge) if hit.left_hand() => {
-            let key = js_number_string(judge);
-            Some((main_rows.get(&key), offhand_rows.get(&key)))
+            Some((row_for(main_rows, judge), row_for(offhand_rows, judge)))
         }
         _ => None,
     };
@@ -666,7 +676,9 @@ pub fn with_offhand_rows(
                         }),
                         stance_motion_value: scale(hit.stance_motion_value, stance_rate),
                         physical_type: match offhand.physical_type {
-                            Some(index) => physical_type_at(index).unwrap_or(hit.physical_type),
+                            Some(index) => {
+                                physical_type_at(f64::from(index)).unwrap_or(hit.physical_type)
+                            }
                             None => hit.physical_type,
                         },
                         ..hit.clone()
@@ -731,6 +743,12 @@ pub fn with_offhand_rows(
     }
 }
 
+/// The row for a behavior judge ID (the file's rows are by ID as a JS object key, the TS looks
+/// them up by the ID's text)
+fn row_for(rows: &[LeftHandRow], judge: f64) -> Option<&LeftHandRow> {
+    rows.iter().find(|row| f64::from(row.judge) == judge)
+}
+
 /// `allPhysicalTypes[index]` for a data file's index (None past the end, as `undefined`)
 fn physical_type_at(index: f64) -> Option<PhysicalType> {
     (index >= 0.0 && index.fract() == 0.0)
@@ -765,24 +783,22 @@ enum Hands {
 }
 
 impl Hands {
-    fn attacks(self, moveset: &PooledMoveset) -> Option<&PooledAttacks> {
-        match self {
+    /// The hands' attack with this name, if they have it
+    fn attack<'a>(
+        self,
+        movesets: &MovesetsFile,
+        moveset: &'a PooledMoveset,
+        attack: &str,
+    ) -> Option<&'a Attack> {
+        let attacks = match self {
             Hands::One => moveset.one_handed_attacks.as_ref(),
             Hands::Two => moveset.two_handed_attacks.as_ref(),
-        }
+        };
+        movesets.find_attack(attacks?, attack)
     }
 
-    fn timing(self, moveset: &PooledMoveset) -> Option<&PooledAttacks> {
-        let timing = moveset.timing.as_ref()?;
-        match self {
-            Hands::One => timing.one_handed.as_ref(),
-            Hands::Two => timing.two_handed.as_ref(),
-        }
-    }
-
-    fn has(self, moveset: &PooledMoveset, attack: &str) -> bool {
-        self.attacks(moveset)
-            .is_some_and(|attacks| attacks.contains_key(attack))
+    fn has(self, movesets: &MovesetsFile, moveset: &PooledMoveset, attack: &str) -> bool {
+        self.attack(movesets, moveset, attack).is_some()
     }
 }
 
@@ -852,27 +868,28 @@ pub fn get_attack_data(
     // A crouching attack left out of the hands' data (it hits differently from the rolling attack)
     // isn't the other hands'
     if let Some(rolling) = crouching_rolling_attack(attack) {
-        if preferred.has(moveset, rolling) && !preferred.has(moveset, attack) {
+        if preferred.has(&data.movesets, moveset, rolling)
+            && !preferred.has(&data.movesets, moveset, attack)
+        {
             return None;
         }
     }
-    let hands = if preferred.has(moveset, attack) {
+    let hands = if preferred.has(&data.movesets, moveset, attack) {
         preferred
     } else {
         fallback
     };
-    let all_steps = data.movesets.steps(*hands.attacks(moveset)?.get(attack)?)?;
-    let timing = hands
-        .timing(moveset)
-        .and_then(|timing| timing.get(attack))
-        .and_then(|&index| data.movesets.timing(index));
+    let found = hands.attack(&data.movesets, moveset, attack)?;
+    let all_steps = data.movesets.steps(found.hits)?;
+    let timing = found.timing.and_then(|list| data.movesets.timing(list));
     // A chain cut short doesn't go on to its next step or start again
-    let chain = get_chain_length(attack, timing, all_steps.len(), limit);
+    let chain = get_chain_length(&data.movesets, attack, timing, all_steps.len(), limit);
     if chain.length == 0 {
         return None;
     }
     let steps = &all_steps[..chain.length];
     let step_times = get_step_times(
+        &data.movesets,
         attack,
         timing,
         steps.len(),
@@ -897,7 +914,7 @@ pub fn get_attack_data(
         .collect();
     let total_weight = raw_weights.iter().fold(0.0, |sum, weight| sum + weight);
     let timing_step = |i: usize| timing.and_then(|timing| timing.get(i));
-    let any_timing = |has: fn(&StepTiming) -> bool| timing.is_some_and(|t| t.iter().any(has));
+    let any_timing = |has: &dyn Fn(&StepTiming) -> bool| timing.is_some_and(|t| t.iter().any(has));
     let mut attack_data = AttackData::new(
         steps
             .iter()
@@ -906,9 +923,8 @@ pub fn get_attack_data(
                 step.iter()
                     .enumerate()
                     .map(|(hit_index, hit)| {
-                        let sweet_spot =
-                            timing_step(step_index).and_then(|timing| timing.sweet_spot.as_ref());
-                        moveset_hit(hit, in_sweet_spot(sweet_spot, hit_index))
+                        let sweet_spot = timing_step(step_index).and_then(StepTiming::sweet_spot);
+                        moveset_hit(&data.movesets, hit, in_sweet_spot(sweet_spot, hit_index))
                     })
                     .collect()
             })
@@ -924,14 +940,14 @@ pub fn get_attack_data(
         get_stance_base(data, weapon),
     );
     attack_data.chain = chain_attack.then_some(true);
-    if any_timing(|step| step.stamina.is_some()) {
+    if any_timing(&|step| step.stamina.is_some()) {
         attack_data.stamina = Some(
             (0..steps.len())
                 .map(|i| timing_step(i).and_then(|step| step.stamina))
                 .collect(),
         );
     }
-    if any_timing(|step| step.left_stamina.is_some()) {
+    if any_timing(&|step| step.left_stamina.is_some()) {
         attack_data.left_stamina = Some(
             (0..steps.len())
                 .map(|i| {
@@ -942,10 +958,10 @@ pub fn get_attack_data(
                 .collect(),
         );
     }
-    if any_timing(|step| step.hit_stamina.is_some()) {
+    if any_timing(&|step| data.movesets.has_hit_stamina(step)) {
         attack_data.hit_stamina = Some(
             (0..steps.len())
-                .map(|i| timing_step(i).and_then(|step| step.hit_stamina.clone()))
+                .map(|i| timing_step(i).and_then(|step| data.movesets.hit_stamina(step)))
                 .collect(),
         );
     }
@@ -956,11 +972,12 @@ pub fn get_attack_data(
 }
 
 /// A moveset hit as an attack's hit (TS buildAttackData's step map)
-fn moveset_hit(hit: &MovesetHit, sweet_spot: bool) -> AttackDataHit {
-    let details = hit.details.as_ref();
-    let kind = details
-        .and_then(|details| details.kind.clone())
-        .filter(|kind| !kind.is_empty());
+fn moveset_hit(movesets: &MovesetsFile, hit: &MovesetHit, sweet_spot: bool) -> AttackDataHit {
+    let own_attack = hit.own_attack.as_deref();
+    let kind = movesets
+        .hit_kind(hit)
+        .filter(|kind| !kind.is_empty())
+        .map(str::to_string);
     let (motion_value, motion_values) = match &hit.motion_value {
         MotionValue::One(value) => (*value, None),
         MotionValue::ByType(values) => (
@@ -971,21 +988,15 @@ fn moveset_hit(hit: &MovesetHit, sweet_spot: bool) -> AttackDataHit {
     AttackDataHit {
         motion_value,
         motion_values,
-        flat_attack: details
-            .and_then(|details| details.flat.as_ref())
+        flat_attack: own_attack
+            .and_then(|own| own.flat.as_ref())
             .map(|flat| flat.iter().map(|&value| Some(value)).collect()),
-        no_two_hand_bonus: details
-            .and_then(|details| details.no_two_hand_bonus)
-            .filter(|&bonus| bonus),
-        attack_element_correct: details.and_then(|details| details.correct.clone()),
-        categories: details.and_then(|details| details.categories.clone()),
-        buff_motion_value: details.and_then(|details| details.buff_motion_value),
-        left_hand: details
-            .and_then(|details| details.left_hand)
-            .filter(|&left| left),
-        judge: details
-            .and_then(|details| details.judge)
-            .map(|judge| judge as f64),
+        no_two_hand_bonus: hit.no_two_hand_bonus.filter(|&bonus| bonus),
+        attack_element_correct: own_attack.and_then(|own| own.correct.clone()),
+        categories: hit.categories.clone(),
+        buff_motion_value: hit.buff_motion_value,
+        left_hand: hit.left_hand.filter(|&left| left),
+        judge: hit.judge.map(f64::from),
         // A flail's weapon hits are counted at its sweet spot, where their windows open in one
         damage_rates: (sweet_spot && kind.is_none()).then(|| {
             ALL_DAMAGE_TYPES

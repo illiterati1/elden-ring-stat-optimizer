@@ -98,6 +98,7 @@ fn main() {
             format!("{unindexed:?}") == format!("{decoded:?}"));
     }
     archive("movesets", &data.movesets, &["movesets.json"], &out);
+    moveset_checks(&data, &files.movesets, &out);
     archive("ashes", &data.ashes, &["ashes.json"], &out);
     archive("enemies", &data.enemy_areas, &["enemies.json"], &out);
     archive("buffs", &data.buffs, &["buffs.json"], &out);
@@ -152,27 +153,20 @@ pub fn distinct(data: &GameData) {
     d!("damage_multipliers", |w: &std::sync::Arc<er_calc::weapon::Weapon>| w.damage_multipliers.clone());
     d!("requirements", |w: &std::sync::Arc<er_calc::weapon::Weapon>| w.requirements.clone());
     d!("enemy_type_rates", |w: &std::sync::Arc<er_calc::weapon::Weapon>| w.enemy_type_rates.clone());
-    let mut steps = 0; let mut filled = 0; let mut hits = 0;
-    for e in &data.movesets.pool {
-        match e {
-            er_calc::requests::data::PoolEntry::Timing(t) => for s in t {
-                steps += 1;
-                let opts = [s.start, s.stamina, s.left_stamina, s.end, s.right_hand_attack, s.left_hand_attack, s.quick_l2, s.l2, s.roll, s.block, s.move_, s.jump];
-                filled += opts.iter().filter(|o| o.is_some()).count();
-            },
-            er_calc::requests::data::PoolEntry::Hits(h) => hits += h.iter().map(|s| s.len()).sum::<usize>(),
-        }
-    }
-    println!("  moveset timing steps {steps}, {:.1} of 12 Option<f64> fields set on average; hits {hits}", filled as f64 / steps as f64);
+    let m = &data.movesets;
+    let filled: usize = m.steps.iter().map(|s| {
+        [s.start(), s.stamina, s.left_stamina, s.end(), s.right_hand_attack, s.left_hand_attack, s.quick_l2, s.l2, s.roll, s.block, s.move_, s.jump]
+            .iter().filter(|o| o.is_some()).count()
+    }).sum();
+    println!("  moveset timing steps {}, {:.1} of 12 Option<f64> fields set on average; hits {}", m.steps.len(), filled as f64 / m.steps.len() as f64, m.hits.len());
 }
 
 pub fn record_sizes(data: &GameData) {
     use er_calc::requests::data::*;
     use std::mem::size_of;
     macro_rules! s { ($($t:ty),*) => {$(println!("  {:40} {:>4} B", stringify!($t), size_of::<rkyv::Archived<$t>>());)*} }
-    s!(er_calc::weapon::Weapon, MovesetHit, StepTiming, PooledMoveset, MovesetHitDetails, Skill, SkillHits, AshWeapon, Buff, Enemy, AmmoGroup);
-    let names: usize = data.movesets.weapons.values().map(|m| m.one_handed_attacks.as_ref().map_or(0, |a| a.keys().map(|k| k.len()).sum::<usize>()) + m.two_handed_attacks.as_ref().map_or(0, |a| a.keys().map(|k| k.len()).sum::<usize>())).sum();
-    println!("  movesets: {} weapons, attack-name bytes {}", data.movesets.weapons.len(), names);
+    s!(er_calc::weapon::Weapon, MovesetHit, StepTiming, PooledMoveset, HitOwnAttack, Skill, SkillHits, AshWeapon, Buff, Enemy, AmmoGroup);
+    println!("  movesets: {} weapons, {} attack names", data.movesets.weapons.len(), data.movesets.attack_names.len());
 }
 
 pub fn arc_counts(data: &GameData) {
@@ -204,17 +198,78 @@ pub fn arc_dupes(data: &GameData) {
 pub fn adapter_checks() {
     println!("  Weapon {} B, align {}", std::mem::size_of::<rkyv::Archived<er_calc::weapon::Weapon>>(), std::mem::align_of::<rkyv::Archived<er_calc::weapon::Weapon>>());
     use er_calc::requests::data::*;
-    println!("  StepTiming {} B, Cancels {} B, Landing {} B", std::mem::size_of::<rkyv::Archived<StepTiming>>(), std::mem::size_of::<rkyv::Archived<Cancels>>(), std::mem::size_of::<rkyv::Archived<Landing>>());
+    use std::mem::size_of;
+    println!("  StepTiming {} B, RareStepTiming {} B, Cancels {} B, Landing {} B, MovesetHit {} B, Attack {} B, LeftHandRow {} B",
+        size_of::<rkyv::Archived<StepTiming>>(), size_of::<rkyv::Archived<RareStepTiming>>(), size_of::<rkyv::Archived<Cancels>>(),
+        size_of::<rkyv::Archived<Landing>>(), size_of::<rkyv::Archived<MovesetHit>>(), size_of::<rkyv::Archived<Attack>>(),
+        size_of::<rkyv::Archived<LeftHandRow>>());
+    let rare = |r: RareStepTiming| Some(Box::new(r));
     for (label, t) in [
-        ("start 0.0005", StepTiming { start: Some(0.0005), ..Default::default() }),
-        ("hit 70 s", StepTiming { hits: vec![70.0], ..Default::default() }),
+        ("start 0.0005", StepTiming { rare: rare(RareStepTiming { start: Some(0.0005), ..Default::default() }), ..Default::default() }),
         ("stamina 2.5", StepTiming { stamina: Some(2.5), ..Default::default() }),
         ("stamina 300", StepTiming { stamina: Some(300.0), ..Default::default() }),
+        ("stamina -0", StepTiming { stamina: Some(-0.0), ..Default::default() }),
         ("roll 1.233", StepTiming { roll: Some(1.233), ..Default::default() }),
+        ("sweet spot for 9 hits", StepTiming { rare: rare(RareStepTiming { sweet_spot: Some(SweetSpot::ByHit(vec![true; 9])), ..Default::default() }), ..Default::default() }),
+        ("sweet spot [false, true, true]", StepTiming { rare: rare(RareStepTiming { sweet_spot: Some(SweetSpot::ByHit(vec![false, true, true])), ..Default::default() }), ..Default::default() }),
     ] {
-        match rkyv::to_bytes::<rkyv::rancor::Error>(&t) {
-            Ok(b) => println!("  {label}: stored, reads back {:?}", rkyv::from_bytes::<StepTiming, rkyv::rancor::Error>(&b).map(|t| (t.start, t.hits, t.stamina, t.roll))),
+        match rkyv::to_bytes::<rkyv::rancor::BoxedError>(&t) {
+            Ok(b) => println!("  {label}: stored, reads back {:?}", rkyv::from_bytes::<StepTiming, rkyv::rancor::Error>(&b).map(|t| (t.start(), t.stamina, t.roll, t.sweet_spot().cloned()))),
             Err(e) => println!("  {label}: refused ({e})"),
         }
     }
+}
+
+/// Movesets: load time vs JSON, the archive gives back the JSON-decoded file, and what it refuses
+fn moveset_checks(data: &GameData, json: &str, out: &str) {
+    use er_calc::requests::data::*;
+    let mut bytes = rkyv::util::AlignedVec::<16>::new();
+    bytes.extend_from_slice(&fs::read(format!("{out}/movesets.rkyv")).unwrap());
+    let t = Instant::now();
+    let from_json: MovesetsFile = serde_json::from_str(json).unwrap();
+    let json_ms = t.elapsed().as_secs_f64() * 1000.0;
+    let t = Instant::now();
+    let loaded = rkyv::from_bytes::<MovesetsFile, rkyv::rancor::Error>(&bytes).unwrap();
+    let rkyv_ms = t.elapsed().as_secs_f64() * 1000.0;
+    println!("movesets load: JSON {json_ms:.2} ms, rkyv validate + deserialize {rkyv_ms:.2} ms; same as from JSON: {}",
+        loaded == from_json && loaded == data.movesets);
+    // Written back as JSON, for scripts/diff_data.py public/movesets.json {out}/movesets.json
+    fs::write(format!("{out}/movesets.json"), serde_json::to_string(&loaded).unwrap()).unwrap();
+    let refused = |label: &str, file: MovesetsFile| match rkyv::to_bytes::<rkyv::rancor::BoxedError>(&file) {
+        Err(e) => println!("  {label}: refused ({e})"),
+        Ok(_) => println!("  {label}: STORED"),
+    };
+    let with_hit = |change: &dyn Fn(&mut MovesetHit)| {
+        let mut file = data.movesets.clone();
+        change(&mut file.hits[0]);
+        file
+    };
+    refused("motion value 146.055", with_hit(&|h| h.motion_value = MotionValue::One(146.055)));
+    refused("motion value 4 types", with_hit(&|h| h.motion_value = MotionValue::ByType(vec![0.0, 150.0, 0.0, 0.0])));
+    refused("motion value by type 256", with_hit(&|h| h.motion_value = MotionValue::ByType(vec![256.0, 0.0, 0.0, 0.0, 0.0])));
+    refused("status motion value 255", with_hit(&|h| h.status_motion_value = 255.0));
+    refused("stance motion value -0", with_hit(&|h| h.stance_motion_value = -0.0));
+    refused("empty categories", with_hit(&|h| h.categories = Some(vec![])));
+    refused("5 categories", with_hit(&|h| h.categories = Some(vec![100.0; 5])));
+    refused("category 0", with_hit(&|h| h.categories = Some(vec![104.0, 0.0])));
+    refused("category 100.5", with_hit(&|h| h.categories = Some(vec![100.5])));
+    refused("judge 65535", with_hit(&|h| h.judge = Some(0xFFFF)));
+    refused("buff motion value 90.5", with_hit(&|h| h.buff_motion_value = Some(90.5)));
+    refused("hit kind 255", with_hit(&|h| h.kind = Some(255)));
+    let mut file = data.movesets.clone();
+    file.hit_times[0] = 70.0;
+    refused("hit time 70 s", file);
+    let mut file = data.movesets.clone();
+    file.hit_stamina[0] = Some(1.5);
+    refused("hit stamina 1.5", file);
+    let mut file = data.movesets.clone();
+    file.left_hand_tables[0][0].stamina = 2.5;
+    refused("left hand row stamina 2.5", file);
+    let mut file = data.movesets.clone();
+    file.weapons[0].left_hand_rows = Some(0xFFFF);
+    refused("left hand table 65535", file);
+    // Stored where it fits
+    let file = with_hit(&|h| { h.categories = Some(vec![100.0, 129.0, 255.0, 1.0]); h.motion_value = MotionValue::One(676.2) });
+    let back = rkyv::from_bytes::<MovesetsFile, rkyv::rancor::Error>(&rkyv::to_bytes::<rkyv::rancor::Error>(&file).unwrap()).unwrap();
+    println!("  4 categories and motion value 676.2: stored, reads back {:?} {:?}", back.hits[0].categories, back.hits[0].motion_value);
 }

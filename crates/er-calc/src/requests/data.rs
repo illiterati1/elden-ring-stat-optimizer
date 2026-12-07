@@ -50,7 +50,7 @@ pub struct GameData {
     pub weapons: Vec<Arc<Weapon>>,
     /// The regulation's CalcCorrectGraphs as stages, by id (the weapons file stores these)
     pub calc_correct_graphs: BTreeMap<u8, Vec<CalcCorrectStage>>,
-    /// As in the file: the pool's step lists by index, not expanded (TS `expandMovesets` isn't run)
+    /// The step lists in flat arrays, by index (TS `expandMovesets` isn't run)
     pub movesets: MovesetsFile,
     pub buffs: Vec<Buff>,
     pub ammo: Vec<AmmoGroup>,
@@ -177,42 +177,15 @@ pub type AttackElementCorrect = ByType<ByAttribute<Correct>>;
 
 // ---------------------------------------------------------------------------------------------
 // movesets.json (← src/app/useMovesets.ts)
-
-/// A moveset hit's details (TS `MovesetHit`'s fifth element)
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MovesetHitDetails {
-    /// Flat attack for each damage type
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub flat: Option<Vec<f64>>,
-    /// What kind of hit this is, if it isn't the weapon itself, e.g. "Projectile"
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub kind: Option<String>,
-    /// True if this hit doesn't get two handing's Strength bonus
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub no_two_hand_bonus: Option<bool>,
-    /// Which stats scale this hit's flat attack, if not the weapon's own
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub correct: Option<AttackElementCorrect>,
-    /// Attack subcategories, which some buffs only apply to
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub categories: Option<Vec<f64>>,
-    /// How much of a weapon buff's flat attack the hit gets, in percent, if not 100
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
-    pub buff_motion_value: Option<f64>,
-    /// True for a powerstance hit with the left hand's weapon
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub left_hand: Option<bool>,
-    /// For a left hand hit, its behavior judge ID, to look up the left hand's weapon's own row
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub judge: Option<i64>,
-}
-
-pub type MovesetHit = Hit<MovesetHitDetails>;
+//
+// The file has each distinct step list once in a pool, and each weapon's attacks as maps of attack
+// name to pool index. Here the same data is shaped for archiving: hits and timing steps in flat
+// arrays, with lists as offsets into them; attack names, hit kinds and left hand row tables once in
+// tables, referred to by index. Serialized, it's the file's JSON again, with the pool in order of
+// first use, as scripts/movesets_file.py writes it.
 
 /// Whether a step's hits are in a flail's sweet spot: all of them, or by hit
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(untagged)]
 pub enum SweetSpot {
     All(bool),
@@ -231,6 +204,12 @@ pub struct Cancels {
     #[serde(rename = "L1", skip_serializing_if = "Option::is_none")]
     #[rkyv(with = crate::archive::OptMillis)]
     pub l1: Option<f64>,
+}
+
+impl Cancels {
+    pub fn is_empty(&self) -> bool {
+        self.r1.is_none() && self.r2.is_none() && self.l1.is_none()
+    }
 }
 
 /// For jumping attacks, when things can start after landing
@@ -254,210 +233,821 @@ pub struct Landing {
     pub jump: Option<f64>,
 }
 
-/// When things happen in an attack step, in seconds (TS `StepTiming`)
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct StepTiming {
-    /// For tapped R2s, how long after the press the step starts (the rest are from its start)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = crate::archive::OptMillis)]
-    pub start: Option<f64>,
-    #[rkyv(with = rkyv::with::Map<crate::archive::Millis>)]
-    pub hits: Vec<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+/// A moveset hit (TS `MovesetHit`: [motion value, status motion value, stance motion value,
+/// physical type, details?]) with its details' fields in place. The file writes details for a hit
+/// with any of them set.
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
+pub struct MovesetHit {
+    // Archived layout (see examples/moveset_layout.rs): 4-byte aligned fields first, then 2 and 1
+    #[rkyv(with = crate::archive::MotionValueFixed)]
+    pub motion_value: MotionValue,
+    /// Attack subcategories, which some buffs only apply to
+    #[rkyv(with = crate::archive::Categories4)]
+    pub categories: Option<Vec<f64>>,
+    /// The hit's own flat attack or attack scaling, on the few hits with either
+    #[rkyv(with = rkyv::with::Niche)]
+    pub own_attack: Option<Box<HitOwnAttack>>,
+    #[rkyv(with = crate::archive::Whole16)]
+    pub stance_motion_value: f64,
+    /// For a left hand hit, its behavior judge ID, to look up the left hand's weapon's own row
+    #[rkyv(with = crate::archive::OptId16)]
+    pub judge: Option<u16>,
+    #[rkyv(with = crate::archive::Whole8)]
+    pub status_motion_value: f64,
+    /// An index into ALL_PHYSICAL_TYPES
+    pub physical_type: u8,
+    /// What kind of hit this is, if it isn't the weapon itself, e.g. "Projectile": an index into
+    /// [`MovesetsFile::hit_kinds`]
+    #[rkyv(with = crate::archive::OptId8)]
+    pub kind: Option<u8>,
+    /// How much of a weapon buff's flat attack the hit gets, in percent, if not 100
     #[rkyv(with = crate::archive::OptWhole8)]
-    pub stamina: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = crate::archive::OptWhole8)]
-    pub left_stamina: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    pub buff_motion_value: Option<f64>,
+    /// True if this hit doesn't get two handing's Strength bonus
+    #[rkyv(with = crate::archive::OptBool)]
+    pub no_two_hand_bonus: Option<bool>,
+    /// True for a powerstance hit with the left hand's weapon
+    #[rkyv(with = crate::archive::OptBool)]
+    pub left_hand: Option<bool>,
+}
+
+/// A hit's own flat attack and attack scaling (TS `MovesetHit` details' `flat` and `correct`)
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct HitOwnAttack {
+    /// Flat attack for each damage type
     #[rkyv(with = rkyv::with::Map<rkyv::with::Map<crate::archive::Whole8>>)]
-    pub hit_stamina: Option<Vec<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub sweet_spot: Option<SweetSpot>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub cancels: Option<Cancels>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = crate::archive::OptMillis)]
-    pub end: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    pub flat: Option<Vec<f64>>,
+    /// Which stats scale this hit's flat attack, if not the weapon's own
+    #[rkyv(with = rkyv::with::Map<crate::archive::CorrectAsBits>)]
+    pub correct: Option<AttackElementCorrect>,
+}
+
+/// Items `start..start + len` of a flat array
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, Default, PartialEq)]
+pub struct ItemRange {
+    pub start: u16,
+    pub len: u8,
+}
+
+impl ItemRange {
+    pub fn range(self) -> std::ops::Range<usize> {
+        self.start as usize..self.start as usize + self.len as usize
+    }
+}
+
+/// When things happen in an attack step, in seconds (TS `StepTiming`)
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct StepTiming {
+    // Archived layout (see examples/moveset_layout.rs): 32 bytes, no padding
+    /// The fields few steps have, if the step has any
+    #[rkyv(with = rkyv::with::Niche)]
+    pub rare: Option<Box<RareStepTiming>>,
+    /// The step's hit times in [`MovesetsFile::hit_times`] (and their stamina costs in
+    /// [`MovesetsFile::hit_stamina`])
+    pub hits: ItemRange,
     #[rkyv(with = crate::archive::OptMillis)]
     pub right_hand_attack: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     #[rkyv(with = crate::archive::OptMillis)]
     pub left_hand_attack: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     #[rkyv(with = crate::archive::OptMillis)]
     pub quick_l2: Option<f64>,
-    #[serde(rename = "L2", skip_serializing_if = "Option::is_none")]
     #[rkyv(with = crate::archive::OptMillis)]
     pub l2: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     #[rkyv(with = crate::archive::OptMillis)]
     pub roll: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     #[rkyv(with = crate::archive::OptMillis)]
     pub block: Option<f64>,
-    #[serde(rename = "move", skip_serializing_if = "Option::is_none")]
     #[rkyv(with = crate::archive::OptMillis)]
     pub move_: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     #[rkyv(with = crate::archive::OptMillis)]
     pub jump: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// None set if the step can't be cancelled
+    pub cancels: Cancels,
+    #[rkyv(with = crate::archive::OptWhole8)]
+    pub stamina: Option<f64>,
+    #[rkyv(with = crate::archive::OptWhole8)]
+    pub left_stamina: Option<f64>,
+}
+
+/// The step timing fields that at most a sixth of the steps have
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct RareStepTiming {
+    /// For tapped R2s, how long after the press the step starts (the rest are from its start)
+    #[rkyv(with = crate::archive::OptMillis)]
+    pub start: Option<f64>,
+    #[rkyv(with = crate::archive::OptMillis)]
+    pub end: Option<f64>,
+    #[rkyv(with = crate::archive::SweetSpotBits)]
+    pub sweet_spot: Option<SweetSpot>,
     pub landing: Option<Landing>,
 }
 
-/// One of the pool's step lists: an attack's steps' hits, or its steps' timing. An empty list reads
-/// as `Hits`; [`MovesetsFile::steps`] and [`MovesetsFile::timing`] give it as either.
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
-#[serde(untagged)]
-pub enum PoolEntry {
-    Hits(Vec<Vec<MovesetHit>>),
-    Timing(Vec<StepTiming>),
+impl StepTiming {
+    pub fn start(&self) -> Option<f64> {
+        self.rare.as_ref().and_then(|rare| rare.start)
+    }
+    pub fn end(&self) -> Option<f64> {
+        self.rare.as_ref().and_then(|rare| rare.end)
+    }
+    pub fn sweet_spot(&self) -> Option<&SweetSpot> {
+        self.rare.as_ref().and_then(|rare| rare.sweet_spot.as_ref())
+    }
+    pub fn landing(&self) -> Option<&Landing> {
+        self.rare.as_ref().and_then(|rare| rare.landing.as_ref())
+    }
 }
 
-/// An attack's step lists by attack name, as pool indices (TS `Pooled<…>`)
-pub type PooledAttacks = IndexMap<String, usize>;
-
-/// A moveset's timing by hands, as pool indices
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
-pub struct PooledTiming {
-    #[serde(
-        rename = "1h",
-        default,
-        deserialize_with = "js::opt_js_object",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub one_handed: Option<PooledAttacks>,
-    #[serde(
-        rename = "2h",
-        default,
-        deserialize_with = "js::opt_js_object",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub two_handed: Option<PooledAttacks>,
+/// One of a hand's attacks
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq)]
+pub struct Attack {
+    /// Its steps' hits: an index into the hit lists ([`MovesetsFile::steps`])
+    pub hits: u16,
+    /// Its steps' timing, if timed: an index into the timing lists ([`MovesetsFile::timing`])
+    #[rkyv(with = crate::archive::OptId16)]
+    pub timing: Option<u16>,
+    /// An index into [`MovesetsFile::attack_names`]
+    pub name: u8,
 }
 
 /// The weapon's own motion value, stance motion value, stamina cost and physical type (if its row
 /// has one) for a behavior judge ID of the left hand's powerstance hits
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
 pub struct LeftHandRow {
-    pub motion_value: f64,
+    pub judge: u16,
+    #[rkyv(with = crate::archive::Whole16)]
     pub stance_motion_value: f64,
+    #[rkyv(with = crate::archive::Whole8)]
+    pub motion_value: f64,
+    #[rkyv(with = crate::archive::Whole8)]
     pub stamina: f64,
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
-    pub physical_type: Option<f64>,
+    /// An index into ALL_PHYSICAL_TYPES
+    #[rkyv(with = crate::archive::OptId8)]
+    pub physical_type: Option<u8>,
 }
 
-impl Serialize for LeftHandRow {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        // spike: a tuple struct (JSON: the same array) so field_stats can name the positions
-        use serde::ser::SerializeTupleStruct;
-        let len = if self.physical_type.is_some() { 4 } else { 3 };
-        let mut seq = serializer.serialize_tuple_struct("LeftHandRow", len)?;
-        seq.serialize_field(&self.motion_value)?;
-        seq.serialize_field(&self.stance_motion_value)?;
-        seq.serialize_field(&self.stamina)?;
-        if let Some(physical_type) = &self.physical_type {
-            seq.serialize_field(physical_type)?;
-        }
-        seq.end()
-    }
-}
-
-impl<'de> Deserialize<'de> for LeftHandRow {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let values = Vec::<f64>::deserialize(deserializer)?;
-        match values[..] {
-            [motion_value, stance_motion_value, stamina] => Ok(LeftHandRow {
-                motion_value,
-                stance_motion_value,
-                stamina,
-                physical_type: None,
-            }),
-            [motion_value, stance_motion_value, stamina, physical_type] => Ok(LeftHandRow {
-                motion_value,
-                stance_motion_value,
-                stamina,
-                physical_type: Some(physical_type),
-            }),
-            _ => Err(de::Error::invalid_length(values.len(), &"3 or 4 numbers")),
-        }
-    }
-}
-
-/// A weapon's basic attacks with its step lists as pool indices (TS `MovesetsFile["weapons"]`
-/// entries; `Moveset` once expanded)
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
+/// A weapon's basic attacks (TS `MovesetsFile["weapons"]` entries; `Moveset` once expanded)
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
 pub struct PooledMoveset {
     pub stance: f64,
     /// The base stance damage of the weapon's other affinities, if not the standard affinity's
-    #[serde(skip_serializing_if = "Option::is_none")]
     #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub affinity_stance: Option<f64>,
-    /// The weapon's own physical damage type, as an index into ALL_PHYSICAL_TYPES
-    #[serde(rename = "type")]
-    pub physical_type: u8,
-    /// Set for weapons that can't be two handed
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub one_handed: Option<bool>,
     /// A ranged weapon's stamina rate, which its shots' cost (its ammunition's) is multiplied by
-    #[serde(skip_serializing_if = "Option::is_none")]
     #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub stamina_rate: Option<f64>,
-    #[serde(
-        rename = "1h",
-        default,
-        deserialize_with = "js::opt_js_object",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub one_handed_attacks: Option<PooledAttacks>,
-    #[serde(
-        rename = "2h",
-        default,
-        deserialize_with = "js::opt_js_object",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub two_handed_attacks: Option<PooledAttacks>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub timing: Option<PooledTiming>,
-    /// By behavior judge ID
-    #[serde(
-        default,
-        deserialize_with = "js::opt_js_object",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub left_hand_rows: Option<IndexMap<String, LeftHandRow>>,
+    /// In the file's order. The file times them in `timing["1h"]` (set when this is)
+    pub one_handed_attacks: Option<Vec<Attack>>,
+    /// In the file's order. The file times them in `timing["2h"]` (set when this is)
+    pub two_handed_attacks: Option<Vec<Attack>>,
+    /// The weapon's left hand rows: an index into [`MovesetsFile::left_hand_tables`]
+    #[rkyv(with = crate::archive::OptId16)]
+    pub left_hand_rows: Option<u16>,
+    /// The weapon's own physical damage type, as an index into ALL_PHYSICAL_TYPES
+    pub physical_type: u8,
+    /// Set for weapons that can't be two handed
+    #[rkyv(with = crate::archive::OptBool)]
+    pub one_handed: Option<bool>,
 }
 
-/// public/movesets.json (TS `MovesetsFile`): each distinct step list once in the pool, and the
-/// weapons' attacks as indices into it, by weapon name (Weapon weapon_name)
+/// public/movesets.json (TS `MovesetsFile`): the weapons' attacks by weapon name (Weapon
+/// weapon_name), with their step lists in flat arrays. List `i` of a list array (`hit_lists`,
+/// `timing_lists`) is items `lists[i]..lists[i + 1]`, and the same for `hit_steps`.
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(try_from = "movesets_json::MovesetsFile", into = "movesets_json::MovesetsFile")]
 pub struct MovesetsFile {
-    pub pool: Vec<PoolEntry>,
-    #[serde(deserialize_with = "js::js_object")]
     pub weapons: IndexMap<String, PooledMoveset>,
+    /// The attacks' names, which [`Attack::name`] indexes
+    pub attack_names: Vec<String>,
+    /// The hits' kinds, which [`MovesetHit::kind`] indexes
+    pub hit_kinds: Vec<String>,
+    /// Hit lists (an attack's steps' hits) as ranges of `hit_steps`
+    pub hit_lists: Vec<u16>,
+    /// The hit lists' steps as ranges of `hits`
+    pub hit_steps: Vec<u16>,
+    pub hits: Vec<MovesetHit>,
+    /// Timing lists (an attack's steps' timing) as ranges of `steps`
+    pub timing_lists: Vec<u16>,
+    pub steps: Vec<StepTiming>,
+    /// The steps' hit times ([`StepTiming::hits`])
+    #[rkyv(with = rkyv::with::Map<crate::archive::Millis>)]
+    pub hit_times: Vec<f64>,
+    /// Each hit time's stamina cost, where its step has them (for all its hits or none)
+    #[rkyv(with = rkyv::with::Map<crate::archive::OptWhole8>)]
+    pub hit_stamina: Vec<Option<f64>>,
+    /// Each distinct table of left hand rows once, in JS property order of the judge IDs
+    pub left_hand_tables: Vec<Vec<LeftHandRow>>,
+}
+
+/// List `index` of a list array (items `lists[index]..lists[index + 1]`)
+fn list_range(lists: &[u16], index: u16) -> Option<std::ops::Range<usize>> {
+    let index = index as usize;
+    Some(*lists.get(index)? as usize..*lists.get(index + 1)? as usize)
 }
 
 impl MovesetsFile {
-    /// The step list at a pool index as an attack's steps (hits by step)
-    pub fn steps(&self, index: usize) -> Option<&[Vec<MovesetHit>]> {
-        match self.pool.get(index)? {
-            PoolEntry::Hits(steps) => Some(steps),
-            PoolEntry::Timing(timing) if timing.is_empty() => Some(&[]),
-            PoolEntry::Timing(_) => None,
+    /// The attack's name
+    pub fn attack_name(&self, attack: &Attack) -> &str {
+        self.attack_names.get(attack.name as usize).map_or("", String::as_str)
+    }
+
+    /// The attack named `name` of a hand's attacks
+    pub fn find_attack<'a>(&self, attacks: &'a [Attack], name: &str) -> Option<&'a Attack> {
+        attacks.iter().find(|attack| self.attack_name(attack) == name)
+    }
+
+    /// A hit list: an attack's steps, each its hits
+    pub fn steps(&self, list: u16) -> Option<Vec<&[MovesetHit]>> {
+        list_range(&self.hit_lists, list)?
+            .map(|step| self.hits.get(list_range(&self.hit_steps, step as u16)?))
+            .collect()
+    }
+
+    /// A timing list: an attack's steps' timing
+    pub fn timing(&self, list: u16) -> Option<&[StepTiming]> {
+        self.steps.get(list_range(&self.timing_lists, list)?)
+    }
+
+    /// The step's hit times
+    pub fn hit_times(&self, step: &StepTiming) -> &[f64] {
+        self.hit_times.get(step.hits.range()).unwrap_or(&[])
+    }
+
+    /// Whether the step has its hits' stamina costs
+    pub fn has_hit_stamina(&self, step: &StepTiming) -> bool {
+        self.hit_stamina
+            .get(step.hits.start as usize)
+            .is_some_and(|cost| cost.is_some() && step.hits.len > 0)
+    }
+
+    /// The step's hits' stamina costs, if it has them
+    pub fn hit_stamina(&self, step: &StepTiming) -> Option<Vec<f64>> {
+        let costs = self.hit_stamina.get(step.hits.range())?;
+        (*costs.first()?).and(costs.iter().copied().collect())
+    }
+
+    /// The hit's kind, e.g. "Projectile", if it isn't the weapon itself
+    pub fn hit_kind(&self, hit: &MovesetHit) -> Option<&str> {
+        hit.kind
+            .and_then(|kind| self.hit_kinds.get(kind as usize))
+            .map(String::as_str)
+    }
+
+    /// The weapon's left hand rows (by behavior judge ID), if it has them
+    pub fn left_hand_rows(&self, moveset: &PooledMoveset) -> Option<&[LeftHandRow]> {
+        self.left_hand_tables
+            .get(moveset.left_hand_rows? as usize)
+            .map(Vec::as_slice)
+    }
+}
+
+/// movesets.json as written: what [`MovesetsFile`] reads from and writes back
+mod movesets_json {
+    use super::{js, Cancels, Deserialize, Deserializer, Hit, IndexMap, Landing, Serialize, Serializer, SweetSpot};
+    use super::{de, AttackElementCorrect};
+
+    /// A moveset hit's details (TS `MovesetHit`'s fifth element)
+    #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct MovesetHitDetails {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub flat: Option<Vec<f64>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub kind: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub no_two_hand_bonus: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub correct: Option<AttackElementCorrect>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub categories: Option<Vec<f64>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub buff_motion_value: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub left_hand: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub judge: Option<u16>,
+    }
+
+    pub type MovesetHit = Hit<MovesetHitDetails>;
+
+    #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct StepTiming {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub start: Option<f64>,
+        pub hits: Vec<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub stamina: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub left_stamina: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub hit_stamina: Option<Vec<f64>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub sweet_spot: Option<SweetSpot>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub cancels: Option<Cancels>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub end: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub right_hand_attack: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub left_hand_attack: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub quick_l2: Option<f64>,
+        #[serde(rename = "L2", skip_serializing_if = "Option::is_none")]
+        pub l2: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub roll: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub block: Option<f64>,
+        #[serde(rename = "move", skip_serializing_if = "Option::is_none")]
+        pub move_: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub jump: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub landing: Option<Landing>,
+    }
+
+    /// One of the pool's step lists: an attack's steps' hits, or its steps' timing (an empty list
+    /// reads as `Hits`)
+    #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+    #[serde(untagged)]
+    pub enum PoolEntry {
+        Hits(Vec<Vec<MovesetHit>>),
+        Timing(Vec<StepTiming>),
+    }
+
+    /// An attack's step lists by attack name, as pool indices (TS `Pooled<…>`)
+    pub type PooledAttacks = IndexMap<String, usize>;
+
+    #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+    pub struct PooledTiming {
+        #[serde(rename = "1h", default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        pub one_handed: Option<PooledAttacks>,
+        #[serde(rename = "2h", default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        pub two_handed: Option<PooledAttacks>,
+    }
+
+    /// [motion value, stance motion value, stamina, physical type?]
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct LeftHandRow {
+        pub motion_value: f64,
+        pub stance_motion_value: f64,
+        pub stamina: f64,
+        pub physical_type: Option<u8>,
+    }
+
+    impl Serialize for LeftHandRow {
+        fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            // a tuple struct (JSON: the same array) so field_stats can name the positions
+            use serde::ser::SerializeTupleStruct;
+            let len = if self.physical_type.is_some() { 4 } else { 3 };
+            let mut seq = serializer.serialize_tuple_struct("LeftHandRow", len)?;
+            seq.serialize_field(&self.motion_value)?;
+            seq.serialize_field(&self.stance_motion_value)?;
+            seq.serialize_field(&self.stamina)?;
+            if let Some(physical_type) = &self.physical_type {
+                seq.serialize_field(physical_type)?;
+            }
+            seq.end()
         }
     }
 
-    /// The step list at a pool index as an attack's steps' timing
-    pub fn timing(&self, index: usize) -> Option<&[StepTiming]> {
-        match self.pool.get(index)? {
-            PoolEntry::Timing(timing) => Some(timing),
-            PoolEntry::Hits(steps) if steps.is_empty() => Some(&[]),
-            PoolEntry::Hits(_) => None,
+    impl<'de> Deserialize<'de> for LeftHandRow {
+        fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            let values = Vec::<f64>::deserialize(deserializer)?;
+            let (motion_value, stance_motion_value, stamina, physical_type) = match values[..] {
+                [mv, stance, stamina] => (mv, stance, stamina, None),
+                [mv, stance, stamina, physical_type] => (mv, stance, stamina, Some(physical_type)),
+                _ => return Err(de::Error::invalid_length(values.len(), &"3 or 4 numbers")),
+            };
+            let physical_type = physical_type
+                .map(|t| {
+                    (t.fract() == 0.0 && (0.0..=255.0).contains(&t))
+                        .then_some(t as u8)
+                        .ok_or_else(|| de::Error::custom(format!("physical type {t} isn't a u8")))
+                })
+                .transpose()?;
+            Ok(LeftHandRow { motion_value, stance_motion_value, stamina, physical_type })
         }
+    }
+
+    #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct PooledMoveset {
+        pub stance: f64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub affinity_stance: Option<f64>,
+        #[serde(rename = "type")]
+        pub physical_type: u8,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub one_handed: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub stamina_rate: Option<f64>,
+        #[serde(rename = "1h", default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        pub one_handed_attacks: Option<PooledAttacks>,
+        #[serde(rename = "2h", default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        pub two_handed_attacks: Option<PooledAttacks>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub timing: Option<PooledTiming>,
+        /// By behavior judge ID
+        #[serde(default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        pub left_hand_rows: Option<IndexMap<String, LeftHandRow>>,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+    pub struct MovesetsFile {
+        pub pool: Vec<PoolEntry>,
+        #[serde(deserialize_with = "js::js_object")]
+        pub weapons: IndexMap<String, PooledMoveset>,
+    }
+}
+
+/// Reads movesets.json's pool and weapons into a [`MovesetsFile`]
+struct MovesetsReader<'a> {
+    pool: &'a [movesets_json::PoolEntry],
+    file: MovesetsFile,
+    /// Pool index → hit list / timing list
+    hit_lists: HashMap<usize, u16>,
+    timing_lists: HashMap<usize, u16>,
+    /// A left hand row table (as Debug text) → its index
+    tables: HashMap<String, u16>,
+}
+
+/// `value` as a smaller integer type, or an error saying what didn't fit
+fn fits<T: TryFrom<usize>>(value: usize, what: &str) -> Result<T, String> {
+    T::try_from(value).map_err(|_| format!("movesets.json has too many {what} ({value})"))
+}
+
+/// The index of `text` in `table`, added if new
+fn intern(table: &mut Vec<String>, text: &str, what: &str) -> Result<u8, String> {
+    match table.iter().position(|t| t == text) {
+        Some(index) => fits(index, what),
+        None => {
+            table.push(text.to_string());
+            fits(table.len() - 1, what)
+        }
+    }
+}
+
+impl MovesetsReader<'_> {
+    fn hit_list(&mut self, index: usize) -> Result<u16, String> {
+        if let Some(&list) = self.hit_lists.get(&index) {
+            return Ok(list);
+        }
+        let steps = match self.pool.get(index) {
+            Some(movesets_json::PoolEntry::Hits(steps)) => steps.as_slice(),
+            Some(movesets_json::PoolEntry::Timing(timing)) if timing.is_empty() => &[],
+            _ => return Err(format!("pool entry {index} isn't a hit list")),
+        };
+        let file = &mut self.file;
+        for step in steps {
+            for hit in step {
+                let hit = moveset_hit(hit, &mut file.hit_kinds)?;
+                file.hits.push(hit);
+            }
+            file.hit_steps.push(fits(file.hits.len(), "hits")?);
+        }
+        file.hit_lists.push(fits(file.hit_steps.len() - 1, "hit steps")?);
+        let list = fits(file.hit_lists.len() - 2, "hit lists")?;
+        self.hit_lists.insert(index, list);
+        Ok(list)
+    }
+
+    fn timing_list(&mut self, index: usize) -> Result<u16, String> {
+        if let Some(&list) = self.timing_lists.get(&index) {
+            return Ok(list);
+        }
+        let steps = match self.pool.get(index) {
+            Some(movesets_json::PoolEntry::Timing(steps)) => steps.as_slice(),
+            Some(movesets_json::PoolEntry::Hits(hits)) if hits.is_empty() => &[],
+            _ => return Err(format!("pool entry {index} isn't a timing list")),
+        };
+        for step in steps {
+            let step = self.step_timing(step)?;
+            self.file.steps.push(step);
+        }
+        self.file.timing_lists.push(fits(self.file.steps.len(), "timing steps")?);
+        let list = fits(self.file.timing_lists.len() - 2, "timing lists")?;
+        self.timing_lists.insert(index, list);
+        Ok(list)
+    }
+
+    fn step_timing(&mut self, step: &movesets_json::StepTiming) -> Result<StepTiming, String> {
+        let file = &mut self.file;
+        let hits = ItemRange {
+            start: fits(file.hit_times.len(), "hit times")?,
+            len: fits(step.hits.len(), "hits in a step")?,
+        };
+        file.hit_times.extend(&step.hits);
+        match &step.hit_stamina {
+            Some(costs) if costs.len() != step.hits.len() || costs.is_empty() => {
+                return Err(format!(
+                    "a step has {} hit stamina costs for {} hits",
+                    costs.len(),
+                    step.hits.len()
+                ));
+            }
+            Some(costs) => file.hit_stamina.extend(costs.iter().map(|&cost| Some(cost))),
+            None => file.hit_stamina.extend(step.hits.iter().map(|_| None)),
+        }
+        let cancels = match &step.cancels {
+            Some(cancels) if cancels.is_empty() => return Err("a step has empty cancels".into()),
+            cancels => cancels.clone().unwrap_or_default(),
+        };
+        let rare = RareStepTiming {
+            start: step.start,
+            end: step.end,
+            sweet_spot: step.sweet_spot.clone(),
+            landing: step.landing.clone(),
+        };
+        Ok(StepTiming {
+            rare: (rare != RareStepTiming::default()).then(|| Box::new(rare)),
+            hits,
+            right_hand_attack: step.right_hand_attack,
+            left_hand_attack: step.left_hand_attack,
+            quick_l2: step.quick_l2,
+            l2: step.l2,
+            roll: step.roll,
+            block: step.block,
+            move_: step.move_,
+            jump: step.jump,
+            cancels,
+            stamina: step.stamina,
+            left_stamina: step.left_stamina,
+        })
+    }
+
+    /// A hand's attacks: the hits' attack names in order, each timed if the timing has it. The
+    /// timing must have the same attacks in the same order, maybe leaving some out.
+    fn attacks(
+        &mut self,
+        hits: Option<&movesets_json::PooledAttacks>,
+        timing: Option<&movesets_json::PooledAttacks>,
+    ) -> Result<Option<Vec<Attack>>, String> {
+        let (hits, timing) = match (hits, timing) {
+            (None, None) => return Ok(None),
+            (Some(hits), Some(timing)) => (hits, timing),
+            (Some(_), None) => return Err("a hand's attacks aren't timed".into()),
+            (None, Some(_)) => return Err("timing for a hand without attacks".into()),
+        };
+        let mut timing = timing.iter().peekable();
+        let mut attacks = Vec::with_capacity(hits.len());
+        for (name, &index) in hits {
+            let timed = timing.next_if(|(timed, _)| *timed == name).map(|(_, &index)| index);
+            attacks.push(Attack {
+                hits: self.hit_list(index)?,
+                timing: timed.map(|index| self.timing_list(index)).transpose()?,
+                name: intern(&mut self.file.attack_names, name, "attack names")?,
+            });
+        }
+        if let Some((name, _)) = timing.next() {
+            return Err(format!("timing for {name}, which has no hits or is out of order"));
+        }
+        Ok(Some(attacks))
+    }
+
+    fn left_hand_table(
+        &mut self,
+        rows: &IndexMap<String, movesets_json::LeftHandRow>,
+    ) -> Result<u16, String> {
+        let table = rows
+            .iter()
+            .map(|(judge, row)| {
+                let id: u16 = judge
+                    .parse()
+                    .ok()
+                    .filter(|id: &u16| id.to_string() == *judge)
+                    .ok_or_else(|| format!("left hand row key {judge:?} isn't a judge ID 0 to 65535"))?;
+                Ok(LeftHandRow {
+                    judge: id,
+                    stance_motion_value: row.stance_motion_value,
+                    motion_value: row.motion_value,
+                    stamina: row.stamina,
+                    physical_type: row.physical_type,
+                })
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        let key = format!("{table:?}");
+        if let Some(&index) = self.tables.get(&key) {
+            return Ok(index);
+        }
+        self.file.left_hand_tables.push(table);
+        let index = fits(self.file.left_hand_tables.len() - 1, "left hand row tables")?;
+        self.tables.insert(key, index);
+        Ok(index)
+    }
+}
+
+/// A file hit as a [`MovesetHit`], its kind added to `kinds` if new
+fn moveset_hit(hit: &movesets_json::MovesetHit, kinds: &mut Vec<String>) -> Result<MovesetHit, String> {
+    let details = match &hit.details {
+        Some(details) if *details == movesets_json::MovesetHitDetails::default() => {
+            return Err("a hit has empty details".into());
+        }
+        details => details.clone().unwrap_or_default(),
+    };
+    let own_attack = HitOwnAttack {
+        flat: details.flat,
+        correct: details.correct,
+    };
+    Ok(MovesetHit {
+        motion_value: hit.motion_value.clone(),
+        categories: details.categories,
+        own_attack: (own_attack != HitOwnAttack::default()).then(|| Box::new(own_attack)),
+        stance_motion_value: hit.stance_motion_value,
+        judge: details.judge,
+        status_motion_value: hit.status_motion_value,
+        physical_type: hit.physical_type,
+        kind: details.kind.map(|kind| intern(kinds, &kind, "hit kinds")).transpose()?,
+        buff_motion_value: details.buff_motion_value,
+        no_two_hand_bonus: details.no_two_hand_bonus,
+        left_hand: details.left_hand,
+    })
+}
+
+impl TryFrom<movesets_json::MovesetsFile> for MovesetsFile {
+    type Error = String;
+
+    fn try_from(json: movesets_json::MovesetsFile) -> Result<Self, String> {
+        let mut reader = MovesetsReader {
+            pool: &json.pool,
+            file: MovesetsFile {
+                weapons: IndexMap::with_capacity(json.weapons.len()),
+                attack_names: Vec::new(),
+                hit_kinds: Vec::new(),
+                hit_lists: vec![0],
+                hit_steps: vec![0],
+                hits: Vec::new(),
+                timing_lists: vec![0],
+                steps: Vec::new(),
+                hit_times: Vec::new(),
+                hit_stamina: Vec::new(),
+                left_hand_tables: Vec::new(),
+            },
+            hit_lists: HashMap::new(),
+            timing_lists: HashMap::new(),
+            tables: HashMap::new(),
+        };
+        for (name, weapon) in &json.weapons {
+            let in_weapon = |e: String| format!("movesets.json {name}: {e}");
+            let has_hands = weapon.one_handed_attacks.is_some() || weapon.two_handed_attacks.is_some();
+            if weapon.timing.is_some() != has_hands {
+                return Err(in_weapon("timing is set if and only if attacks are".into()));
+            }
+            let timing = weapon.timing.clone().unwrap_or_default();
+            let one_handed_attacks = reader
+                .attacks(weapon.one_handed_attacks.as_ref(), timing.one_handed.as_ref())
+                .map_err(in_weapon)?;
+            let two_handed_attacks = reader
+                .attacks(weapon.two_handed_attacks.as_ref(), timing.two_handed.as_ref())
+                .map_err(in_weapon)?;
+            let left_hand_rows = weapon
+                .left_hand_rows
+                .as_ref()
+                .map(|rows| reader.left_hand_table(rows))
+                .transpose()
+                .map_err(in_weapon)?;
+            reader.file.weapons.insert(
+                name.clone(),
+                PooledMoveset {
+                    stance: weapon.stance,
+                    affinity_stance: weapon.affinity_stance,
+                    stamina_rate: weapon.stamina_rate,
+                    one_handed_attacks,
+                    two_handed_attacks,
+                    left_hand_rows,
+                    physical_type: weapon.physical_type,
+                    one_handed: weapon.one_handed,
+                },
+            );
+        }
+        Ok(reader.file)
+    }
+}
+
+impl From<MovesetsFile> for movesets_json::MovesetsFile {
+    /// The file's JSON, with each list in the pool once, in order of first use (each weapon's
+    /// one handed hits, two handed hits, then their timing)
+    fn from(file: MovesetsFile) -> Self {
+        use movesets_json as json;
+        let mut pool = Vec::new();
+        let mut hit_pool: HashMap<u16, usize> = HashMap::new();
+        let mut timing_pool: HashMap<u16, usize> = HashMap::new();
+        let mut hits_index = |pool: &mut Vec<json::PoolEntry>, list: u16| {
+            *hit_pool.entry(list).or_insert_with(|| {
+                let steps = file.steps(list).unwrap_or_default();
+                pool.push(json::PoolEntry::Hits(
+                    steps.iter().map(|hits| hits.iter().map(|hit| json_hit(&file, hit)).collect()).collect(),
+                ));
+                pool.len() - 1
+            })
+        };
+        let mut timing_index = |pool: &mut Vec<json::PoolEntry>, list: u16| {
+            *timing_pool.entry(list).or_insert_with(|| {
+                let steps = file.timing(list).unwrap_or_default();
+                pool.push(json::PoolEntry::Timing(steps.iter().map(|step| json_step(&file, step)).collect()));
+                pool.len() - 1
+            })
+        };
+        let mut weapons = IndexMap::with_capacity(file.weapons.len());
+        for (name, moveset) in &file.weapons {
+            let hands = [&moveset.one_handed_attacks, &moveset.two_handed_attacks];
+            let [one_handed_attacks, two_handed_attacks] = hands.map(|attacks| {
+                attacks.as_ref().map(|attacks| {
+                    attacks
+                        .iter()
+                        .map(|attack| (file.attack_name(attack).to_string(), hits_index(&mut pool, attack.hits)))
+                        .collect::<IndexMap<_, _>>()
+                })
+            });
+            let [one_handed, two_handed] = hands.map(|attacks| {
+                attacks.as_ref().map(|attacks| {
+                    attacks
+                        .iter()
+                        .filter_map(|attack| {
+                            let list = attack.timing?;
+                            Some((file.attack_name(attack).to_string(), timing_index(&mut pool, list)))
+                        })
+                        .collect::<IndexMap<_, _>>()
+                })
+            });
+            let timing = (one_handed.is_some() || two_handed.is_some())
+                .then_some(json::PooledTiming { one_handed, two_handed });
+            let left_hand_rows = file.left_hand_rows(moveset).map(|rows| {
+                rows.iter()
+                    .map(|row| {
+                        (
+                            row.judge.to_string(),
+                            json::LeftHandRow {
+                                motion_value: row.motion_value,
+                                stance_motion_value: row.stance_motion_value,
+                                stamina: row.stamina,
+                                physical_type: row.physical_type,
+                            },
+                        )
+                    })
+                    .collect()
+            });
+            weapons.insert(
+                name.clone(),
+                json::PooledMoveset {
+                    stance: moveset.stance,
+                    affinity_stance: moveset.affinity_stance,
+                    physical_type: moveset.physical_type,
+                    one_handed: moveset.one_handed,
+                    stamina_rate: moveset.stamina_rate,
+                    one_handed_attacks,
+                    two_handed_attacks,
+                    timing,
+                    left_hand_rows,
+                },
+            );
+        }
+        json::MovesetsFile { pool, weapons }
+    }
+}
+
+fn json_hit(file: &MovesetsFile, hit: &MovesetHit) -> movesets_json::MovesetHit {
+    let own_attack = hit.own_attack.as_deref().cloned().unwrap_or_default();
+    let details = movesets_json::MovesetHitDetails {
+        flat: own_attack.flat,
+        kind: file.hit_kind(hit).map(str::to_string),
+        no_two_hand_bonus: hit.no_two_hand_bonus,
+        correct: own_attack.correct,
+        categories: hit.categories.clone(),
+        buff_motion_value: hit.buff_motion_value,
+        left_hand: hit.left_hand,
+        judge: hit.judge,
+    };
+    Hit {
+        motion_value: hit.motion_value.clone(),
+        status_motion_value: hit.status_motion_value,
+        stance_motion_value: hit.stance_motion_value,
+        physical_type: hit.physical_type,
+        details: (details != movesets_json::MovesetHitDetails::default()).then_some(details),
+    }
+}
+
+fn json_step(file: &MovesetsFile, step: &StepTiming) -> movesets_json::StepTiming {
+    let rare = step.rare.as_deref().cloned().unwrap_or_default();
+    movesets_json::StepTiming {
+        start: rare.start,
+        hits: file.hit_times(step).to_vec(),
+        stamina: step.stamina,
+        left_stamina: step.left_stamina,
+        hit_stamina: file.hit_stamina(step),
+        sweet_spot: rare.sweet_spot,
+        cancels: (!step.cancels.is_empty()).then(|| step.cancels.clone()),
+        end: rare.end,
+        right_hand_attack: step.right_hand_attack,
+        left_hand_attack: step.left_hand_attack,
+        quick_l2: step.quick_l2,
+        l2: step.l2,
+        roll: step.roll,
+        block: step.block,
+        move_: step.move_,
+        jump: step.jump,
+        landing: rare.landing,
     }
 }
 
