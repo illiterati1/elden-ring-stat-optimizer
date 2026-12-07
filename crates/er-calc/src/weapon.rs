@@ -161,7 +161,8 @@ pub struct Weapon {
     pub ammo_offhand_multipliers: Option<IndexMap<String, ByType<f64>>>,
     /// Damage multipliers against enemy types
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub enemy_type_rates: Option<EnemyTypeRates>,
+    #[rkyv(with = rkyv::with::Niche)]
+    pub enemy_type_rates: Option<Box<EnemyTypeRates>>,
     /// The weapon's weight, which counts towards equip weight
     #[serde(skip_serializing_if = "Option::is_none")]
     #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]

@@ -311,7 +311,7 @@ pub fn decode_regulation_data(
                 paired: weapon.paired,
                 damage_multipliers: None,
                 ammo_offhand_multipliers: None,
-                enemy_type_rates: weapon.enemy_type_rates.clone(),
+                enemy_type_rates: weapon.enemy_type_rates.clone().map(Box::new),
                 weight: weapon.weight,
                 ammo_stance: None,
                 ammo_stamina: None,

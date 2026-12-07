@@ -115,14 +115,14 @@ pub fn with_ammo(weapon: &Weapon, group: &AmmoGroup) -> Weapon {
         let rate = |own: Option<f64>, weapons: Option<f64>| {
             Some(own.unwrap_or(1.0) * weapons.unwrap_or(1.0))
         };
-        let weapon_rates = weapon.enemy_type_rates.as_ref();
+        let weapon_rates = weapon.enemy_type_rates.as_deref();
         let weapon_rate = |get: fn(&EnemyTypeRates) -> Option<f64>| weapon_rates.and_then(get);
-        out.enemy_type_rates = Some(EnemyTypeRates {
+        out.enemy_type_rates = Some(Box::new(EnemyTypeRates {
             star: rate(rates.star, weapon_rate(|r| r.star)),
             death: rate(rates.death, weapon_rate(|r| r.death)),
             ancient_dragon: rate(rates.ancient_dragon, weapon_rate(|r| r.ancient_dragon)),
             dragon: rate(rates.dragon, weapon_rate(|r| r.dragon)),
-        });
+        }));
     }
     let mut additions = weapon.attack_additions.clone().unwrap_or_default();
     additions.push(group.attack.clone());

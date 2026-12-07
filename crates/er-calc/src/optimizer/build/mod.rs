@@ -730,8 +730,8 @@ pub fn optimize_build(
     });
     // The off hand weapon's own multiplier against the enemy's types, instead of the main weapon's
     let offhand_enemy_rate = offhand.map_or(1.0, |offhand| {
-        get_enemy_type_rate(offhand.weapon.enemy_type_rates.as_ref(), enemy_types)
-            / get_enemy_type_rate(weapon.enemy_type_rates.as_ref(), enemy_types)
+        get_enemy_type_rate(offhand.weapon.enemy_type_rates.as_deref(), enemy_types)
+            / get_enemy_type_rate(weapon.enemy_type_rates.as_deref(), enemy_types)
     });
     let to_hit = |hit: &AttackDataHit, weight: f64| -> AttackHit {
         let offhand_hit = offhand.is_some() && hit.left_hand();
@@ -905,7 +905,7 @@ pub fn optimize_build(
     });
 
     let enemy_rate = request.scadutree_blessing_rate.unwrap_or(1.0)
-        * get_enemy_type_rate(weapon.enemy_type_rates.as_ref(), enemy_types);
+        * get_enemy_type_rate(weapon.enemy_type_rates.as_deref(), enemy_types);
     // Spell scaling isn't affected by a weapon's attacks
     let hits: Option<Vec<AttackHit>> = match &attack {
         Some(attack) if !spell_scaling_objective => Some(
