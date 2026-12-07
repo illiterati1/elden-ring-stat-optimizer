@@ -274,9 +274,9 @@ fn moveset_checks(data: &GameData, json: &str, out: &str) {
     let from_json: MovesetsFile = serde_json::from_str(json).unwrap();
     let json_ms = t.elapsed().as_secs_f64() * 1000.0;
     let t = Instant::now();
-    let loaded = rkyv::from_bytes::<MovesetsFile, rkyv::rancor::Error>(&bytes).unwrap();
+    let loaded = MovesetsFile::from_archive(&bytes).unwrap();
     let rkyv_ms = t.elapsed().as_secs_f64() * 1000.0;
-    println!("movesets load: JSON {json_ms:.2} ms, rkyv validate + deserialize {rkyv_ms:.2} ms; same as from JSON: {}",
+    println!("movesets load: JSON {json_ms:.2} ms, rkyv validate + deserialize + index check {rkyv_ms:.2} ms; same as from JSON: {}",
         loaded == from_json && loaded == data.movesets);
     // Written back as JSON, for scripts/diff_data.py public/movesets.json {out}/movesets.json
     fs::write(format!("{out}/movesets.json"), serde_json::to_string(&loaded).unwrap()).unwrap();
@@ -312,6 +312,27 @@ fn moveset_checks(data: &GameData, json: &str, out: &str) {
     let mut file = data.movesets.clone();
     file.weapons[0].left_hand_rows = Some(0xFFFF);
     refused("left hand table 65535", file);
+    // Indices out of their tables: stored, but refused at load
+    let load_refused = |label: &str, change: &dyn Fn(&mut MovesetsFile)| {
+        let mut file = data.movesets.clone();
+        change(&mut file);
+        match MovesetsFile::from_archive(&rkyv::to_bytes::<rkyv::rancor::Error>(&file).unwrap()) {
+            Err(e) => println!("  {label}: refused at load ({e})"),
+            Ok(_) => println!("  {label}: LOADED"),
+        }
+    };
+    let (names, kinds, tables) = (data.movesets.attack_names.len(), data.movesets.hit_kinds.len(), data.movesets.left_hand_tables.len());
+    fn attack(f: &mut MovesetsFile) -> &mut Attack {
+        f.weapons.values_mut().find_map(|m| m.one_handed_attacks.first_mut()).unwrap()
+    }
+    load_refused("attack name past the names", &|f| attack(f).name = names as u8);
+    load_refused("attack hit list past the lists", &|f| attack(f).hits = f.hit_lists.len() as u16);
+    load_refused("attack timing list past the lists", &|f| attack(f).timing = Some(f.timing_lists.len() as u16));
+    load_refused("hit kind past the kinds", &|f| f.hits[0].kind = Some(kinds as u8));
+    load_refused("left hand table past the tables", &|f| f.weapons[0].left_hand_rows = Some(tables as u16));
+    load_refused("step hits past the hit times", &|f| f.steps[0].hits.start = f.hit_times.len() as u16);
+    load_refused("hit step offset past the hits", &|f| *f.hit_steps.last_mut().unwrap() += 1);
+    load_refused("hit list offsets out of order", &|f| f.hit_lists.swap(1, 2));
     // Stored where it fits
     let file = with_hit(&|h| { h.categories = vec![100, 129, 255, 1]; h.motion_value = MotionValue::One(676.2) });
     let back = rkyv::from_bytes::<MovesetsFile, rkyv::rancor::Error>(&rkyv::to_bytes::<rkyv::rancor::Error>(&file).unwrap()).unwrap();
@@ -330,9 +351,9 @@ fn ash_checks(data: &GameData, json: &str, out: &str) {
     let from_json: Ashes = serde_json::from_str(json).unwrap();
     let json_ms = t.elapsed().as_secs_f64() * 1000.0;
     let t = Instant::now();
-    let loaded = rkyv::from_bytes::<Ashes, rkyv::rancor::Error>(&bytes).unwrap();
+    let loaded = Ashes::from_archive(&bytes).unwrap();
     let rkyv_ms = t.elapsed().as_secs_f64() * 1000.0;
-    println!("ashes load: JSON {json_ms:.2} ms, rkyv validate + deserialize {rkyv_ms:.2} ms; same as from JSON: {}",
+    println!("ashes load: JSON {json_ms:.2} ms, rkyv validate + deserialize + index check {rkyv_ms:.2} ms; same as from JSON: {}",
         loaded == from_json && loaded == data.ashes);
     // Shared correct tables stay shared
     let corrects: std::collections::HashSet<_> = loaded.hits.iter()
@@ -390,6 +411,27 @@ fn ash_checks(data: &GameData, json: &str, out: &str) {
     let mut file = data.ashes.clone();
     file.weapons[0].critical_rate = Some(6.5535);
     refused("critical rate 6.5535", file);
+    // Indices out of their tables: stored, but refused at load
+    let load_refused = |label: &str, change: &dyn Fn(&mut Ashes)| {
+        let mut file = data.ashes.clone();
+        change(&mut file);
+        match Ashes::from_archive(&rkyv::to_bytes::<rkyv::rancor::Error>(&file).unwrap()) {
+            Err(e) => println!("  {label}: refused at load ({e})"),
+            Ok(_) => println!("  {label}: LOADED"),
+        }
+    };
+    let past = |len: usize| ItemRange { start: len as u16, len: 1 };
+    fn version(f: &mut Ashes) -> &mut SkillHits {
+        f.skills.values_mut().find_map(|s| s.generic.as_mut().filter(|v| !v.timing.is_empty())).unwrap()
+    }
+    load_refused("hit categories past the lists", &|f| f.hits[0].categories = f.categories.len() as u8);
+    load_refused("hit kind past the kinds", &|f| f.hits[0].kind = Some(f.hit_kinds.len() as u8));
+    load_refused("follow-up hits past the hits", &|f| f.follow_ups[0].hits = past(f.hits.len()));
+    load_refused("main hits past the hits", &|f| version(f).main = past(f.hits.len()));
+    load_refused("part times past the times", &|f| f.part_timings[0].hits = past(f.part_times.len()));
+    load_refused("part stamina past the costs", &|f| f.part_timings[0].stamina = past(f.part_stamina.len()));
+    load_refused("part timing past the timings", &|f| { let n = f.part_timings.len() as u16; version(f).timing[0].timing = n });
+    load_refused("part label past the labels", &|f| { let n = f.part_labels.len() as u8; version(f).timing[0].label = n });
     // Stored where it fits
     let file = with_hit(&|h| {
         h.categories = 255;

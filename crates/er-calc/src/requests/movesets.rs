@@ -879,8 +879,8 @@ pub fn get_attack_data(
         fallback
     };
     let found = hands.attack(&data.movesets, moveset, attack)?;
-    let all_steps = data.movesets.steps(found.hits)?;
-    let timing = found.timing.and_then(|list| data.movesets.timing(list));
+    let all_steps = data.movesets.steps(found.hits);
+    let timing = found.timing.map(|list| data.movesets.timing(list));
     // A chain cut short doesn't go on to its next step or start again
     let chain = get_chain_length(&data.movesets, attack, timing, all_steps.len(), limit);
     if chain.length == 0 {

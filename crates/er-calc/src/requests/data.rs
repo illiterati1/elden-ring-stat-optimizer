@@ -464,15 +464,118 @@ pub struct MovesetsFile {
 }
 
 /// List `index` of a list array (items `lists[index]..lists[index + 1]`)
-fn list_range(lists: &[u16], index: u16) -> Option<std::ops::Range<usize>> {
+fn list_range(lists: &[u16], index: u16) -> std::ops::Range<usize> {
     let index = index as usize;
-    Some(*lists.get(index)? as usize..*lists.get(index + 1)? as usize)
+    lists[index] as usize..lists[index + 1] as usize
+}
+
+/// The number of lists in a list array (one fewer than its offsets)
+fn list_count(lists: &[u16]) -> usize {
+    lists.len().saturating_sub(1)
+}
+
+/// An index or range in a data file that isn't in its table, or list offsets that go backwards.
+/// Archive validation only checks bytes, so files are checked for these when loaded: the accessors
+/// then index directly.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BadIndex {
+    Index { field: &'static str, index: usize, len: usize },
+    Range { field: &'static str, start: usize, end: usize, len: usize },
+    Offsets { field: &'static str, at: usize, offset: usize, previous: usize },
+}
+
+impl std::fmt::Display for BadIndex {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            BadIndex::Index { field, index, len } => {
+                write!(f, "{field}: index {index} out of range (table length {len})")
+            }
+            BadIndex::Range { field, start, end, len } => {
+                write!(f, "{field}: range {start}..{end} out of range (table length {len})")
+            }
+            BadIndex::Offsets { field, at, offset, previous } => {
+                write!(f, "{field}: offset {at} is {offset}, before the previous offset {previous}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for BadIndex {}
+
+fn check_index(field: &'static str, index: usize, len: usize) -> Result<(), BadIndex> {
+    if index < len {
+        Ok(())
+    } else {
+        Err(BadIndex::Index { field, index, len })
+    }
+}
+
+fn check_range(field: &'static str, range: ItemRange, len: usize) -> Result<(), BadIndex> {
+    let std::ops::Range { start, end } = range.range();
+    if end <= len {
+        Ok(())
+    } else {
+        Err(BadIndex::Range { field, start, end, len })
+    }
+}
+
+/// A list array's offsets: in order, and none past `len` (the items' count)
+fn check_offsets(field: &'static str, offsets: &[u16], len: usize) -> Result<(), BadIndex> {
+    let mut previous = 0;
+    for (at, &offset) in offsets.iter().enumerate() {
+        let offset = offset as usize;
+        if offset < previous {
+            return Err(BadIndex::Offsets { field, at, offset, previous });
+        }
+        if offset > len {
+            return Err(BadIndex::Range { field, start: previous, end: offset, len });
+        }
+        previous = offset;
+    }
+    Ok(())
 }
 
 impl MovesetsFile {
+    /// Reads movesets.rkyv, refusing bytes that aren't an archived file and a file with an index
+    /// or range out of its table
+    pub fn from_archive(bytes: &[u8]) -> Result<Self, String> {
+        let file = rkyv::from_bytes::<Self, rkyv::rancor::Error>(bytes).map_err(|e| format!("movesets.rkyv: {e}"))?;
+        file.check_indices().map_err(|e| format!("movesets.rkyv: {e}"))?;
+        Ok(file)
+    }
+
+    /// Every index and range in the file is in its table, and the list offsets are in order
+    pub fn check_indices(&self) -> Result<(), BadIndex> {
+        check_offsets("hit_lists", &self.hit_lists, list_count(&self.hit_steps))?;
+        check_offsets("hit_steps", &self.hit_steps, self.hits.len())?;
+        check_offsets("timing_lists", &self.timing_lists, self.steps.len())?;
+        for moveset in self.weapons.values() {
+            for attack in moveset.one_handed_attacks.iter().chain(&moveset.two_handed_attacks) {
+                check_index("Attack::hits (hit_lists)", attack.hits as usize, list_count(&self.hit_lists))?;
+                if let Some(list) = attack.timing {
+                    check_index("Attack::timing (timing_lists)", list as usize, list_count(&self.timing_lists))?;
+                }
+                check_index("Attack::name (attack_names)", attack.name as usize, self.attack_names.len())?;
+            }
+            if let Some(table) = moveset.left_hand_rows {
+                check_index("PooledMoveset::left_hand_rows (left_hand_tables)", table as usize, self.left_hand_tables.len())?;
+            }
+        }
+        for hit in &self.hits {
+            if let Some(kind) = hit.kind {
+                check_index("MovesetHit::kind (hit_kinds)", kind as usize, self.hit_kinds.len())?;
+            }
+        }
+        for step in &self.steps {
+            check_range("StepTiming::hits (hit_times)", step.hits, self.hit_times.len())?;
+            check_range("StepTiming::hits (hit_stamina)", step.hits, self.hit_stamina.len())?;
+        }
+        Ok(())
+    }
+
     /// The attack's name
     pub fn attack_name(&self, attack: &Attack) -> &str {
-        self.attack_names.get(attack.name as usize).map_or("", String::as_str)
+        &self.attack_names[attack.name as usize]
     }
 
     /// The attack named `name` of a hand's attacks
@@ -481,47 +584,41 @@ impl MovesetsFile {
     }
 
     /// A hit list: an attack's steps, each its hits
-    pub fn steps(&self, list: u16) -> Option<Vec<&[MovesetHit]>> {
-        list_range(&self.hit_lists, list)?
-            .map(|step| self.hits.get(list_range(&self.hit_steps, step as u16)?))
+    pub fn steps(&self, list: u16) -> Vec<&[MovesetHit]> {
+        list_range(&self.hit_lists, list)
+            .map(|step| &self.hits[list_range(&self.hit_steps, step as u16)])
             .collect()
     }
 
     /// A timing list: an attack's steps' timing
-    pub fn timing(&self, list: u16) -> Option<&[StepTiming]> {
-        self.steps.get(list_range(&self.timing_lists, list)?)
+    pub fn timing(&self, list: u16) -> &[StepTiming] {
+        &self.steps[list_range(&self.timing_lists, list)]
     }
 
     /// The step's hit times
     pub fn hit_times(&self, step: &StepTiming) -> &[f64] {
-        self.hit_times.get(step.hits.range()).unwrap_or(&[])
+        &self.hit_times[step.hits.range()]
     }
 
     /// Whether the step has its hits' stamina costs
     pub fn has_hit_stamina(&self, step: &StepTiming) -> bool {
-        self.hit_stamina
-            .get(step.hits.start as usize)
-            .is_some_and(|cost| cost.is_some() && step.hits.len > 0)
+        step.hits.len > 0 && self.hit_stamina[step.hits.start as usize].is_some()
     }
 
     /// The step's hits' stamina costs, if it has them
     pub fn hit_stamina(&self, step: &StepTiming) -> Option<Vec<f64>> {
-        let costs = self.hit_stamina.get(step.hits.range())?;
+        let costs = &self.hit_stamina[step.hits.range()];
         (*costs.first()?).and(costs.iter().copied().collect())
     }
 
     /// The hit's kind, e.g. "Projectile", if it isn't the weapon itself
     pub fn hit_kind(&self, hit: &MovesetHit) -> Option<&str> {
-        hit.kind
-            .and_then(|kind| self.hit_kinds.get(kind as usize))
-            .map(String::as_str)
+        hit.kind.map(|kind| self.hit_kinds[kind as usize].as_str())
     }
 
     /// The weapon's left hand rows (by behavior judge ID), if it has them
     pub fn left_hand_rows(&self, moveset: &PooledMoveset) -> Option<&[LeftHandRow]> {
-        self.left_hand_tables
-            .get(moveset.left_hand_rows? as usize)
-            .map(Vec::as_slice)
+        moveset.left_hand_rows.map(|table| self.left_hand_tables[table as usize].as_slice())
     }
 }
 
@@ -950,6 +1047,8 @@ impl TryFrom<movesets_json::MovesetsFile> for MovesetsFile {
                 },
             );
         }
+        // Built here, so only a reader bug could fail this; it's cheap (well under a millisecond)
+        reader.file.check_indices().map_err(|e| format!("movesets.json: {e}"))?;
         Ok(reader.file)
     }
 }
@@ -964,7 +1063,7 @@ impl From<MovesetsFile> for movesets_json::MovesetsFile {
         let mut timing_pool: HashMap<u16, usize> = HashMap::new();
         let mut hits_index = |pool: &mut Vec<json::PoolEntry>, list: u16| {
             *hit_pool.entry(list).or_insert_with(|| {
-                let steps = file.steps(list).unwrap_or_default();
+                let steps = file.steps(list);
                 pool.push(json::PoolEntry::Hits(
                     steps.iter().map(|hits| hits.iter().map(|hit| json_hit(&file, hit)).collect()).collect(),
                 ));
@@ -973,7 +1072,7 @@ impl From<MovesetsFile> for movesets_json::MovesetsFile {
         };
         let mut timing_index = |pool: &mut Vec<json::PoolEntry>, list: u16| {
             *timing_pool.entry(list).or_insert_with(|| {
-                let steps = file.timing(list).unwrap_or_default();
+                let steps = file.timing(list);
                 pool.push(json::PoolEntry::Timing(steps.iter().map(|step| json_step(&file, step)).collect()));
                 pool.len() - 1
             })
@@ -1652,26 +1751,74 @@ pub struct Ashes {
 }
 
 impl Ashes {
+    /// Reads ashes.rkyv, refusing bytes that aren't an archived file and a file with an index or
+    /// range out of its table
+    pub fn from_archive(bytes: &[u8]) -> Result<Self, String> {
+        let file = rkyv::from_bytes::<Self, rkyv::rancor::Error>(bytes).map_err(|e| format!("ashes.rkyv: {e}"))?;
+        file.check_indices().map_err(|e| format!("ashes.rkyv: {e}"))?;
+        Ok(file)
+    }
+
+    /// Every index and range in the file is in its table
+    pub fn check_indices(&self) -> Result<(), BadIndex> {
+        for hit in &self.hits {
+            if let Some(kind) = hit.kind {
+                check_index("AshHit::kind (hit_kinds)", kind as usize, self.hit_kinds.len())?;
+            }
+            check_index("AshHit::categories (categories)", hit.categories as usize, self.categories.len())?;
+        }
+        for follow_up in &self.follow_ups {
+            check_range("FollowUp::hits (hits)", follow_up.hits, self.hits.len())?;
+        }
+        for timing in &self.part_timings {
+            check_range("SkillPartTiming::hits (part_times)", timing.hits, self.part_times.len())?;
+            check_range("SkillPartTiming::hit_times (part_hit_times)", timing.hit_times, self.part_hit_times.len())?;
+            check_range("SkillPartTiming::approximate (part_approximate)", timing.approximate, self.part_approximate.len())?;
+            check_range("SkillPartTiming::stamina (part_stamina)", timing.stamina, self.part_stamina.len())?;
+            let rare = timing.rare();
+            check_range("RareSkillPartTiming::early_rolls (part_times)", rare.early_rolls, self.part_times.len())?;
+            check_range("RareSkillPartTiming::opening_hits (part_times)", rare.opening_hits, self.part_times.len())?;
+            check_range("RareSkillPartTiming::opening_stamina (part_stamina)", rare.opening_stamina, self.part_stamina.len())?;
+        }
+        for skill in self.skills.values() {
+            for version in skill.generic.iter().chain(skill.classes.values()).chain(skill.unique.values()) {
+                check_range("SkillHits::main (hits)", version.main, self.hits.len())?;
+                check_range("SkillHits::follow_ups (follow_ups)", version.follow_ups, self.follow_ups.len())?;
+                for &range in version.rare().ammo.values() {
+                    check_range("RareSkillHits::ammo (hits)", range, self.hits.len())?;
+                }
+                for part in &version.timing {
+                    check_index("TimedPart::timing (part_timings)", part.timing as usize, self.part_timings.len())?;
+                    check_index("TimedPart::label (part_labels)", part.label as usize, self.part_labels.len())?;
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// A list of hits
     pub fn hits(&self, range: ItemRange) -> &[AshHit] {
-        self.hits.get(range.range()).unwrap_or(&[])
+        &self.hits[range.range()]
     }
 
     /// A list of follow-ups
     pub fn follow_ups(&self, range: ItemRange) -> &[FollowUp] {
-        self.follow_ups.get(range.range()).unwrap_or(&[])
+        &self.follow_ups[range.range()]
     }
 
     /// The hit's kind, e.g. "Projectile", if it isn't the weapon itself
     pub fn hit_kind(&self, hit: &AshHit) -> Option<&str> {
-        hit.kind
-            .and_then(|kind| self.hit_kinds.get(kind as usize))
-            .map(String::as_str)
+        hit.kind.map(|kind| self.hit_kinds[kind as usize].as_str())
     }
 
     /// The hit's attack subcategories (empty if none)
     pub fn categories(&self, hit: &AshHit) -> &[u16] {
-        self.categories.get(hit.categories as usize).map_or(&[], Vec::as_slice)
+        &self.categories[hit.categories as usize]
+    }
+
+    /// The part's label (the main attack's is "")
+    pub fn part_label(&self, part: &TimedPart) -> &str {
+        &self.part_labels[part.label as usize]
     }
 
     /// The part timing for this animation range and label, if the version has one
@@ -1679,31 +1826,28 @@ impl Ashes {
         version
             .timing
             .iter()
-            .find(|part| {
-                part.range == range
-                    && self.part_labels.get(part.label as usize).is_some_and(|own| own == label)
-            })
-            .and_then(|part| self.part_timings.get(part.timing as usize))
+            .find(|part| part.range == range && self.part_label(part) == label)
+            .map(|part| &self.part_timings[part.timing as usize])
     }
 
     /// Times in [`Ashes::part_times`]
     pub fn times(&self, range: ItemRange) -> &[f64] {
-        self.part_times.get(range.range()).unwrap_or(&[])
+        &self.part_times[range.range()]
     }
 
     /// The part's own hit times, if it has them
     pub fn hit_times(&self, timing: &SkillPartTiming) -> Option<&[Option<f64>]> {
-        Some(self.part_hit_times.get(timing.hit_times.range())?).filter(|times| !times.is_empty())
+        Some(&self.part_hit_times[timing.hit_times.range()]).filter(|times| !times.is_empty())
     }
 
     /// The indices of the part's hits whose times are approximate
     pub fn approximate(&self, timing: &SkillPartTiming) -> &[u8] {
-        self.part_approximate.get(timing.approximate.range()).unwrap_or(&[])
+        &self.part_approximate[timing.approximate.range()]
     }
 
     /// Stamina costs in [`Ashes::part_stamina`], if there are any
     pub fn stamina(&self, range: ItemRange) -> Option<&[f64]> {
-        Some(self.part_stamina.get(range.range())?).filter(|costs| !costs.is_empty())
+        Some(&self.part_stamina[range.range()]).filter(|costs| !costs.is_empty())
     }
 }
 
@@ -2196,6 +2340,8 @@ impl TryFrom<ashes_json::Ashes> for Ashes {
             reader.file.skills.insert(name.clone(), skill);
         }
         reader.file.ashes = json.ashes;
+        // Built here, so only a reader bug could fail this; it's cheap (well under a millisecond)
+        reader.file.check_indices().map_err(|e| format!("ashes.json: {e}"))?;
         Ok(reader.file)
     }
 }
@@ -2252,12 +2398,8 @@ fn json_skill_hits(file: &Ashes, hits: &SkillHits) -> ashes_json::SkillHits {
     let json_hits = |range: ItemRange| file.hits(range).iter().map(|hit| json_ash_hit(file, hit)).collect();
     let mut timing = ashes_json::Timing::new();
     for part in &hits.timing {
-        let label = file.part_labels.get(part.label as usize).cloned().unwrap_or_default();
-        let part_timing = file
-            .part_timings
-            .get(part.timing as usize)
-            .map(|timing| json_part_timing(file, timing))
-            .unwrap_or_default();
+        let label = file.part_label(part).to_string();
+        let part_timing = json_part_timing(file, &file.part_timings[part.timing as usize]);
         timing.entry(part.range.to_string()).or_default().insert(label, part_timing);
     }
     ashes_json::SkillHits {
@@ -2596,6 +2738,41 @@ mod movesets_json_tests {
     }
 
     #[test]
+    fn archive_load_refuses_indices_out_of_their_tables() {
+        let json = file(
+            json!([100, 100, 100, 0, { "kind": "Projectile" }]),
+            json!({ "hits": [0.5], "hitStamina": [3], "roll": 1, "move": 1.1 }),
+            json!({ "leftHandRows": { "5": [100, 90, 12, 1] } }),
+        );
+        let good = read(json).unwrap();
+        let load = |file: &MovesetsFile| MovesetsFile::from_archive(&rkyv::to_bytes::<rkyv::rancor::Error>(file).unwrap());
+        assert_eq!(load(&good).unwrap(), good);
+        let refused = |change: &dyn Fn(&mut MovesetsFile), why: &str| {
+            let mut file = good.clone();
+            change(&mut file);
+            match load(&file) {
+                Ok(_) => panic!("loaded, but should be refused ({why})"),
+                Err(e) => assert!(e.contains(why), "refused for another reason: {e} (expected {why})"),
+            }
+        };
+        fn attack(file: &mut MovesetsFile) -> &mut Attack {
+            &mut file.weapons[0].one_handed_attacks[0]
+        }
+        refused(&|f| attack(f).name = 1, "Attack::name (attack_names): index 1 out of range (table length 1)");
+        refused(&|f| attack(f).hits = 1, "Attack::hits (hit_lists): index 1");
+        refused(&|f| attack(f).timing = Some(1), "Attack::timing (timing_lists): index 1");
+        refused(&|f| f.hits[0].kind = Some(1), "MovesetHit::kind (hit_kinds): index 1");
+        refused(&|f| f.weapons[0].left_hand_rows = Some(1), "PooledMoveset::left_hand_rows (left_hand_tables): index 1");
+        refused(&|f| f.steps[0].hits = ItemRange { start: 0, len: 2 }, "StepTiming::hits (hit_times): range 0..2");
+        refused(&|f| f.steps[0].hits = ItemRange { start: 2, len: 0 }, "StepTiming::hits (hit_times): range 2..2");
+        refused(&|f| f.hit_stamina.clear(), "StepTiming::hits (hit_stamina): range 0..1");
+        refused(&|f| f.hit_steps[1] = 2, "hit_steps: range 0..2 out of range (table length 1)");
+        refused(&|f| f.hit_lists[1] = 2, "hit_lists: range 0..2");
+        refused(&|f| f.timing_lists[1] = 2, "timing_lists: range 0..2");
+        refused(&|f| f.hit_lists = vec![0, 1, 0], "hit_lists: offset 2 is 0, before the previous offset 1");
+    }
+
+    #[test]
     fn refuses_left_hand_rows_without_a_physical_type() {
         refused(file(hit(), step(), json!({ "leftHandRows": { "5": [100, 90, 12] } })), "4 numbers");
         assert!(read(file(hit(), step(), json!({ "leftHandRows": { "5": [100, 90, 12, 3] } }))).is_ok());
@@ -2733,6 +2910,51 @@ mod ashes_json_tests {
         assert_eq!(ashes.categories.len(), 256);
         assert_eq!(ashes.categories[255], [255]);
         refused(with_hits(hits(257)), "too many category lists");
+    }
+
+    #[test]
+    fn archive_load_refuses_indices_out_of_their_tables() {
+        let json = file(
+            json!([100, 100, 100, 0, { "kind": "Projectile", "categories": [112] }]),
+            json!({ "hits": [0.5], "hitTimes": [0.6], "approximate": [0], "stamina": [10],
+                    "earlyRolls": [0.8], "openingHits": [0.1], "openingStamina": [6] }),
+            json!({ "ammo": { "Bone Arrow": [hit()] } }),
+            json!({}),
+        );
+        let good = read(json).unwrap();
+        let load = |file: &Ashes| Ashes::from_archive(&rkyv::to_bytes::<rkyv::rancor::Error>(file).unwrap());
+        assert_eq!(load(&good).unwrap(), good);
+        let refused = |change: &dyn Fn(&mut Ashes), why: &str| {
+            let mut file = good.clone();
+            change(&mut file);
+            match load(&file) {
+                Ok(_) => panic!("loaded, but should be refused ({why})"),
+                Err(e) => assert!(e.contains(why), "refused for another reason: {e} (expected {why})"),
+            }
+        };
+        let (hits, part_times) = (good.hits.len(), good.part_times.len());
+        let past = |len: usize| ItemRange { start: len as u16, len: 1 };
+        fn version(file: &mut Ashes) -> &mut SkillHits {
+            file.skills[0].generic.as_mut().unwrap()
+        }
+        fn rare_part(file: &mut Ashes) -> &mut RareSkillPartTiming {
+            file.part_timings[0].rare.as_deref_mut().unwrap()
+        }
+        refused(&|f| f.hits[0].kind = Some(1), "AshHit::kind (hit_kinds): index 1 out of range (table length 1)");
+        refused(&|f| f.hits[0].categories = 2, "AshHit::categories (categories): index 2 out of range (table length 2)");
+        refused(&|f| f.follow_ups[0].hits = past(hits), "FollowUp::hits (hits)");
+        refused(&|f| f.part_timings[0].hits = past(part_times), "SkillPartTiming::hits (part_times)");
+        refused(&|f| f.part_timings[0].hit_times = past(1), "SkillPartTiming::hit_times (part_hit_times): range 1..2");
+        refused(&|f| f.part_timings[0].approximate = past(1), "SkillPartTiming::approximate (part_approximate)");
+        refused(&|f| f.part_timings[0].stamina = past(2), "SkillPartTiming::stamina (part_stamina): range 2..3");
+        refused(&|f| rare_part(f).early_rolls = past(part_times), "RareSkillPartTiming::early_rolls (part_times)");
+        refused(&|f| rare_part(f).opening_hits = past(part_times), "RareSkillPartTiming::opening_hits (part_times)");
+        refused(&|f| rare_part(f).opening_stamina = past(2), "RareSkillPartTiming::opening_stamina (part_stamina)");
+        refused(&|f| version(f).main = past(hits), "SkillHits::main (hits)");
+        refused(&|f| version(f).follow_ups = past(1), "SkillHits::follow_ups (follow_ups): range 1..2");
+        refused(&|f| version(f).rare.as_mut().unwrap().ammo[0] = past(hits), "RareSkillHits::ammo (hits)");
+        refused(&|f| version(f).timing[0].timing = 2, "TimedPart::timing (part_timings): index 2 out of range (table length 2)");
+        refused(&|f| version(f).timing[0].label = 2, "TimedPart::label (part_labels): index 2 out of range (table length 2)");
     }
 
     #[test]
