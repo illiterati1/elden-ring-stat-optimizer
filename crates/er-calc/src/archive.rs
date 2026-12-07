@@ -56,6 +56,20 @@ fn whole16(value: f64, max: u16) -> Option<u16> {
         .then_some(value as u16)
 }
 
+/// Whole tenths 0 to max, if `value` is exactly one (not -0.0)
+fn tenths(value: f64, max: u16) -> Option<u16> {
+    let k = (value * 10.0).round();
+    (k >= 0.0 && k <= max as f64 && k / 10.0 == value && value.is_sign_positive()).then_some(k as u16)
+}
+
+/// Seconds as whole thousandths -32.767 to 32.767 (i16::MIN is left for None), if `value` is
+/// exactly one (not -0.0)
+fn signed_thousandths(value: f64) -> Option<i16> {
+    let k = (value * 1000.0).round();
+    (k.abs() <= i16::MAX as f64 && k / 1000.0 == value && (value != 0.0 || value.is_sign_positive()))
+        .then_some(k as i16)
+}
+
 /// Whole hundredths 0 to max, if `value` is exactly one (not -0.0)
 fn hundredths(value: f64, max: u32) -> Option<u32> {
     let k = (value * 100.0).round();
@@ -110,6 +124,31 @@ adapter!(
     OptMillis, Option<f64>, u16, "thousandths",
     encode: |v| match v { None => Some(0xFFFF), Some(v) => thousandths(*v, 0xFFFE) },
     decode: |k| (k != 0xFFFF).then(|| k as f64 / 1000.0)
+);
+adapter!(
+    /// Seconds, maybe negative (a hit before its part's animation starts), as whole thousandths
+    /// (-32.767 to 32.767 s)
+    SignedMillis, f64, i16, "signed thousandths",
+    encode: |v| signed_thousandths(*v),
+    decode: |k| k as f64 / 1000.0
+);
+adapter!(
+    /// Optional seconds, maybe negative, as whole thousandths; i16::MIN is None
+    OptSignedMillis, Option<f64>, i16, "signed thousandths",
+    encode: |v| match v { None => Some(i16::MIN), Some(v) => signed_thousandths(*v) },
+    decode: |k| (k != i16::MIN).then(|| k as f64 / 1000.0)
+);
+adapter!(
+    /// An optional number of whole tenths 0 to 6553.4; 0xFFFF is None
+    OptTenths, Option<f64>, u16, "tenths",
+    encode: |v| match v { None => Some(0xFFFF), Some(v) => tenths(*v, 0xFFFE) },
+    decode: |k| (k != 0xFFFF).then(|| k as f64 / 10.0)
+);
+adapter!(
+    /// An optional rate as whole ten-thousandths 0 to 6.5534; 0xFFFF is None
+    OptTenThousandths, Option<f64>, u16, "ten-thousandths",
+    encode: |v| match v { None => Some(0xFFFF), Some(v) => ten_thousandths(*v).filter(|&k| k != 0xFFFF) },
+    decode: |k| (k != 0xFFFF).then(|| k as f64 / 10000.0)
 );
 adapter!(
     /// A damage type (high byte) and a whole amount 0 to 255 (low byte): unupgraded attack
@@ -184,12 +223,51 @@ adapter!(
     }
 );
 
+/// `#[rkyv(with = Categories4Wide)]` on attack subcategories (`Vec<u16>`): up to 4 of them, each 1
+/// to 65535, in place as 4 u16s, 0 past the last (skills have category 1000, past a byte)
+pub struct Categories4Wide;
+
+fn categories_wide(list: &[u16]) -> Option<[u16; 4]> {
+    let mut out = [0; 4];
+    (list.len() <= 4 && !list.contains(&0)).then(|| {
+        out[..list.len()].copy_from_slice(list);
+        out
+    })
+}
+
+impl ArchiveWith<Vec<u16>> for Categories4Wide {
+    type Archived = Archived<[u16; 4]>;
+    type Resolver = [(); 4];
+    fn resolve_with(field: &Vec<u16>, resolver: Self::Resolver, out: Place<Self::Archived>) {
+        categories_wide(field).expect("checked when serializing").resolve(resolver, out);
+    }
+}
+
+impl<S: Fallible + ?Sized> SerializeWith<Vec<u16>, S> for Categories4Wide
+where
+    S::Error: Source,
+{
+    fn serialize_with(field: &Vec<u16>, _: &mut S) -> Result<Self::Resolver, S::Error> {
+        match categories_wide(field) {
+            Some(_) => Ok([(); 4]),
+            None => Err(S::Error::new(NotStorable("up to 4 numbers 1 to 65535", format!("{field:?}")))),
+        }
+    }
+}
+
+impl<D: Fallible + ?Sized> DeserializeWith<Archived<[u16; 4]>, Vec<u16>, D> for Categories4Wide {
+    fn deserialize_with(archived: &Archived<[u16; 4]>, _: &mut D) -> Result<Vec<u16>, D::Error> {
+        Ok(archived.iter().map(|&k| u16::from(k)).take_while(|&c| c != 0).collect())
+    }
+}
+
 /// A motion value as stored: one in whole hundredths (146.05 isn't exact as an f32), or a whole
-/// number 0 to 255 for each damage type
+/// number for each damage type: a byte each if all are 0 to 255, else (some skills' 800) a u16 each
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)]
 pub enum MotionValueStored {
     One(u32),
     ByType(Box<[u8; ALL_DAMAGE_TYPES.len()]>),
+    ByTypeWide(Box<[u16; ALL_DAMAGE_TYPES.len()]>),
 }
 
 type MotionValue = crate::requests::data::MotionValue;
@@ -199,20 +277,24 @@ impl MotionValueStored {
         match value {
             MotionValue::One(v) => hundredths(*v, u32::MAX).map(Self::One).ok_or(NotExact("hundredths", *v)),
             MotionValue::ByType(values) => {
-                let bytes = values
+                let wide = values
                     .iter()
-                    .map(|&v| whole(v, 0xFF).ok_or(NotExact("a whole number 0 to 255", v)))
-                    .collect::<Result<Vec<u8>, _>>()?;
-                let len = bytes.len();
-                Ok(Self::ByType(Box::new(bytes.try_into().map_err(|_| {
-                    NotExact("one motion value for each damage type", len as f64)
-                })?)))
+                    .map(|&v| whole16(v, 0xFFFF).ok_or(NotExact("a whole number 0 to 65535", v)))
+                    .collect::<Result<Vec<u16>, _>>()?;
+                let len = wide.len();
+                let one_each = || NotExact("one motion value for each damage type", len as f64);
+                if wide.iter().all(|&k| k <= 0xFF) {
+                    let bytes: Vec<u8> = wide.iter().map(|&k| k as u8).collect();
+                    Ok(Self::ByType(Box::new(bytes.try_into().map_err(|_| one_each())?)))
+                } else {
+                    Ok(Self::ByTypeWide(Box::new(wide.try_into().map_err(|_| one_each())?)))
+                }
             }
         }
     }
 }
 
-/// `#[rkyv(with = MotionValueFixed)]` on a moveset hit's `MotionValue`
+/// `#[rkyv(with = MotionValueFixed)]` on a moveset or skill hit's `MotionValue`
 pub struct MotionValueFixed;
 
 impl ArchiveWith<MotionValue> for MotionValueFixed {
@@ -240,6 +322,9 @@ impl<D: Fallible + ?Sized> DeserializeWith<ArchivedMotionValueStored, MotionValu
             ArchivedMotionValueStored::One(k) => MotionValue::One(u32::from(*k) as f64 / 100.0),
             ArchivedMotionValueStored::ByType(values) => {
                 MotionValue::ByType(values.iter().map(|&k| k as f64).collect())
+            }
+            ArchivedMotionValueStored::ByTypeWide(values) => {
+                MotionValue::ByType(values.iter().map(|&k| u16::from(k) as f64).collect())
             }
         })
     }
@@ -514,8 +599,8 @@ impl<F: Empty, D: Fallible + ?Sized> DeserializeWith<(), F, D> for Unset {
 /// archived through the same `Shared<W>`. Otherwise the same address gets archived twice with
 /// different adapters, and on load two different `T`s with the same archived type through
 /// different adapters would collide in the deserializer's pool: `downcast_unchecked` would be
-/// undefined behaviour, and validation doesn't catch it. Today only `Weapon.status_attack` and
-/// `Weapon.reinforce` use it, each with one adapter.
+/// undefined behaviour, and validation doesn't catch it. Today only `Weapon.status_attack`,
+/// `Weapon.reinforce` and `RareAshHit.correct` use it, each with one adapter.
 pub struct Shared<W>(std::marker::PhantomData<W>);
 
 impl<T, W: ArchiveWith<T>> ArchiveWith<Arc<T>> for Shared<W>
