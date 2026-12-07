@@ -5,6 +5,7 @@ use rkyv::rancor::{Fallible, Source};
 use std::sync::Arc;
 
 use crate::attack_power::{ALL_DAMAGE_TYPES, ATTACK_POWER_TYPE_COUNT, MADNESS, POISON};
+use crate::requests::data::{Cancels, ItemRange, Landing, RareStepTiming, Recovery, StepTiming};
 
 use rkyv::de::pooling::{ErasedPtr, Pooling, PoolingState};
 use rkyv::rc::{ArcFlavor, ArchivedRc, RcResolver};
@@ -148,25 +149,14 @@ adapter!(
     decode: |k| (k != 0xFFFF).then_some(k)
 );
 adapter!(
-    /// An optional bool: 0 None, 1 false, 2 true
-    OptBool, Option<bool>, u8, "an optional bool",
-    encode: |v| Some(match v { None => 0, Some(false) => 1, Some(true) => 2 }),
-    decode: |k| match k { 0 => None, 1 => Some(false), _ => Some(true) }
-);
-adapter!(
-    /// Optional attack subcategories, 1 to 4 of them, each a whole number 1 to 255: a byte each
-    /// (first in the low byte), 0 past the last; 0 is None. Refuses an empty list.
-    Categories4, Option<Vec<f64>>, u32, "1 to 4 whole numbers 1 to 255",
-    encode: |v| match v {
-        None => Some(0),
-        Some(list) if list.is_empty() || list.len() > 4 => None,
-        Some(list) => list.iter().rev().try_fold(0u32, |bits, &c| {
-            whole(c, 0xFF).filter(|&k| k != 0).map(|k| bits << 8 | k as u32)
-        }),
+    /// Attack subcategories, up to 4 of them, each 1 to 255: a byte each (first in the low byte),
+    /// 0 past the last
+    Categories4, Vec<u8>, u32, "up to 4 numbers 1 to 255",
+    encode: |list| match list.len() {
+        0..=4 if !list.contains(&0) => Some(list.iter().rev().fold(0u32, |bits, &c| bits << 8 | c as u32)),
+        _ => None,
     },
-    decode: |k| (k != 0).then(|| {
-        (0..4).map(|i| (k >> (8 * i)) as u8).take_while(|&c| c != 0).map(f64::from).collect()
-    })
+    decode: |k| (0..4).map(|i| (k >> (8 * i)) as u8).take_while(|&c| c != 0).collect()
 );
 adapter!(
     /// A flail's optional sweet spot: 0xFFFF None, 0xFE00 / 0xFE01 all hits' (false / true), else
@@ -252,6 +242,135 @@ impl<D: Fallible + ?Sized> DeserializeWith<ArchivedMotionValueStored, MotionValu
                 MotionValue::ByType(values.iter().map(|&k| k as f64).collect())
             }
         })
+    }
+}
+
+/// A [`StepTiming`] as archived: a jumping attack's landing goes with the rare fields (in a box
+/// that only a sixth of the steps have) and the other steps' roll, move and jump in the record, so
+/// a step's recovery takes 6 bytes in the record, not an 8 byte enum.
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)]
+pub struct StoredStepTiming {
+    // Archived layout (see examples/moveset_layout.rs): 32 bytes, no padding
+    #[rkyv(with = rkyv::with::Niche)]
+    pub rare: Option<Box<StoredRareStepTiming>>,
+    pub hits: ItemRange,
+    #[rkyv(with = OptMillis)]
+    pub right_hand_attack: Option<f64>,
+    #[rkyv(with = OptMillis)]
+    pub left_hand_attack: Option<f64>,
+    #[rkyv(with = OptMillis)]
+    pub quick_l2: Option<f64>,
+    #[rkyv(with = OptMillis)]
+    pub l2: Option<f64>,
+    #[rkyv(with = OptMillis)]
+    pub roll: Option<f64>,
+    #[rkyv(with = OptMillis)]
+    pub block: Option<f64>,
+    #[rkyv(with = OptMillis)]
+    pub move_: Option<f64>,
+    #[rkyv(with = OptMillis)]
+    pub jump: Option<f64>,
+    pub cancels: Cancels,
+    #[rkyv(with = OptWhole8)]
+    pub stamina: Option<f64>,
+    #[rkyv(with = OptWhole8)]
+    pub left_stamina: Option<f64>,
+}
+
+/// A step's rare fields and landing, as archived
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)]
+pub struct StoredRareStepTiming {
+    pub rare: RareStepTiming,
+    pub landing: Option<Landing>,
+}
+
+impl From<&StepTiming> for StoredStepTiming {
+    fn from(step: &StepTiming) -> Self {
+        let (roll, move_, jump, landing) = step.recovery.parts();
+        let rare = step.rare.as_deref().cloned().unwrap_or_default();
+        let rare = (rare != RareStepTiming::default() || landing.is_some())
+            .then(|| Box::new(StoredRareStepTiming { rare, landing: landing.cloned() }));
+        StoredStepTiming {
+            rare,
+            hits: step.hits,
+            right_hand_attack: step.right_hand_attack,
+            left_hand_attack: step.left_hand_attack,
+            quick_l2: step.quick_l2,
+            l2: step.l2,
+            roll,
+            block: step.block,
+            move_,
+            jump,
+            cancels: step.cancels.clone(),
+            stamina: step.stamina,
+            left_stamina: step.left_stamina,
+        }
+    }
+}
+
+impl TryFrom<StoredStepTiming> for StepTiming {
+    type Error = String;
+    fn try_from(stored: StoredStepTiming) -> Result<Self, String> {
+        let (rare, landing) = match stored.rare {
+            Some(rare) => (Some(rare.rare), rare.landing),
+            None => (None, None),
+        };
+        Ok(StepTiming {
+            rare: rare.filter(|rare| *rare != RareStepTiming::default()).map(Box::new),
+            hits: stored.hits,
+            right_hand_attack: stored.right_hand_attack,
+            left_hand_attack: stored.left_hand_attack,
+            quick_l2: stored.quick_l2,
+            l2: stored.l2,
+            block: stored.block,
+            recovery: Recovery::from_parts(stored.roll, stored.move_, stored.jump, landing)?,
+            cancels: stored.cancels,
+            stamina: stored.stamina,
+            left_stamina: stored.left_stamina,
+        })
+    }
+}
+
+/// An archived step that isn't a [`StepTiming`] (e.g. both a landing and roll/move/jump)
+#[derive(Debug)]
+pub struct InvalidStep(pub String);
+impl std::fmt::Display for InvalidStep {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "archived step: {}", self.0)
+    }
+}
+impl std::error::Error for InvalidStep {}
+
+/// `#[rkyv(with = StepTimingAsStored)]` on a [`StepTiming`]: archived as a [`StoredStepTiming`]
+pub struct StepTimingAsStored;
+
+impl ArchiveWith<StepTiming> for StepTimingAsStored {
+    type Archived = ArchivedStoredStepTiming;
+    type Resolver = StoredStepTimingResolver;
+    fn resolve_with(field: &StepTiming, resolver: Self::Resolver, out: Place<Self::Archived>) {
+        StoredStepTiming::from(field).resolve(resolver, out);
+    }
+}
+
+impl<S> SerializeWith<StepTiming, S> for StepTimingAsStored
+where
+    S: Fallible + ?Sized,
+    StoredStepTiming: rkyv::Serialize<S>,
+{
+    fn serialize_with(field: &StepTiming, serializer: &mut S) -> Result<Self::Resolver, S::Error> {
+        rkyv::Serialize::serialize(&StoredStepTiming::from(field), serializer)
+    }
+}
+
+impl<D> DeserializeWith<ArchivedStoredStepTiming, StepTiming, D> for StepTimingAsStored
+where
+    D: Fallible + ?Sized,
+    D::Error: Source,
+    ArchivedStoredStepTiming: rkyv::Deserialize<StoredStepTiming, D>,
+{
+    fn deserialize_with(archived: &ArchivedStoredStepTiming, deserializer: &mut D) -> Result<StepTiming, D::Error> {
+        let stored = rkyv::Deserialize::deserialize(archived, deserializer)?;
+        StepTiming::try_from(stored).map_err(|e| D::Error::new(InvalidStep(e)))
     }
 }
 

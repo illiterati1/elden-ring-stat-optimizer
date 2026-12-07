@@ -13,6 +13,7 @@
 
 use er_calc::optimizer::build::attack::{CriticalEffect, HpDamage, SkillUpkeep};
 use er_calc::optimizer::build::buffs::BuffEffect;
+use er_calc::archive::{StoredRareStepTiming, StoredStepTiming};
 use er_calc::requests::data::*;
 use er_calc::weapon::*;
 use serde::ser::{self, Serialize};
@@ -409,7 +410,7 @@ macro_rules! sizes {
 fn main() {
     let mut sizes = sizes!(
         Weapon, WeaponReinforce, WeaponLevelOverride, AmmoShots, Correct, EnemyType, EnemyTypeRates,
-        Curve, MotionValue, HitOwnAttack, Cancels, Landing, StepTiming, RareStepTiming, Attack,
+        Curve, MotionValue, HitOwnAttack, Cancels, Landing, RareStepTiming, Attack,
         LeftHandRow, PooledMoveset, MovesetsFile, BuffKind, ArmorSlot, BuffType,
         HpRange, BuffDataEffect, Buff, AmmoClass, AmmoWeaponBonus, AmmoGroup, AshOfWar, AshWeapon,
         AshHitDetails, Hands, SkillButton, FollowUp, ExtraHit, SkillPartTiming, SkillHits, Skill,
@@ -417,6 +418,7 @@ fn main() {
         er_calc::optimizer::defense::PhysicalType, er_calc::attributes::Attribute,
         er_calc::optimizer::build::buffs::Hand,
     );
+    sizes.insert("StepTiming", (size_of::<rkyv::Archived<StoredStepTiming>>(), std::mem::align_of::<rkyv::Archived<StoredStepTiming>>()));
     sizes.insert("MovesetHit", (size_of::<rkyv::Archived<MovesetHit>>(), std::mem::align_of::<rkyv::Archived<MovesetHit>>()));
     sizes.insert("AshHit", (size_of::<rkyv::Archived<AshHit>>(), std::mem::align_of::<rkyv::Archived<AshHit>>()));
 
@@ -514,7 +516,7 @@ fn movesets_rows(m: &MovesetsFile) -> BTreeMap<String, (usize, usize)> {
     add("weapons{} key text", k, b);
     let attacks: usize = m.weapons.values()
         .flat_map(|w| [&w.one_handed_attacks, &w.two_handed_attacks])
-        .map(|a| a.as_ref().map_or(0, Vec::len))
+        .map(|a| a.len())
         .sum();
     add("PooledMoveset.{1h,2h}[] (Attack records)", attacks, attacks * size_of::<Archived<Attack>>());
     add("attack_names[]", m.attack_names.len(), m.attack_names.len() * 8);
@@ -537,9 +539,10 @@ fn movesets_rows(m: &MovesetsFile) -> BTreeMap<String, (usize, usize)> {
         .count();
     add("HitOwnAttack.correct rates[]", rates, rates * 2);
     add("timing_lists[]", m.timing_lists.len(), m.timing_lists.len() * 2);
-    add("StepTiming (records)", m.steps.len(), m.steps.len() * size_of::<Archived<StepTiming>>());
-    let rare = m.steps.iter().filter(|s| s.rare.is_some()).count();
-    add("RareStepTiming (records)", rare, rare * size_of::<Archived<RareStepTiming>>());
+    add("StepTiming (records)", m.steps.len(), m.steps.len() * size_of::<Archived<StoredStepTiming>>());
+    // archived with the landing, if any
+    let rare = m.steps.iter().filter(|s| StoredStepTiming::from(*s).rare.is_some()).count();
+    add("RareStepTiming + landing (records)", rare, rare * size_of::<Archived<StoredRareStepTiming>>());
     add("hit_times[]", m.hit_times.len(), m.hit_times.len() * 2);
     add("hit_stamina[]", m.hit_stamina.len(), m.hit_stamina.len());
     add("left_hand_tables[]", m.left_hand_tables.len(), m.left_hand_tables.len() * 8);

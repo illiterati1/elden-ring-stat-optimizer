@@ -2,6 +2,7 @@
 //! and the padding (like weapon_layout).
 //!
 //! cargo run --release -p er-calc --example moveset_layout
+use er_calc::archive::{ArchivedStoredRareStepTiming, ArchivedStoredStepTiming};
 use er_calc::requests::data::*;
 use std::mem::{align_of, offset_of, size_of};
 
@@ -39,11 +40,14 @@ macro_rules! layout {
 
 fn main() {
     layout!(MovesetHit, ArchivedMovesetHit: motion_value, categories, own_attack, stance_motion_value,
-        judge, status_motion_value, physical_type, kind, buff_motion_value, no_two_hand_bonus, left_hand);
+        judge, status_motion_value, physical_type, kind, buff_motion_value, no_two_hand_bonus);
     layout!(HitOwnAttack, ArchivedHitOwnAttack: flat, correct);
-    layout!(StepTiming, ArchivedStepTiming: rare, hits, right_hand_attack, left_hand_attack, quick_l2,
+    // StepTiming is archived as a StoredStepTiming
+    layout!(StepTiming, ArchivedStoredStepTiming: rare, hits, right_hand_attack, left_hand_attack, quick_l2,
         l2, roll, block, move_, jump, cancels, stamina, left_stamina);
-    layout!(RareStepTiming, ArchivedRareStepTiming: start, end, sweet_spot, landing);
+    layout!(StoredRareStepTiming, ArchivedStoredRareStepTiming: rare, landing);
+    layout!(RareStepTiming, ArchivedRareStepTiming: start, end, sweet_spot);
+    layout!(Landing, ArchivedLanding: right_hand_attack, roll, block, move_, jump);
     layout!(Attack, ArchivedAttack: name, hits, timing);
     layout!(LeftHandRow, ArchivedLeftHandRow: judge, stance_motion_value, motion_value, stamina, physical_type);
     layout!(PooledMoveset, ArchivedPooledMoveset: stance, affinity_stance, stamina_rate,
