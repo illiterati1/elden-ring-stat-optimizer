@@ -324,7 +324,7 @@ pub struct HitOwnAttack {
 }
 
 /// Items `start..start + len` of a flat array
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, Default, PartialEq)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct ItemRange {
     pub start: u16,
     pub len: u8,
@@ -691,7 +691,7 @@ struct MovesetsReader<'a> {
 
 /// `value` as a smaller integer type, or an error saying what didn't fit
 fn fits<T: TryFrom<usize>>(value: usize, what: &str) -> Result<T, String> {
-    T::try_from(value).map_err(|_| format!("movesets.json has too many {what} ({value})"))
+    T::try_from(value).map_err(|_| format!("too many {what} ({value})"))
 }
 
 /// The index of `text` in `table`, added if new
@@ -1288,6 +1288,11 @@ pub struct AmmoGroup {
 
 // ---------------------------------------------------------------------------------------------
 // ashes.json (← src/app/useAshes.ts)
+//
+// Shaped for archiving like movesets.json: each distinct hit list, follow-up list and part timing is
+// once in a flat array, and skills refer to them by range or index; their timing's lists are ranges
+// of flat arrays too, and hit kinds and timing labels are once in tables. Serialized, it's the file's
+// JSON again.
 
 /// An Ash of War: what it can go on and the affinities it allows
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -1298,81 +1303,138 @@ pub struct AshOfWar {
 }
 
 /// A weapon's skill (TS `Ashes["weapons"][string]`)
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
 pub struct AshWeapon {
     pub skill: String,
-    pub can_change: bool,
-    pub types: Vec<i32>,
-    /// Which of a skill's animations it uses (see SkillHits timing)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub skill_range: Option<i32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
+    /// What its skills' stamina costs are multiplied by, if not 1
+    #[rkyv(with = crate::archive::OptTenThousandths)]
     pub stamina_rate: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
+    /// Its Critical, which critical skill hits are multiplied by, if not 1
+    #[rkyv(with = crate::archive::OptTenThousandths)]
     pub critical_rate: Option<f64>,
+    /// Which of a skill's animations it uses (see [`SkillHits::timing`]; 0 is the default)
+    pub skill_range: u16,
+    /// Its physical damage types, as indices into ALL_PHYSICAL_TYPES: the ones skill hits of physical
+    /// type 4 and 5 have
+    pub types: [u8; 2],
+    pub can_change: bool,
 }
 
-/// A skill hit's details (TS `AshHit`'s fifth element)
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AshHitDetails {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub flat: Option<Vec<f64>>,
-    /// True for flat attack not added to the weapon's base attack, assumed not to scale
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub fixed: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub correct: Option<AttackElementCorrect>,
+/// A skill hit (TS `AshHit`: [motion value, status motion value, stance motion value, physical
+/// type, details?]) with its details' common fields in place and the rest in a box. The file writes
+/// details for a hit with any of them set.
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
+pub struct AshHit {
+    // Archived layout (see examples/ash_layout.rs): 4-byte aligned fields first, then 2 and 1
+    #[rkyv(with = crate::archive::MotionValueFixed)]
+    pub motion_value: MotionValue,
+    /// The fields few hits have, if the hit has any
+    #[rkyv(with = rkyv::with::Niche)]
+    pub rare: Option<Box<RareAshHit>>,
+    /// Attack subcategories, which some buffs only apply to (empty if none)
+    #[rkyv(with = crate::archive::Categories4Wide)]
+    pub categories: Vec<u16>,
+    #[rkyv(with = crate::archive::Whole16)]
+    pub stance_motion_value: f64,
+    #[rkyv(with = crate::archive::Whole16)]
+    pub status_motion_value: f64,
+    /// Flat stance damage
+    #[rkyv(with = crate::archive::OptTenths)]
+    pub stance: Option<f64>,
+    /// An index into ALL_PHYSICAL_TYPES (4 and 5 are the weapon's own first and second,
+    /// [`AshWeapon::types`])
+    pub physical_type: u8,
+    /// What kind of hit this is, e.g. "Projectile": an index into [`Ashes::hit_kinds`]
+    #[rkyv(with = crate::archive::OptId8)]
+    pub kind: Option<u8>,
+    /// How much of a weapon buff's flat attack the hit gets, in percent, if not 100
+    #[rkyv(with = crate::archive::OptWhole8)]
+    pub buff_motion_value: Option<f64>,
+    /// True if this hit doesn't get two handing's Strength bonus
+    pub no_two_hand_bonus: bool,
+}
+
+/// The skill hit fields that at most a third of the hits have
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct RareAshHit {
+    /// Flat attack by damage type (empty if none)
+    #[rkyv(with = rkyv::with::Map<crate::archive::Whole16>)]
+    pub flat: Vec<f64>,
+    /// The skill's own weapon buff's flat attack by damage type (empty if none)
+    #[rkyv(with = rkyv::with::Map<crate::archive::Whole8>)]
+    pub buff: Vec<f64>,
+    /// Which stats scale this hit's flat attack, if not the weapon's own (each distinct table once)
+    #[rkyv(with = rkyv::with::MapNiche<crate::archive::Shared<crate::archive::CorrectAsBits>, crate::archive::NullRc>)]
+    pub correct: Option<Arc<AttackElementCorrect>>,
+    #[rkyv(with = rkyv::with::MapNiche<rkyv::with::AsBox>)]
+    pub scaled_status: Option<ByType<f64>>,
+    /// The fields at most 50 hits have, if the hit has any
+    #[rkyv(with = rkyv::with::Niche)]
+    pub rarer: Option<Box<RarerAshHit>>,
+}
+
+/// The skill hit fields that at most 50 hits have
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct RarerAshHit {
     /// Its overwritten scaling's Influence*CorrectRate
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::MapNiche<rkyv::with::AsBox>)]
     pub influence: Option<ByType<ByAttribute<f64>>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub no_two_hand_bonus: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub kind: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tick: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::MapNiche<rkyv::with::AsBox>)]
+    pub status: Option<ByType<f64>>,
+    #[rkyv(with = rkyv::with::MapNiche<rkyv::with::AsBox>)]
+    pub hp_damage: Option<HpDamage>,
+    /// Damage multipliers by damage type (empty if none)
+    pub damage_rates: Vec<f64>,
     #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub tick_interval: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub tick_duration: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
     pub tick_delay: Option<f64>,
-    /// Flat stance damage
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
-    pub stance: Option<f64>,
-    /// The skill's own weapon buff's flat attack by damage type
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub buff: Option<Vec<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
-    pub buff_motion_value: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub damage_rates: Option<Vec<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub critical: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub hp_damage: Option<HpDamage>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub uncounted: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub not_counted: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub categories: Option<Vec<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub status: Option<ByType<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub scaled_status: Option<ByType<f64>>,
+    pub tick: bool,
+    /// True for flat attack not added to the weapon's base attack, assumed not to scale
+    pub fixed: bool,
+    pub critical: bool,
+    pub uncounted: bool,
+    pub not_counted: bool,
 }
 
-pub type AshHit = Hit<AshHitDetails>;
+static NO_RARE_HIT: RareAshHit = RareAshHit {
+    flat: Vec::new(),
+    buff: Vec::new(),
+    correct: None,
+    scaled_status: None,
+    rarer: None,
+};
+
+static NO_RARER_HIT: RarerAshHit = RarerAshHit {
+    influence: None,
+    status: None,
+    hp_damage: None,
+    damage_rates: Vec::new(),
+    tick_interval: None,
+    tick_duration: None,
+    tick_delay: None,
+    tick: false,
+    fixed: false,
+    critical: false,
+    uncounted: false,
+    not_counted: false,
+};
+
+impl AshHit {
+    /// Its rare fields (all unset if it has none)
+    pub fn rare(&self) -> &RareAshHit {
+        self.rare.as_deref().unwrap_or(&NO_RARE_HIT)
+    }
+}
+
+impl RareAshHit {
+    /// Its rarer fields (all unset if it has none)
+    pub fn rarer(&self) -> &RarerAshHit {
+        self.rarer.as_deref().unwrap_or(&NO_RARER_HIT)
+    }
+}
 
 /// One handed or two handed
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
@@ -1384,23 +1446,22 @@ pub enum Hands {
 }
 
 /// A button a skill's step is done with
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
 pub enum SkillButton {
     R1,
     R2,
 }
 
 /// A skill's follow-up
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct FollowUp {
     pub label: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub hands: Option<Hands>,
-    pub hits: Vec<AshHit>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::MapNiche<rkyv::with::AsBox>)]
     pub note: Option<String>,
+    /// Its hits in [`Ashes::hits`]
+    pub hits: ItemRange,
+    pub hands: Option<Hands>,
     /// The button a chain's step is done with, if not its label's
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub button: Option<SkillButton>,
 }
 
@@ -1413,141 +1474,862 @@ pub struct ExtraHit {
     pub left: Option<bool>,
 }
 
-/// A skill part's timing, in seconds from when its animation starts (TS `SkillPartTiming`)
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
+/// A skill part's timing, in seconds from when its animation starts (TS `SkillPartTiming`), its
+/// lists as ranges of the file's flat arrays
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct SkillPartTiming {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
+    // Archived layout (see examples/ash_layout.rs): 36 bytes, no padding but ItemRange's own
+    /// The fields few parts have, if the part has any
+    #[rkyv(with = rkyv::with::Niche)]
+    pub rare: Option<Box<RareSkillPartTiming>>,
+    /// Its hits' times, in [`Ashes::part_times`] (may be before the animation starts)
+    pub hits: ItemRange,
+    /// Each hit's own time where `hits` isn't one for each (null if not known), in
+    /// [`Ashes::part_hit_times`] (empty if none)
+    pub hit_times: ItemRange,
+    /// Which hits' times are approximate (by index), in [`Ashes::part_approximate`] (empty if none)
+    pub approximate: ItemRange,
+    /// Stamina costs, in [`Ashes::part_stamina`] (empty if none)
+    pub stamina: ItemRange,
+    /// For an uncharged version, when it starts (once it's released)
+    #[rkyv(with = crate::archive::OptMillis)]
     pub start: Option<f64>,
-    pub hits: Vec<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub hit_times: Option<Vec<Option<f64>>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub approximate: Option<Vec<f64>>,
-    #[serde(rename = "L2", skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub l2: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
-    pub no_stack: Option<f64>,
-    #[serde(rename = "R1", skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub r1: Option<f64>,
-    #[serde(rename = "R2", skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub r2: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub right_hand_attack: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub roll: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub early_rolls: Option<Vec<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub early_roll_stays_open: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub block: Option<f64>,
-    #[serde(rename = "move", skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub move_: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub stamina: Option<Vec<f64>>,
-    #[serde(rename = "loop", skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
+}
+
+/// The part timing fields that at most 17 parts have
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct RareSkillPartTiming {
+    /// Rolls before `roll`, in [`Ashes::part_times`] (empty if none)
+    pub early_rolls: ItemRange,
+    /// A loop's hits before its first pass, in [`Ashes::part_times`] (empty if none)
+    pub opening_hits: ItemRange,
+    /// The opening's stamina costs, in [`Ashes::part_stamina`] (empty if none)
+    pub opening_stamina: ItemRange,
+    #[rkyv(with = crate::archive::OptMillis)]
+    pub no_stack: Option<f64>,
+    #[rkyv(with = crate::archive::OptMillis)]
     pub loop_: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub opening: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub opening_hits: Option<Vec<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
-    pub loop_from: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub opening_stamina: Option<Vec<f64>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
+    #[rkyv(with = crate::archive::OptMillis)]
     pub hold_wait: Option<f64>,
+    /// The index of a loop's first hit after its opening
+    #[rkyv(with = crate::archive::OptWhole8)]
+    pub loop_from: Option<f64>,
+    pub early_roll_stays_open: bool,
+}
+
+impl SkillPartTiming {
+    pub fn rare(&self) -> &RareSkillPartTiming {
+        static NONE: RareSkillPartTiming = RareSkillPartTiming {
+            early_rolls: ItemRange { start: 0, len: 0 },
+            opening_hits: ItemRange { start: 0, len: 0 },
+            opening_stamina: ItemRange { start: 0, len: 0 },
+            no_stack: None,
+            loop_: None,
+            opening: None,
+            hold_wait: None,
+            loop_from: None,
+            early_roll_stays_open: false,
+        };
+        self.rare.as_deref().unwrap_or(&NONE)
+    }
+}
+
+/// One of a skill version's part timings
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq)]
+pub struct TimedPart {
+    /// The animation range it's for ([`AshWeapon::skill_range`]; 0 is the default)
+    pub range: u16,
+    /// An index into [`Ashes::part_timings`]
+    pub timing: u16,
+    /// The part's label (the main attack's is ""), maybe for one grip ("R2|1h"): an index into
+    /// [`Ashes::part_labels`]
+    pub label: u8,
 }
 
 /// One version of a skill's hits (TS `SkillHits`)
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
 pub struct SkillHits {
-    /// Empty for skills that only do damage with follow-ups, e.g. stances like Unsheathe
-    pub main: Vec<AshHit>,
-    /// A bow's skill's main attack with ammunition that fires it differently, by its name
-    #[serde(
-        default,
-        deserialize_with = "js::opt_js_object",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub ammo: Option<IndexMap<String, Vec<AshHit>>>,
-    pub follow_ups: Vec<FollowUp>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub weapon_buff: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// The fields few versions have, if the version has any
+    #[rkyv(with = rkyv::with::Niche)]
+    pub rare: Option<Box<RareSkillHits>>,
+    /// Each part's timing by animation range and part label, in the file's order (empty if none)
+    pub timing: Vec<TimedPart>,
+    /// Its main attack's hits in [`Ashes::hits`] (empty for skills that only do damage with
+    /// follow-ups, e.g. stances like Unsheathe)
+    pub main: ItemRange,
+    /// In [`Ashes::follow_ups`]
+    pub follow_ups: ItemRange,
+    pub weapon_buff: bool,
+}
+
+/// The skill version fields that at most 16 versions have
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct RareSkillHits {
+    /// A bow's skill's main attack with ammunition that fires it differently, by its name: hits in
+    /// [`Ashes::hits`] (empty if none)
+    pub ammo: IndexMap<String, ItemRange>,
+    #[rkyv(with = rkyv::with::MapNiche<rkyv::with::AsBox>)]
     pub upkeep: Option<SkillUpkeep>,
-    /// By attack and hands ("R2|1h"): each step's extra hits
-    #[serde(
-        default,
-        deserialize_with = "js::opt_js_object",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub extra_hits: Option<IndexMap<String, Vec<Vec<ExtraHit>>>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// By attack and hands ("R2|1h"): each step's extra hits (empty if none)
+    pub extra_hits: IndexMap<String, Vec<Vec<ExtraHit>>>,
+    #[rkyv(with = rkyv::with::MapNiche<rkyv::with::AsBox>)]
     pub note: Option<String>,
-    /// Each part's timing (the main attack's is ""), by animation range ("0" is the default) and
-    /// part label
-    #[serde(
-        default,
-        deserialize_with = "js::opt_js_object_of_objects",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub timing: Option<IndexMap<String, IndexMap<String, SkillPartTiming>>>,
+}
+
+impl SkillHits {
+    pub fn rare(&self) -> &RareSkillHits {
+        static NONE: std::sync::OnceLock<RareSkillHits> = std::sync::OnceLock::new();
+        self.rare.as_deref().unwrap_or_else(|| NONE.get_or_init(RareSkillHits::default))
+    }
 }
 
 /// A skill's versions (TS `Ashes["skills"][string]`)
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq)]
 pub struct Skill {
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::MapNiche<rkyv::with::AsBox>)]
     pub generic: Option<SkillHits>,
-    /// By weapon class
-    #[serde(
-        default,
-        deserialize_with = "js::opt_js_object",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub classes: Option<IndexMap<String, SkillHits>>,
-    /// By weapon name
-    #[serde(
-        default,
-        deserialize_with = "js::opt_js_object",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub unique: Option<IndexMap<String, SkillHits>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub weapon_buff: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// By weapon class (empty if none)
+    pub classes: IndexMap<String, SkillHits>,
+    /// By weapon name (empty if none)
+    pub unique: IndexMap<String, SkillHits>,
+    #[rkyv(with = rkyv::with::MapNiche<rkyv::with::AsBox>)]
     pub note: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::MapNiche<rkyv::with::AsBox>)]
     pub label: Option<String>,
+    pub weapon_buff: bool,
 }
 
-/// public/ashes.json: Ashes of War and skills (TS `Ashes`)
+/// public/ashes.json: Ashes of War and skills (TS `Ashes`), with the skills' hit lists, follow-up
+/// lists and part timings in flat arrays
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[serde(try_from = "ashes_json::Ashes", into = "ashes_json::Ashes")]
 pub struct Ashes {
     pub ashes: Vec<AshOfWar>,
     /// By weapon name
-    #[serde(deserialize_with = "js::js_object")]
     pub weapons: IndexMap<String, AshWeapon>,
     /// By skill name
-    #[serde(deserialize_with = "js::js_object")]
     pub skills: IndexMap<String, Skill>,
+    /// The hits' kinds, which [`AshHit::kind`] indexes
+    pub hit_kinds: Vec<String>,
+    /// The part timings' labels, which [`TimedPart::label`] indexes
+    pub part_labels: Vec<String>,
+    /// Each distinct hit list once
+    pub hits: Vec<AshHit>,
+    /// Each distinct follow-up list once
+    pub follow_ups: Vec<FollowUp>,
+    /// Each distinct part timing once
+    pub part_timings: Vec<SkillPartTiming>,
+    /// The part timings' hit, early roll and opening hit times
+    #[rkyv(with = rkyv::with::Map<crate::archive::SignedMillis>)]
+    pub part_times: Vec<f64>,
+    /// The part timings' own hit times (None if not known)
+    #[rkyv(with = rkyv::with::Map<crate::archive::OptSignedMillis>)]
+    pub part_hit_times: Vec<Option<f64>>,
+    /// The part timings' approximate hit indices
+    pub part_approximate: Vec<u8>,
+    /// The part timings' stamina costs
+    #[rkyv(with = rkyv::with::Map<crate::archive::Whole8>)]
+    pub part_stamina: Vec<f64>,
+}
+
+impl Ashes {
+    /// A list of hits
+    pub fn hits(&self, range: ItemRange) -> &[AshHit] {
+        self.hits.get(range.range()).unwrap_or(&[])
+    }
+
+    /// A list of follow-ups
+    pub fn follow_ups(&self, range: ItemRange) -> &[FollowUp] {
+        self.follow_ups.get(range.range()).unwrap_or(&[])
+    }
+
+    /// The hit's kind, e.g. "Projectile", if it isn't the weapon itself
+    pub fn hit_kind(&self, hit: &AshHit) -> Option<&str> {
+        hit.kind
+            .and_then(|kind| self.hit_kinds.get(kind as usize))
+            .map(String::as_str)
+    }
+
+    /// The part timing for this animation range and label, if the version has one
+    pub fn part_timing(&self, version: &SkillHits, range: u16, label: &str) -> Option<&SkillPartTiming> {
+        version
+            .timing
+            .iter()
+            .find(|part| {
+                part.range == range
+                    && self.part_labels.get(part.label as usize).is_some_and(|own| own == label)
+            })
+            .and_then(|part| self.part_timings.get(part.timing as usize))
+    }
+
+    /// Times in [`Ashes::part_times`]
+    pub fn times(&self, range: ItemRange) -> &[f64] {
+        self.part_times.get(range.range()).unwrap_or(&[])
+    }
+
+    /// The part's own hit times, if it has them
+    pub fn hit_times(&self, timing: &SkillPartTiming) -> Option<&[Option<f64>]> {
+        Some(self.part_hit_times.get(timing.hit_times.range())?).filter(|times| !times.is_empty())
+    }
+
+    /// The indices of the part's hits whose times are approximate
+    pub fn approximate(&self, timing: &SkillPartTiming) -> &[u8] {
+        self.part_approximate.get(timing.approximate.range()).unwrap_or(&[])
+    }
+
+    /// Stamina costs in [`Ashes::part_stamina`], if there are any
+    pub fn stamina(&self, range: ItemRange) -> Option<&[f64]> {
+        Some(self.part_stamina.get(range.range())?).filter(|costs| !costs.is_empty())
+    }
+}
+
+/// ashes.json as written: what [`Ashes`] reads from and writes back
+mod ashes_json {
+    use super::{js, AshOfWar, AttackElementCorrect, ByAttribute, ByType, Deserialize, ExtraHit, Hands, Hit};
+    use super::{HpDamage, IndexMap, Serialize, SkillButton, SkillUpkeep};
+
+    #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct AshWeapon {
+        pub skill: String,
+        pub can_change: bool,
+        pub types: [u8; 2],
+        pub skill_range: u16,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub stamina_rate: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub critical_rate: Option<f64>,
+    }
+
+    /// A skill hit's details (TS `AshHit`'s fifth element)
+    #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct AshHitDetails {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub flat: Option<Vec<f64>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub fixed: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub correct: Option<AttackElementCorrect>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub influence: Option<ByType<ByAttribute<f64>>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub no_two_hand_bonus: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub kind: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub tick: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub tick_interval: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub tick_duration: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub tick_delay: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub stance: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub buff: Option<Vec<f64>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub buff_motion_value: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub damage_rates: Option<Vec<f64>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub critical: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub hp_damage: Option<HpDamage>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub uncounted: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub not_counted: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub categories: Option<Vec<u16>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub status: Option<ByType<f64>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub scaled_status: Option<ByType<f64>>,
+    }
+
+    pub type AshHit = Hit<AshHitDetails>;
+
+    #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+    pub struct FollowUp {
+        pub label: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub hands: Option<Hands>,
+        pub hits: Vec<AshHit>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub note: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub button: Option<SkillButton>,
+    }
+
+    #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct SkillPartTiming {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub start: Option<f64>,
+        pub hits: Vec<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub hit_times: Option<Vec<Option<f64>>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub approximate: Option<Vec<u8>>,
+        #[serde(rename = "L2", skip_serializing_if = "Option::is_none")]
+        pub l2: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub no_stack: Option<f64>,
+        #[serde(rename = "R1", skip_serializing_if = "Option::is_none")]
+        pub r1: Option<f64>,
+        #[serde(rename = "R2", skip_serializing_if = "Option::is_none")]
+        pub r2: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub right_hand_attack: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub roll: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub early_rolls: Option<Vec<f64>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub early_roll_stays_open: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub block: Option<f64>,
+        #[serde(rename = "move", skip_serializing_if = "Option::is_none")]
+        pub move_: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub stamina: Option<Vec<f64>>,
+        #[serde(rename = "loop", skip_serializing_if = "Option::is_none")]
+        pub loop_: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub opening: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub opening_hits: Option<Vec<f64>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub loop_from: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub opening_stamina: Option<Vec<f64>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub hold_wait: Option<f64>,
+    }
+
+    /// Part timings by animation range ("0" is the default) and part label
+    pub type Timing = IndexMap<String, IndexMap<String, SkillPartTiming>>;
+
+    #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct SkillHits {
+        pub main: Vec<AshHit>,
+        #[serde(default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        pub ammo: Option<IndexMap<String, Vec<AshHit>>>,
+        pub follow_ups: Vec<FollowUp>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub weapon_buff: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub upkeep: Option<SkillUpkeep>,
+        #[serde(default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        pub extra_hits: Option<IndexMap<String, Vec<Vec<ExtraHit>>>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub note: Option<String>,
+        #[serde(default, deserialize_with = "js::opt_js_object_of_objects", skip_serializing_if = "Option::is_none")]
+        pub timing: Option<Timing>,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct Skill {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub generic: Option<SkillHits>,
+        #[serde(default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        pub classes: Option<IndexMap<String, SkillHits>>,
+        #[serde(default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        pub unique: Option<IndexMap<String, SkillHits>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub weapon_buff: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub note: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub label: Option<String>,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+    pub struct Ashes {
+        pub ashes: Vec<AshOfWar>,
+        #[serde(deserialize_with = "js::js_object")]
+        pub weapons: IndexMap<String, AshWeapon>,
+        #[serde(deserialize_with = "js::js_object")]
+        pub skills: IndexMap<String, Skill>,
+    }
+}
+
+/// Reads ashes.json's skills into an [`Ashes`]' flat arrays, each distinct list once
+#[derive(Default)]
+struct AshesReader<'a> {
+    file: Ashes,
+    /// Each distinct hit list, follow-up list and part timing read → where it is
+    hit_lists: Seen<'a, [ashes_json::AshHit], ItemRange>,
+    follow_up_lists: HashMap<Vec<FollowUp>, ItemRange>,
+    part_timings: Seen<'a, ashes_json::SkillPartTiming, u16>,
+    /// A distinct attack element correct table (as Debug text), shared
+    corrects: HashMap<String, Arc<AttackElementCorrect>>,
+}
+
+/// Values read before, found by their JSON's hash (which tells apart what reads differently, e.g.
+/// -0.0 and 0.0) and compared in full, each with where it went
+struct Seen<'a, T: ?Sized, V> {
+    by_hash: HashMap<u64, Vec<(&'a T, V)>>,
+    /// The JSON being hashed (kept to reuse its allocation)
+    json: Vec<u8>,
+}
+
+impl<T: ?Sized, V> Default for Seen<'_, T, V> {
+    fn default() -> Self {
+        Seen { by_hash: HashMap::new(), json: Vec::new() }
+    }
+}
+
+impl<'a, T: PartialEq + Serialize + ?Sized, V: Copy> Seen<'a, T, V> {
+    /// The value's hash, and where it went if it was read before
+    fn find(&mut self, value: &T) -> (u64, Option<V>) {
+        use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
+        self.json.clear();
+        serde_json::to_writer(&mut self.json, value).expect("serializable");
+        let hash = BuildHasherDefault::<DefaultHasher>::default().hash_one(&self.json);
+        let found = self
+            .by_hash
+            .get(&hash)
+            .and_then(|seen| seen.iter().find(|(seen, _)| *seen == value))
+            .map(|&(_, at)| at);
+        (hash, found)
+    }
+
+    fn insert(&mut self, hash: u64, value: &'a T, at: V) {
+        self.by_hash.entry(hash).or_default().push((value, at));
+    }
+}
+
+/// `items` added to `array`, as their range (the default range if there are none)
+fn push_range<T: Clone>(array: &mut Vec<T>, items: &[T], what: &str) -> Result<ItemRange, String> {
+    if items.is_empty() {
+        return Ok(ItemRange::default());
+    }
+    let range = ItemRange {
+        start: fits(array.len(), what)?,
+        len: fits(items.len(), &format!("{what} in a list"))?,
+    };
+    array.extend_from_slice(items);
+    Ok(range)
+}
+
+/// A list that's left out rather than written empty: its items (empty if left out)
+fn not_empty<'a, T>(list: &'a Option<Vec<T>>, what: &str) -> Result<&'a [T], String> {
+    match list {
+        Some(list) if list.is_empty() => Err(format!("empty {what} (only left out)")),
+        list => Ok(list.as_deref().unwrap_or_default()),
+    }
+}
+
+/// A map that's left out rather than written empty: its entries (none if left out)
+fn map_not_empty<'a, V>(
+    map: &'a Option<IndexMap<String, V>>,
+    what: &str,
+) -> Result<impl Iterator<Item = (&'a String, &'a V)>, String> {
+    match map {
+        Some(map) if map.is_empty() => Err(format!("empty {what} (only left out)")),
+        map => Ok(map.iter().flatten()),
+    }
+}
+
+/// A flag written only as true, so that the file reads back the same
+fn only_true(flag: Option<bool>, name: &str) -> Result<bool, String> {
+    match flag {
+        Some(false) => Err(format!("{name}: false (only true or left out)")),
+        flag => Ok(flag.is_some()),
+    }
+}
+
+impl<'a> AshesReader<'a> {
+    fn hit_list(&mut self, hits: &'a [ashes_json::AshHit]) -> Result<ItemRange, String> {
+        let (hash, found) = self.hit_lists.find(hits);
+        if let Some(range) = found {
+            return Ok(range);
+        }
+        let read = hits.iter().map(|hit| self.hit(hit)).collect::<Result<Vec<_>, String>>()?;
+        let range = push_range(&mut self.file.hits, &read, "hits")?;
+        self.hit_lists.insert(hash, hits, range);
+        Ok(range)
+    }
+
+    fn hit(&mut self, hit: &ashes_json::AshHit) -> Result<AshHit, String> {
+        let details = match &hit.details {
+            Some(details) if *details == ashes_json::AshHitDetails::default() => {
+                return Err("a hit has empty details".into());
+            }
+            details => details.clone().unwrap_or_default(),
+        };
+        let in_hit = |e: String| format!("a hit has {e}");
+        let rarer = RarerAshHit {
+            influence: details.influence,
+            status: details.status,
+            hp_damage: details.hp_damage,
+            damage_rates: not_empty(&details.damage_rates, "damageRates").map_err(in_hit)?.to_vec(),
+            tick_interval: details.tick_interval,
+            tick_duration: details.tick_duration,
+            tick_delay: details.tick_delay,
+            tick: only_true(details.tick, "tick").map_err(in_hit)?,
+            fixed: only_true(details.fixed, "fixed").map_err(in_hit)?,
+            critical: only_true(details.critical, "critical").map_err(in_hit)?,
+            uncounted: only_true(details.uncounted, "uncounted").map_err(in_hit)?,
+            not_counted: only_true(details.not_counted, "notCounted").map_err(in_hit)?,
+        };
+        let correct = details.correct.map(|correct| {
+            self.corrects
+                .entry(format!("{correct:?}"))
+                .or_insert_with(|| Arc::new(correct))
+                .clone()
+        });
+        let rare = RareAshHit {
+            flat: not_empty(&details.flat, "flat").map_err(in_hit)?.to_vec(),
+            buff: not_empty(&details.buff, "buff").map_err(in_hit)?.to_vec(),
+            correct,
+            scaled_status: details.scaled_status,
+            rarer: (rarer != RarerAshHit::default()).then(|| Box::new(rarer)),
+        };
+        Ok(AshHit {
+            motion_value: hit.motion_value.clone(),
+            rare: (rare != RareAshHit::default()).then(|| Box::new(rare)),
+            categories: not_empty(&details.categories, "categories").map_err(in_hit)?.to_vec(),
+            stance_motion_value: hit.stance_motion_value,
+            status_motion_value: hit.status_motion_value,
+            stance: details.stance,
+            physical_type: hit.physical_type,
+            kind: details
+                .kind
+                .map(|kind| intern(&mut self.file.hit_kinds, &kind, "hit kinds"))
+                .transpose()?,
+            buff_motion_value: details.buff_motion_value,
+            no_two_hand_bonus: only_true(details.no_two_hand_bonus, "noTwoHandBonus").map_err(in_hit)?,
+        })
+    }
+
+    fn follow_up_list(&mut self, follow_ups: &'a [ashes_json::FollowUp]) -> Result<ItemRange, String> {
+        let follow_ups = follow_ups
+            .iter()
+            .map(|follow_up| {
+                Ok(FollowUp {
+                    label: follow_up.label.clone(),
+                    note: follow_up.note.clone(),
+                    hits: self.hit_list(&follow_up.hits)?,
+                    hands: follow_up.hands,
+                    button: follow_up.button,
+                })
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        if let Some(&range) = self.follow_up_lists.get(&follow_ups) {
+            return Ok(range);
+        }
+        let range = push_range(&mut self.file.follow_ups, &follow_ups, "follow-ups")?;
+        self.follow_up_lists.insert(follow_ups, range);
+        Ok(range)
+    }
+
+    fn part_timing(&mut self, timing: &'a ashes_json::SkillPartTiming) -> Result<u16, String> {
+        let (hash, found) = self.part_timings.find(timing);
+        if let Some(index) = found {
+            return Ok(index);
+        }
+        let in_part = |e: String| format!("a part's timing has {e}");
+        let file = &mut self.file;
+        let hits = push_range(&mut file.part_times, &timing.hits, "part times")?;
+        let hit_times = not_empty(&timing.hit_times, "hitTimes").map_err(in_part)?;
+        let hit_times = push_range(&mut file.part_hit_times, hit_times, "part hit times")?;
+        let approximate = not_empty(&timing.approximate, "approximate").map_err(in_part)?;
+        let approximate = push_range(&mut file.part_approximate, approximate, "approximate hits")?;
+        let stamina = not_empty(&timing.stamina, "stamina").map_err(in_part)?;
+        let stamina = push_range(&mut file.part_stamina, stamina, "stamina costs")?;
+        let early_rolls = not_empty(&timing.early_rolls, "earlyRolls").map_err(in_part)?;
+        let opening_hits = not_empty(&timing.opening_hits, "openingHits").map_err(in_part)?;
+        let opening_stamina = not_empty(&timing.opening_stamina, "openingStamina").map_err(in_part)?;
+        let rare = RareSkillPartTiming {
+            early_rolls: push_range(&mut file.part_times, early_rolls, "part times")?,
+            opening_hits: push_range(&mut file.part_times, opening_hits, "part times")?,
+            opening_stamina: push_range(&mut file.part_stamina, opening_stamina, "stamina costs")?,
+            no_stack: timing.no_stack,
+            loop_: timing.loop_,
+            opening: timing.opening,
+            hold_wait: timing.hold_wait,
+            loop_from: timing.loop_from,
+            early_roll_stays_open: only_true(timing.early_roll_stays_open, "earlyRollStaysOpen")
+                .map_err(in_part)?,
+        };
+        file.part_timings.push(SkillPartTiming {
+            rare: (rare != RareSkillPartTiming::default()).then(|| Box::new(rare)),
+            hits,
+            hit_times,
+            approximate,
+            stamina,
+            start: timing.start,
+            l2: timing.l2,
+            r1: timing.r1,
+            r2: timing.r2,
+            right_hand_attack: timing.right_hand_attack,
+            roll: timing.roll,
+            block: timing.block,
+            move_: timing.move_,
+        });
+        let index = fits(file.part_timings.len() - 1, "part timings")?;
+        self.part_timings.insert(hash, timing, index);
+        Ok(index)
+    }
+
+    fn skill_hits(&mut self, hits: &'a ashes_json::SkillHits) -> Result<SkillHits, String> {
+        let main = self.hit_list(&hits.main)?;
+        let follow_ups = self.follow_up_list(&hits.follow_ups)?;
+        let mut ammo = IndexMap::new();
+        for (name, list) in map_not_empty(&hits.ammo, "ammo")? {
+            ammo.insert(name.clone(), self.hit_list(list)?);
+        }
+        let mut timing = Vec::new();
+        for (range_key, parts) in map_not_empty(&hits.timing, "timing")? {
+            let range: u16 = range_key
+                .parse()
+                .ok()
+                .filter(|range: &u16| range.to_string() == *range_key)
+                .ok_or_else(|| format!("timing key {range_key:?} isn't an animation range 0 to 65535"))?;
+            if parts.is_empty() {
+                return Err(format!("empty timing for animation range {range_key} (only left out)"));
+            }
+            for (label, part) in parts {
+                timing.push(TimedPart {
+                    range,
+                    timing: self.part_timing(part)?,
+                    label: intern(&mut self.file.part_labels, label, "part labels")?,
+                });
+            }
+        }
+        let rare = RareSkillHits {
+            ammo,
+            upkeep: hits.upkeep.clone(),
+            extra_hits: map_not_empty(&hits.extra_hits, "extraHits")?
+                .map(|(key, steps)| (key.clone(), steps.clone()))
+                .collect(),
+            note: hits.note.clone(),
+        };
+        Ok(SkillHits {
+            rare: (rare != RareSkillHits::default()).then(|| Box::new(rare)),
+            timing,
+            main,
+            follow_ups,
+            weapon_buff: only_true(hits.weapon_buff, "weaponBuff")?,
+        })
+    }
+
+    fn skill(&mut self, skill: &'a ashes_json::Skill) -> Result<Skill, String> {
+        let generic = skill.generic.as_ref().map(|hits| self.skill_hits(hits)).transpose()?;
+        let mut versions = |versions: &'a Option<IndexMap<String, ashes_json::SkillHits>>, what: &str| {
+            map_not_empty(versions, what)?
+                .map(|(name, hits)| Ok((name.clone(), self.skill_hits(hits)?)))
+                .collect::<Result<IndexMap<_, _>, String>>()
+        };
+        let classes = versions(&skill.classes, "classes")?;
+        let unique = versions(&skill.unique, "unique")?;
+        Ok(Skill {
+            generic,
+            classes,
+            unique,
+            note: skill.note.clone(),
+            label: skill.label.clone(),
+            weapon_buff: only_true(skill.weapon_buff, "weaponBuff")?,
+        })
+    }
+}
+
+impl TryFrom<ashes_json::Ashes> for Ashes {
+    type Error = String;
+
+    fn try_from(json: ashes_json::Ashes) -> Result<Self, String> {
+        let mut reader = AshesReader::default();
+        for (name, weapon) in &json.weapons {
+            reader.file.weapons.insert(
+                name.clone(),
+                AshWeapon {
+                    skill: weapon.skill.clone(),
+                    stamina_rate: weapon.stamina_rate,
+                    critical_rate: weapon.critical_rate,
+                    skill_range: weapon.skill_range,
+                    types: weapon.types,
+                    can_change: weapon.can_change,
+                },
+            );
+        }
+        for (name, skill) in &json.skills {
+            let skill = reader.skill(skill).map_err(|e| format!("ashes.json {name}: {e}"))?;
+            reader.file.skills.insert(name.clone(), skill);
+        }
+        reader.file.ashes = json.ashes;
+        Ok(reader.file)
+    }
+}
+
+impl From<Ashes> for ashes_json::Ashes {
+    fn from(file: Ashes) -> Self {
+        ashes_json::Ashes {
+            ashes: file.ashes.clone(),
+            weapons: file
+                .weapons
+                .iter()
+                .map(|(name, weapon)| {
+                    let json = ashes_json::AshWeapon {
+                        skill: weapon.skill.clone(),
+                        can_change: weapon.can_change,
+                        types: weapon.types,
+                        skill_range: weapon.skill_range,
+                        stamina_rate: weapon.stamina_rate,
+                        critical_rate: weapon.critical_rate,
+                    };
+                    (name.clone(), json)
+                })
+                .collect(),
+            skills: file
+                .skills
+                .iter()
+                .map(|(name, skill)| (name.clone(), json_skill(&file, skill)))
+                .collect(),
+        }
+    }
+}
+
+fn json_skill(file: &Ashes, skill: &Skill) -> ashes_json::Skill {
+    let versions = |versions: &IndexMap<String, SkillHits>| {
+        (!versions.is_empty()).then(|| {
+            versions
+                .iter()
+                .map(|(name, hits)| (name.clone(), json_skill_hits(file, hits)))
+                .collect()
+        })
+    };
+    ashes_json::Skill {
+        generic: skill.generic.as_ref().map(|hits| json_skill_hits(file, hits)),
+        classes: versions(&skill.classes),
+        unique: versions(&skill.unique),
+        weapon_buff: skill.weapon_buff.then_some(true),
+        note: skill.note.clone(),
+        label: skill.label.clone(),
+    }
+}
+
+fn json_skill_hits(file: &Ashes, hits: &SkillHits) -> ashes_json::SkillHits {
+    let rare = hits.rare();
+    let json_hits = |range: ItemRange| file.hits(range).iter().map(|hit| json_ash_hit(file, hit)).collect();
+    let mut timing = ashes_json::Timing::new();
+    for part in &hits.timing {
+        let label = file.part_labels.get(part.label as usize).cloned().unwrap_or_default();
+        let part_timing = file
+            .part_timings
+            .get(part.timing as usize)
+            .map(|timing| json_part_timing(file, timing))
+            .unwrap_or_default();
+        timing.entry(part.range.to_string()).or_default().insert(label, part_timing);
+    }
+    ashes_json::SkillHits {
+        main: json_hits(hits.main),
+        ammo: (!rare.ammo.is_empty())
+            .then(|| rare.ammo.iter().map(|(name, &range)| (name.clone(), json_hits(range))).collect()),
+        follow_ups: file
+            .follow_ups(hits.follow_ups)
+            .iter()
+            .map(|follow_up| ashes_json::FollowUp {
+                label: follow_up.label.clone(),
+                hands: follow_up.hands,
+                hits: json_hits(follow_up.hits),
+                note: follow_up.note.clone(),
+                button: follow_up.button,
+            })
+            .collect(),
+        weapon_buff: hits.weapon_buff.then_some(true),
+        upkeep: rare.upkeep.clone(),
+        extra_hits: (!rare.extra_hits.is_empty()).then(|| rare.extra_hits.clone()),
+        note: rare.note.clone(),
+        timing: (!timing.is_empty()).then_some(timing),
+    }
+}
+
+fn json_ash_hit(file: &Ashes, hit: &AshHit) -> ashes_json::AshHit {
+    let rare = hit.rare();
+    let rarer = rare.rarer();
+    let list = |list: &[f64]| (!list.is_empty()).then(|| list.to_vec());
+    let flag = |flag: bool| flag.then_some(true);
+    let details = ashes_json::AshHitDetails {
+        flat: list(&rare.flat),
+        fixed: flag(rarer.fixed),
+        correct: rare.correct.as_deref().cloned(),
+        influence: rarer.influence.clone(),
+        no_two_hand_bonus: flag(hit.no_two_hand_bonus),
+        kind: file.hit_kind(hit).map(str::to_string),
+        tick: flag(rarer.tick),
+        tick_interval: rarer.tick_interval,
+        tick_duration: rarer.tick_duration,
+        tick_delay: rarer.tick_delay,
+        stance: hit.stance,
+        buff: list(&rare.buff),
+        buff_motion_value: hit.buff_motion_value,
+        damage_rates: list(&rarer.damage_rates),
+        critical: flag(rarer.critical),
+        hp_damage: rarer.hp_damage.clone(),
+        uncounted: flag(rarer.uncounted),
+        not_counted: flag(rarer.not_counted),
+        categories: (!hit.categories.is_empty()).then(|| hit.categories.clone()),
+        status: rarer.status.clone(),
+        scaled_status: rare.scaled_status.clone(),
+    };
+    Hit {
+        motion_value: hit.motion_value.clone(),
+        status_motion_value: hit.status_motion_value,
+        stance_motion_value: hit.stance_motion_value,
+        physical_type: hit.physical_type,
+        details: (details != ashes_json::AshHitDetails::default()).then_some(details),
+    }
+}
+
+fn json_part_timing(file: &Ashes, timing: &SkillPartTiming) -> ashes_json::SkillPartTiming {
+    let rare = timing.rare();
+    let times = |range: ItemRange| (range.len > 0).then(|| file.times(range).to_vec());
+    let stamina = |range: ItemRange| file.stamina(range).map(<[f64]>::to_vec);
+    ashes_json::SkillPartTiming {
+        start: timing.start,
+        hits: file.times(timing.hits).to_vec(),
+        hit_times: file.hit_times(timing).map(<[Option<f64>]>::to_vec),
+        approximate: Some(file.approximate(timing).to_vec()).filter(|list| !list.is_empty()),
+        l2: timing.l2,
+        no_stack: rare.no_stack,
+        r1: timing.r1,
+        r2: timing.r2,
+        right_hand_attack: timing.right_hand_attack,
+        roll: timing.roll,
+        early_rolls: times(rare.early_rolls),
+        early_roll_stays_open: rare.early_roll_stays_open.then_some(true),
+        block: timing.block,
+        move_: timing.move_,
+        stamina: stamina(timing.stamina),
+        loop_: rare.loop_,
+        opening: rare.opening,
+        opening_hits: times(rare.opening_hits),
+        loop_from: rare.loop_from,
+        opening_stamina: stamina(rare.opening_stamina),
+        hold_wait: rare.hold_wait,
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1800,5 +2582,157 @@ mod movesets_json_tests {
     fn refuses_left_hand_rows_without_a_physical_type() {
         refused(file(hit(), step(), json!({ "leftHandRows": { "5": [100, 90, 12] } })), "4 numbers");
         assert!(read(file(hit(), step(), json!({ "leftHandRows": { "5": [100, 90, 12, 3] } }))).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod ashes_json_tests {
+    use super::*;
+    use serde_json::{json, Value};
+
+    /// An ashes.json with one weapon and one skill: a generic version with `hit` as its main
+    /// attack, one follow-up and `part` as the main attack's timing; `version` and `skill` add to
+    /// the version's and skill's own fields
+    fn file(hit: Value, part: Value, version: Value, skill: Value) -> Value {
+        let mut hits = json!({
+            "main": [hit],
+            "followUps": [{ "label": "R2", "hands": "2h", "hits": [[50, 0, 10, 0]] }],
+            "timing": { "0": { "": part, "R2": { "hits": [0.4] } } },
+        });
+        hits.as_object_mut().unwrap().extend(version.as_object().unwrap().clone());
+        let mut skill_json = json!({ "generic": hits });
+        skill_json.as_object_mut().unwrap().extend(skill.as_object().unwrap().clone());
+        json!({
+            "ashes": [{ "name": "Lion's Claw", "mounts": [1], "affinities": [0] }],
+            "weapons": { "Dagger": { "skill": "Lion's Claw", "canChange": true, "types": [3, 2], "skillRange": 0 } },
+            "skills": { "Lion's Claw": skill_json },
+        })
+    }
+
+    fn hit() -> Value {
+        json!([100, 100, 100, 0])
+    }
+
+    fn part() -> Value {
+        json!({ "hits": [0.5], "roll": 1, "move": 1.1 })
+    }
+
+    fn read(json: Value) -> Result<Ashes, String> {
+        serde_json::from_value::<Ashes>(json).map_err(|e| e.to_string())
+    }
+
+    /// The file's numbers as f64s, so 100 and 100.0 compare the same
+    fn numbers_as_f64(value: Value) -> Value {
+        match value {
+            Value::Number(n) => json!(n.as_f64().unwrap()),
+            Value::Array(items) => Value::Array(items.into_iter().map(numbers_as_f64).collect()),
+            Value::Object(map) => Value::Object(map.into_iter().map(|(k, v)| (k, numbers_as_f64(v))).collect()),
+            other => other,
+        }
+    }
+
+    fn refused(json: Value, why: &str) {
+        match read(json) {
+            Ok(_) => panic!("read, but should be refused ({why})"),
+            Err(e) => assert!(e.contains(why), "refused for another reason: {e} (expected {why})"),
+        }
+    }
+
+    fn with_details(details: Value) -> Value {
+        file(json!([100, 100, 100, 0, details]), part(), json!({}), json!({}))
+    }
+
+    fn with_part(part: Value) -> Value {
+        file(hit(), part, json!({}), json!({}))
+    }
+
+    #[test]
+    fn reads_and_writes_back_the_same() {
+        let json = file(
+            json!([[0, 0, 800, 0, 0], 100, 100, 4, {
+                "flat": [30, 0, 0, 0, 400], "correct": {}, "noTwoHandBonus": true, "kind": "Projectile",
+                "tick": true, "tickInterval": 0.4, "tickDuration": 6.666666666666667, "stance": 1.9,
+                "buff": [0, 0, 0, 160, 0], "buffMotionValue": 0, "critical": true, "uncounted": true,
+                "categories": [112, 1000], "scaledStatus": { "8": 32.512499999999996 }
+            }]),
+            json!({ "start": 0.267, "hits": [-0.417, 0.5], "hitTimes": [null, 0.6], "approximate": [1],
+                    "L2": 1, "R2": 0.9, "roll": 1, "earlyRolls": [0.8], "earlyRollStaysOpen": true,
+                    "move": 1.1, "stamina": [10, 4], "loop": 0.4, "opening": 0.3, "openingHits": [0.1],
+                    "loopFrom": 1, "openingStamina": [6], "holdWait": 0.366 }),
+            json!({ "weaponBuff": true, "ammo": { "Bone Arrow": [hit()] }, "note": "A note",
+                    "upkeep": { "cast": 1.033, "duration": 30, "quickL2": true } }),
+            json!({ "classes": { "14": { "main": [], "followUps": [] } }, "weaponBuff": true, "label": "Follow-up" }),
+        );
+        let ashes = read(json.clone()).unwrap();
+        let first = &ashes.hits[0];
+        assert_eq!(first.motion_value, MotionValue::ByType(vec![0.0, 0.0, 800.0, 0.0, 0.0]));
+        assert!(first.no_two_hand_bonus && first.categories == [112, 1000] && first.stance == Some(1.9));
+        assert!(first.rare().rarer().tick && first.rare().rarer().uncounted && !first.rare().rarer().fixed);
+        assert_eq!(ashes.hit_kind(first), Some("Projectile"));
+        let version = ashes.skills[0].generic.as_ref().unwrap();
+        assert!(version.weapon_buff && ashes.skills[0].weapon_buff && ashes.skills[0].unique.is_empty());
+        let timing = ashes.part_timing(version, 0, "").unwrap();
+        assert_eq!(ashes.times(timing.hits), [-0.417, 0.5]);
+        assert_eq!(ashes.hit_times(timing), Some(&[None, Some(0.6)][..]));
+        assert_eq!(ashes.stamina(timing.rare().opening_stamina), Some(&[6.0][..]));
+        assert_eq!(ashes.weapons[0].types, [3, 2]);
+        assert_eq!(numbers_as_f64(serde_json::to_value(&ashes).unwrap()), numbers_as_f64(json));
+
+        let json = file(hit(), part(), json!({}), json!({}));
+        let ashes = read(json.clone()).unwrap();
+        assert!(ashes.hits[0].rare.is_none() && ashes.part_timings[0].rare.is_none());
+        assert!(ashes.skills[0].generic.as_ref().unwrap().rare.is_none());
+        assert_eq!(ashes.hit_times(&ashes.part_timings[0]), None);
+        assert_eq!(numbers_as_f64(serde_json::to_value(&ashes).unwrap()), numbers_as_f64(json));
+    }
+
+    #[test]
+    fn stores_each_distinct_list_once() {
+        // The follow-up's hits are the main attack's, and the R2 part's timing the main attack's
+        let mut json = file(json!([50, 0, 10, 0]), json!({ "hits": [0.4] }), json!({}), json!({}));
+        json["skills"]["Lion's Claw"]["unique"] = json!({ "Dagger": json["skills"]["Lion's Claw"]["generic"].clone() });
+        let ashes = read(json.clone()).unwrap();
+        assert_eq!((ashes.hits.len(), ashes.follow_ups.len(), ashes.part_timings.len()), (1, 1, 1));
+        assert_eq!(numbers_as_f64(serde_json::to_value(&ashes).unwrap()), numbers_as_f64(json));
+    }
+
+    #[test]
+    fn refuses_false_flags() {
+        for flag in ["noTwoHandBonus", "tick", "fixed", "critical", "uncounted", "notCounted"] {
+            refused(with_details(json!({ flag: false })), &format!("{flag}: false"));
+        }
+        refused(with_part(json!({ "hits": [], "earlyRollStaysOpen": false })), "earlyRollStaysOpen: false");
+        refused(file(hit(), part(), json!({ "weaponBuff": false }), json!({})), "weaponBuff: false");
+        refused(file(hit(), part(), json!({}), json!({ "weaponBuff": false })), "weaponBuff: false");
+    }
+
+    #[test]
+    fn refuses_empty_lists_and_maps() {
+        refused(with_details(json!({})), "empty details");
+        for list in ["flat", "buff", "damageRates", "categories"] {
+            refused(with_details(json!({ list: [] })), &format!("empty {list}"));
+        }
+        for list in ["hitTimes", "approximate", "stamina", "earlyRolls", "openingHits", "openingStamina"] {
+            refused(with_part(json!({ "hits": [0.5], list: [] })), &format!("empty {list}"));
+        }
+        refused(file(hit(), part(), json!({ "ammo": {} }), json!({})), "empty ammo");
+        refused(file(hit(), part(), json!({ "extraHits": {} }), json!({})), "empty extraHits");
+        refused(file(hit(), part(), json!({ "timing": {} }), json!({})), "empty timing");
+        refused(file(hit(), part(), json!({ "timing": { "0": {} } }), json!({})), "empty timing for animation range 0");
+        refused(file(hit(), part(), json!({}), json!({ "classes": {} })), "empty classes");
+        refused(file(hit(), part(), json!({}), json!({ "unique": {} })), "empty unique");
+    }
+
+    #[test]
+    fn refuses_what_the_types_cant_hold() {
+        refused(with_details(json!({ "categories": [112.5] })), "u16");
+        refused(with_part(json!({ "hits": [0.5], "approximate": [1.5] })), "u8");
+        refused(file(hit(), part(), json!({ "timing": { "02": { "": part() } } }), json!({})), "animation range");
+        let mut json = file(hit(), part(), json!({}), json!({}));
+        json["weapons"]["Dagger"]["types"] = json!([3]);
+        refused(json, "invalid length 1");
+        let mut json = file(hit(), part(), json!({}), json!({}));
+        json["weapons"]["Dagger"].as_object_mut().unwrap().remove("skillRange");
+        refused(json, "missing field `skillRange`");
     }
 }

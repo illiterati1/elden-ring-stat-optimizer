@@ -100,6 +100,7 @@ fn main() {
     archive("movesets", &data.movesets, &["movesets.json"], &out);
     moveset_checks(&data, &files.movesets, &out);
     archive("ashes", &data.ashes, &["ashes.json"], &out);
+    ash_checks(&data, &files.ashes, &out);
     archive("enemies", &data.enemy_areas, &["enemies.json"], &out);
     archive("buffs", &data.buffs, &["buffs.json"], &out);
     archive("ammo", &data.ammo, &["ammo.json"], &out);
@@ -290,7 +291,8 @@ fn moveset_checks(data: &GameData, json: &str, out: &str) {
     };
     refused("motion value 146.055", with_hit(&|h| h.motion_value = MotionValue::One(146.055)));
     refused("motion value 4 types", with_hit(&|h| h.motion_value = MotionValue::ByType(vec![0.0, 150.0, 0.0, 0.0])));
-    refused("motion value by type 256", with_hit(&|h| h.motion_value = MotionValue::ByType(vec![256.0, 0.0, 0.0, 0.0, 0.0])));
+    refused("motion value by type 65536", with_hit(&|h| h.motion_value = MotionValue::ByType(vec![65536.0, 0.0, 0.0, 0.0, 0.0])));
+    refused("motion value by type 2.5", with_hit(&|h| h.motion_value = MotionValue::ByType(vec![2.5, 0.0, 0.0, 0.0, 0.0])));
     refused("status motion value 255", with_hit(&|h| h.status_motion_value = 255.0));
     refused("stance motion value -0", with_hit(&|h| h.stance_motion_value = -0.0));
     refused("5 categories", with_hit(&|h| h.categories = vec![100; 5]));
@@ -314,4 +316,92 @@ fn moveset_checks(data: &GameData, json: &str, out: &str) {
     let file = with_hit(&|h| { h.categories = vec![100, 129, 255, 1]; h.motion_value = MotionValue::One(676.2) });
     let back = rkyv::from_bytes::<MovesetsFile, rkyv::rancor::Error>(&rkyv::to_bytes::<rkyv::rancor::Error>(&file).unwrap()).unwrap();
     println!("  4 categories and motion value 676.2: stored, reads back {:?} {:?}", back.hits[0].categories, back.hits[0].motion_value);
+    let file = with_hit(&|h| h.motion_value = MotionValue::ByType(vec![256.0, 0.0, 0.0, 0.0, 0.0]));
+    let back = rkyv::from_bytes::<MovesetsFile, rkyv::rancor::Error>(&rkyv::to_bytes::<rkyv::rancor::Error>(&file).unwrap()).unwrap();
+    println!("  motion value by type 256 (a u16 each): stored, reads back {:?}", back.hits[0].motion_value);
+}
+
+/// Ashes: load time vs JSON, the archive gives back the JSON-decoded file, and what it refuses
+fn ash_checks(data: &GameData, json: &str, out: &str) {
+    use er_calc::requests::data::*;
+    let mut bytes = rkyv::util::AlignedVec::<16>::new();
+    bytes.extend_from_slice(&fs::read(format!("{out}/ashes.rkyv")).unwrap());
+    let t = Instant::now();
+    let from_json: Ashes = serde_json::from_str(json).unwrap();
+    let json_ms = t.elapsed().as_secs_f64() * 1000.0;
+    let t = Instant::now();
+    let loaded = rkyv::from_bytes::<Ashes, rkyv::rancor::Error>(&bytes).unwrap();
+    let rkyv_ms = t.elapsed().as_secs_f64() * 1000.0;
+    println!("ashes load: JSON {json_ms:.2} ms, rkyv validate + deserialize {rkyv_ms:.2} ms; same as from JSON: {}",
+        loaded == from_json && loaded == data.ashes);
+    // Shared correct tables stay shared
+    let corrects: std::collections::HashSet<_> = loaded.hits.iter()
+        .filter_map(|hit| hit.rare().correct.as_ref().map(std::sync::Arc::as_ptr))
+        .collect();
+    println!("  distinct correct tables after load: {}", corrects.len());
+    // Written back as JSON, for scripts/diff_data.py public/ashes.json {out}/ashes.json
+    fs::write(format!("{out}/ashes.json"), serde_json::to_string(&loaded).unwrap()).unwrap();
+    let refused = |label: &str, file: Ashes| match rkyv::to_bytes::<rkyv::rancor::BoxedError>(&file) {
+        Err(e) => println!("  {label}: refused ({e})"),
+        Ok(_) => println!("  {label}: STORED"),
+    };
+    let with_hit = |change: &dyn Fn(&mut AshHit)| {
+        let mut file = data.ashes.clone();
+        change(&mut file.hits[0]);
+        file
+    };
+    let with_rare = |change: &dyn Fn(&mut RareAshHit)| {
+        with_hit(&|h| {
+            let mut rare = h.rare().clone();
+            change(&mut rare);
+            h.rare = Some(Box::new(rare));
+        })
+    };
+    refused("skill motion value by type 65536", with_hit(&|h| h.motion_value = MotionValue::ByType(vec![65536.0, 0.0, 0.0, 0.0, 0.0])));
+    refused("skill motion value by type 4 types", with_hit(&|h| h.motion_value = MotionValue::ByType(vec![800.0, 0.0, 0.0, 0.0])));
+    refused("5 categories", with_hit(&|h| h.categories = vec![100; 5]));
+    refused("category 0", with_hit(&|h| h.categories = vec![112, 0]));
+    refused("status motion value 300.5", with_hit(&|h| h.status_motion_value = 300.5));
+    refused("flat stance 1.25", with_hit(&|h| h.stance = Some(1.25)));
+    refused("flat stance -0", with_hit(&|h| h.stance = Some(-0.0)));
+    refused("buff motion value 255", with_hit(&|h| h.buff_motion_value = Some(255.0)));
+    refused("hit kind 255", with_hit(&|h| h.kind = Some(255)));
+    refused("flat 400.5", with_rare(&|r| r.flat = vec![400.5, 0.0, 0.0, 0.0, 0.0]));
+    refused("buff 255", with_rare(&|r| r.buff = vec![255.0, 0.0, 0.0, 0.0, 0.0]));
+    let mut file = data.ashes.clone();
+    file.part_times[0] = -0.0;
+    refused("part time -0", file);
+    let mut file = data.ashes.clone();
+    file.part_times[0] = -32.768;
+    refused("part time -32.768 s", file);
+    let mut file = data.ashes.clone();
+    file.part_times[0] = 0.0005;
+    refused("part time 0.0005", file);
+    let mut file = data.ashes.clone();
+    file.part_hit_times[0] = Some(-0.0);
+    refused("part hit time -0", file);
+    let mut file = data.ashes.clone();
+    file.part_stamina[0] = 2.5;
+    refused("part stamina 2.5", file);
+    let mut file = data.ashes.clone();
+    file.part_timings[0].roll = Some(-0.1);
+    refused("roll -0.1", file);
+    let mut file = data.ashes.clone();
+    file.weapons[0].stamina_rate = Some(1.00005);
+    refused("stamina rate 1.00005", file);
+    let mut file = data.ashes.clone();
+    file.weapons[0].critical_rate = Some(6.5535);
+    refused("critical rate 6.5535", file);
+    // Stored where it fits
+    let file = with_hit(&|h| {
+        h.categories = vec![112, 128, 111, 1000];
+        h.motion_value = MotionValue::ByType(vec![800.0, 0.0, 255.0, 0.0, 1.0]);
+        h.stance = Some(6553.4);
+    });
+    let mut file = file;
+    file.part_times[0] = -32.767;
+    file.part_hit_times[0] = None;
+    let back = rkyv::from_bytes::<Ashes, rkyv::rancor::Error>(&rkyv::to_bytes::<rkyv::rancor::Error>(&file).unwrap()).unwrap();
+    println!("  4 categories with 1000, motion values by type to 800, stance 6553.4, part time -32.767, hit time None: stored, reads back {:?} {:?} {:?} {} {:?}",
+        back.hits[0].categories, back.hits[0].motion_value, back.hits[0].stance, back.part_times[0], back.part_hit_times[0]);
 }

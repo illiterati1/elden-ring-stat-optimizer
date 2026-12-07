@@ -413,7 +413,7 @@ fn main() {
         Curve, MotionValue, HitOwnAttack, Cancels, Landing, RareStepTiming, Attack,
         LeftHandRow, PooledMoveset, MovesetsFile, BuffKind, ArmorSlot, BuffType,
         HpRange, BuffDataEffect, Buff, AmmoClass, AmmoWeaponBonus, AmmoGroup, AshOfWar, AshWeapon,
-        AshHitDetails, Hands, SkillButton, FollowUp, ExtraHit, SkillPartTiming, SkillHits, Skill,
+        Hands, SkillButton, FollowUp, ExtraHit, SkillPartTiming, SkillHits, Skill,
         Ashes, EnemyNgPlus, Enemy, EnemyArea, BuffEffect, SkillUpkeep, CriticalEffect, HpDamage,
         er_calc::optimizer::defense::PhysicalType, er_calc::attributes::Attribute,
         er_calc::optimizer::build::buffs::Hand,
@@ -459,6 +459,8 @@ fn main() {
         if name == "movesets" {
             // serializes as the JSON file, not as archived: counted from the archived layout
             s.rows = movesets_rows(&data.movesets);
+        } else if name == "ashes" {
+            s.rows = ashes_rows(&data.ashes);
         } else {
             part.run(&mut s).unwrap();
         }
@@ -548,6 +550,112 @@ fn movesets_rows(m: &MovesetsFile) -> BTreeMap<String, (usize, usize)> {
     add("left_hand_tables[]", m.left_hand_tables.len(), m.left_hand_tables.len() * 8);
     let rows_count: usize = m.left_hand_tables.iter().map(Vec::len).sum();
     add("LeftHandRow (records)", rows_count, rows_count * size_of::<Archived<LeftHandRow>>());
+    rows
+}
+
+/// An IndexMap's archived bytes: (key, value) entries + a swiss table of u32 indexes (estimated)
+fn map_bytes(n: usize, value_size: usize) -> usize {
+    if n == 0 {
+        return 0;
+    }
+    let entry = (8 + value_size).next_multiple_of(8);
+    let capacity = (n * 8).div_ceil(7).next_power_of_two().max(n);
+    entry * n + capacity * 5 + 16
+}
+
+/// The ashes file's archived bytes by field, from its archived records' sizes
+fn ashes_rows(m: &Ashes) -> BTreeMap<String, (usize, usize)> {
+    use rkyv::Archived;
+    let mut rows = BTreeMap::new();
+    let mut add = |row: &str, items: usize, bytes: usize| {
+        let r: &mut (usize, usize) = rows.entry(row.to_string()).or_default();
+        r.0 += items;
+        r.1 += bytes;
+    };
+    fn text<'a>(texts: impl Iterator<Item = &'a String>) -> (usize, usize) {
+        let long: Vec<usize> = texts.map(|t| t.len()).filter(|&n| n > 8).collect();
+        (long.len(), long.iter().sum())
+    }
+    /// Boxed optional texts: the box's 8 byte string, and its text if long
+    fn boxed_text<'a>(texts: impl Iterator<Item = &'a Option<String>>) -> (usize, usize) {
+        let texts: Vec<&String> = texts.flatten().collect();
+        (texts.len(), texts.len() * 8 + text(texts.into_iter()).1)
+    }
+    add("(root)", 1, size_of::<Archived<Ashes>>());
+    add("AshOfWar (records)", m.ashes.len(), m.ashes.len() * size_of::<Archived<AshOfWar>>());
+    let (k, b) = text(m.ashes.iter().map(|a| &a.name));
+    add("AshOfWar.name (text)", k, b);
+    let mounts: usize = m.ashes.iter().map(|a| a.mounts.len() + a.affinities.len()).sum();
+    add("AshOfWar.{mounts,affinities}[]", mounts, mounts);
+    add("weapons{} (entries + table)", m.weapons.len(), map_bytes(m.weapons.len(), size_of::<Archived<AshWeapon>>()));
+    let (k, b) = text(m.weapons.keys());
+    add("weapons{} key text", k, b);
+    let (k, b) = text(m.weapons.values().map(|w| &w.skill));
+    add("AshWeapon.skill (text)", k, b);
+    add("skills{} (entries + table)", m.skills.len(), map_bytes(m.skills.len(), size_of::<Archived<Skill>>()));
+    let (k, b) = text(m.skills.keys());
+    add("skills{} key text", k, b);
+    let generic = m.skills.values().filter(|s| s.generic.is_some()).count();
+    add("Skill.generic (boxed SkillHits)", generic, generic * size_of::<Archived<SkillHits>>());
+    let hits_size = size_of::<Archived<SkillHits>>();
+    for (row, maps) in [("Skill.classes{}", m.skills.values().map(|s| &s.classes).collect::<Vec<_>>()),
+                        ("Skill.unique{}", m.skills.values().map(|s| &s.unique).collect())] {
+        let n: usize = maps.iter().map(|map| map.len()).sum();
+        add(&format!("{row} (entries + table)"), n, maps.iter().map(|map| map_bytes(map.len(), hits_size)).sum());
+        let (k, b) = text(maps.iter().flat_map(|map| map.keys()));
+        add(&format!("{row} key text"), k, b);
+    }
+    let (k, b) = boxed_text(m.skills.values().flat_map(|s| [&s.note, &s.label]));
+    add("Skill.{note,label} (boxed text)", k, b);
+    let versions: Vec<&SkillHits> = m.skills.values()
+        .flat_map(|s| s.generic.iter().chain(s.classes.values()).chain(s.unique.values()))
+        .collect();
+    let parts: usize = versions.iter().map(|v| v.timing.len()).sum();
+    add("SkillHits.timing[] (TimedPart records)", parts, parts * size_of::<Archived<TimedPart>>());
+    let rare: Vec<&RareSkillHits> = versions.iter().filter_map(|v| v.rare.as_deref()).collect();
+    add("RareSkillHits (records)", rare.len(), rare.len() * size_of::<Archived<RareSkillHits>>());
+    let ammo: usize = rare.iter().map(|r| r.ammo.len()).sum();
+    add("RareSkillHits.ammo{} (entries + table)", ammo, rare.iter().map(|r| map_bytes(r.ammo.len(), size_of::<Archived<ItemRange>>())).sum());
+    let extra: usize = rare.iter().flat_map(|r| r.extra_hits.values()).flatten().map(Vec::len).sum();
+    let extra_lists: usize = rare.iter().flat_map(|r| r.extra_hits.values()).map(Vec::len).sum();
+    add("RareSkillHits.extraHits (estimated)", extra,
+        rare.iter().map(|r| map_bytes(r.extra_hits.len(), 8)).sum::<usize>() + extra_lists * 8 + extra * size_of::<Archived<ExtraHit>>());
+    let (k, b) = text(m.hit_kinds.iter().chain(&m.part_labels));
+    add("hit_kinds[], part_labels[]", m.hit_kinds.len() + m.part_labels.len(), (m.hit_kinds.len() + m.part_labels.len()) * 8 + b);
+    let _ = k;
+    add("AshHit (records)", m.hits.len(), m.hits.len() * size_of::<Archived<AshHit>>());
+    let by_type: usize = m.hits.iter().map(|h| match &h.motion_value {
+        MotionValue::ByType(v) if v.iter().all(|&k| k <= 255.0) => 5,
+        MotionValue::ByType(_) => 10,
+        MotionValue::One(_) => 0,
+    }).sum();
+    add("AshHit.motion_value by type (boxed)", by_type / 5, by_type);
+    let rare: Vec<&RareAshHit> = m.hits.iter().filter_map(|h| h.rare.as_deref()).collect();
+    add("RareAshHit (records)", rare.len(), rare.len() * size_of::<Archived<RareAshHit>>());
+    let flat: usize = rare.iter().map(|r| r.flat.len()).sum();
+    add("RareAshHit.flat[]", flat, flat * 2);
+    let buff: usize = rare.iter().map(|r| r.buff.len()).sum();
+    add("RareAshHit.buff[]", buff, buff);
+    let corrects: HashSet<*const er_calc::requests::data::AttackElementCorrect> =
+        rare.iter().filter_map(|r| r.correct.as_ref().map(std::sync::Arc::as_ptr)).collect();
+    add("RareAshHit.correct (shared)", corrects.len(), corrects.len() * 16);
+    let scaled = rare.iter().filter_map(|r| r.scaled_status.as_ref()).map(|s| 8 + 16 * s.entries().count()).collect::<Vec<_>>();
+    add("RareAshHit.scaledStatus (boxed)", scaled.len(), scaled.iter().sum());
+    let rarer: Vec<&RarerAshHit> = rare.iter().filter_map(|r| r.rarer.as_deref()).collect();
+    add("RarerAshHit (records, estimated with their data)", rarer.len(),
+        rarer.len() * size_of::<Archived<RarerAshHit>>() + rarer.iter().map(|r| r.damage_rates.len() * 8).sum::<usize>());
+    add("FollowUp (records)", m.follow_ups.len(), m.follow_ups.len() * size_of::<Archived<FollowUp>>());
+    let (k, b) = text(m.follow_ups.iter().map(|f| &f.label));
+    add("FollowUp.label (text)", k, b);
+    let (k, b) = boxed_text(m.follow_ups.iter().map(|f| &f.note));
+    add("FollowUp.note (boxed text)", k, b);
+    add("SkillPartTiming (records)", m.part_timings.len(), m.part_timings.len() * size_of::<Archived<SkillPartTiming>>());
+    let rare = m.part_timings.iter().filter(|t| t.rare.is_some()).count();
+    add("RareSkillPartTiming (records)", rare, rare * size_of::<Archived<RareSkillPartTiming>>());
+    add("part_times[]", m.part_times.len(), m.part_times.len() * 2);
+    add("part_hit_times[]", m.part_hit_times.len(), m.part_hit_times.len() * 2);
+    add("part_approximate[]", m.part_approximate.len(), m.part_approximate.len());
+    add("part_stamina[]", m.part_stamina.len(), m.part_stamina.len());
     rows
 }
 
