@@ -75,7 +75,7 @@ pub fn with_ammo(weapon: &Weapon, group: &AmmoGroup) -> Weapon {
     let bonus = group
         .weapon_bonuses
         .as_ref()
-        .and_then(|bonuses| bonuses.get(&weapon.weapon_name));
+        .and_then(|bonuses| bonuses.get(&*weapon.weapon_name));
     let offhand_multipliers: IndexMap<String, _> = group
         .weapon_bonuses
         .iter()

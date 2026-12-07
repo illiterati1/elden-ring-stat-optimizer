@@ -590,7 +590,7 @@ fn is_loop_skill(ashes: &Ashes, skill: &str) -> bool {
 fn get_skill_hits<'a>(ashes: &'a Ashes, skill: &str, weapon: &Weapon) -> Option<Hits<'a>> {
     let skill_data = ashes.skills.get(skill);
     let version = skill_data
-        .and_then(|data| data.unique.as_ref()?.get(&weapon.weapon_name))
+        .and_then(|data| data.unique.as_ref()?.get(&*weapon.weapon_name))
         .or_else(|| {
             skill_data.and_then(|data| data.classes.as_ref()?.get(&weapon.weapon_type.to_string()))
         })
@@ -1158,7 +1158,7 @@ pub fn get_ash_attacks(
     };
     let (chosen_whole, chosen_ash) = version_of(choice)?;
     let ashes = &data.ashes;
-    let info = ashes.weapons.get(&weapon.weapon_name);
+    let info = ashes.weapons.get(&*weapon.weapon_name);
     let Some(info) =
         info.filter(|info| !info.can_change && matches!(chosen_whole, AshAttack::Attack { .. }))
     else {
@@ -1399,7 +1399,7 @@ fn get_skill_attack<'a>(
     let (ash, counted_follow_up) = parse_ash_choice(choice);
     // (an empty follow-up is falsy, like none, everywhere the TS reads it)
     let counted_follow_up = counted_follow_up.filter(|follow_up| !follow_up.is_empty());
-    let Some(info) = ashes.weapons.get(&weapon.weapon_name) else {
+    let Some(info) = ashes.weapons.get(&*weapon.weapon_name) else {
         return Ok(AshAttack::unavailable("No skill data"));
     };
 
@@ -1938,7 +1938,7 @@ fn weapon_attack_skill(
     // Powerstanced with another weapon, the buff is only on the right hand's
     let left_buffed = offhand_name
         .filter(|name| !name.is_empty())
-        .is_none_or(|name| name == weapon.weapon_name);
+        .is_none_or(|name| name == &*weapon.weapon_name);
     let extra_hits: Option<Vec<Vec<&ExtraHit>>> = hits
         .version
         .extra_hits

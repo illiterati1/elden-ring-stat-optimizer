@@ -307,6 +307,6 @@ fn get_effects(
 /// unique weapons) each weapon can be buffed in are in buffable.json
 pub fn is_buffable(data: &GameData, weapon: &Weapon) -> bool {
     data.buffable
-        .get(&weapon.weapon_name)
+        .get(&*weapon.weapon_name)
         .is_some_and(|ids| ids.contains(&weapon.affinity_id))
 }

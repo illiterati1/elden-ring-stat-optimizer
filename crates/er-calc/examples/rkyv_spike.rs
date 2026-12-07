@@ -77,7 +77,7 @@ fn main() {
             if rkyv::to_bytes::<rkyv::rancor::Error>(&derived).is_err() { "refused" } else { "STORED" });
         let t = Instant::now();
         let loaded = file.into_weapons().unwrap();
-        println!("weapons load: deserialize {deserialized:.2} ms, attach curves {:.3} ms, same as from JSON: {}",
+        println!("weapons load: deserialize {deserialized:.2} ms, rebuild names + attach curves {:.3} ms, same as from JSON: {}",
             t.elapsed().as_secs_f64() * 1000.0,
             format!("{loaded:?}") == format!("{:?}", data.weapons));
     }

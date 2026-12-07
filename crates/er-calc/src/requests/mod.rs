@@ -243,7 +243,7 @@ pub fn get_catalysts(weapons: &[Arc<Weapon>]) -> Vec<&Arc<Weapon>> {
     let mut seen: HashSet<&str> = HashSet::new();
     weapons
         .iter()
-        .filter(|weapon| seen.insert(weapon.weapon_name.as_str()))
+        .filter(|weapon| seen.insert(weapon.weapon_name.as_ref()))
         .filter(|weapon| weapon.casts_spells())
         .collect()
 }
@@ -260,7 +260,7 @@ pub fn get_casting(
     let catalyst = catalysts
         .iter()
         .find(|weapon| {
-            weapon.weapon_name == catalyst_name
+            *weapon.weapon_name == *catalyst_name
                 && if spell_scaling == Attribute::Int {
                     weapon.sorcery_tool == Some(true)
                 } else {
@@ -288,7 +288,7 @@ pub fn get_valid_selected_weapons(data: &GameData, selected: &[String]) -> Vec<S
     let names: HashSet<&str> = data
         .weapons
         .iter()
-        .map(|weapon| weapon.weapon_name.as_str())
+        .map(|weapon| weapon.weapon_name.as_ref())
         .collect();
     selected
         .iter()
@@ -311,14 +311,14 @@ pub fn get_picked_weapon_list<'a>(
             || (weapon.sorcery_tool == Some(true) && has_type(weapon_type::GLINTSTONE_STAFF))
             || (weapon.incantation_tool == Some(true) && has_type(weapon_type::SACRED_SEAL))
         {
-            picked.insert(weapon.weapon_name.as_str());
+            picked.insert(weapon.weapon_name.as_ref());
         }
     }
     let mut seen: HashSet<&str> = HashSet::new();
     data.weapons
         .iter()
         .filter(|weapon| {
-            picked.contains(weapon.weapon_name.as_str()) && seen.insert(weapon.weapon_name.as_str())
+            picked.contains(weapon.weapon_name.as_ref()) && seen.insert(weapon.weapon_name.as_ref())
         })
         .collect()
 }
@@ -359,7 +359,7 @@ fn usable_ash_choices(
         let Some(info) = data
             .ashes
             .weapons
-            .get(&weapon.weapon_name)
+            .get(&*weapon.weapon_name)
             .filter(|info| info.can_change)
         else {
             continue;
@@ -472,7 +472,7 @@ pub fn get_offhand_weapon_data(
     let versions: Vec<&Arc<Weapon>> = data
         .weapons
         .iter()
-        .filter(|weapon| weapon.weapon_name == name)
+        .filter(|weapon| *weapon.weapon_name == *name)
         .collect();
     versions
         .iter()
@@ -502,7 +502,7 @@ pub fn get_offhand_buff_choices<'a>(
             let ash = data.ashes.ashes.iter().find(|ash| ash.name == buff.name);
             data.ashes
                 .weapons
-                .get(&offhand.weapon_name)
+                .get(&*offhand.weapon_name)
                 .is_some_and(|info| info.can_change)
                 && ash.is_some_and(|ash| {
                     ash.mounts.contains(&offhand.weapon_type)

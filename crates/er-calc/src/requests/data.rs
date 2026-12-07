@@ -1020,6 +1020,10 @@ pub struct WeaponsFile {
 impl WeaponsFile {
     /// The weapons with their curves attached
     pub fn into_weapons(mut self) -> Result<Vec<Arc<Weapon>>, CalcError> {
+        for weapon in &mut self.weapons {
+            let weapon = Arc::make_mut(weapon);
+            weapon.name = weapon.name_parts.name(&weapon.weapon_name, weapon.affinity_id);
+        }
         attach_calc_correct_graphs(self.weapons.iter_mut().map(Arc::make_mut), &self.calc_correct_graphs)?;
         Ok(self.weapons)
     }

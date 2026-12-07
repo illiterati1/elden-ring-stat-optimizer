@@ -200,7 +200,7 @@ pub fn get_weapon_physical_type(weapon: &Weapon, data: &GameData) -> Option<Phys
     if weapon.ammo_physical_type.is_some() {
         return weapon.ammo_physical_type;
     }
-    let moveset = data.movesets.weapons.get(&weapon.weapon_name)?;
+    let moveset = data.movesets.weapons.get(&*weapon.weapon_name)?;
     Some(
         ALL_PHYSICAL_TYPES
             .get(moveset.physical_type as usize)

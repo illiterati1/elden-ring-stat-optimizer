@@ -586,7 +586,7 @@ fn is_one_handed_attack(attack: &str) -> bool {
 /// The weapon's base stance damage: its ammunition's if it fires any, or its affinity's (TS
 /// `getStanceBase`)
 pub fn get_stance_base(data: &GameData, weapon: &Weapon) -> f64 {
-    let moveset = data.movesets.weapons.get(&weapon.weapon_name);
+    let moveset = data.movesets.weapons.get(&*weapon.weapon_name);
     weapon
         .ammo_stance
         .or_else(|| {
@@ -752,7 +752,7 @@ pub fn can_two_hand(data: &GameData, weapon: &Weapon, attack: Option<&str>) -> b
     let one_handed = data
         .movesets
         .weapons
-        .get(&weapon.weapon_name)
+        .get(&*weapon.weapon_name)
         .is_some_and(|moveset| moveset.one_handed == Some(true));
     !one_handed && !attack.is_some_and(is_one_handed_attack)
 }
@@ -800,7 +800,7 @@ pub fn get_attack_data(
     sum_chains: bool,
     limit: Option<&ChainLimit>,
 ) -> Option<AttackData> {
-    let moveset = data.movesets.weapons.get(&weapon.weapon_name)?;
+    let moveset = data.movesets.weapons.get(&*weapon.weapon_name)?;
     // A catalyst's R1 casts its spell, so its melee strikes (its moveset's R1 chain) are its R2, and
     // its jumping R1 is a jumping cast. The same on horseback.
     let catalyst = weapon.weapon_type == weapon_type::GLINTSTONE_STAFF

@@ -14,7 +14,7 @@ use crate::attack_power::{
 use crate::attributes::{Attribute, ByAttribute};
 use crate::calculator::CalcError;
 use crate::js::{js_max, js_min};
-use crate::weapon::{Correct, Curve, EnemyTypeRates, Weapon, WeaponReinforce};
+use crate::weapon::{Correct, Curve, EnemyTypeRates, NameParts, Weapon, WeaponReinforce};
 
 pub const DEFAULT_DAMAGE_CALC_CORRECT_GRAPH_ID: i32 = 0;
 pub const DEFAULT_STATUS_CALC_CORRECT_GRAPH_ID: i32 = 6;
@@ -160,6 +160,7 @@ pub fn decode_regulation_data(
     // Shared by the weapons that have the same (lookups only)
     let mut reinforce_by_id: HashMap<i32, Arc<WeaponReinforce>> = HashMap::new();
     let mut status_by_key: HashMap<String, Arc<Vec<ByType<f64>>>> = HashMap::new();
+    let mut weapon_names: HashMap<&str, Arc<str>> = HashMap::new();
 
     let mut weapons: Vec<Weapon> = json
         .weapons
@@ -273,9 +274,20 @@ pub fn decode_regulation_data(
                 unupgraded_scaling.0[attribute as usize] = Some(scaling);
             }
 
+            let name_parts = NameParts::find(name, &weapon.weapon_name, weapon.affinity_id)
+                .ok_or_else(|| {
+                    CalcError(format!(
+                        "Weapon name {name} isn't {} with its affinity's word",
+                        weapon.weapon_name
+                    ))
+                })?;
             Ok(Weapon {
                 name: name.clone(),
-                weapon_name: weapon.weapon_name.clone(),
+                name_parts,
+                weapon_name: weapon_names
+                    .entry(&weapon.weapon_name)
+                    .or_insert_with(|| Arc::from(weapon.weapon_name.as_ref()))
+                    .clone(),
                 affinity_id: weapon.affinity_id,
                 weapon_type: weapon.weapon_type,
                 requirements: weapon.requirements.clone(),

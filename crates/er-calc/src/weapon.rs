@@ -95,11 +95,16 @@ pub struct AmmoShots {
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Weapon {
-    /// The full unique name, e.g. "Heavy Nightrider Glaive"
+    /// The full unique name, e.g. "Heavy Nightrider Glaive". Not archived: rebuilt from
+    /// `weapon_name`, `name_parts` and `affinity_id` at load
+    #[rkyv(with = rkyv::with::Skip)]
     pub name: String,
-    /// The base weapon name without an affinity, e.g. "Nightrider Glaive"
+    /// Where the affinity goes in `weapon_name` to make `name` (set by the regulation decoder)
+    #[serde(skip)]
+    pub name_parts: NameParts,
+    /// The base weapon name without an affinity, e.g. "Nightrider Glaive" (shared by its affinities)
     #[serde(default)]
-    pub weapon_name: String,
+    pub weapon_name: Arc<str>,
     /// The affinity, for filtering (uiUtils.tsx lists the vanilla ones)
     #[serde(default)]
     pub affinity_id: i8,
@@ -206,6 +211,51 @@ pub enum EnemyType {
     Dragon,
 }
 
+/// The word each vanilla affinity adds to a weapon's name, by affinity id (TS `uiUtils.ts`)
+pub const AFFINITY_WORDS: [&str; 13] = [
+    "", "Heavy", "Keen", "Quality", "Fire", "Flame Art", "Lightning", "Sacred", "Magic", "Cold",
+    "Poison", "Blood", "Occult",
+];
+
+/// How a weapon's full name is built from its base name and affinity: the affinity's word goes
+/// at a byte offset into the base name ("Celebrant's |Sickle" → "Celebrant's Heavy Sickle").
+/// Low 5 bits: the offset. High bit: the game spells Blood "Bloody" for this weapon.
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NameParts(u8);
+
+impl NameParts {
+    const OFFSET: u8 = 0x1F;
+    const BLOODY: u8 = 0x80;
+
+    fn word(self, affinity_id: i8) -> Option<&'static str> {
+        let word = *AFFINITY_WORDS.get(usize::try_from(affinity_id).ok()?)?;
+        Some(if word == "Blood" && self.0 & Self::BLOODY != 0 { "Bloody" } else { word })
+    }
+
+    /// The full name
+    pub fn name(self, weapon_name: &str, affinity_id: i8) -> String {
+        match self.word(affinity_id) {
+            None | Some("") => weapon_name.to_string(),
+            Some(word) => {
+                let (before, after) = weapon_name.split_at(usize::from(self.0 & Self::OFFSET));
+                format!("{before}{word} {after}")
+            }
+        }
+    }
+
+    /// The parts that rebuild `name`, if any do
+    pub fn find(name: &str, weapon_name: &str, affinity_id: i8) -> Option<Self> {
+        (0..=Self::OFFSET)
+            .flat_map(|offset| [offset, offset | Self::BLOODY])
+            .map(Self)
+            .find(|parts| {
+                weapon_name.is_char_boundary(usize::from(parts.0 & Self::OFFSET))
+                    && usize::from(parts.0 & Self::OFFSET) <= weapon_name.len()
+                    && parts.name(weapon_name, affinity_id) == name
+            })
+    }
+}
+
 /// Damage multipliers against enemy types (TS `EnemyTypeRates`)
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -290,7 +340,7 @@ impl Weapon {
     /// The weapon's wiki page, named after its base weapon (TS `wikiUrl`)
     pub fn wiki_url(&self) -> String {
         // Madding Hand's page is the incantation
-        let page = match self.weapon_name.as_str() {
+        let page = match self.weapon_name.as_ref() {
             "Madding Hand" => "Madding Hand (weapon)",
             name => name,
         };

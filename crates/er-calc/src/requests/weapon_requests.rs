@@ -272,9 +272,9 @@ pub fn powerstances_with(main: &Weapon, offhand: &Weapon) -> bool {
         || POWERSTANCE_EXCEPTIONS
             .iter()
             .any(|&(weapon, weapon_type, left_hand_only)| {
-                (offhand.weapon_name == weapon && main.weapon_type == weapon_type)
+                (*offhand.weapon_name == *weapon && main.weapon_type == weapon_type)
                     || (!left_hand_only
-                        && main.weapon_name == weapon
+                        && *main.weapon_name == *weapon
                         && offhand.weapon_type == weapon_type)
             })
 }
@@ -507,12 +507,12 @@ impl WeaponRequestContext<'_> {
             && !selection
                 .one_handed_buffs
                 .iter()
-                .any(|buff| buff.skill_of.as_deref() != Some(weapon.weapon_name.as_str()))
+                .any(|buff| buff.skill_of.as_deref() != Some(weapon.weapon_name.as_ref()))
             && can_two_hand(data, weapon, Some(attack));
         let unique_skill_effects = selection
             .unique_skills
             .as_ref()
-            .and_then(|unique| unique.weapons.get(&weapon.weapon_name));
+            .and_then(|unique| unique.weapons.get(&*weapon.weapon_name));
         let weapon_buff = selection.weapon_buff;
         let weapon_buff_is_skill = weapon_buff.is_some_and(|buff| buff.kind == BuffKind::Skill);
         let weapon_buff_applies = match weapon_buff {
@@ -520,7 +520,7 @@ impl WeaponRequestContext<'_> {
                 let ash_info = data.ashes.ashes.iter().find(|ash| ash.name == buff.name);
                 data.ashes
                     .weapons
-                    .get(&weapon.weapon_name)
+                    .get(&*weapon.weapon_name)
                     .is_some_and(|info| info.can_change)
                     && ash_info.is_some_and(|ash| {
                         ash.mounts.contains(&weapon.weapon_type)
@@ -569,7 +569,7 @@ impl WeaponRequestContext<'_> {
         let fixed_skill = data
             .ashes
             .weapons
-            .get(&weapon.weapon_name)
+            .get(&*weapon.weapon_name)
             .map(|info| info.skill.as_str())
             .filter(|skill| !skill.is_empty());
         let r2_skill: Option<&str> = match (unique_skill_effects, fixed_skill, weapon_buff) {
@@ -604,7 +604,7 @@ impl WeaponRequestContext<'_> {
                     self.chain_weight,
                     self.sum_chains,
                     self.limit.as_ref(),
-                    uses_offhand.map(|offhand| offhand.weapon_name.as_str()),
+                    uses_offhand.map(|offhand| offhand.weapon_name.as_ref()),
                 )?)
             }
             _ => None,
@@ -802,7 +802,7 @@ impl WeaponRequestContext<'_> {
             let mut buffs = self.buff_selection.buff_effects.clone();
             let mut passives: Vec<&Buff> = Vec::new();
             for buff in [
-                self.passives.get(weapon.weapon_name.as_str()).copied(),
+                self.passives.get(weapon.weapon_name.as_ref()).copied(),
                 selection.offhand_buff,
             ]
             .into_iter()
@@ -986,7 +986,7 @@ pub fn get_table_requests(
                 && data
                     .ashes
                     .weapons
-                    .get(&weapon.weapon_name)
+                    .get(&*weapon.weapon_name)
                     .is_some_and(|info| info.can_change);
             (has_type(weapon.weapon_type)
                 || (weapon.sorcery_tool == Some(true) && has_type(weapon_type::GLINTSTONE_STAFF))
@@ -1012,7 +1012,7 @@ pub fn get_table_requests(
             let versions: Vec<&Arc<Weapon>> = weapons_in_selection
                 .iter()
                 .copied()
-                .filter(|weapon| &weapon.weapon_name == name)
+                .filter(|weapon| *weapon.weapon_name == **name)
                 .collect();
             if versions.is_empty() || versions.iter().any(|weapon| is_buffable(data, weapon)) {
                 continue;
@@ -1085,7 +1085,7 @@ pub fn get_table_requests(
         let infusable: Vec<&Arc<Weapon>> = weapons
             .iter()
             .filter(|weapon| {
-                &weapon.weapon_name == name && weapon.affinity_id != UNIQUE_AFFINITY_ID
+                *weapon.weapon_name == **name && weapon.affinity_id != UNIQUE_AFFINITY_ID
             })
             .collect();
         if infusable.is_empty()
@@ -1115,7 +1115,7 @@ pub fn get_table_requests(
             let attack = input.attacks.first().map_or("R1", String::as_str);
             return vec![(attack.to_owned(), String::new())];
         }
-        let info = data.ashes.weapons.get(&weapon.weapon_name);
+        let info = data.ashes.weapons.get(&*weapon.weapon_name);
         let skills: Vec<&str> = match info {
             Some(info) if !info.can_change => {
                 if input
