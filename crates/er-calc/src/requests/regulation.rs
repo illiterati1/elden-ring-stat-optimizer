@@ -63,7 +63,7 @@ pub struct EncodedWeapon {
     pub weapon_name: String,
     /// Absent (None) for the wiki's page for the weapon, or null (Some(None)) for no link
     #[serde(default, deserialize_with = "present")]
-    pub url: Option<Option<String>>,
+    pub url: Option<String>,
     pub affinity_id: i8,
     pub weapon_type: u8,
     pub requirements: ByAttribute<NonZeroU8>,
@@ -286,13 +286,7 @@ pub fn decode_regulation_data(
             Ok(Weapon {
                 name: name.clone(),
                 weapon_name: weapon.weapon_name.clone(),
-                url: match &weapon.url {
-                    None => Some(format!(
-                        "https://eldenring.wiki.gg/wiki/{}",
-                        weapon.weapon_name.replace(' ', "_")
-                    )),
-                    Some(url) => url.clone(),
-                },
+                url: weapon.url.clone(),
                 affinity_id: weapon.affinity_id,
                 weapon_type: weapon.weapon_type,
                 requirements: weapon.requirements.clone(),

@@ -161,9 +161,9 @@ export interface Weapon {
   weaponName: string;
 
   /**
-   * A wiki link for the weapon
+   * The weapon's wiki link, if it isn't the one derived from `weaponName` (see `wikiUrl`)
    */
-  url: string | null;
+  url?: string;
 
   /**
    * The affinity of the weapon for filtering, see uiUtils.tsx for a full list of vanilla affinities
@@ -298,4 +298,11 @@ export interface Weapon {
    * If true, this weapon is from the Shadow of the Erdtree expansion
    */
   dlc: boolean;
+}
+
+/**
+ * @returns the weapon's wiki link: its `url`, or the page named after its base weapon
+ */
+export function wikiUrl(weapon: Pick<Weapon, "url" | "weaponName">): string {
+  return weapon.url ?? `https://eldenring.wiki.gg/wiki/${weapon.weaponName.replaceAll(" ", "_")}`;
 }

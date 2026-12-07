@@ -63,7 +63,7 @@ export interface EncodedRegulationDataJson {
 export interface EncodedWeaponJson {
   name: string;
   weaponName: string;
-  url?: string | null;
+  url?: string;
   affinityId: number;
   weaponType: WeaponType;
   requirements: Partial<Record<Attribute, number>>;
@@ -258,10 +258,6 @@ export function decodeRegulationData(
 
       return {
         ...weapon,
-        url:
-          weapon.url === undefined
-            ? `https://eldenring.wiki.gg/wiki/${weapon.weaponName.replaceAll(" ", "_")}`
-            : weapon.url,
         maxUpgradeLevel: reinforceParams.length - 1,
         unupgradedAttack,
         unupgradedScaling: Object.fromEntries(unupgradedAttributeScaling),

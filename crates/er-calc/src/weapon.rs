@@ -100,8 +100,8 @@ pub struct Weapon {
     /// The base weapon name without an affinity, e.g. "Nightrider Glaive"
     #[serde(default)]
     pub weapon_name: String,
-    /// A wiki link for the weapon (TS `string | null`)
-    #[serde(default)]
+    /// The weapon's wiki link, if it isn't the one derived from `weapon_name` (see `wiki_url`)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
     /// The affinity, for filtering (uiUtils.tsx lists the vanilla ones)
     #[serde(default)]
@@ -290,6 +290,14 @@ fn serialize_level_overrides<S: Serializer>(
 }
 
 impl Weapon {
+    /// The weapon's wiki link: its `url`, or the page named after its base weapon
+    pub fn wiki_url(&self) -> String {
+        match &self.url {
+            Some(url) => url.clone(),
+            None => format!("https://eldenring.wiki.gg/wiki/{}", self.weapon_name.replace(' ', "_")),
+        }
+    }
+
     pub fn casts_spells(&self) -> bool {
         self.sorcery_tool == Some(true) || self.incantation_tool == Some(true)
     }

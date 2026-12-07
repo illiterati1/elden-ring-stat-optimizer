@@ -18,6 +18,7 @@ import getWeaponAttack, {
   type WeaponReinforce,
   WeaponType,
 } from "../calculator/calculator.ts";
+import { wikiUrl } from "../calculator/weapon.ts";
 import type { Defenses, PhysicalType } from "./defense.ts";
 import {
   getAllocation,
@@ -1863,7 +1864,7 @@ function getNotApplicableResult(
     weaponName: weapon.name,
     ...(skillVariant && { skillVariant }),
     ...(row && { row }),
-    url: weapon.url,
+    url: wikiUrl(weapon),
     applicable: false,
     exact: true,
     startValue: 0,
@@ -2479,7 +2480,7 @@ export function optimizeBuild(
   return {
     weaponName: weapon.name,
     ...(row && { row }),
-    url: weapon.url,
+    url: wikiUrl(weapon),
     applicable: true,
     ...((buffNote || !meetsCastingRequirements) && {
       buffNote:

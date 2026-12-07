@@ -513,7 +513,7 @@ fn get_not_applicable_result(
 ) -> BuildResult {
     BuildResult {
         weapon_name: weapon.name.clone(),
-        url: weapon.url.clone(),
+        url: Some(weapon.wiki_url()),
         applicable: false,
         unavailable_reason: fields.unavailable_reason,
         buff_note: None,
@@ -1472,7 +1472,7 @@ pub fn optimize_build(
     Ok(BuildResult {
         weapon_name: weapon.name.clone(),
         row: request.row.clone(),
-        url: weapon.url.clone(),
+        url: Some(weapon.wiki_url()),
         applicable: true,
         unavailable_reason: None,
         buff_note: buff_note_shown.then(|| {
