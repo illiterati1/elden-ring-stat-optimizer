@@ -95,29 +95,22 @@ pub struct AmmoShots {
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Weapon {
+    // Field order is the archived layout's (rkyv keeps it, like #[repr(C)]): 8-byte aligned
+    // first, then 4, 2 and 1, so the archived record has no padding. Fields the archive doesn't
+    // store (Skip, Unset: zero-sized) sit next to related ones.
     /// The full unique name, e.g. "Heavy Nightrider Glaive". Not archived: rebuilt from
     /// `weapon_name`, `name_parts` and `affinity_id` at load
     #[rkyv(with = rkyv::with::Skip)]
     pub name: String,
-    /// Where the affinity goes in `weapon_name` to make `name` (set by the regulation decoder)
-    #[serde(skip)]
-    pub name_parts: NameParts,
     /// The base weapon name without an affinity, e.g. "Nightrider Glaive" (shared by its affinities)
     #[serde(default)]
     pub weapon_name: Arc<str>,
-    /// The affinity, for filtering (uiUtils.tsx lists the vanilla ones)
-    #[serde(default)]
-    pub affinity_id: i8,
-    pub weapon_type: u8,
-    #[rkyv(with = crate::keyed::Dense<rkyv::with::Niche>)]
-    pub requirements: ByAttribute<NonZeroU8>,
-    /// The highest upgrade level: 25, 10 for a somber weapon, or 0 for one that can't be upgraded
-    #[serde(default)]
-    pub max_upgrade_level: u8,
+    /// The weapon's weight, which counts towards equip weight
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
+    pub weight: Option<f64>,
     #[rkyv(with = rkyv::with::Map<crate::archive::TypedWhole8>)]
     pub unupgraded_attack: Vec<(AttackPowerType, f64)>,
-    #[rkyv(with = crate::keyed::Dense<crate::archive::OptMillis>)]
-    pub unupgraded_scaling: ByAttribute<f64>,
     #[rkyv(with = crate::archive::Shared<crate::archive::ReinforceAsFixed>)]
     pub reinforce: Arc<WeaponReinforce>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -146,18 +139,20 @@ pub struct Weapon {
     #[serde(skip)]
     #[rkyv(with = rkyv::with::Skip)]
     pub calc_correct_graph_ids: ByType<u8>,
-    /// The index of `calc_correct_graph_ids` in the weapons file's sets (set when writing it)
-    #[serde(skip)]
-    pub calc_correct_graph_set: u8,
     /// The evaluated curves for `calc_correct_graph_ids`
     #[rkyv(with = rkyv::with::Skip)]
     pub calc_correct_graphs: Arc<ByType<Curve>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub paired: Option<bool>,
     /// Multipliers to damage dealt, by damage type, after enemy defenses
     #[serde(skip_serializing_if = "Option::is_none")]
     #[rkyv(with = crate::archive::Unset)]
     pub damage_multipliers: Option<ByType<f64>>,
+    /// Damage multipliers against enemy types
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[rkyv(with = rkyv::with::Niche)]
+    pub enemy_type_rates: Option<Box<EnemyTypeRates>>,
+    /// Thresholds and labels for each scaling grade (S, A, B, etc.), shared by every weapon
+    #[serde(default)]
+    pub scaling_tiers: Arc<Vec<(f64, String)>>,
     /// The ammunition's damage multipliers from a weapon held in the other hand, by its name
     #[serde(
         default,
@@ -166,14 +161,6 @@ pub struct Weapon {
     )]
     #[rkyv(with = crate::archive::Unset)]
     pub ammo_offhand_multipliers: Option<IndexMap<String, ByType<f64>>>,
-    /// Damage multipliers against enemy types
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::Niche)]
-    pub enemy_type_rates: Option<Box<EnemyTypeRates>>,
-    /// The weapon's weight, which counts towards equip weight
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
-    pub weight: Option<f64>,
     /// Stance damage of the ammunition a ranged weapon is firing, which replaces the weapon's own
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[rkyv(with = crate::archive::Unset)]
@@ -194,13 +181,29 @@ pub struct Weapon {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[rkyv(with = crate::archive::Unset)]
     pub ammo_physical_type: Option<PhysicalType>,
+    #[rkyv(with = crate::keyed::Dense<crate::archive::OptMillis>)]
+    pub unupgraded_scaling: ByAttribute<f64>,
+    /// Where the affinity goes in `weapon_name` to make `name` (set by the regulation decoder)
+    #[serde(skip)]
+    pub name_parts: NameParts,
+    /// The affinity, for filtering (uiUtils.tsx lists the vanilla ones)
+    #[serde(default)]
+    pub affinity_id: i8,
+    pub weapon_type: u8,
+    #[rkyv(with = crate::keyed::Dense<rkyv::with::Niche>)]
+    pub requirements: ByAttribute<NonZeroU8>,
+    /// The highest upgrade level: 25, 10 for a somber weapon, or 0 for one that can't be upgraded
+    #[serde(default)]
+    pub max_upgrade_level: u8,
+    /// The index of `calc_correct_graph_ids` in the weapons file's sets (set when writing it)
+    #[serde(skip)]
+    pub calc_correct_graph_set: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub paired: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sorcery_tool: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub incantation_tool: Option<bool>,
-    /// Thresholds and labels for each scaling grade (S, A, B, etc.), shared by every weapon
-    #[serde(default)]
-    pub scaling_tiers: Arc<Vec<(f64, String)>>,
     /// True for a weapon from Shadow of the Erdtree
     #[serde(default)]
     pub dlc: bool,
