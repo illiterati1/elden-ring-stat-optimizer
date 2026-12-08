@@ -19,7 +19,7 @@ import { generateAppStates, mulberry32, randomStats, withFilterVariant } from ".
 import { getAppRequests } from "../src/app/appRequests.ts";
 import { withAssumedStats } from "../src/app/weaponRequests.ts";
 import { RustRequestBuilder } from "../src/app/rustRequests.ts";
-import type { Weapon } from "../src/calculator/weapon.ts";
+import { getLevelScalings, type Weapon } from "../src/calculator/weapon.ts";
 
 const pkg = new URL("../crates/er-calc-wasm/pkg/", import.meta.url);
 const built = existsSync(new URL("er_calc_wasm_bg.wasm", pkg));
@@ -42,10 +42,17 @@ async function loadWasm() {
 const tolerance = 1e-9;
 const env = (name: string, fallback: number) => Number(process.env[name] ?? fallback);
 
+/** The TS worker's curve cache key (worker.ts getCacheKey, before the worker ran only Rust) */
+function getCacheKey({ weapon, spellBuffWeapon, ...options }: OptimizeOptions) {
+  return JSON.stringify({
+    weapon: [weapon.name, getLevelScalings(weapon, options.upgradeLevel)],
+    spellBuffWeapon: spellBuffWeapon?.name,
+    ...options,
+  });
+}
+
 /** The TS worker's curve cache (worker.ts findCurve), fresh per group like a new worker */
 async function makeTsFinder() {
-  (globalThis as { self?: unknown }).self ??= { name: "" };
-  const { getCacheKey } = await import("../src/optimizer/worker.ts");
   const cache = new Map<string, ReturnType<typeof optimizeAttributes>>();
   const stats = { hits: 0, misses: 0 };
   const find = (options: OptimizeOptions) => {

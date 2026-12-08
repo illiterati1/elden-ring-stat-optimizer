@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { optimizeBuild } from "../src/optimizer/build.ts";
+import { optimizeBuild as optimizeBuildWasm } from "../crates/er-calc-wasm/pkg/er_calc_wasm.js";
+import type { BuildRequest, BuildResult } from "../src/optimizer/build.ts";
 import WorkerPool, { getAttackSteps, type OptimizerWorker } from "../src/app/workerPool.ts";
 import type { WorkerRequest } from "../src/optimizer/worker.ts";
 import { formatAttackSteps } from "../src/app/hitsText.ts";
@@ -9,6 +10,9 @@ const data = loadGameData(
   new URL("../public/", import.meta.url),
   new URL("../crates/er-calc-wasm/pkg/er_calc_wasm_bg.wasm", import.meta.url),
 );
+
+/** optimizeBuild in the WASM (started by loadGameData) */
+const optimizeBuild = (request: BuildRequest) => optimizeBuildWasm(request) as BuildResult;
 
 /** The optimizer's worker, on this thread */
 function createWorker(): OptimizerWorker {

@@ -1,6 +1,4 @@
-import { getLevelScalings } from "../calculator/weapon.ts";
-import { getErrorResult, optimizeBuild, type BuildRequest, type BuildResult } from "./build.ts";
-import { optimizeAttributes, type OptimizeOptions } from "./optimizer.ts";
+import { getErrorResult, type BuildRequest, type BuildResult } from "./build.ts";
 import { formatAttackSteps } from "../app/hitsText.ts";
 
 /** A chunk of a list of requests to optimize (see WorkerPool) */
@@ -31,51 +29,14 @@ export interface DpsCurveResponse {
   curves: (Float64Array | undefined)[];
 }
 
-/** How many curves to keep. Each is a few hundred allocations, so this bounds memory use. */
-const maxCachedCurves = 4000;
-
 /** Yield to incoming messages at least this often, so a newer request can cancel this one */
 const yieldIntervalMs = 15;
 
 /**
- * Curves only depend on these options, not on the limits, so changing a limit or adding a weapon
- * doesn't recalculate the curves already found. Least recently used curves are dropped first.
+ * The Rust engine (crates/er-calc-wasm, built to WASM by `npm run wasm`), on the page's workers and
+ * the MCP server's Node workers (mcp/workerScope.ts). Its curves have a cache in the WASM instance.
  */
-const curveCache = new Map<string, ReturnType<typeof optimizeAttributes>>();
-
-export function getCacheKey({ weapon, spellBuffWeapon, ...options }: OptimizeOptions) {
-  return JSON.stringify({
-    // optimizeBuild adds buffs' scaling bonuses without renaming the weapon. (Its other changes
-    // follow from the rest of the key: paired from whether there are hits, merged requirements from
-    // offhandWeapon.)
-    weapon: [weapon.name, getLevelScalings(weapon, options.upgradeLevel)],
-    spellBuffWeapon: spellBuffWeapon?.name,
-    ...options,
-  });
-}
-
-function findCurve(options: OptimizeOptions) {
-  const key = getCacheKey(options);
-  let curve = curveCache.get(key);
-  if (curve !== undefined) {
-    curveCache.delete(key);
-  } else {
-    curve = optimizeAttributes(options);
-    if (curveCache.size >= maxCachedCurves) {
-      curveCache.delete(curveCache.keys().next().value!);
-    }
-  }
-  curveCache.set(key, curve);
-  return curve;
-}
-
-/**
- * The Rust engine (crates/er-calc-wasm, built to WASM by `npm run wasm`) instead of the TS when
- * the worker is named "rust": the page's default (`?engine=ts` for the TS), and always on the MCP
- * server's Node workers (mcp/workerScope.ts). Its curves have their own cache, in the WASM instance.
- * Loaded only then, so the TS engine's workers don't fetch it.
- */
-const rustEngine = self.name === "rust" ? loadRustEngine() : undefined;
+const rustEngine = loadRustEngine();
 
 /** The WASM file's bytes, when the scope has them (Node, which can't fetch a file) */
 declare const rustWasm: BufferSource | undefined;
@@ -111,12 +72,10 @@ let latestId = -1;
  * optimizeBuild, or a not applicable result saying what went wrong if it throws (a bug), so the rest
  * of the run still finishes
  */
-function optimizeBuildSafely(request: BuildRequest, rust: RustEngine | undefined): BuildResult {
+function optimizeBuildSafely(request: BuildRequest, rust: RustEngine): BuildResult {
   try {
     // (Rust returns a calculation error's result itself, so this catches only what it couldn't read)
-    return rust
-      ? (rust.optimizeBuildCached(request) as BuildResult)
-      : optimizeBuild(request, findCurve);
+    return rust.optimizeBuildCached(request) as BuildResult;
   } catch (error) {
     console.error(`Calculating ${request.weapon.name} failed:`, error);
     return getErrorResult(request, error);
@@ -201,17 +160,8 @@ async function handleRequest({ id, chunk, requests }: WorkerRequest) {
  */
 async function handleDpsRequest({ dpsId, requests }: DpsCurveRequest) {
   const rust = await rustEngine;
-  // A request that throws (a bug) gets no curve, like one without a DPS
-  const curves: (Float64Array | undefined)[] = rust
-    ? (rust.dpsCurves(requests) as (Float64Array | undefined)[])
-    : requests.map((request) => {
-        try {
-          return optimizeBuild({ ...request, fast: false, dpsCurve: true }, findCurve).curve.dps;
-        } catch (error) {
-          console.error(`Calculating ${request.weapon.name}'s DPS curve failed:`, error);
-          return undefined;
-        }
-      });
+  // (a request that throws, a bug, gets no curve, like one without a DPS)
+  const curves = rust.dpsCurves(requests) as (Float64Array | undefined)[];
   const response: DpsCurveResponse = { dpsId, curves };
   self.postMessage(response, {
     transfer: curves.flatMap((curve) => (curve ? [curve.buffer] : [])) as ArrayBuffer[],

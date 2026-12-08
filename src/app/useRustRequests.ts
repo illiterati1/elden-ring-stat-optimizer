@@ -27,13 +27,11 @@ function loadPageRustRequests() {
 /**
  * Whether the Rust engine can build requests on the page (RustRequestBuilder) yet, and why not if
  * it failed to load
- * @param enabled false to load nothing (the TS engine builds the requests)
  */
-export default function useRustRequests(enabled: boolean) {
-  const [loading, setLoading] = useState(enabled);
+export default function useRustRequests() {
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error>();
   useEffect(() => {
-    if (!enabled) return;
     let current = true;
     loadPageRustRequests()
       .then(() => current && setLoading(false))
@@ -43,6 +41,6 @@ export default function useRustRequests(enabled: boolean) {
     return () => {
       current = false;
     };
-  }, [enabled]);
+  }, []);
   return { loading, error };
 }

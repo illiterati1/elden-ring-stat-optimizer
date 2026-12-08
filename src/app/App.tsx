@@ -30,12 +30,12 @@ import useAppState, { defaultAppState, statusSortBy } from "./useAppState.ts";
 import useWeapons from "./useWeapons.ts";
 import type { Weapon } from "../calculator/weapon.ts";
 import useBuffable from "./useBuffable.ts";
-import useBuffs, { getBuffStats } from "./useBuffs.ts";
+import useBuffs from "./useBuffs.ts";
 import BuffSettings from "./BuffSettings.tsx";
 import ReportIssueDialog from "./ReportIssueDialog.tsx";
 import useAshes, { ashAttack, getAshChoices } from "./useAshes.ts";
 import useMovesets, { attackTimingNotes, mountedAttacks, oneOffAttacks } from "./useMovesets.ts";
-import useAmmo, { findWeaponWithAmmo, withAmmo } from "./useAmmo.ts";
+import useAmmo from "./useAmmo.ts";
 import useBuildResults, { useDpsCurves } from "./useBuildResults.ts";
 import useStableArray from "./useStableArray.ts";
 import useStableObject from "./useStableObject.ts";
@@ -47,27 +47,20 @@ import { useWebMcp } from "./webMcp.ts";
 import {
   getAttackChoices,
   getAttributes,
-  getCasting,
   getCatalysts,
-  getChainLimit,
   getChosenAshes,
   getChosenAttacks,
-  getEnemyDefenses,
   getOffhandBuffChoices,
-  getOffhandBuffEffects,
   getOffhandWeaponData,
-  getPassives,
   getPickedWeaponList,
   getPickedWeapons,
   getPlan,
   getScadutreeBlessing,
-  getScadutreeBlessingRate,
-  getSelectedBuffs,
   getUpgradeLevels,
   getUsableAshChoices,
   getValidSelectedWeapons,
 } from "./appRequests.ts";
-import useEnemies, { getNgPlusStanceRate } from "./useEnemies.ts";
+import useEnemies from "./useEnemies.ts";
 import BuildSettings from "./BuildSettings.tsx";
 import TimingSettings from "./TimingSettings.tsx";
 import LimitSettings from "./LimitSettings.tsx";
@@ -106,7 +99,7 @@ import {
   isSortHidden,
   sortResults,
 } from "./results.ts";
-import { defaultWeaponFilters, passesFilters } from "./filters.ts";
+import { defaultWeaponFilters } from "./filters.ts";
 import {
   compareWeaponTypes,
   damageTypeLabels,
@@ -117,15 +110,11 @@ import {
 import { countRender } from "./perfProbe.ts";
 import { isMobile } from "./mobile.ts";
 import {
-  getBuffSelection,
-  getTableRequests,
-  getWeaponRequestBuilder,
   labelSeparator,
   withAssumedStats,
   withGrip,
   withUpgradeLevel,
 } from "./weaponRequests.ts";
-import { useRustEngine } from "./workerPool.ts";
 import useRustRequests from "./useRustRequests.ts";
 import {
   findWeapon as findRustWeapon,
@@ -200,9 +189,6 @@ export default function App() {
     enemyKey,
     enemyHp,
     enemyStance,
-    criticalEffects,
-    stanceDamageRate,
-    hpBurnDamageRate,
     enemyRipostes,
     enemyTypes,
     enemyInRealmOfShadow,
@@ -234,25 +220,21 @@ export default function App() {
   const showDps = savedShowDps && !spellScalingMode;
 
   const { weapons, loading: weaponsLoading, error: weaponsError } = useWeapons();
-  // With the Rust engine (the default), requests are built in Rust on the page too: none before it
-  // has loaded (?engine=ts loads nothing for it)
-  const { loading: rustLoading, error: rustError } = useRustRequests(useRustEngine);
+  // Requests are built in Rust on the page too: none before it has loaded
+  const { loading: rustLoading, error: rustError } = useRustRequests();
   const loading = weaponsLoading || rustLoading;
   const error = weaponsError ?? rustError;
-  const rustReady = useRustEngine && !loading && !error;
+  const rustReady = !loading && !error;
   const ammo = useAmmo();
   const movesets = useMovesets();
   const ashes = useAshes();
   const allAshChoices = useMemo(() => getAshChoices(ashes), [ashes]);
   const closeAlert = (id: string) => updateAppState({ closedAlerts: [...closedAlerts, id] });
-  // The enemy's HP, for damage that's a percentage of it, if known
-  const countedEnemyHp = enemyHp > 0 ? enemyHp : undefined;
   const scadutreeBlessing = getScadutreeBlessing({
     enemyKey,
     enemyInRealmOfShadow,
     scadutreeBlessing: savedScadutreeBlessing,
   });
-  const scadutreeBlessingRate = getScadutreeBlessingRate(scadutreeBlessing, scadutreeBlessingLevel);
   const buffable = useBuffable();
   // Buffs give bonus stats (not counted towards level) and damage multipliers
   const allBuffs = useBuffs();
@@ -266,28 +248,9 @@ export default function App() {
       // e.g. without clipboard access: the link to copy by hand
       .catch(() => window.prompt("Copy this link:", url));
   }
-  const selectedBuffs = useMemo(
-    () => getSelectedBuffs(allBuffs, selectedBuffKeys),
-    [allBuffs, selectedBuffKeys],
-  );
-  const bonusAttributes = useMemo(() => getBuffStats(selectedBuffs), [selectedBuffs]);
-  // Weapon buffs only apply to weapons that can be buffed (greases and spells) or can take the Ash
-  // of War (skills, which include affinities that can't be buffed, e.g. Cold), and unique skills'
-  // only to their own weapons
-  const passives = useMemo(() => getPassives(allBuffs), [allBuffs]);
-  const { buffEffects, offhandBuff, weaponBuff, weaponBuffEffects, uniqueSkills, oneHandedBuffs } =
-    useMemo(
-      () => getBuffSelection(selectedBuffs, stackTier, health),
-      [selectedBuffs, stackTier, health],
-    );
 
-  // Staves and seals for weapon buff spells that scale with them (one of each), and the chosen one
-  // if it can cast the weapon buff
+  // Staves and seals for weapon buff spells that scale with them (one of each)
   const catalysts = useMemo(() => getCatalysts(weapons), [weapons]);
-  const { catalyst, castingRequirements } = useMemo(
-    () => getCasting(catalysts, catalystName, weaponBuff),
-    [catalysts, catalystName, weaponBuff],
-  );
 
   // The moveset data lists weapons in the game's order
   const weaponOrder = useMemo(
@@ -295,11 +258,6 @@ export default function App() {
     [movesets],
   );
 
-  // The class's base damage stats, the lowest they can go
-  const classAttributes = useMemo(
-    () => getAttributes(startingClasses[startingClass]),
-    [startingClass],
-  );
   const startAttributes = useMemo(() => getAttributes(stats), [stats]);
   const validSelectedWeapons = useMemo(
     () => getValidSelectedWeapons(weapons, selectedWeapons),
@@ -339,17 +297,12 @@ export default function App() {
   // Each row's name says which attack or skill it is
   const showRowLabels = attackActive && attacks.length + ashesOfWar.length > 0;
 
-  const enemyDefenses = useMemo(
-    () => getEnemyDefenses({ defenses, physicalNegation }),
-    [defenses, physicalNegation],
-  );
   const startLevel = getCharacterLevel(stats);
   const plan = useMemo(
     () => getPlan({ stats, plannedStats, startingClass }),
     [stats, plannedStats, startingClass],
   );
   const planLevel = getCharacterLevel(plan);
-  const planAttributes = useMemo(() => getAttributes(plan), [plan]);
 
   // A powerstance attack's off hand weapon, if one is picked: any weapon (by base name) with
   // powerstance attacks that isn't paired, in one affinity, with an optional weapon buff
@@ -403,108 +356,7 @@ export default function App() {
     () => getOffhandBuffChoices(offhandWeaponData, { buffs: allBuffs, buffable, ashes }),
     [offhandWeaponData, allBuffs, buffable, ashes],
   );
-  const offhandBuffEffects = useMemo(
-    () =>
-      getOffhandBuffEffects(offhandBuffChoices, { offhandBuff: offhandBuffKey, stackTier, health }),
-    [offhandBuffChoices, offhandBuffKey, stackTier, health],
-  );
-  const limit = useMemo(() => getChainLimit({ chainLimit }), [chainLimit]);
 
-  // getWeaponRequests's settings (the same object while none of them change)
-  const requestBuilderInputs = useStableObject({
-    movesets,
-    buffable,
-    ashes,
-    chainWeight,
-    sumChains,
-    limit,
-    physicalNegation,
-    countedEnemyHp,
-    criticalEffects,
-    stanceDamageRate: stanceDamageRate * getNgPlusStanceRate(ngPlus),
-    hpBurnDamageRate,
-    enemyTypes,
-    scadutreeBlessingRate,
-    offhandWeaponData,
-    offhandUpgradeLevel,
-    offhandBuffEffects,
-    showRowLabels,
-    ashLabels,
-    bonusAttributes,
-    classAttributes,
-    buffEffects,
-    selectedBuffs,
-    weaponBuff,
-    weaponBuffEffects,
-    uniqueSkills,
-    oneHandedBuffs,
-    passives,
-    offhandBuff,
-    catalyst,
-    catalystUpgradeLevel,
-    castingRequirements,
-    equipWeight,
-    stackTier,
-    health,
-    objective,
-    attackActive,
-    enemyDefenses,
-    limits,
-    fastMode,
-    meetRequirements,
-    planLevel,
-    planAttributes,
-    startLevel,
-  });
-  /**
-   * The requests for one weapon with an attack (each version of a fixed skill that has several is its
-   * own), with the other settings: for the table's weapons with the chosen attack, and for each
-   * pinned row with its own (the TS engine's, for ?engine=ts: the Rust engine builds its own)
-   */
-  const getWeaponRequests = useMemo(
-    () => (useRustEngine ? undefined : getWeaponRequestBuilder(requestBuilderInputs)),
-    [requestBuilderInputs],
-  );
-
-  // (and whether a weapon was left out because it has none of the chosen attacks or skills)
-  const tsTableRequests = useMemo(
-    () =>
-      getWeaponRequests &&
-      getTableRequests({
-        weapons,
-        validSelectedWeapons,
-        affinityIds,
-        ammo,
-        selectedAmmo,
-        buffable,
-        ashes,
-        onlyBuffable,
-        weaponTypes,
-        getWeaponRequests,
-        attackActive,
-        attacks,
-        ashesOfWar,
-        upgradeLevels,
-        grips,
-      }),
-    [
-      weapons,
-      validSelectedWeapons,
-      affinityIds,
-      ammo,
-      selectedAmmo,
-      buffable,
-      ashes,
-      onlyBuffable,
-      weaponTypes,
-      getWeaponRequests,
-      attackActive,
-      attacks,
-      ashesOfWar,
-      upgradeLevels,
-      grips,
-    ],
-  );
   // Filtered before optimizing, so weapons filtered out aren't calculated at all. (Top N needs the
   // results, so it's applied after sorting.)
   const {
@@ -538,15 +390,7 @@ export default function App() {
       filterPhysicalTypes,
     ],
   );
-  const tsRequests = useMemo(
-    () =>
-      tsTableRequests?.unfilteredRequests.filter((request) =>
-        passesFilters(request, requestFilters, movesets),
-      ),
-    [tsTableRequests, requestFilters, movesets],
-  );
-
-  // The Rust engine's requests: built from the settings they read (the same object while none of
+  // The requests: built in Rust from the settings they read (the same object while none of
   // them change), by one builder per settings, freed once replaced
   const weaponsByName = useMemo(
     () => new Map(weapons.map((weapon) => [weapon.name, weapon])),
@@ -571,9 +415,8 @@ export default function App() {
     const { requests, movesetsMissing } = rustBuilder.appRequests(weaponsByName, stableRequests);
     return { requests, movesetsMissing };
   }, [rustBuilder, weaponsByName, stableRequests]);
-  const requests = (useRustEngine ? rustTableRequests?.requests : tsRequests) ?? noRequests;
-  const movesetsMissing =
-    (useRustEngine ? rustTableRequests : tsTableRequests)?.movesetsMissing ?? false;
+  const requests = rustTableRequests?.requests ?? noRequests;
+  const movesetsMissing = rustTableRequests?.movesetsMissing ?? false;
 
   // Weapons that are no longer picked come off the chart, rather than coming back if they're picked
   // again (or taking up its slots). Only after the selection changes, since on page load the data
@@ -643,14 +486,9 @@ export default function App() {
   // settings with its own weapon and attack, and a frozen pin's the request it was frozen with.
   // They're worked out by a worker of their own, so they don't wait for the table or count towards
   // top N.
-  // (a ranged weapon's name includes its ammunition, e.g. "Longbow (Arrow)")
-  const tsFindPinWeapon = useCallback(
-    (name: string) => findWeaponWithAmmo(name, weaponsByName, ammo, withAmmo),
-    [weaponsByName, ammo],
-  );
-  // The Rust engine's: a ranged weapon with its ammunition found by Rust (which reads the name),
-  // the same object for a name while the weapon data is the same
-  const rustFindPinWeapon = useMemo(() => {
+  // (a ranged weapon's name includes its ammunition, e.g. "Longbow (Arrow)": found by Rust, which
+  // reads the name, the same object for a name while the weapon data is the same)
+  const findPinWeapon = useMemo(() => {
     const ammoWeapons = new Map<string, Weapon>();
     return (name: string) => {
       const weapon = weaponsByName.get(name);
@@ -662,16 +500,12 @@ export default function App() {
       return ammoWeapon;
     };
   }, [weaponsByName, rustReady]);
-  const findPinWeapon = useRustEngine ? rustFindPinWeapon : tsFindPinWeapon;
   /** A pinned row's weapon's requests with its own choices */
   const getPinRequests = useMemo(
-    () =>
-      useRustEngine
-        ? (weapon: Weapon, pin: Pin) =>
-            rustBuilder?.weaponRequests({ get: findPinWeapon }, weapon.name, undefined, pin)
-              .requests ?? []
-        : (weapon: Weapon, pin: Pin) => getWeaponRequests?.(weapon, undefined, pin) ?? [],
-    [rustBuilder, findPinWeapon, getWeaponRequests],
+    () => (weapon: Weapon, pin: Pin) =>
+      rustBuilder?.weaponRequests({ get: findPinWeapon }, weapon.name, undefined, pin).requests ??
+      [],
+    [rustBuilder, findPinWeapon],
   );
   // Which pin each request sent to the pins' worker is for, so results are matched to pins even
   // when they're for earlier requests
@@ -688,8 +522,8 @@ export default function App() {
       ),
     [pins, findPinWeapon],
   );
-  // (with the Rust engine, a live pin's request is kept while its values are the same, as each
-  // settings change builds it again)
+  // (a live pin's request is kept while its values are the same, as each settings change builds it
+  // again)
   const [stablePinRequests] = useState(() => new StableRequestsById());
   const pinRequests = useMemo(() => {
     const built = new Map(
@@ -709,7 +543,7 @@ export default function App() {
         return [[pin.id, request]];
       }),
     );
-    return useRustEngine ? stablePinRequests.update(built) : built;
+    return stablePinRequests.update(built);
   }, [pins, frozenRequests, findPinWeapon, getPinRequests, pinRequestIds, stablePinRequests]);
   const pinRequestList = useMemo(() => [...pinRequests.values()], [pinRequests]);
   // The settings the pinned rows are shown with: other settings, like the chart's range, don't

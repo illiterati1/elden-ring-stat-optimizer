@@ -47,24 +47,11 @@ export interface OptimizerWorker {
 }
 
 /**
- * True to run the Rust engine (crates/er-calc-wasm) in the workers: the default. `?engine=ts` in the
- * page's URL runs the TS engine instead, as a fallback and for comparing the two. Read when the page
- * loads, before anything rewrites the URL.
- */
-export const useRustEngine =
-  typeof location === "undefined" || new URLSearchParams(location.search).get("engine") !== "ts";
-
-/**
- * (The worker's name tells it which engine to run. Two calls, since Vite only finds a worker whose
- * options are written out.)
+ * (The name "rust" tells the worker it's the page's, which runs the Rust engine like the MCP
+ * server's.)
  */
 const createWebWorker = (): OptimizerWorker =>
-  useRustEngine
-    ? new Worker(new URL("../optimizer/worker.ts", import.meta.url), {
-        type: "module",
-        name: "rust",
-      })
-    : new Worker(new URL("../optimizer/worker.ts", import.meta.url), { type: "module" });
+  new Worker(new URL("../optimizer/worker.ts", import.meta.url), { type: "module", name: "rust" });
 
 /** The request each result from a worker is for (the page's own, with every upgrade level) */
 const resultRequests = new WeakMap<BuildResult, BuildRequest>();

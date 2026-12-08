@@ -124,3 +124,44 @@ impl CurveCache {
         Ok(curve)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::optimizer::build::{optimize_build, BuildRequest};
+    use crate::requests::GameData;
+    use serde_json::json;
+
+    // optimizeBuild adds a buff's scaling bonus to the weapon without renaming it: War Cry with no
+    // attack chosen once got the curve cached without it
+    #[test]
+    fn keys_cached_curves_by_what_optimize_build_changes_in_the_weapon() {
+        let path = format!("{}/../../public/game-data.rkyv", env!("CARGO_MANIFEST_DIR"));
+        let data = GameData::from_archive(&std::fs::read(&path).unwrap()).unwrap();
+        let weapon = serde_json::to_value(&**data.weapon("Greatsword").unwrap()).unwrap();
+        let key_of = |buffs: serde_json::Value| {
+            let request: BuildRequest = serde_json::from_value(json!({
+                "weapon": weapon,
+                "regularUpgradeLevel": 25,
+                "twoHanding": false,
+                "startLevel": 9,
+                "currentLevel": 9,
+                "attributes": { "str": 16, "dex": 9, "int": 9, "fai": 9, "arc": 9 },
+                "bonusAttributes": { "str": 0, "dex": 0, "int": 0, "fai": 0, "arc": 0 },
+                "objective": "totalAttack",
+                "limits": { "maxLevels": 60 },
+                "buffs": buffs,
+            }))
+            .unwrap();
+            let mut key = String::new();
+            optimize_build(&request, &mut |options| {
+                key = get_cache_key(options);
+                optimize_attributes(options)
+            })
+            .unwrap();
+            key
+        };
+        let war_cry = json!({ "attackPowerRates": [1.075, 1, 1, 1, 1], "scalingBonus": { "str": 0.05 } });
+        assert_ne!(key_of(json!([war_cry])), key_of(json!([])));
+    }
+}
