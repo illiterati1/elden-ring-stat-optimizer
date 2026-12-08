@@ -100,10 +100,8 @@ Weapons' round trip prints "DIFFERENT" in `rkyv_spike` only because of the graph
   run it after changing JSON.
 - **MCP package** ships the `.rkyv` files (as it ships the `.wasm`) and reads them from `dist/`.
   `gameDataFiles.ts` lists them. The packed install must pass the smoke client.
-- **Compression.** Cloudflare may not compress an unknown binary type, which would make the
-  download ~1.38 MB instead of ~365 KB. Checking needs a preview deploy (ask first). Fallbacks: serve
-  as a type it compresses (`_headers`), or ship `.rkyv.gz` and decompress with
-  `DecompressionStream`.
+- **Compression.** `public/_headers` serves `*.rkyv` as a type Cloudflare compresses (see Open 2);
+  without it the download is ~1.38 MB uncompressed.
 
 ## Testing
 
@@ -127,14 +125,21 @@ Weapons' round trip prints "DIFFERENT" in `rkyv_spike` only because of the graph
 
 ## Open (to settle before the plan)
 
-1. **Small files** (buffs 159 KB raw / 10 KB gz, ammo, buffable): shape them like the others, or
-   archive the current structs as they are? They're small gzipped but take memory.
-2. **Compression check**: OK to do a preview deploy, and when?
+1. ~~Small files~~: archived as they are; shaping them is a maybe-todo (2026-12-07).
+2. ~~Compression check~~: measured on a preview deploy 2026-12-07 (temporary branch, deleted).
+   Cloudflare does **not** compress `.rkyv` by default or as `application/octet-stream` (557 KB
+   movesets sent whole). Served as `application/json` via `_headers` it sends Brotli: 130 KB
+   (gzip 141 KB), smaller than `movesets.json` itself over the wire (168 KB Brotli; Cloudflare's
+   Brotli level is low). **Decision for the build: a `_headers` rule giving `*.rkyv` a type
+   Cloudflare compresses** (`application/json` works; a nicer listed type may too). No
+   pre-compressed files needed. Add a check to the deploy notes: `curl -H 'Accept-Encoding: br'`
+   shows `content-encoding: br`.
 3. **Download during project 2**: the page fetches both JSON (TS) and `.rkyv` (Rust), ~+365 KB gz
    until project 3. Fine as temporary (as in project 1), or should project 2 ship together with
    project 3?
-4. **Where the spike's code goes**: merge `rkyv-spike` as it is (examples and tools included) or
-   rebuild it on main in clean commits from the plan?
+4. ~~Where the spike's code goes~~: no preference from you beyond "save anything useful"
+   (2026-12-07). The spike's commits are already clean and pass every test, so merge `rkyv-spike`
+   into main as it is (history and size tools kept) and plan the remaining work on top.
 
 ## Left to the builder
 
