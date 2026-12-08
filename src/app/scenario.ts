@@ -5,7 +5,7 @@
  */
 import { AttackPowerType } from "../calculator/attackPowerTypes.ts";
 import { allAttributes } from "../calculator/attributes.ts";
-import { allEnemyTypes, type EnemyType, type Weapon } from "../calculator/weapon.ts";
+import { allEnemyTypes, type EnemyType } from "../calculator/weapon.ts";
 import type { Objective } from "../optimizer/optimizer.ts";
 import { allStats, type StartingClassName, type Stats } from "../optimizer/startingClasses.ts";
 import type { WeaponFilters } from "./filters.ts";
@@ -16,7 +16,6 @@ import {
   statusTypes,
   weaponTypeLabels,
 } from "./uiUtils.ts";
-import { getAmmoKey, type AmmoGroup } from "./useAmmo.ts";
 import {
   allPhysicalTypes,
   defaultAppState,
@@ -30,16 +29,8 @@ import {
   type PhysicalType,
   type SortBy,
 } from "./useAppState.ts";
-import { getAshChoices, type Ashes } from "./useAshes.ts";
-import { getBuffKey, type Buff, type StackTier } from "./useBuffs.ts";
-import {
-  getAreaSettings,
-  getEnemyKey,
-  getEnemySettings,
-  type Enemy,
-  type EnemyArea,
-  type EnemySettings,
-} from "./useEnemies.ts";
+import type { StackTier } from "./useBuffs.ts";
+import type { EnemySettings } from "./useEnemies.ts";
 import type { AttackChoice } from "./useMovesets.ts";
 import {
   allAttacks,
@@ -48,6 +39,8 @@ import {
   stackTiers,
   startingClasses,
 } from "../engine/constants.ts";
+import { getEnemySettings } from "../engine/engine.ts";
+import type { BuffItem, EnemyAreaItem, EnemyItem, PageData } from "../engine/pageData.ts";
 
 const damageTypeKeys = {
   physical: AttackPowerType.PHYSICAL,
@@ -161,14 +154,15 @@ export type ScenarioSettings = Pick<
   | keyof EnemySettings
 >;
 
-/** The game data names are looked up in */
-export interface ScenarioData {
-  weapons: readonly Weapon[];
-  buffs: readonly Buff[];
-  ammo: readonly AmmoGroup[];
-  ashes: Ashes;
-  enemyAreas: readonly EnemyArea[];
-}
+/** The game data names are looked up in (the engine's page data) */
+export type ScenarioData = Pick<
+  PageData,
+  "weapons" | "buffs" | "ammo" | "ashChoices" | "enemyAreas"
+>;
+
+/** An area's settings (the engine's, as getAreaSettings) */
+const getAreaSettings = (area: EnemyAreaItem, ngPlus: number) =>
+  getEnemySettings(area.name, undefined, ngPlus, false);
 
 /** The game data writing a scenario needs: names that need more than a name to tell them apart */
 export type ScenarioNames = Pick<ScenarioData, "buffs" | "enemyAreas">;
@@ -179,7 +173,7 @@ const afterColon = (key: string) => key.slice(key.indexOf(":") + 1);
  * @returns a function that gives a buff key's name in a scenario: the buff's name, or its key
  * ("kind:name") for the few names several kinds of buff share
  */
-export function getBuffNamer(buffs: readonly Buff[]) {
+export function getBuffNamer(buffs: readonly Pick<BuffItem, "name">[]) {
   const counts = new Map<string, number>();
   for (const { name } of buffs) counts.set(name, (counts.get(name) ?? 0) + 1);
   return (key: string) => ((counts.get(afterColon(key)) ?? 0) > 1 ? key : afterColon(key));
@@ -207,7 +201,7 @@ const withoutBossTag = (name: string) => name.replace(" [Boss]", "");
  * @returns an enemy's name in a scenario: as the picker shows it, without "[Boss]", or its key if
  * another enemy in the area has that name
  */
-export function getEnemyScenarioName(area: EnemyArea | undefined, enemyKey: string) {
+export function getEnemyScenarioName(area: EnemyAreaItem | undefined, enemyKey: string) {
   const name = withoutBossTag(enemyKey.split("|")[0]);
   const shared = area?.enemies.filter((other) => withoutBossTag(other.name) === name).length !== 1;
   return shared ? enemyKey : name;
@@ -494,9 +488,9 @@ function getEnemySettingsOf(
       area.enemies.map((enemy) => ({ area, enemy })),
     );
     // The same enemy in several areas is one enemy, in the first of them
-    const byKey = new Map<string, { area: EnemyArea; enemy: Enemy }>();
+    const byKey = new Map<string, { area: EnemyAreaItem; enemy: EnemyItem }>();
     for (const candidate of candidates) {
-      const key = getEnemyKey(candidate.enemy);
+      const { key } = candidate.enemy;
       if (!byKey.has(key)) byKey.set(key, candidate);
     }
     const found = nameLookup(
@@ -507,9 +501,11 @@ function getEnemySettingsOf(
         [withoutBossTag(candidate.enemy.name), candidate] as const,
       ]),
       errors,
-      ({ area, enemy }) => `${getEnemyKey(enemy)} in ${area.name}`,
+      ({ area, enemy }) => `${enemy.key} in ${area.name}`,
     )(enemy.name);
-    if (found) return getEnemySettings(found.area, found.enemy, enemy.ngPlus, enemy.radahnBeaten);
+    if (found) {
+      return getEnemySettings(found.area.name, found.enemy.key, enemy.ngPlus, enemy.radahnBeaten);
+    }
   }
 
   // Without an enemy: the area's defenses (or the defaults), and any edited
@@ -590,9 +586,9 @@ export function fromScenario(
     "buff",
     [
       ...data.buffs.flatMap((buff) => [
-        [getBuffKey(buff), getBuffKey(buff)] as const,
+        [buff.key, buff.key] as const,
         // (a name several kinds share is ambiguous without its kind)
-        [buff.name, getBuffKey(buff)] as const,
+        [buff.name, buff.key] as const,
       ]),
       ...Object.entries(renamedBuffs),
     ],
@@ -690,8 +686,8 @@ export function fromScenario(
       nameLookup(
         "ammunition",
         data.ammo.flatMap((group) => [
-          [group.names.join("/"), getAmmoKey(group)] as const,
-          ...group.names.map((name) => [name, getAmmoKey(group)] as const),
+          [group.names.join("/"), group.key] as const,
+          ...group.names.map((name) => [name, group.key] as const),
         ]),
         errors,
       ),
@@ -729,7 +725,7 @@ export function fromScenario(
         [
           [fixedSkillsName, fixedSkillsChoice] as const,
           [fixedSkillsChoice, fixedSkillsChoice] as const,
-          ...getAshChoices(data.ashes).flatMap(({ value, label }) => [
+          ...data.ashChoices.flatMap(({ value, label }) => [
             [value, value] as const,
             [label, value] as const,
           ]),
@@ -830,7 +826,7 @@ const scenarioDescriptions: Record<string, string> = {
  * @returns a JSON Schema of a scenario, or part of one: each setting's type, and the names it can
  * have where there are few enough to list
  */
-export function getScenarioJsonSchema(data: Pick<ScenarioData, "ashes" | "ammo">) {
+export function getScenarioJsonSchema(data: Pick<ScenarioData, "ashChoices" | "ammo">) {
   const affinities = [...affinityOptions.values()].map(({ text }) => text);
   const enums: Record<string, readonly (string | number)[]> = {
     class: Object.keys(startingClasses),
@@ -845,7 +841,7 @@ export function getScenarioJsonSchema(data: Pick<ScenarioData, "ashes" | "ammo">
     ammo: data.ammo.map((group) => group.names.join("/")),
     grips: ["1h", "2h"],
     attacks: allAttacks,
-    ashesOfWar: [fixedSkillsName, ...getAshChoices(data.ashes).map(({ value }) => value)],
+    ashesOfWar: [fixedSkillsName, ...data.ashChoices.map(({ value }) => value)],
     "offhand.affinity": ["", ...affinities],
     stackTier: stackTiers,
     "enemy.types": allEnemyTypes,

@@ -2,11 +2,11 @@ import type { BuildRequest } from "../optimizer/build.ts";
 import type { Weapon } from "../calculator/weapon.ts";
 import { allStats, getStatLabel, type Stats } from "../optimizer/startingClasses.ts";
 import { AttackPowerType } from "../calculator/calculator.ts";
-import { getBuffKey, getSpellScalingAttribute, hasStackTiers, type Buff } from "./useBuffs.ts";
 import { affinityOptions, objectiveOptions } from "./uiUtils.ts";
 import type { AppState } from "./useAppState.ts";
 import { ashAttack } from "../engine/constants.ts";
-import { getCharacterLevel } from "../engine/engine.ts";
+import { getCharacterLevel, getSpellScalingAttribute } from "../engine/engine.ts";
+import type { BuffItem } from "../engine/pageData.ts";
 
 const settingKeys = <K extends keyof AppState>(...keys: K[]) => keys;
 
@@ -259,16 +259,16 @@ export function describePinSettings(
   defaults: PinSettings,
   attack: RowAttack,
   chain: boolean,
-  allBuffs: readonly Buff[],
+  allBuffs: readonly BuffItem[],
 ): PinSettingLine[] {
-  const buffsByKey = new Map(allBuffs.map((buff) => [getBuffKey(buff), buff]));
+  const buffsByKey = new Map(allBuffs.map((buff) => [buff.key, buff]));
   const buffName = (key: string) => buffsByKey.get(key)?.name ?? key.slice(key.indexOf(":") + 1);
   // Like the buff settings, which only offer these with buffs that use them
   const selected = frozen.buffs.flatMap((key) => buffsByKey.get(key) ?? []);
-  const usesEffect = (test: (effect: Buff["effects"][number]) => unknown) =>
+  const usesEffect = (test: (effect: BuffItem["effects"][number]) => unknown) =>
     selected.some((buff) => buff.effects.some(test));
   const usesCatalyst = !!getSpellScalingAttribute(
-    selected.filter((buff) => buff.type === "weapon"),
+    selected.filter((buff) => buff.type === "weapon").map(({ key }) => key),
   );
   const specs: LineSpec[] = [
     { label: "Class", value: (s) => s.startingClass, always: true },
@@ -335,7 +335,7 @@ export function describePinSettings(
     {
       label: "Stack tier",
       value: (s) => (s.stackTier ? `${s.stackTier}` : "Inactive"),
-      when: selected.some(hasStackTiers),
+      when: selected.some((buff) => buff.hasStackTiers),
     },
     { label: "HP", value: (s) => `${s.health}%`, when: usesEffect((effect) => effect.hp) },
     {

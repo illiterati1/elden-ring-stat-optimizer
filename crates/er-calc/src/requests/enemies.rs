@@ -210,27 +210,6 @@ pub fn get_enemy_settings(
     })
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn stance_rates_and_labels() {
-        assert_eq!(get_ng_plus_stance_rate(0), 1.0);
-        assert_eq!(get_ng_plus_stance_rate(2), 0.95);
-        assert_eq!(get_ng_plus_stance_rate(7), 0.6);
-        assert_eq!(get_ng_plus_stance_rate(8), 1.0);
-        assert_eq!(get_ng_plus_label(0), "NG");
-        assert_eq!(get_ng_plus_label(1), "NG+");
-        assert_eq!(get_ng_plus_label(3), "NG+3");
-        assert_eq!(
-            ng_plus_rates(8, "hp").unwrap_err().0,
-            "Cannot read properties of undefined (reading 'hp')"
-        );
-        assert!(ng_plus_rates(7, "hp").is_ok());
-    }
-}
-
 /// The label of the group an enemy is listed in (TS `getEnemyCategory`)
 pub fn get_enemy_category(enemy: &Enemy) -> &'static str {
     match enemy.role {
@@ -320,8 +299,24 @@ pub fn training_dummy() -> EnemiesFile {
 }
 
 #[cfg(test)]
-mod training_dummy_tests {
+mod tests {
     use super::*;
+
+    #[test]
+    fn stance_rates_and_labels() {
+        assert_eq!(get_ng_plus_stance_rate(0), 1.0);
+        assert_eq!(get_ng_plus_stance_rate(2), 0.95);
+        assert_eq!(get_ng_plus_stance_rate(7), 0.6);
+        assert_eq!(get_ng_plus_stance_rate(8), 1.0);
+        assert_eq!(get_ng_plus_label(0), "NG");
+        assert_eq!(get_ng_plus_label(1), "NG+");
+        assert_eq!(get_ng_plus_label(3), "NG+3");
+        assert_eq!(
+            ng_plus_rates(8, "hp").unwrap_err().0,
+            "Cannot read properties of undefined (reading 'hp')"
+        );
+        assert!(ng_plus_rates(7, "hp").is_ok());
+    }
 
     #[test]
     fn training_dummy_reads() {

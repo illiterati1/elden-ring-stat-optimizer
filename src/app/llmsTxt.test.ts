@@ -1,20 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { decodeRegulationData } from "../regulationData.ts";
+import { getPageData } from "../engine/pageData.ts";
 import { fromScenario, type ScenarioData } from "./scenario.ts";
 import { readScenarioQuery } from "./scenarioLink.ts";
 
 const readPublic = (file: string) =>
   readFileSync(new URL(`../../public/${file}`, import.meta.url), "utf8");
-const readJson = (file: string) => JSON.parse(readPublic(file));
 
-const data: ScenarioData = {
-  weapons: decodeRegulationData(readJson("regulation-vanilla-v1.17.js")),
-  buffs: readJson("buffs.json").buffs,
-  ammo: readJson("ammo.json"),
-  ashes: readJson("ashes.json"),
-  enemyAreas: readJson("enemies.json").areas,
-};
+// (the engine's lists, as the page passes them: test/setupEngine.ts gave it the game data)
+const data: ScenarioData = getPageData(false);
 
 const llmsTxt = readPublic("llms.txt");
 const site = "https://elden-ring-stat-optimizer.pages.dev/";

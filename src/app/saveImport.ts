@@ -1,12 +1,9 @@
-import type { Weapon } from "../calculator/weapon.ts";
 import type { StartingClassName, Stats } from "../optimizer/startingClasses.ts";
 import { weaponSlots, type SaveCharacter, type WeaponSlot } from "./saveFile.ts";
-import { getAmmoKey, type AmmoGroup } from "./useAmmo.ts";
 import type { AppState, Grip } from "./useAppState.ts";
-import type { Ashes } from "./useAshes.ts";
-import { getBuffKey, type Buff } from "./useBuffs.ts";
 import { fixedSkillsChoice, maxNgPlus, maxSpecialUpgradeLevel } from "../engine/constants.ts";
 import { parseAshChoice } from "../engine/engine.ts";
+import type { PageData } from "../engine/pageData.ts";
 
 /** public/saveItems.json (scripts/build_save_data.py): names by the save's item IDs */
 export interface SaveItems {
@@ -69,18 +66,15 @@ export interface ImportedGear {
   radahnBeaten: boolean | null;
 }
 
-export interface SaveImportData {
+export interface SaveImportData
+  extends Pick<PageData, "weapons" | "buffs" | "weaponSkills" | "ammo"> {
   items: SaveItems;
-  weapons: readonly Weapon[];
-  buffs: readonly Buff[];
-  ashes: Ashes;
   /** The Ash of War picker's choices' values */
   ashChoices: readonly string[];
   /** Weapons that can be the off hand weapon, by base name */
   offhandChoices: ReadonlySet<string>;
   /** Staves and seals, by base name */
   catalystNames: ReadonlySet<string>;
-  ammo: readonly AmmoGroup[];
 }
 
 /** The kinds of buffs the save decides: other selected buffs (e.g. consumables) are kept */
@@ -116,7 +110,9 @@ function importWeapon(id: number, data: SaveImportData): ImportedWeapon | null {
 
 /** @returns the Ash of War picker's choices for the weapon's skill: attached, or its own */
 function getSkillChoices(weaponName: string, ashId: number | null, data: SaveImportData) {
-  const info = data.ashes.weapons[weaponName];
+  const info = Object.hasOwn(data.weaponSkills, weaponName)
+    ? data.weaponSkills[weaponName]
+    : undefined;
   if (ashId == null && info && !info.canChange) return [fixedSkillsChoice];
   const skill = ashId != null ? data.items.ashes[ashId] : info?.skill;
   return data.ashChoices.filter((choice) => parseAshChoice(choice)[0] === skill);
@@ -126,14 +122,14 @@ function getSkillChoices(weaponName: string, ashId: number | null, data: SaveImp
  * @returns buff keys by armor name: merged armor (e.g. "Crucible Axe Helm / Tree Helm" or altered
  * versions under the normal name) under each of its pieces' names
  */
-function getArmorBuffKeys(buffs: readonly Buff[]) {
+function getArmorBuffKeys(buffs: SaveImportData["buffs"]) {
   const keys = new Map<string, string>();
   for (const buff of buffs) {
     if (buff.kind !== "armor") continue;
     const [first, ...rest] = buff.name.split(" / ");
     const family = first.startsWith("Crucible ") ? "Crucible " : "";
     for (const name of [first, ...rest.map((piece) => family + piece)]) {
-      keys.set(name, getBuffKey(buff));
+      keys.set(name, buff.key);
     }
   }
   return keys;
@@ -163,12 +159,11 @@ export function getImportedGear(character: SaveCharacter, data: SaveImportData):
       ? left
       : null;
 
-  const buffKeys = new Set(data.buffs.map(getBuffKey));
+  const buffKeys = new Set(data.buffs.map(({ key }) => key));
   const armorKeys = getArmorBuffKeys(data.buffs);
   const buffs = [
     ...character.talismans.flatMap((id) => {
-      const key =
-        items.talismans[id] && getBuffKey({ kind: "talisman", name: items.talismans[id] });
+      const key = items.talismans[id] && `talisman:${items.talismans[id]}`;
       return key && buffKeys.has(key) ? [key] : [];
     }),
     ...character.armor.flatMap((id) => {
@@ -191,7 +186,7 @@ export function getImportedGear(character: SaveCharacter, data: SaveImportData):
   const ammo = character.ammo.flatMap((id) => {
     const name = items.weapons[id - (id % 10000)];
     const group = name && data.ammo.find((g) => g.names.includes(name));
-    return group ? [getAmmoKey(group)] : [];
+    return group ? [group.key] : [];
   });
 
   return {

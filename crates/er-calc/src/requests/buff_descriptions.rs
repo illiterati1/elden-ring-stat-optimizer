@@ -207,6 +207,9 @@ fn describe_effect(data: &BuffDataEffect) -> String {
             status_type_name(status_type)
         ));
     }
+    // (the TS goes by the JSON's key order; EnemyTypeRates keeps only this order, which buffs.json
+    // has, so a file in another order would describe its rates differently: test/page-data.test.ts
+    // compares every buff's description)
     if let Some(rates) = &effect.enemy_type_rates {
         for (rate, name) in [
             (rates.star, "star creatures"),

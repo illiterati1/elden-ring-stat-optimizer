@@ -19,7 +19,8 @@ import {
   type Stats,
 } from "../optimizer/startingClasses.ts";
 import { passesFilters } from "./filters.ts";
-import type { ScenarioData } from "./scenario.ts";
+import type { AmmoGroup } from "./useAmmo.ts";
+import type { EnemyArea } from "./useEnemies.ts";
 import type { AppState } from "./useAppState.ts";
 import { fixedSkillsChoice, getAshChoices, parseAshChoice, type Ashes } from "./useAshes.ts";
 import { isBuffable, type Buffable } from "./useBuffable.ts";
@@ -42,7 +43,12 @@ import {
 import { getBuffSelection, getTableRequests, getWeaponRequestBuilder } from "./weaponRequests.ts";
 
 /** All the game data requests are built from */
-export interface GameData extends ScenarioData {
+export interface GameData {
+  weapons: readonly Weapon[];
+  buffs: readonly Buff[];
+  ammo: readonly AmmoGroup[];
+  ashes: Ashes;
+  enemyAreas: readonly EnemyArea[];
   movesets: Movesets;
   buffable: Buffable;
 }

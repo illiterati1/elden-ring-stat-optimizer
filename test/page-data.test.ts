@@ -96,7 +96,10 @@ describe("page data from Rust", () => {
     expect(page.ashChoices).toEqual(getAshChoices(data.ashes));
     expect(page.weaponSkills).toEqual(
       Object.fromEntries(
-        Object.entries(data.ashes.weapons).map(([name, { skill }]) => [name, skill]),
+        Object.entries(data.ashes.weapons).map(([name, { skill, canChange }]) => [
+          name,
+          { skill, canChange },
+        ]),
       ),
     );
     expect(Object.keys(page.weaponSkills)).toEqual(Object.keys(data.ashes.weapons));

@@ -14,7 +14,7 @@ import {
 import { optimizeAttributes, type OptimizeOptions } from "../src/optimizer/optimizer.ts";
 import { FixtureWriter, differences } from "./fixtures.ts";
 import { allCases } from "./cases.ts";
-import { loadGameData } from "../mcp/host.ts";
+import { readGameData } from "./requestFixtures.ts";
 import { generateAppStates, mulberry32, randomStats, withFilterVariant } from "./appStates.ts";
 import { getAppRequests } from "../src/app/appRequests.ts";
 import { withAssumedStats } from "../src/app/weaponRequests.ts";
@@ -302,10 +302,8 @@ describe.skipIf(!built || !process.env.HEAVY)("heavy TS vs WASM comparison", () 
         // the page and the MCP server build them), before optimizing the TS's
         const requestGroup = new Group("3q. each state's requests: TS getAppRequests vs Rust");
         groups.push(requestGroup, group);
-        const data = loadGameData(
-          new URL("../public/", import.meta.url),
-          new URL("er_calc_wasm_bg.wasm", pkg),
-        );
+        // (the TS's game data; the engine has the same from game-data.rkyv: test/setupEngine.ts)
+        const data = readGameData(new URL("../public/", import.meta.url));
         const weaponsByName = new Map(data.weapons.map((weapon) => [weapon.name, weapon]));
         let requestsCompared = 0;
         const compareRequests = (label: string, state: Parameters<typeof getAppRequests>[0]) => {

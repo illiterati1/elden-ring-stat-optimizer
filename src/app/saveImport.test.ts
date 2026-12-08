@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { SaveCharacter } from "./saveFile.ts";
-import type { Weapon } from "../calculator/weapon.ts";
+import type { WeaponSummary } from "../engine/pageData.ts";
 import {
   getGearUpdate,
   type GearSelection,
@@ -9,7 +9,6 @@ import {
   type ImportedGear,
   type SaveImportData,
 } from "./saveImport.ts";
-import type { Ashes } from "./useAshes.ts";
 
 test("the grip is two handed if either hand's weapon is held with both hands", () => {
   const character = (grip: SaveCharacter["grip"]) => ({ grip } as SaveCharacter);
@@ -129,7 +128,7 @@ describe("getGearUpdate", () => {
 
 describe("the off hand weapon", () => {
   const weapon = (weaponName: string, weaponType: number) =>
-    ({ weaponName, affinityId: 0, weaponType, attack: [[0, 100]] } as unknown as Weapon);
+    ({ weaponName, affinityId: 0, weaponType } as unknown as WeaponSummary);
   const data: SaveImportData = {
     items: {
       weapons: { 1000000: "Dagger", 1010000: "Parrying Dagger", 2000000: "Longsword" },
@@ -139,7 +138,7 @@ describe("the off hand weapon", () => {
     },
     weapons: [weapon("Dagger", 1), weapon("Parrying Dagger", 1), weapon("Longsword", 3)],
     buffs: [],
-    ashes: { ashes: [], weapons: {}, skills: {} } as unknown as Ashes,
+    weaponSkills: {},
     ashChoices: [],
     offhandChoices: new Set(["Dagger", "Parrying Dagger", "Longsword"]),
     catalystNames: new Set(),
@@ -184,14 +183,20 @@ test("equipped arrows and bolts are the ammunition, and NG+ stops at NG+7", () =
     items: { weapons: { 50000000: "Arrow", 50010000: "Fire Arrow", 52000000: "Bolt" } },
     weapons: [],
     buffs: [],
-    ashes: { ashes: [], weapons: {}, skills: {} },
+    weaponSkills: {},
     ashChoices: [],
     offhandChoices: new Set(),
     catalystNames: new Set(),
     ammo: [
-      { class: "arrow", names: ["Arrow"], attack: {}, status: {} },
-      { class: "arrow", names: ["Fire Arrow", "Flaming Arrow"], attack: {}, status: {} },
-      { class: "bolt", names: ["Bolt"], attack: {}, status: {} },
+      { class: "arrow", names: ["Arrow"], key: "arrow:Arrow", attack: {}, status: {} },
+      {
+        class: "arrow",
+        names: ["Fire Arrow", "Flaming Arrow"],
+        key: "arrow:Fire Arrow/Flaming Arrow",
+        attack: {},
+        status: {},
+      },
+      { class: "bolt", names: ["Bolt"], key: "bolt:Bolt", attack: {}, status: {} },
     ],
   } as unknown as SaveImportData;
   const character = {

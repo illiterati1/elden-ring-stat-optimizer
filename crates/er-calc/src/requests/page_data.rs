@@ -87,6 +87,15 @@ pub struct EnemyItem {
     pub critical_effects_text: Option<String>,
 }
 
+/// A weapon's own skill (ashes.json's `weapons[name]`'s `skill` and `canChange`)
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WeaponSkill<'a> {
+    pub skill: &'a str,
+    /// Whether it can take an Ash of War in place of its skill
+    pub can_change: bool,
+}
+
 /// The page's lists (see the fields)
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -97,8 +106,9 @@ pub struct PageData<'a> {
     pub ammo: Vec<AmmoItem<'a>>,
     /// The Ash of War picker's choices (getAshChoices)
     pub ash_choices: Vec<Choice>,
-    /// Each weapon's skill, by weapon name (ashes.json's `weapons[name].skill`)
-    pub weapon_skills: IndexMap<&'a str, &'a str>,
+    /// Each weapon's skill and whether it can take an Ash of War instead, by weapon name (ashes.json's
+    /// `weapons[name]`)
+    pub weapon_skills: IndexMap<&'a str, WeaponSkill<'a>>,
     /// With `debug`, the Training Dummy area last
     pub enemy_areas: Vec<EnemyAreaItem>,
     /// Weapon names in movesets.json's order (the game's)
@@ -204,7 +214,15 @@ pub fn page_data(data: &GameData, debug: bool) -> PageData<'_> {
             .ashes
             .weapons
             .iter()
-            .map(|(name, weapon)| (name.as_str(), weapon.skill.as_str()))
+            .map(|(name, weapon)| {
+                (
+                    name.as_str(),
+                    WeaponSkill {
+                        skill: &weapon.skill,
+                        can_change: weapon.can_change,
+                    },
+                )
+            })
             .collect(),
         enemy_areas,
         weapon_order: data.movesets.weapons.keys().map(String::as_str).collect(),

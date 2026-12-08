@@ -5,12 +5,13 @@
 import { readFileSync } from "node:fs";
 import type { Weapon } from "../src/calculator/weapon.ts";
 import type { BuildRequest, BuildResult } from "../src/optimizer/build.ts";
-import { decodeRegulationData } from "../src/regulationData.ts";
-import type { GameData } from "../src/app/appRequests.ts";
 import {
+  findWeapon,
   loadRustRequestsSync,
   RustRequestBuilder,
+  type WeaponLookup,
 } from "../src/app/rustRequests.ts";
+import { getPageData, type PageData } from "../src/engine/pageData.ts";
 import {
   getStatusTypesBuiltUp,
   getTableResults,
@@ -36,8 +37,7 @@ import {
   type WebMcpHost,
   type WebMcpPage,
 } from "../src/app/webMcp.ts";
-import { expandMovesets } from "../src/app/useMovesets.ts";
-import { withAssumedStats } from "../src/app/weaponRequests.ts";
+import { withAssumedStats } from "../src/app/assumedStats.ts";
 import { gameDataFiles } from "./gameDataFiles.ts";
 import WorkerPool, {
   createSerialEvaluator,
@@ -46,30 +46,27 @@ import WorkerPool, {
 } from "../src/app/workerPool.ts";
 
 /**
- * @returns the game data the page loads, read from its public folder or a copy of it; the Rust
- * engine on this thread gets the same data from game-data.rkyv there, to build the requests
+ * Loads the game data into the Rust engine on this thread (which builds the requests), from
+ * game-data.rkyv in the page's public folder or a copy of it
  * @param wasmFile the Rust engine's WASM file (next to the built server, or crates/er-calc-wasm/pkg)
+ * @returns the page's lists from it
  */
-export function loadGameData(folder: URL, wasmFile: URL): GameData {
-  const read = (file: string) => readFileSync(new URL(file, folder), "utf8");
-  const texts = {
-    regulation: read(gameDataFiles.weapons),
-    movesets: read(gameDataFiles.movesets),
-    buffs: read(gameDataFiles.buffs),
-    ammo: read(gameDataFiles.ammo),
-    ashes: read(gameDataFiles.ashes),
-    buffable: read(gameDataFiles.buffable),
-    enemies: read(gameDataFiles.enemyAreas),
-  };
-  loadRustRequestsSync(readFileSync(new URL(gameDataFiles.archive, folder)), readFileSync(wasmFile));
+export function loadGameData(folder: URL, wasmFile: URL): PageData {
+  loadRustRequestsSync(
+    readFileSync(new URL(gameDataFiles.archive, folder)),
+    readFileSync(wasmFile),
+  );
+  return getPageData(false);
+}
+
+/** Whole weapons by name, from the engine's game data (each looked up once) */
+function engineWeapons(): WeaponLookup {
+  const found = new Map<string, Weapon | undefined>();
   return {
-    weapons: decodeRegulationData(JSON.parse(texts.regulation)),
-    buffs: JSON.parse(texts.buffs).buffs,
-    ammo: JSON.parse(texts.ammo),
-    ashes: JSON.parse(texts.ashes),
-    enemyAreas: JSON.parse(texts.enemies).areas,
-    movesets: expandMovesets(JSON.parse(texts.movesets)),
-    buffable: JSON.parse(texts.buffable),
+    get: (name) => {
+      if (!found.has(name)) found.set(name, findWeapon(name));
+      return found.get(name);
+    },
   };
 }
 
@@ -77,7 +74,7 @@ export function loadGameData(folder: URL, wasmFile: URL): GameData {
  * @returns the requests for the settings, built by the Rust engine (as the page's), with the game
  * data's weapons (TS getAppRequests)
  */
-function buildRequests(state: AppState, weaponsByName: ReadonlyMap<string, Weapon>) {
+function buildRequests(state: AppState, weaponsByName: WeaponLookup) {
   const builder = new RustRequestBuilder(state);
   try {
     return builder.appRequests(weaponsByName);
@@ -112,11 +109,10 @@ export class McpHost implements WebMcpHost {
   private runId = 0;
   private pool: WorkerPool | undefined;
   private readonly evaluator: ReturnType<typeof createSerialEvaluator>;
-  private readonly weaponsByName: ReadonlyMap<string, Weapon>;
+  private readonly weaponsByName = engineWeapons();
 
   /** @param data loadGameData's (which loads the Rust engine's game data too) */
-  constructor(readonly data: GameData, private readonly createWorker: () => OptimizerWorker) {
-    this.weaponsByName = new Map(data.weapons.map((weapon) => [weapon.name, weapon]));
+  constructor(readonly data: PageData, private readonly createWorker: () => OptimizerWorker) {
     this.evaluator = createSerialEvaluator(createWorker);
     this.settings = this.getSettings(defaultAppState);
   }

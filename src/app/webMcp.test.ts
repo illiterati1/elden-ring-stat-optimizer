@@ -1,22 +1,13 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { startingClasses } from "../optimizer/startingClasses.ts";
-import { decodeRegulationData } from "../regulationData.ts";
+import { getPageData } from "../engine/pageData.ts";
 import type { ScenarioData } from "./scenario.ts";
 import { defaultAppState, type AppState } from "./useAppState.ts";
 import type { Pin } from "./pins.ts";
 import { createTools, type WebMcpPage } from "./webMcp.ts";
 
-const readPublic = (file: string) =>
-  JSON.parse(readFileSync(new URL(`../../public/${file}`, import.meta.url), "utf8"));
-
-const data: ScenarioData = {
-  weapons: decodeRegulationData(readPublic("regulation-vanilla-v1.17.js")),
-  buffs: readPublic("buffs.json").buffs,
-  ammo: readPublic("ammo.json"),
-  ashes: readPublic("ashes.json"),
-  enemyAreas: readPublic("enemies.json").areas,
-};
+// (the engine's lists, as the page passes them: test/setupEngine.ts gave it the game data)
+const data: ScenarioData = getPageData(false);
 
 /** A tool's output (or schema), read as the test expects */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -31,8 +31,6 @@ import {
   type ScenarioData,
 } from "./scenario.ts";
 import { defaultAppState, type AppState, type UpdateAppState } from "./useAppState.ts";
-import { getBuffKey } from "./useBuffs.ts";
-import { getEnemyKey } from "./useEnemies.ts";
 import {
   affinityOptions,
   damageTypeLabels,
@@ -40,7 +38,7 @@ import {
   statusTypes,
   weaponTypeLabels,
 } from "./uiUtils.ts";
-import { withAssumedStats } from "./weaponRequests.ts";
+import { withAssumedStats } from "./assumedStats.ts";
 import { createSerialEvaluator } from "./workerPool.ts";
 
 /** A tool as WebMCP registers it */
@@ -620,7 +618,7 @@ export function createTools(host: WebMcpHost, { page = true } = {}): ModelContex
             .map((enemy) =>
               withoutEmpty({
                 area: area.name,
-                name: getEnemyScenarioName(area, getEnemyKey(enemy)),
+                name: getEnemyScenarioName(area, enemy.key),
                 boss: enemy.boss,
                 friendly: enemy.friendly,
                 hp: enemy.hp,
@@ -654,7 +652,7 @@ export function createTools(host: WebMcpHost, { page = true } = {}): ModelContex
         return {
           buffs: buffs
             .filter((buff) => matches(buff.name, query) && (kind == null || buff.kind === kind))
-            .map((buff) => ({ name: buffName(getBuffKey(buff)), kind: buff.kind })),
+            .map((buff) => ({ name: buffName(buff.key), kind: buff.kind })),
         };
       },
     },

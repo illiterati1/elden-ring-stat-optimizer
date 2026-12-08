@@ -17,7 +17,17 @@ import { getAshAttack, getAshAttacks } from "../src/app/useAshes.ts";
 import { getBuffEffects, getBuffKey, type StackTier } from "../src/app/useBuffs.ts";
 import { expandMovesets, getAttackData, type ChainLimit } from "../src/app/useMovesets.ts";
 import type { RowChoice } from "../src/app/pins.ts";
-import { gameDataFiles } from "../mcp/gameDataFiles.ts";
+
+/** The game JSON files in public/ (the TS engine's data) */
+const gameJsonFiles = {
+  weapons: "regulation-vanilla-v1.17.js",
+  buffs: "buffs.json",
+  ammo: "ammo.json",
+  ashes: "ashes.json",
+  enemyAreas: "enemies.json",
+  movesets: "movesets.json",
+  buffable: "buffable.json",
+} as const;
 
 /** Where test/record-requests.ts leaves the calls optimizer.test.ts makes, for the dump to add */
 export const recordedRequestsFile = new URL(
@@ -51,13 +61,13 @@ export interface RequestRecord {
 export function readGameData(folder: URL): GameData {
   const read = (file: string) => JSON.parse(readFileSync(new URL(file, folder), "utf8"));
   return {
-    weapons: decodeRegulationData(read(gameDataFiles.weapons)),
-    buffs: read(gameDataFiles.buffs).buffs,
-    ammo: read(gameDataFiles.ammo),
-    ashes: read(gameDataFiles.ashes),
-    enemyAreas: read(gameDataFiles.enemyAreas).areas,
-    movesets: expandMovesets(read(gameDataFiles.movesets)),
-    buffable: read(gameDataFiles.buffable),
+    weapons: decodeRegulationData(read(gameJsonFiles.weapons)),
+    buffs: read(gameJsonFiles.buffs).buffs,
+    ammo: read(gameJsonFiles.ammo),
+    ashes: read(gameJsonFiles.ashes),
+    enemyAreas: read(gameJsonFiles.enemyAreas).areas,
+    movesets: expandMovesets(read(gameJsonFiles.movesets)),
+    buffable: read(gameJsonFiles.buffable),
   };
 }
 

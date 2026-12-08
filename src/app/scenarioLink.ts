@@ -3,12 +3,7 @@
  * ?v=1&class=Samurai&weapons=Uchigatana;Moonveil&enemy.area=Stormveil+Castle. Nested settings have
  * dotted names, and lists are joined with ";" (no name has one, which a test checks).
  */
-import { useEffect, useState } from "react";
-import { loadAmmo } from "./useAmmo.ts";
-import { loadAshes } from "./useAshes.ts";
-import { loadBuffs } from "./useBuffs.ts";
-import { loadEnemyAreas } from "./useEnemies.ts";
-import { loadWeapons } from "./useWeapons.ts";
+import { useEffect, useRef, useState } from "react";
 import type { UpdateAppState } from "./useAppState.ts";
 import {
   fromScenario,
@@ -121,18 +116,6 @@ export function readScenarioQuery(search: string): { scenario: unknown; errors: 
   return { scenario, errors };
 }
 
-/** Loads the game data names in a scenario are looked up in */
-export async function loadScenarioData(): Promise<ScenarioData> {
-  const [weapons, buffs, ammo, ashes, enemyAreas] = await Promise.all([
-    loadWeapons(),
-    loadBuffs(),
-    loadAmmo(),
-    loadAshes(),
-    loadEnemyAreas(),
-  ]);
-  return { weapons, buffs, ammo, ashes, enemyAreas };
-}
-
 /** Takes the scenario out of the page's address, so reloading doesn't open the link again */
 export function removeScenarioQuery() {
   const url = new URL(window.location.href);
@@ -145,21 +128,33 @@ export function removeScenarioQuery() {
 /**
  * Opens the link the page was opened with, if any: its scenario replaces the settings it sets
  * (once the game data its names are looked up in has loaded)
+ * @param data the game data names are looked up in, once loaded
+ * @param loadError why the game data couldn't be loaded, if it couldn't
  * @returns what in the link couldn't be read, if anything, and a function to dismiss it
  */
-export function useScenarioLink(updateAppState: UpdateAppState) {
+export function useScenarioLink(
+  updateAppState: UpdateAppState,
+  data: ScenarioData | undefined,
+  loadError: Error | undefined,
+) {
   const [errors, setErrors] = useState<string[]>([]);
+  // (read on the first render: the address loses it right after)
+  const [link] = useState(() => readScenarioQuery(window.location.search));
+  const opened = useRef(false);
   useEffect(() => {
-    const link = readScenarioQuery(window.location.search);
-    if (!link) return;
-    removeScenarioQuery();
-    loadScenarioData()
-      .then((data) => {
-        const { settings, errors } = fromScenario(link.scenario, data);
-        updateAppState(settings);
-        setErrors([...link.errors, ...errors]);
-      })
-      .catch((error: Error) => setErrors([`Couldn't load the game data: ${error.message}`]));
-  }, [updateAppState]);
+    if (link) removeScenarioQuery();
+  }, [link]);
+  useEffect(() => {
+    if (!link || opened.current) return;
+    if (loadError) {
+      opened.current = true;
+      setErrors([`Couldn't load the game data: ${loadError.message}`]);
+    } else if (data) {
+      opened.current = true;
+      const { settings, errors } = fromScenario(link.scenario, data);
+      updateAppState(settings);
+      setErrors([...link.errors, ...errors]);
+    }
+  }, [link, data, loadError, updateAppState]);
   return { errors, dismissErrors: () => setErrors([]) };
 }

@@ -68,8 +68,8 @@ export interface PageData {
   ammo: AmmoItem[];
   /** The Ash of War picker's choices */
   ashChoices: { value: string; label: string }[];
-  /** Each weapon's skill, by weapon name */
-  weaponSkills: Record<string, string>;
+  /** Each weapon's skill, and whether it can take an Ash of War instead, by weapon name */
+  weaponSkills: Record<string, { skill: string; canChange: boolean }>;
   /** With debug, the Training Dummy area last */
   enemyAreas: EnemyAreaItem[];
   /** Weapon names in the game's order */

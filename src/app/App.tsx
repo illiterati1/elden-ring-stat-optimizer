@@ -98,6 +98,7 @@ import { defaultWeaponFilters } from "./filters.ts";
 import {
   compareWeaponTypes,
   damageTypeLabels,
+  debug,
   objectiveOptions,
   statusTypes,
   weaponTypeLabels,
@@ -128,9 +129,12 @@ import {
   withGrip,
   withUpgradeLevel,
 } from "../engine/engine.ts";
+import { getPageData, type BuffItem } from "../engine/pageData.ts";
 
 /** No requests (the same array each time) */
 const noRequests: BuildRequest[] = [];
+/** No buffs, before the engine's game data has loaded */
+const noBuffs: BuffItem[] = [];
 
 /** A row's final stats assumed for every other row (see App's assumed) */
 interface AssumedStats {
@@ -142,7 +146,14 @@ interface AssumedStats {
 export default function App() {
   countRender("App");
   const [appState, updateAppState] = useAppState();
-  const link = useScenarioLink(updateAppState);
+  // Requests are built in Rust on the page too: none before it has loaded
+  const { loading: rustLoading, error: rustError } = useRustRequests();
+  // The engine's lists of the game data, once it has loaded it
+  const pageData = useMemo(
+    () => (rustLoading || rustError ? undefined : getPageData(debug)),
+    [rustLoading, rustError],
+  );
+  const link = useScenarioLink(updateAppState, pageData, rustError);
   const [linkCopied, setLinkCopied] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [featureRequestOpen, setFeatureRequestOpen] = useState(false);
@@ -224,8 +235,6 @@ export default function App() {
   const showDps = savedShowDps && !spellScalingMode;
 
   const { weapons, loading: weaponsLoading, error: weaponsError } = useWeapons();
-  // Requests are built in Rust on the page too: none before it has loaded
-  const { loading: rustLoading, error: rustError } = useRustRequests();
   const loading = weaponsLoading || rustLoading;
   const error = weaponsError ?? rustError;
   const rustReady = !loading && !error;
@@ -245,7 +254,12 @@ export default function App() {
   const { areas: enemyAreas } = useEnemies();
 
   function copyLink() {
-    const url = getScenarioLink(toScenario(appState, { buffs: allBuffs, enemyAreas }));
+    const url = getScenarioLink(
+      toScenario(appState, {
+        buffs: pageData?.buffs ?? [],
+        enemyAreas: pageData?.enemyAreas ?? [],
+      }),
+    );
     navigator.clipboard
       .writeText(url)
       .then(() => setLinkCopied(true))
@@ -329,21 +343,23 @@ export default function App() {
   }, [weapons, movesets, weaponOrder]);
   const offhandWeaponChoices = useMemo(() => [...offhandWeaponTypes.keys()], [offhandWeaponTypes]);
   // What importing from a save file needs, once it's all loaded
-  const saveImportData = useMemo(
-    () =>
-      weapons.length && allBuffs.length && ashes.ashes.length && ammo.length
-        ? {
-            weapons,
-            buffs: allBuffs,
-            ashes,
-            ashChoices: allAshChoices.map(({ value }) => value),
-            offhandChoices: new Set(offhandWeaponChoices),
-            catalystNames: new Set(catalysts.map((weapon) => weapon.weaponName)),
-            ammo,
-          }
-        : undefined,
-    [weapons, allBuffs, ashes, allAshChoices, offhandWeaponChoices, catalysts, ammo],
-  );
+  const saveImportData = useMemo(() => {
+    if (!pageData) return undefined;
+    const catalystNames = new Set(pageData.catalysts);
+    return {
+      weapons: pageData.weapons,
+      buffs: pageData.buffs,
+      weaponSkills: pageData.weaponSkills,
+      ashChoices: pageData.ashChoices.map(({ value }) => value),
+      offhandChoices: new Set(pageData.powerstanceWeapons),
+      catalystNames: new Set(
+        pageData.weapons
+          .filter((weapon) => catalystNames.has(weapon.name))
+          .map((weapon) => weapon.weaponName),
+      ),
+      ammo: pageData.ammo,
+    };
+  }, [pageData]);
   const offhandVersions = useMemo(
     () => weapons.filter((weapon) => weapon.weaponName === offhandWeaponName),
     [weapons, offhandWeaponName],
@@ -674,25 +690,21 @@ export default function App() {
   );
 
   // Agents' tools (WebMCP), once all the game data the settings use has loaded
-  const scenarioData = useMemo(
-    () =>
-      weapons.length &&
-      allBuffs.length &&
-      ammo.length &&
-      ashes.ashes.length &&
-      enemyAreas.length &&
-      Object.keys(movesets).length &&
-      Object.keys(buffable).length
-        ? { weapons, buffs: allBuffs, ammo, ashes, enemyAreas }
-        : undefined,
-    [weapons, allBuffs, ammo, ashes, enemyAreas, movesets, buffable],
+  const gameDataLoaded = !!(
+    weapons.length &&
+    allBuffs.length &&
+    ammo.length &&
+    ashes.ashes.length &&
+    enemyAreas.length &&
+    Object.keys(movesets).length &&
+    Object.keys(buffable).length
   );
   // (once the requests can be built: the Rust engine's load after the data)
   useWebMcp(
-    scenarioData && !loading
+    pageData && gameDataLoaded && !loading
       ? {
           appState,
-          data: scenarioData,
+          data: pageData,
           requests,
           results: sortedOptimizedResults,
           resultsCurrent: optimizedResultsCurrent,
@@ -760,7 +772,7 @@ export default function App() {
             defaultPinSettings,
             pin.attack,
             !!pin.frozen.request.attack?.chain,
-            allBuffs,
+            pageData?.buffs ?? noBuffs,
           ),
         ...(pin.frozen && {
           restorable: restoreChangesSettings(pin, {
@@ -809,7 +821,7 @@ export default function App() {
     currentPinSettings,
     upgradeLevels,
     grips,
-    allBuffs,
+    pageData,
     tooltipTimings,
     findPinWeapon,
     effectiveSortBy,

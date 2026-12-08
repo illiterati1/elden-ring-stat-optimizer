@@ -1,25 +1,14 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { AttackPowerType } from "../calculator/attackPowerTypes.ts";
 import { WeaponType } from "../calculator/calculator.ts";
 import { startingClasses } from "../optimizer/startingClasses.ts";
-import { decodeRegulationData } from "../regulationData.ts";
+import { getPageData } from "../engine/pageData.ts";
 import { fromScenario, toScenario, type ScenarioData, type ScenarioSettings } from "./scenario.ts";
 import { getScenarioQuery, readScenarioQuery } from "./scenarioLink.ts";
 import { defaultAppState, type AppState } from "./useAppState.ts";
-import { getAshChoices } from "./useAshes.ts";
-import { getEnemyKey } from "./useEnemies.ts";
 
-const readPublic = (file: string) =>
-  JSON.parse(readFileSync(new URL(`../../public/${file}`, import.meta.url), "utf8"));
-
-const data: ScenarioData = {
-  weapons: decodeRegulationData(readPublic("regulation-vanilla-v1.17.js")),
-  buffs: readPublic("buffs.json").buffs,
-  ammo: readPublic("ammo.json"),
-  ashes: readPublic("ashes.json"),
-  enemyAreas: readPublic("enemies.json").areas,
-};
+// (the engine's lists, as the page passes them: test/setupEngine.ts gave it the game data)
+const data: ScenarioData = getPageData(false);
 
 /** @returns the settings a link to the app's settings opens, and what it couldn't read */
 function openLink(state: AppState) {
@@ -45,8 +34,8 @@ describe("share links", () => {
       ...data.weapons.map(({ weaponName }) => weaponName),
       ...data.buffs.map(({ name }) => name),
       ...data.ammo.flatMap(({ names }) => names),
-      ...getAshChoices(data.ashes).flatMap(({ value, label }) => [value, label]),
-      ...data.enemyAreas.flatMap((area) => [area.name, ...area.enemies.map(getEnemyKey)]),
+      ...data.ashChoices.flatMap(({ value, label }) => [value, label]),
+      ...data.enemyAreas.flatMap((area) => [area.name, ...area.enemies.map(({ key }) => key)]),
     ];
     expect(names.length).toBeGreaterThan(1000);
     expect(names.filter((name) => name.includes(";"))).toEqual([]);
