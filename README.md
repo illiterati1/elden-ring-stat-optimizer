@@ -20,6 +20,8 @@ npm run build  # production build, in build/
 npm run perf   # responsiveness check against scripts/perf-baseline.json (--update to re-record)
 ```
 
+`git config core.hooksPath .githooks` runs `npm test` before every push (`.githooks/pre-push`).
+
 The responsiveness check needs Playwright's Chromium (`npx playwright install chromium`). Its render
 counts are exact; its timings are only comparable on the machine the baseline was recorded on.
 
