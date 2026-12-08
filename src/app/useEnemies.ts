@@ -189,17 +189,9 @@ export function getEnemyCategory(enemy: Enemy) {
   return "Enemies";
 }
 
-let enemiesTextPromise: Promise<string> | undefined;
-
-/** The enemy data file's text (fetched once: the Rust engine reads it too) */
-export function loadEnemiesText() {
-  enemiesTextPromise ??= fetch("/enemies.json").then((res) => res.text());
-  return enemiesTextPromise;
-}
-
 export function loadEnemyAreas() {
-  enemyAreasPromise ??= loadEnemiesText()
-    .then((text) => JSON.parse(text))
+  enemyAreasPromise ??= fetch("/enemies.json")
+    .then((res) => res.json())
     .then((data: { areas: EnemyArea[] }) =>
       debug ? [...data.areas, trainingDummyArea] : data.areas,
     );

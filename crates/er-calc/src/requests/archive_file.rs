@@ -63,7 +63,7 @@ impl GameData {
     /// Reads game-data.rkyv (bytes at any alignment), refusing other files, other formats, bytes
     /// that aren't an archive and indexes out of their tables
     pub fn from_archive(bytes: &[u8]) -> Result<GameData, CalcError> {
-        if bytes.len() < HEADER_LEN || bytes[..8] != GAME_DATA_MAGIC {
+        if bytes.len() < HEADER_LEN || bytes[..8] != GAME_DATA_MAGIC || bytes[12..HEADER_LEN] != [0; 4] {
             return Err(CalcError("game-data.rkyv: not a game data archive".to_string()));
         }
         let format = u32::from_le_bytes(bytes[8..12].try_into().expect("4 bytes"));
@@ -145,6 +145,7 @@ mod tests {
             &b"<!doctype html><html><head></head></html>"[..],
             b"",
             b"ERCALC\0\0\x01\0",
+            b"ERCALC\0\0\x01\0\0\0\x01\0\0\0",
         ] {
             let e = refusal(other);
             assert!(e.contains("not a game data archive"), "{e}");

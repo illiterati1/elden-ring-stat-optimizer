@@ -18,9 +18,7 @@ use er_calc::requests::data::Buff;
 use er_calc::requests::enemies::{get_area_settings, get_enemy_key, get_enemy_settings};
 use er_calc::requests::movesets::{can_two_hand, get_attack_data, ChainLimit};
 use er_calc::requests::weapon_requests::RowChoice;
-use er_calc::requests::{
-    get_attack_choices, get_usable_ash_choices, GameData, GameDataFiles, RequestBuilder, RequestState,
-};
+use er_calc::requests::{get_attack_choices, get_usable_ash_choices, GameData, RequestBuilder, RequestState};
 use er_calc::{get_weapon_attack, Attributes, Weapon, WeaponAttackOptions};
 use js_sys::{Array, Float64Array, Reflect};
 use serde::Serialize;

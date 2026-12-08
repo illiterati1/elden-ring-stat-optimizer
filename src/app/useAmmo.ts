@@ -148,20 +148,13 @@ export function withAmmo(weapon: Weapon, group: AmmoGroup): Weapon {
   };
 }
 
-let ammoTextPromise: Promise<string> | undefined;
 let ammoPromise: Promise<AmmoGroup[]> | undefined;
-
-/** The ammunition data file's text (fetched once: the Rust engine reads it too) */
-export function loadAmmoText() {
-  ammoTextPromise ??= fetch("/ammo.json").then((res) => res.text());
-  return ammoTextPromise;
-}
 
 /**
  * Loads the ammunition data
  */
 export function loadAmmo() {
-  ammoPromise ??= loadAmmoText().then((text) => JSON.parse(text));
+  ammoPromise ??= fetch("/ammo.json").then((res) => res.json());
   return ammoPromise;
 }
 

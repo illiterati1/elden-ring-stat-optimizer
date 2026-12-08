@@ -1511,20 +1511,13 @@ function getSkillAttack(
   };
 }
 
-let ashesTextPromise: Promise<string> | undefined;
 let ashesPromise: Promise<Ashes> | undefined;
-
-/** The Ash of War data file's text (fetched once: the Rust engine reads it too) */
-export function loadAshesText() {
-  ashesTextPromise ??= fetch("/ashes.json").then((res) => res.text());
-  return ashesTextPromise;
-}
 
 /**
  * Loads the Ash of War data
  */
 export function loadAshes() {
-  ashesPromise ??= loadAshesText().then((text) => JSON.parse(text));
+  ashesPromise ??= fetch("/ashes.json").then((res) => res.json());
   return ashesPromise;
 }
 
