@@ -3,12 +3,8 @@ import { describe, expect, it } from "vitest";
 import { AttackPowerType } from "../calculator/attackPowerTypes.ts";
 import type { AttackDataHit, BuildRequest } from "../optimizer/build.ts";
 import { decodeRegulationData } from "../regulationData.ts";
-import {
-  defaultWeaponFilters,
-  getRequestTypes,
-  passesFilters as passesFiltersWith,
-  type WeaponFilters,
-} from "./filters.ts";
+import { getRequestTypes, passesFilters as passesFiltersWith } from "./filters.ts";
+import { defaultWeaponFilters, type WeaponFilters } from "./weaponFilters.ts";
 import { expandMovesets } from "./useMovesets.ts";
 
 const weapons = decodeRegulationData(

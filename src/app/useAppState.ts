@@ -11,7 +11,7 @@ import type { Defense } from "../optimizer/defense.ts";
 import type { Objective } from "../optimizer/optimizer.ts";
 import type { AttackChoice } from "./useMovesets.ts";
 import type { StackTier } from "./useBuffs.ts";
-import { defaultWeaponFilters, type WeaponFilters } from "./filters.ts";
+import { defaultWeaponFilters, type WeaponFilters } from "./weaponFilters.ts";
 import { isPin, type Pin } from "./pins.ts";
 import type { StartingClassName, Stats } from "../optimizer/startingClasses.ts";
 import { ashAttack, fixedSkillsChoice, startingClasses } from "../engine/constants.ts";

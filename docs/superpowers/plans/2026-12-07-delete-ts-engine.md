@@ -331,7 +331,7 @@ Fresh implementer.
   outputs as new record kinds in `fixtures/requests.jsonl.gz`: `enemySettings` (every area ×
   enemy × NG+0-7 × radahn flag), `buffPairs` (HP stops and conflicts per buff pair from
   wasm-requests.test.ts), `pickers` (getAttackChoices/getUsableAshChoices/canTwoHand on the saved
-  states), `chainLimits` (2.5, 0, −1 steps and seconds cases), `constants`, `pageData`. Existing
+  states), `chainLimits` (2.5, 0, −1 steps and seconds cases), `constants`, `pageData` (plus everything else page-data.test.ts compares: `getBuffStats`, `getSpellScalingAttribute`, offhand buff choices, training dummy settings at NG+0-7). Existing
   records must stay byte-identical (check with a decode-and-compare script).
 - Modify: `crates/er-calc/tests/requests.rs` (check the new kinds natively)
 - Modify: `test/fixtures.test.ts` (WASM: `getWeaponAttacks`, `optimizeBuild`) and

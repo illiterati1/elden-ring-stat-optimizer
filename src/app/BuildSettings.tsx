@@ -28,15 +28,14 @@ import {
   physicalTypeLabels,
   statusTypes,
 } from "./uiUtils.ts";
-import { countActiveFilters, type WeaponFilters } from "./filters.ts";
+import { countActiveFilters, type WeaponFilters } from "./weaponFilters.ts";
 import WeaponTypePicker from "./WeaponTypePicker.tsx";
 import NumberTextField from "./NumberTextField.tsx";
 import type { AttackName } from "./useMovesets.ts";
 import AffinityPicker from "./AffinityPicker.tsx";
 import AmmoPicker from "./AmmoPicker.tsx";
-import type { AmmoGroup } from "./useAmmo.ts";
 import OffhandPicker from "./OffhandPicker.tsx";
-import type { Buff } from "./useBuffs.ts";
+import type { AmmoItem, BuffItem } from "../engine/pageData.ts";
 import {
   chainAttacks,
   fixedSkillsChoice,
@@ -73,7 +72,7 @@ interface Props {
   /** The attacks to offer, e.g. only the ripostes the picked enemy can take */
   attackChoices: readonly AttackName[];
   affinityIds: AppState["affinityIds"];
-  ammo: AmmoGroup[];
+  ammo: readonly AmmoItem[];
   selectedAmmo: AppState["selectedAmmo"];
   offhandWeapon: AppState["offhandWeapon"];
   offhandUpgradeLevel: AppState["offhandUpgradeLevel"];
@@ -86,7 +85,7 @@ interface Props {
   /** The chosen off hand weapon's affinities */
   offhandAffinityChoices: readonly number[];
   /** Weapon buffs that can go on the chosen off hand weapon */
-  offhandBuffChoices: readonly Buff[];
+  offhandBuffChoices: readonly BuffItem[];
   /** Whether the Scadutree Blessing applies: the checkbox's, or the picked enemy's area's */
   scadutreeBlessing: boolean;
   scadutreeBlessingLevel: AppState["scadutreeBlessingLevel"];

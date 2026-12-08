@@ -117,7 +117,10 @@ export function getAttributes(stats: Stats) {
 }
 
 /** The picked weapon names that exist (saved ones that aren't are ignored) */
-export function getValidSelectedWeapons(weapons: readonly Weapon[], selected: readonly string[]) {
+export function getValidSelectedWeapons(
+  weapons: readonly Pick<Weapon, "weaponName">[],
+  selected: readonly string[],
+) {
   const weaponNames = new Set(weapons.map((weapon) => weapon.weaponName));
   return selected.filter((name) => weaponNames.has(name));
 }
@@ -127,7 +130,7 @@ export function getValidSelectedWeapons(weapons: readonly Weapon[], selected: re
  * can cast count as staves or seals, like in the weapon selection.
  */
 export function getPickedWeapons(
-  weapons: readonly Weapon[],
+  weapons: readonly Pick<Weapon, "weaponName" | "weaponType" | "sorceryTool" | "incantationTool">[],
   validSelectedWeapons: readonly string[],
   weaponTypes: readonly WeaponType[],
 ) {
@@ -259,8 +262,8 @@ export const getPlan = ({
   getPlannedStats(stats, plannedStats, startingClasses[startingClass]);
 
 /** The powerstance off hand weapon picked, in its affinity (or another if it has none) */
-export function getOffhandWeaponData(
-  weapons: readonly Weapon[],
+export function getOffhandWeaponData<W extends Pick<Weapon, "weaponName" | "affinityId">>(
+  weapons: readonly W[],
   offhandWeaponName: string | null,
   offhandAffinityId: number | null,
 ) {

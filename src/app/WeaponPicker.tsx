@@ -1,10 +1,10 @@
 import { memo, useMemo } from "react";
 import { Autocomplete, TextField } from "@mui/material";
-import type { Weapon } from "../calculator/weapon.ts";
+import type { WeaponSummary } from "../engine/pageData.ts";
 import { compareWeaponTypes, weaponTypeLabels } from "./uiUtils.ts";
 
 interface Props {
-  weapons: Weapon[];
+  weapons: readonly WeaponSummary[];
   /** Each weapon name's position in the game's order. Others go last, alphabetically. */
   weaponOrder: ReadonlyMap<string, number>;
   selectedWeapons: string[];
@@ -16,7 +16,7 @@ interface Props {
  */
 function WeaponPicker({ weapons, weaponOrder, selectedWeapons, onSelectedWeaponsChanged }: Props) {
   const { options, typeLabels } = useMemo(() => {
-    const order = (weapon: Weapon) => weaponOrder.get(weapon.weaponName) ?? Infinity;
+    const order = (weapon: WeaponSummary) => weaponOrder.get(weapon.weaponName) ?? Infinity;
     const sorted = [...weapons].sort(
       (a, b) =>
         compareWeaponTypes(a.weaponType, b.weaponType) ||

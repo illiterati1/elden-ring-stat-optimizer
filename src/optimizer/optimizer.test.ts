@@ -16,6 +16,7 @@ import getWeaponAttack, {
 import { decodeRegulationData } from "../regulationData.ts";
 import { getAllocation } from "./allocations.ts";
 import { getTypedBuffs, groupBuffsByKind } from "../app/buffListing.tsx";
+import { getPageData } from "../engine/pageData.ts";
 import { allPhysicalTypes, getDamageAfterDefense, getDefenseMultiplier } from "./defense.ts";
 import { applyLimits, type Limits } from "./limits.ts";
 import { getCumulativeLevelUpCosts, getLevelUpCost } from "./runes.ts";
@@ -13296,17 +13297,14 @@ describe("Ashes of War", () => {
   });
 
   it("lists weapons' own skills' buffs first in the weapon buffs picker", () => {
-    const allBuffs = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
-    const options = getTypedBuffs(groupBuffsByKind(allBuffs), "weapon");
-    const own = options.filter(isWeaponOnlyBuff);
+    const options = getTypedBuffs(groupBuffsByKind(getPageData(false).buffs), "weapon");
+    const own = options.filter((buff) => buff.weaponOnly);
     expect(own.length).toBeGreaterThan(0);
     // All of them, by name, then the other skills' (by name), spells', and items'
     expect(options.slice(0, own.length)).toEqual(
       [...own].sort((a, b) => a.name.localeCompare(b.name)),
     );
-    expect(options.slice(own.length).some(isWeaponOnlyBuff)).toBe(false);
+    expect(options.slice(own.length).some((buff) => buff.weaponOnly)).toBe(false);
     expect(options.map((buff) => buff.name)).toEqual(
       expect.arrayContaining(["Golden Tempering", "Sacred Blade", "Magic Grease"]),
     );

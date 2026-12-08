@@ -22,15 +22,9 @@ import type { Stats } from "../optimizer/startingClasses.ts";
 import theme from "./theme.ts";
 import { CloseIcon, useBackClosable, useTouch } from "./Details.tsx";
 import useAppState, { defaultAppState, statusSortBy } from "./useAppState.ts";
-import useWeapons from "./useWeapons.ts";
 import type { Weapon } from "../calculator/weapon.ts";
-import useBuffable from "./useBuffable.ts";
-import useBuffs from "./useBuffs.ts";
 import BuffSettings from "./BuffSettings.tsx";
 import ReportIssueDialog from "./ReportIssueDialog.tsx";
-import useAshes, { getAshChoices } from "./useAshes.ts";
-import useMovesets from "./useMovesets.ts";
-import useAmmo from "./useAmmo.ts";
 import useBuildResults, { useDpsCurves } from "./useBuildResults.ts";
 import useStableArray from "./useStableArray.ts";
 import useStableObject from "./useStableObject.ts";
@@ -40,22 +34,16 @@ import { toScenario } from "./scenario.ts";
 import { getScenarioLink, useScenarioLink } from "./scenarioLink.ts";
 import { useWebMcp } from "./webMcp.ts";
 import {
-  getAttackChoices,
   getAttributes,
-  getCatalysts,
   getChosenAshes,
   getChosenAttacks,
-  getOffhandBuffChoices,
   getOffhandWeaponData,
-  getPickedWeaponList,
   getPickedWeapons,
   getPlan,
   getScadutreeBlessing,
   getUpgradeLevels,
-  getUsableAshChoices,
   getValidSelectedWeapons,
 } from "./appRequests.ts";
-import useEnemies from "./useEnemies.ts";
 import BuildSettings from "./BuildSettings.tsx";
 import TimingSettings from "./TimingSettings.tsx";
 import LimitSettings from "./LimitSettings.tsx";
@@ -94,11 +82,10 @@ import {
   isSortHidden,
   sortResults,
 } from "./results.ts";
-import { defaultWeaponFilters } from "./filters.ts";
+import { defaultWeaponFilters } from "./weaponFilters.ts";
 import {
   compareWeaponTypes,
   damageTypeLabels,
-  debug,
   objectiveOptions,
   statusTypes,
   weaponTypeLabels,
@@ -106,14 +93,14 @@ import {
 import { countRender } from "./perfProbe.ts";
 import { isMobile } from "./mobile.ts";
 import { withAssumedStats } from "./weaponRequests.ts";
-import useRustRequests from "./useRustRequests.ts";
+import usePageData from "./usePageData.ts";
 import {
-  findWeapon as findRustWeapon,
   requestStateKeys,
   RustRequestBuilder,
   StableRequests,
   StableRequestsById,
   type RequestState,
+  type WeaponLookup,
 } from "./rustRequests.ts";
 import {
   ashAttack,
@@ -124,17 +111,26 @@ import {
   startingClasses,
 } from "../engine/constants.ts";
 import {
+  findWeapon,
+  getAttackChoices,
   getCharacterLevel,
+  getOffhandBuffChoices,
   getPlannedStats,
+  getUsableAshChoices,
   withGrip,
   withUpgradeLevel,
 } from "../engine/engine.ts";
-import { getPageData, type BuffItem } from "../engine/pageData.ts";
+import type { AmmoItem, BuffItem, WeaponSummary } from "../engine/pageData.ts";
+import type { AttackChoice } from "./useMovesets.ts";
 
 /** No requests (the same array each time) */
 const noRequests: BuildRequest[] = [];
-/** No buffs, before the engine's game data has loaded */
+// Before the engine's game data has loaded: no weapons, buffs, ammunition or choices
+const noWeapons: WeaponSummary[] = [];
 const noBuffs: BuffItem[] = [];
+const noAmmo: AmmoItem[] = [];
+const noAttackChoices: AttackChoice[] = [];
+const noAshChoices: { value: string; label: string }[] = [];
 
 /** A row's final stats assumed for every other row (see App's assumed) */
 interface AssumedStats {
@@ -146,14 +142,11 @@ interface AssumedStats {
 export default function App() {
   countRender("App");
   const [appState, updateAppState] = useAppState();
-  // Requests are built in Rust on the page too: none before it has loaded
-  const { loading: rustLoading, error: rustError } = useRustRequests();
-  // The engine's lists of the game data, once it has loaded it
-  const pageData = useMemo(
-    () => (rustLoading || rustError ? undefined : getPageData(debug)),
-    [rustLoading, rustError],
-  );
-  const link = useScenarioLink(updateAppState, pageData, rustError);
+  // The engine's lists of the game data, once it has loaded it (requests are built in Rust on the
+  // page too: none before then)
+  const { data: pageData, loading, error } = usePageData();
+  const rustReady = !loading && !error;
+  const link = useScenarioLink(updateAppState, pageData, error);
   const [linkCopied, setLinkCopied] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [featureRequestOpen, setFeatureRequestOpen] = useState(false);
@@ -204,7 +197,6 @@ export default function App() {
     enemyKey,
     enemyHp,
     enemyStance,
-    enemyRipostes,
     enemyTypes,
     enemyInRealmOfShadow,
     ngPlus,
@@ -234,24 +226,16 @@ export default function App() {
   const showStanceBreak = savedShowStanceBreak && !spellScalingMode;
   const showDps = savedShowDps && !spellScalingMode;
 
-  const { weapons, loading: weaponsLoading, error: weaponsError } = useWeapons();
-  const loading = weaponsLoading || rustLoading;
-  const error = weaponsError ?? rustError;
-  const rustReady = !loading && !error;
-  const ammo = useAmmo();
-  const movesets = useMovesets();
-  const ashes = useAshes();
-  const allAshChoices = useMemo(() => getAshChoices(ashes), [ashes]);
+  const weapons = pageData?.weapons ?? noWeapons;
+  const ammo = pageData?.ammo ?? noAmmo;
   const closeAlert = (id: string) => updateAppState({ closedAlerts: [...closedAlerts, id] });
   const scadutreeBlessing = getScadutreeBlessing({
     enemyKey,
     enemyInRealmOfShadow,
     scadutreeBlessing: savedScadutreeBlessing,
   });
-  const buffable = useBuffable();
   // Buffs give bonus stats (not counted towards level) and damage multipliers
-  const allBuffs = useBuffs();
-  const { areas: enemyAreas } = useEnemies();
+  const allBuffs = pageData?.buffs ?? noBuffs;
 
   function copyLink() {
     const url = getScenarioLink(
@@ -268,113 +252,15 @@ export default function App() {
   }
 
   // Staves and seals for weapon buff spells that scale with them (one of each)
-  const catalysts = useMemo(() => getCatalysts(weapons), [weapons]);
+  const catalysts = useMemo(() => {
+    const names = new Set(pageData?.catalysts);
+    return weapons.filter((weapon) => names.has(weapon.name));
+  }, [pageData, weapons]);
 
-  // The moveset data lists weapons in the game's order
+  // Weapon names in the game's order
   const weaponOrder = useMemo(
-    () => new Map(Object.keys(movesets).map((weaponName, index) => [weaponName, index])),
-    [movesets],
-  );
-
-  const startAttributes = useMemo(() => getAttributes(stats), [stats]);
-  const validSelectedWeapons = useMemo(
-    () => getValidSelectedWeapons(weapons, selectedWeapons),
-    [weapons, selectedWeapons],
-  );
-  const pickedWeapons = useMemo(
-    () => getPickedWeapons(weapons, validSelectedWeapons, weaponTypes),
-    [weapons, validSelectedWeapons, weaponTypes],
-  );
-  const pickedWeaponList = useMemo(
-    () => getPickedWeaponList(weapons, pickedWeapons),
-    [weapons, pickedWeapons],
-  );
-  const attackChoices = useMemo(
-    () => getAttackChoices(enemyRipostes, pickedWeaponList, movesets),
-    [enemyRipostes, pickedWeaponList, movesets],
-  );
-  // Spell scaling doesn't use an attack
-  const attackActive = objective !== "spellScaling";
-  const attacks = useMemo(
-    () => getChosenAttacks(savedAttacks, attackChoices),
-    [savedAttacks, attackChoices],
-  );
-  const upgradeLevels = useMemo(() => getUpgradeLevels(savedUpgradeLevels), [savedUpgradeLevels]);
-  const ashChoices = useMemo(
-    () => getUsableAshChoices(allAshChoices, pickedWeaponList, ashes),
-    [allAshChoices, pickedWeaponList, ashes],
-  );
-  const ashesOfWar = useMemo(
-    () => getChosenAshes(savedAshesOfWar, ashChoices),
-    [savedAshesOfWar, ashChoices],
-  );
-  const ashLabels = useMemo(
-    () => new Map(ashChoices.map(({ value, label }) => [value, label])),
-    [ashChoices],
-  );
-  // Each row's name says which attack or skill it is
-  const showRowLabels = attackActive && attacks.length + ashesOfWar.length > 0;
-
-  const startLevel = getCharacterLevel(stats);
-  const plan = useMemo(
-    () => getPlan({ stats, plannedStats, startingClass }),
-    [stats, plannedStats, startingClass],
-  );
-  const planLevel = getCharacterLevel(plan);
-
-  // A powerstance attack's off hand weapon, if one is picked: any weapon (by base name) with
-  // powerstance attacks that isn't paired, in one affinity, with an optional weapon buff
-  // Like the weapon picker: grouped by weapon type, in the game's order
-  const offhandWeaponTypes = useMemo(() => {
-    const order = (weapon: Weapon) => weaponOrder.get(weapon.weaponName) ?? Infinity;
-    return new Map(
-      weapons
-        .filter(
-          (weapon) => !weapon.paired && movesets[weapon.weaponName]?.["1h"]?.["Powerstance L1"],
-        )
-        .sort(
-          (a, b) =>
-            compareWeaponTypes(a.weaponType, b.weaponType) ||
-            order(a) - order(b) ||
-            a.weaponName.localeCompare(b.weaponName),
-        )
-        .map((weapon) => [weapon.weaponName, weaponTypeLabels.get(weapon.weaponType) ?? ""]),
-    );
-  }, [weapons, movesets, weaponOrder]);
-  const offhandWeaponChoices = useMemo(() => [...offhandWeaponTypes.keys()], [offhandWeaponTypes]);
-  // What importing from a save file needs, once it's all loaded
-  const saveImportData = useMemo(() => {
-    if (!pageData) return undefined;
-    const catalystNames = new Set(pageData.catalysts);
-    return {
-      weapons: pageData.weapons,
-      buffs: pageData.buffs,
-      weaponSkills: pageData.weaponSkills,
-      ashChoices: pageData.ashChoices.map(({ value }) => value),
-      offhandChoices: new Set(pageData.powerstanceWeapons),
-      catalystNames: new Set(
-        pageData.weapons
-          .filter((weapon) => catalystNames.has(weapon.name))
-          .map((weapon) => weapon.weaponName),
-      ),
-      ammo: pageData.ammo,
-    };
-  }, [pageData]);
-  const offhandVersions = useMemo(
-    () => weapons.filter((weapon) => weapon.weaponName === offhandWeaponName),
-    [weapons, offhandWeaponName],
-  );
-  const offhandWeaponData = useMemo(
-    () => getOffhandWeaponData(offhandVersions, offhandWeaponName, offhandAffinityId),
-    [offhandVersions, offhandWeaponName, offhandAffinityId],
-  );
-  const offhandAffinityChoices = useMemo(
-    () => offhandVersions.map((weapon) => weapon.affinityId),
-    [offhandVersions],
-  );
-  const offhandBuffChoices = useMemo(
-    () => getOffhandBuffChoices(offhandWeaponData, { buffs: allBuffs, buffable, ashes }),
-    [offhandWeaponData, allBuffs, buffable, ashes],
+    () => new Map(pageData?.weaponOrder.map((weaponName, index) => [weaponName, index])),
+    [pageData],
   );
 
   // Filtered before optimizing, so weapons filtered out aren't calculated at all. (Top N needs the
@@ -410,17 +296,138 @@ export default function App() {
       filterPhysicalTypes,
     ],
   );
-  // The requests: built in Rust from the settings they read (the same object while none of
-  // them change), by one builder per settings, freed once replaced
-  const weaponsByName = useMemo(
-    () => new Map(weapons.map((weapon) => [weapon.name, weapon])),
-    [weapons],
-  );
+  // The settings the requests are built from (the same object while none of them change)
   const requestState = useStableObject({
     ...(Object.fromEntries(requestStateKeys.map((key) => [key, appState[key]])) as RequestState),
     // (without top N, which is applied after optimizing)
     weaponFilters: requestFilters,
   });
+
+  const startAttributes = useMemo(() => getAttributes(stats), [stats]);
+  const validSelectedWeapons = useMemo(
+    () => getValidSelectedWeapons(weapons, selectedWeapons),
+    [weapons, selectedWeapons],
+  );
+  const pickedWeapons = useMemo(
+    () => getPickedWeapons(weapons, validSelectedWeapons, weaponTypes),
+    [weapons, validSelectedWeapons, weaponTypes],
+  );
+  // (worked out again whenever a request setting changes, so kept while they're the same)
+  const attackChoices = useStableArray(
+    useMemo(
+      () => (rustReady ? (getAttackChoices(requestState) as AttackChoice[]) : noAttackChoices),
+      [rustReady, requestState],
+    ),
+  );
+  // Spell scaling doesn't use an attack
+  const attackActive = objective !== "spellScaling";
+  const attacks = useMemo(
+    () => getChosenAttacks(savedAttacks, attackChoices),
+    [savedAttacks, attackChoices],
+  );
+  const upgradeLevels = useMemo(() => getUpgradeLevels(savedUpgradeLevels), [savedUpgradeLevels]);
+  // (the page data's, so they're the same objects each time)
+  const allAshChoices = useMemo(
+    () => new Map(pageData?.ashChoices.map((choice) => [choice.value, choice])),
+    [pageData],
+  );
+  const ashChoices = useStableArray(
+    useMemo(
+      () =>
+        rustReady
+          ? getUsableAshChoices(requestState).map(
+              (choice) => allAshChoices.get(choice.value) ?? choice,
+            )
+          : noAshChoices,
+      [rustReady, requestState, allAshChoices],
+    ),
+  );
+  const ashesOfWar = useMemo(
+    () => getChosenAshes(savedAshesOfWar, ashChoices),
+    [savedAshesOfWar, ashChoices],
+  );
+  const ashLabels = useMemo(
+    () => new Map(ashChoices.map(({ value, label }) => [value, label])),
+    [ashChoices],
+  );
+  // Each row's name says which attack or skill it is
+  const showRowLabels = attackActive && attacks.length + ashesOfWar.length > 0;
+
+  const startLevel = getCharacterLevel(stats);
+  const plan = useMemo(
+    () => getPlan({ stats, plannedStats, startingClass }),
+    [stats, plannedStats, startingClass],
+  );
+  const planLevel = getCharacterLevel(plan);
+
+  // A powerstance attack's off hand weapon, if one is picked: any weapon (by base name) with
+  // powerstance attacks that isn't paired, in one affinity, with an optional weapon buff
+  // Like the weapon picker: grouped by weapon type, in the game's order
+  const offhandWeaponTypes = useMemo(() => {
+    const types = new Map(weapons.map((weapon) => [weapon.weaponName, weapon.weaponType]));
+    const order = (weaponName: string) => weaponOrder.get(weaponName) ?? Infinity;
+    return new Map(
+      [...(pageData?.powerstanceWeapons ?? [])]
+        .sort(
+          (a, b) =>
+            compareWeaponTypes(types.get(a)!, types.get(b)!) ||
+            order(a) - order(b) ||
+            a.localeCompare(b),
+        )
+        .map((weaponName) => [weaponName, weaponTypeLabels.get(types.get(weaponName)!) ?? ""]),
+    );
+  }, [pageData, weapons, weaponOrder]);
+  const offhandWeaponChoices = useMemo(() => [...offhandWeaponTypes.keys()], [offhandWeaponTypes]);
+  // What importing from a save file needs, once it's all loaded
+  const saveImportData = useMemo(() => {
+    if (!pageData) return undefined;
+    return {
+      weapons: pageData.weapons,
+      buffs: pageData.buffs,
+      weaponSkills: pageData.weaponSkills,
+      ashChoices: pageData.ashChoices.map(({ value }) => value),
+      offhandChoices: new Set(pageData.powerstanceWeapons),
+      catalystNames: new Set(catalysts.map((weapon) => weapon.weaponName)),
+      ammo: pageData.ammo,
+    };
+  }, [pageData, catalysts]);
+  const offhandVersions = useMemo(
+    () => weapons.filter((weapon) => weapon.weaponName === offhandWeaponName),
+    [weapons, offhandWeaponName],
+  );
+  const offhandWeaponData = useMemo(
+    () => getOffhandWeaponData(offhandVersions, offhandWeaponName, offhandAffinityId),
+    [offhandVersions, offhandWeaponName, offhandAffinityId],
+  );
+  const offhandAffinityChoices = useMemo(
+    () => offhandVersions.map((weapon) => weapon.affinityId),
+    [offhandVersions],
+  );
+  // (the page data's buffs, so the same objects each time)
+  const buffsByKey = useMemo(() => new Map(allBuffs.map((buff) => [buff.key, buff])), [allBuffs]);
+  const offhandBuffChoices = useStableArray(
+    useMemo(
+      () =>
+        rustReady
+          ? getOffhandBuffChoices(requestState).flatMap((key) => buffsByKey.get(key) ?? [])
+          : noBuffs,
+      [rustReady, requestState, buffsByKey],
+    ),
+  );
+
+  // The requests: built in Rust from those settings, by one builder per settings, freed once
+  // replaced. Their weapons are the engine's, each looked up once (the same object for a name, so
+  // requests built again for the same weapon are kept), e.g. "Longbow (Arrow)" with its ammunition.
+  const weaponsByName = useMemo((): WeaponLookup => {
+    const found = new Map<string, Weapon | undefined>();
+    return {
+      get: (name) => {
+        if (!rustReady) return undefined;
+        if (!found.has(name)) found.set(name, findWeapon(name));
+        return found.get(name);
+      },
+    };
+  }, [rustReady]);
   const rustBuilder = useMemo(
     () => (rustReady ? new RustRequestBuilder(requestState) : undefined),
     [requestState, rustReady],
@@ -506,20 +513,8 @@ export default function App() {
   // settings with its own weapon and attack, and a frozen pin's the request it was frozen with.
   // They're worked out by a worker of their own, so they don't wait for the table or count towards
   // top N.
-  // (a ranged weapon's name includes its ammunition, e.g. "Longbow (Arrow)": found by Rust, which
-  // reads the name, the same object for a name while the weapon data is the same)
-  const findPinWeapon = useMemo(() => {
-    const ammoWeapons = new Map<string, Weapon>();
-    return (name: string) => {
-      const weapon = weaponsByName.get(name);
-      if (weapon || !rustReady) return weapon;
-      const cached = ammoWeapons.get(name);
-      if (cached) return cached;
-      const ammoWeapon = findRustWeapon(name);
-      if (ammoWeapon) ammoWeapons.set(name, ammoWeapon);
-      return ammoWeapon;
-    };
-  }, [weaponsByName, rustReady]);
+  // (a ranged weapon's name includes its ammunition, e.g. "Longbow (Arrow)")
+  const findPinWeapon = useMemo(() => (name: string) => weaponsByName.get(name), [weaponsByName]);
   /** A pinned row's weapon's requests with its own choices */
   const getPinRequests = useMemo(
     () => (weapon: Weapon, pin: Pin) =>
@@ -689,19 +684,9 @@ export default function App() {
     [assumedShown, sortForTable, optimizedResults, sortedResults],
   );
 
-  // Agents' tools (WebMCP), once all the game data the settings use has loaded
-  const gameDataLoaded = !!(
-    weapons.length &&
-    allBuffs.length &&
-    ammo.length &&
-    ashes.ashes.length &&
-    enemyAreas.length &&
-    Object.keys(movesets).length &&
-    Object.keys(buffable).length
-  );
-  // (once the requests can be built: the Rust engine's load after the data)
+  // Agents' tools (WebMCP), once the engine has loaded the game data (and so can build requests)
   useWebMcp(
-    pageData && gameDataLoaded && !loading
+    pageData && rustReady
       ? {
           appState,
           data: pageData,

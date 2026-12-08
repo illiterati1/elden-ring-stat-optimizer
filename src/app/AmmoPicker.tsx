@@ -1,10 +1,11 @@
 import { memo } from "react";
 import { Box, Button, Checkbox, FormControlLabel } from "@mui/material";
-import { getAmmoKey, getAmmoLabel, type AmmoClass, type AmmoGroup } from "./useAmmo.ts";
+import type { AmmoClass } from "./useAmmo.ts";
+import type { AmmoItem } from "../engine/pageData.ts";
 import { ammoClassLabels } from "../engine/constants.ts";
 
 interface Props {
-  ammo: AmmoGroup[];
+  ammo: readonly AmmoItem[];
   selectedAmmo: string[];
   onSelectedAmmoChanged(selectedAmmo: string[]): void;
 }
@@ -32,7 +33,7 @@ function AmmoPicker({ ammo, selectedAmmo, onSelectedAmmoChanged }: Props) {
         Select none
       </Button>
       {(Object.keys(ammoClassLabels) as AmmoClass[]).map((ammoClass) => {
-        const keys = ammo.filter((group) => group.class === ammoClass).map(getAmmoKey);
+        const keys = ammo.filter((group) => group.class === ammoClass).map((group) => group.key);
         const selectedCount = keys.filter((key) => selectedAmmo.includes(key)).length;
         return (
           <Box key={ammoClass}>
@@ -58,11 +59,11 @@ function AmmoPicker({ ammo, selectedAmmo, onSelectedAmmoChanged }: Props) {
               {ammo
                 .filter((group) => group.class === ammoClass)
                 .map((group) => {
-                  const key = getAmmoKey(group);
+                  const key = group.key;
                   return (
                     <FormControlLabel
                       key={key}
-                      label={getAmmoLabel(group)}
+                      label={group.label}
                       sx={checkboxSx}
                       control={
                         <Checkbox

@@ -8,7 +8,7 @@ import { allAttributes } from "../calculator/attributes.ts";
 import { allEnemyTypes, type EnemyType } from "../calculator/weapon.ts";
 import type { Objective } from "../optimizer/optimizer.ts";
 import { allStats, type StartingClassName, type Stats } from "../optimizer/startingClasses.ts";
-import type { WeaponFilters } from "./filters.ts";
+import type { WeaponFilters } from "./weaponFilters.ts";
 import {
   affinityOptions,
   damageTypeLabels,

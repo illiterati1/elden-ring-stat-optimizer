@@ -9,7 +9,7 @@ import {
   TextField,
 } from "@mui/material";
 import type { AppState, UpdateAppState } from "./useAppState.ts";
-import { getBuffKey, type Buff } from "./useBuffs.ts";
+import type { BuffItem } from "../engine/pageData.ts";
 import { BuffOption, compareBuffs, groupByKind, typedKinds } from "./buffListing.tsx";
 import { affinityOptions } from "./uiUtils.ts";
 import { maxRegularUpgradeLevel } from "../engine/constants.ts";
@@ -27,7 +27,7 @@ interface Props {
   /** The chosen off hand weapon's affinities */
   affinityChoices: readonly number[];
   /** Weapon buffs that can go on the chosen off hand weapon */
-  buffChoices: readonly Buff[];
+  buffChoices: readonly BuffItem[];
   onChange: UpdateAppState;
 }
 
@@ -46,7 +46,7 @@ function OffhandPicker({
   buffChoices,
   onChange,
 }: Props) {
-  const buff = buffChoices.find((choice) => getBuffKey(choice) === offhandBuff) ?? null;
+  const buff = buffChoices.find((choice) => choice.key === offhandBuff) ?? null;
   // Like the weapon buffs picker: by kind, then name
   const sortedBuffChoices = useMemo(() => {
     const kindOrder = typedKinds.map(([kind]) => kind);
@@ -115,9 +115,9 @@ function OffhandPicker({
           groupBy={groupByKind}
           value={buff}
           getOptionLabel={(option) => option.name}
-          isOptionEqualToValue={(option, other) => getBuffKey(option) === getBuffKey(other)}
+          isOptionEqualToValue={(option, other) => option.key === other.key}
           renderOption={BuffOption}
-          onChange={(_, choice) => onChange({ offhandBuff: choice ? getBuffKey(choice) : null })}
+          onChange={(_, choice) => onChange({ offhandBuff: choice ? choice.key : null })}
           renderInput={(params) => <TextField {...params} label="Left hand weapon buff" />}
         />
       )}

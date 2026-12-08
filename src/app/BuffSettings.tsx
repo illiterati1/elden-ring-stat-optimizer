@@ -9,7 +9,6 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { type Weapon } from "../calculator/calculator.ts";
 import Section from "./Section.tsx";
 import DismissableNote from "./DismissableNote.tsx";
 import NumberTextField from "./NumberTextField.tsx";
@@ -19,18 +18,9 @@ import {
   type BuffSetup,
   type UpdateAppState,
 } from "./useAppState.ts";
-import {
-  buffsConflict,
-  getBuffKey,
-  getHpStops,
-  getSpellScalingAttribute,
-  hasStackTiers,
-  isWeaponOnlyBuff,
-  type ArmorSlot,
-  type Buff,
-  type BuffKind,
-  type BuffType,
-} from "./useBuffs.ts";
+import type { ArmorSlot, BuffKind, BuffType } from "./useBuffs.ts";
+import type { BuffItem, WeaponSummary } from "../engine/pageData.ts";
+import { buffsConflict, getHpStops, getSpellScalingAttribute } from "../engine/engine.ts";
 import {
   BuffOption,
   getTypedBuffs,
@@ -41,11 +31,11 @@ import {
 import { stackTiers } from "../engine/constants.ts";
 
 interface Props {
-  buffs: readonly Buff[];
+  buffs: readonly BuffItem[];
   selectedBuffs: AppState["buffs"];
   stackTier: AppState["stackTier"];
   /** Staves and seals that weapon buff spells can be cast with, one of each */
-  catalysts: readonly Weapon[];
+  catalysts: readonly WeaponSummary[];
   catalyst: AppState["catalyst"];
   catalystUpgradeLevel: AppState["catalystUpgradeLevel"];
   equipWeight: AppState["equipWeight"];
@@ -196,20 +186,20 @@ function BuffSettings({
   onChange,
 }: Props) {
   const byKind = useMemo(() => groupBuffsByKind(buffs), [buffs]);
-  const selected = buffs.filter((buff) => selectedBuffs.includes(getBuffKey(buff)));
+  const selected = buffs.filter((buff) => selectedBuffs.includes(buff.key));
   const selectedOf = (kinds: BuffKind[]) => selected.filter((buff) => kinds.includes(buff.kind));
   // A buff that needs no armor (the Lamenter's Mask) can't be picked while any armor is, and the
   // other way around
   const wearingArmor = selected.some((buff) => buff.kind === "armor");
   const noArmor = selected.some((buff) => buff.exclusive?.includes("armor"));
   /** True if another selected buff can't be used with this one */
-  const conflicts = (option: Buff) =>
-    selected.some((buff) => buff !== option && buffsConflict(buff, option));
+  const conflicts = (option: BuffItem) =>
+    selected.some((buff) => buff !== option && buffsConflict(buff.key, option.key));
 
   /** Replaces the selected buffs of some kinds (and of an armor slot or stacking group, if given) */
   const setSelected = (
     kinds: BuffKind[],
-    newBuffs: Buff[],
+    newBuffs: BuffItem[],
     { slot, type }: { slot?: ArmorSlot; type?: BuffType } = {},
   ) => {
     const result = [
@@ -221,12 +211,12 @@ function BuffSettings({
       ),
       ...newBuffs,
     ];
-    onChange({ buffs: result.map(getBuffKey) });
+    onChange({ buffs: result.map((buff) => buff.key) });
   };
 
   // A buff replaces any with an effect of the same group, like in game (e.g. only one oil coating
   // on an enemy)
-  const setGrouped = (kinds: BuffKind[], newBuffs: Buff[], type?: BuffType) => {
+  const setGrouped = (kinds: BuffKind[], newBuffs: BuffItem[], type?: BuffType) => {
     const added = newBuffs.find((buff) => !selected.includes(buff));
     const groups = new Set(added?.effects.map((effect) => effect.group).filter(Boolean));
     setSelected(
@@ -246,7 +236,7 @@ function BuffSettings({
     label: string,
     kinds: BuffKind[],
     max: number | null,
-    onPick: (newBuffs: Buff[]) => void,
+    onPick: (newBuffs: BuffItem[]) => void,
     type?: BuffType,
   ) => {
     const value = selectedOf(kinds).filter((buff) => !type || buff.type === type);
@@ -260,14 +250,14 @@ function BuffSettings({
         // Buffs only some weapons get are offered when one of those weapons is picked
         options={(type ? ofType(type) : kinds.flatMap((kind) => byKind.get(kind) ?? [])).filter(
           (buff) =>
-            !isWeaponOnlyBuff(buff) ||
+            !buff.weaponOnly ||
             value.includes(buff) ||
             Object.keys(buff.weapons!).some((name) => pickedWeapons.has(name)),
         )}
         groupBy={kinds.length > 1 ? groupByKind : undefined}
         value={value}
         getOptionLabel={(option) => option.name}
-        isOptionEqualToValue={(option, other) => getBuffKey(option) === getBuffKey(other)}
+        isOptionEqualToValue={(option, other) => option.key === other.key}
         getOptionDisabled={(option) =>
           (max != null && value.length >= max && !value.includes(option)) ||
           conflicts(option) ||
@@ -286,10 +276,11 @@ function BuffSettings({
   const counter = byKind.get("counter")?.[0];
   // Whether the enemy is in water or rain (they stack)
   const wet = buffs.filter((buff) => buff.kind === "wet");
-  const stacking = selected.filter(hasStackTiers);
+  const stacking = selected.filter((buff) => buff.hasStackTiers);
   // Buffs that depend on HP, and the HP percentages that change which of their effects apply
   const byHp = selected.filter((buff) => buff.effects.some((effect) => effect.hp));
-  const hpStops = getHpStops(byHp);
+  // (none picked before the engine has loaded the game data, which it needs)
+  const hpStops = byHp.length ? getHpStops(byHp.map((buff) => buff.key)) : [];
 
   // Buffs that shrink with equip weight (the Blue Dancer Charm)
   const byEquipWeight = selected.filter((buff) =>
@@ -297,7 +288,8 @@ function BuffSettings({
   );
   // A weapon buff spell whose attack scales with the catalyst's Int (sorceries) or Faith
   // (incantations) spell scaling
-  const spellScaling = getSpellScalingAttribute(selected.filter((buff) => buff.type === "weapon"));
+  const weaponBuffKeys = selected.filter((buff) => buff.type === "weapon").map((buff) => buff.key);
+  const spellScaling = weaponBuffKeys.length ? getSpellScalingAttribute(weaponBuffKeys) : undefined;
   const catalystOptions = catalysts.filter((weapon) =>
     spellScaling === "int" ? weapon.sorceryTool : weapon.incantationTool,
   );
@@ -333,7 +325,7 @@ function BuffSettings({
               value={selected.find((buff) => buff.kind === "armor" && buff.slot === slot) ?? null}
               disabled={noArmor}
               getOptionLabel={(option) => option.name}
-              isOptionEqualToValue={(option, other) => getBuffKey(option) === getBuffKey(other)}
+              isOptionEqualToValue={(option, other) => option.key === other.key}
               renderOption={BuffOption}
               onChange={(_, armor) => setSelected(["armor"], armor ? [armor] : [], { slot })}
               renderInput={(params) => <TextField {...params} label={label} />}
@@ -345,7 +337,7 @@ function BuffSettings({
           options={byKind.get("offhand") ?? []}
           value={selected.find((buff) => buff.kind === "offhand") ?? null}
           getOptionLabel={(option) => option.name}
-          isOptionEqualToValue={(option, other) => getBuffKey(option) === getBuffKey(other)}
+          isOptionEqualToValue={(option, other) => option.key === other.key}
           getOptionDisabled={conflicts}
           renderOption={BuffOption}
           onChange={(_, weapon) => setSelected(["offhand"], weapon ? [weapon] : [])}
@@ -399,8 +391,7 @@ function BuffSettings({
             setSelected(
               typedKindList,
               newBuffs.filter(
-                (buff) =>
-                  isWeaponOnlyBuff(buff) || !added || isWeaponOnlyBuff(added) || buff === added,
+                (buff) => buff.weaponOnly || !added || added.weaponOnly || buff === added,
               ),
               { type: "weapon" },
             );
@@ -478,7 +469,7 @@ function BuffSettings({
             groupBy={groupByKind}
             value={selected.find((buff) => buff.type === type) ?? null}
             getOptionLabel={(option) => option.name}
-            isOptionEqualToValue={(option, other) => getBuffKey(option) === getBuffKey(other)}
+            isOptionEqualToValue={(option, other) => option.key === other.key}
             renderOption={BuffOption}
             onChange={(_, buff) => setSelected(typedKindList, buff ? [buff] : [], { type })}
             renderInput={(params) => <TextField {...params} label={label} />}

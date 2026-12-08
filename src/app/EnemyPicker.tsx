@@ -13,18 +13,11 @@ import {
   Typography,
 } from "@mui/material";
 import type { AppState, UpdateAppState } from "./useAppState.ts";
-import useEnemies, {
-  describeCriticalEffects,
-  getAreaSettings,
-  getEnemyCategory,
-  getEnemyKey,
-  getEnemySettings,
-  type Enemy,
-  type EnemyArea,
-} from "./useEnemies.ts";
+import usePageData from "./usePageData.ts";
+import type { EnemyAreaItem, EnemyItem } from "../engine/pageData.ts";
 import { debug } from "./uiUtils.ts";
 import { maxNgPlus } from "../engine/constants.ts";
-import { getNgPlusLabel, getNgPlusStanceRate } from "../engine/engine.ts";
+import { getEnemySettings, getNgPlusLabel, getNgPlusStanceRate } from "../engine/engine.ts";
 
 interface Props {
   enemyArea: AppState["enemyArea"];
@@ -34,24 +27,28 @@ interface Props {
   onChange: UpdateAppState;
 }
 
+/** No areas, before the engine's game data has loaded */
+const noAreas: EnemyAreaItem[] = [];
+
 /**
  * Pickers for an area, an enemy in it, and the NG+ level, which fill in the enemy defense fields
  */
 function EnemyPicker({ enemyArea, enemyKey, ngPlus, radahnBeaten, onChange }: Props) {
-  const { areas, error } = useEnemies();
+  const { data, error } = usePageData();
+  const areas = data?.enemyAreas ?? noAreas;
 
   const area = areas.find(({ name }) => name === enemyArea) ?? null;
-  const enemy = area?.enemies.find((enemy) => getEnemyKey(enemy) === enemyKey) ?? null;
+  const enemy = area?.enemies.find((enemy) => enemy.key === enemyKey) ?? null;
 
   // Entries' names tell them apart (scripts/enemy_curation.py identifies those sharing a name).
   // Enemies are grouped by category, so bosses' "[Boss]" tag is left out.
   // A name still shared (none in the areas reviewed so far) gets the HP as a last resort.
   const enemyLabels = useMemo(() => {
-    const labels = new Map<Enemy, string>();
+    const labels = new Map<EnemyItem, string>();
     for (const enemy of area?.enemies ?? []) {
       // (within its section: e.g. Witch-Hunter Jerren is both an enemy and a friendly character)
       const sameName = area!.enemies.filter(
-        (other) => other.name === enemy.name && getEnemyCategory(other) === getEnemyCategory(enemy),
+        (other) => other.name === enemy.name && other.category === enemy.category,
       );
       const label = enemy.name.replace(" [Boss]", "");
       labels.set(enemy, sameName.length > 1 ? `${label} (${enemy.hp.toLocaleString()} HP)` : label);
@@ -60,21 +57,25 @@ function EnemyPicker({ enemyArea, enemyKey, ngPlus, radahnBeaten, onChange }: Pr
   }, [area]);
 
   // An area without an enemy gets the defenses most of its enemies have, without negation
-  function selectArea(newArea: EnemyArea | null, newNgPlus = ngPlus) {
+  function selectArea(newArea: EnemyAreaItem | null, newNgPlus = ngPlus) {
     onChange(
       newArea
-        ? getAreaSettings(newArea, newNgPlus)
+        ? getEnemySettings(newArea.name, undefined, newNgPlus, false)
         : { enemyArea: null, enemyKey: null, enemyInRealmOfShadow: null },
     );
   }
 
-  function selectEnemy(newEnemy: Enemy | null, newNgPlus = ngPlus, newRadahnBeaten = radahnBeaten) {
+  function selectEnemy(
+    newEnemy: EnemyItem | null,
+    newNgPlus = ngPlus,
+    newRadahnBeaten = radahnBeaten,
+  ) {
     // Clearing the enemy goes back to the area's defaults
     if (!newEnemy || !area) {
       selectArea(area, newNgPlus);
       return;
     }
-    onChange(getEnemySettings(area, newEnemy, newNgPlus, newRadahnBeaten));
+    onChange(getEnemySettings(area.name, newEnemy.key, newNgPlus, newRadahnBeaten));
   }
 
   if (error) {
@@ -98,11 +99,11 @@ function EnemyPicker({ enemyArea, enemyKey, ngPlus, radahnBeaten, onChange }: Pr
         size="small"
         options={area?.enemies ?? []}
         // Grouped by category (in that order in the data)
-        groupBy={getEnemyCategory}
+        groupBy={(enemy) => enemy.category}
         value={enemy}
         disabled={!area}
         getOptionLabel={(option) => enemyLabels.get(option) ?? option.name}
-        isOptionEqualToValue={(option, value) => getEnemyKey(option) === getEnemyKey(value)}
+        isOptionEqualToValue={(option, value) => option.key === value.key}
         onChange={(_, newEnemy) => selectEnemy(newEnemy)}
         renderInput={(params) => <TextField {...params} label="Enemy" />}
       />
@@ -155,9 +156,9 @@ function EnemyPicker({ enemyArea, enemyKey, ngPlus, radahnBeaten, onChange }: Pr
           }
         />
       )}
-      {enemy?.criticalEffects && (
+      {enemy?.criticalEffectsText && (
         <Typography variant="body2" color="text.secondary">
-          {describeCriticalEffects(enemy.criticalEffects)}
+          {enemy.criticalEffectsText}
         </Typography>
       )}
       {getNgPlusStanceRate(ngPlus) !== 1 && (

@@ -26,7 +26,7 @@ import { powerstancesWith } from "../src/app/weaponRequests.ts";
 import { allDamageTypes, allStatusTypes } from "../src/calculator/attackPowerTypes.ts";
 import { allAttributes } from "../src/calculator/attributes.ts";
 import { allPhysicalTypes } from "../src/optimizer/defense.ts";
-import { defaultWeaponFilters, type WeaponFilters } from "../src/app/filters.ts";
+import { defaultWeaponFilters, type WeaponFilters } from "../src/app/weaponFilters.ts";
 
 export function mulberry32(seed: number) {
   return () => {
