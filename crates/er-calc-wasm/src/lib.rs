@@ -22,7 +22,9 @@ use er_calc::requests::enemies::{
     get_area_settings, get_enemy_key, get_enemy_settings, get_ng_plus_label, get_ng_plus_stance_rate, training_dummy,
     TRAINING_DUMMY_AREA,
 };
+use er_calc::requests::filters::{get_request_types, passes_filters, WeaponFilters};
 use er_calc::requests::movesets::{can_two_hand, get_attack_data, ChainLimit};
+use er_calc::requests::named::resolve_weapon;
 use er_calc::requests::page_data::page_data;
 use er_calc::requests::weapon_requests::{with_grip, with_upgrade_level_on_scale, RowChoice};
 use er_calc::requests::{
@@ -430,6 +432,30 @@ pub fn can_two_hand_js(weapon_name: &str, attack: Option<String>) -> Result<bool
         .ok_or_else(|| JsError::new(&format!("no weapon named {weapon_name}")))?
         .weapon;
     Ok(can_two_hand(&data, &weapon, attack.as_deref()))
+}
+
+/// Whether a request with its weapons by name passes the weapon settings' filters that apply
+/// before optimizing (TS `passesFilters`). Throws "no weapon named X" for an unknown weapon name.
+#[wasm_bindgen(js_name = passesFilters)]
+pub fn passes_filters_js(request: JsValue, filters: JsValue) -> Result<bool, JsError> {
+    let data = game_data()?;
+    let request: BuildRequest<WeaponRef> = serde_wasm_bindgen::from_value(request)?;
+    let filters: WeaponFilters = serde_wasm_bindgen::from_value(filters)?;
+    let weapon = resolve_weapon(&data, &request.weapon.0)?;
+    Ok(passes_filters(&request, &weapon, &filters, &data))
+}
+
+/// The damage types and statuses a request with its weapons by name can deal or build up, before
+/// any stats (TS `getRequestTypes`, as an array). Throws "no weapon named X" for an unknown name.
+#[wasm_bindgen(js_name = getRequestTypes)]
+pub fn get_request_types_js(request: JsValue) -> Result<Vec<u32>, JsError> {
+    let data = game_data()?;
+    let request: BuildRequest<WeaponRef> = serde_wasm_bindgen::from_value(request)?;
+    let weapon = resolve_weapon(&data, &request.weapon.0)?;
+    Ok(get_request_types(&request, &weapon, &data)
+        .into_iter()
+        .map(|attack_power_type| attack_power_type as u32)
+        .collect())
 }
 
 /// Builds the optimizer's requests for one app state (er_calc RequestBuilder), with weapons by name

@@ -1,96 +1,23 @@
-import { readFileSync } from "node:fs";
+/**
+ * The table's requests as the Rust engine builds them (its RequestBuilder) for the default app
+ * state with some settings changed
+ */
 import { describe, expect, it } from "vitest";
-import { allAttributes, AttackPowerType, type Attributes } from "../calculator/calculator.ts";
-import {
-  getCharacterLevel,
-  getPlannedStats,
-  startingClasses,
-} from "../optimizer/startingClasses.ts";
-import { optimizeBuild, withUsedLevelsOnly } from "../optimizer/build.ts";
-import { decodeRegulationData } from "../regulationData.ts";
+import { AttackPowerType } from "../calculator/attackPowerTypes.ts";
+import * as engine from "../engine/engine.ts";
+import { getPageData } from "../engine/pageData.ts";
+import { parseRequests, type RawRequests } from "./rustRequests.ts";
 import { defaultAppState, type AppState } from "./useAppState.ts";
-import type { AmmoGroup } from "./useAmmo.ts";
-import { getAshChoices, type Ashes } from "./useAshes.ts";
-import type { Buffable } from "./useBuffable.ts";
-import { getBuffKey, getBuffStats, type Buff } from "./useBuffs.ts";
-import { expandMovesets } from "./useMovesets.ts";
-import { getBuffSelection, getTableRequests, getWeaponRequestBuilder } from "./weaponRequests.ts";
 
-const read = (file: string) =>
-  JSON.parse(readFileSync(new URL(`../../public/${file}`, import.meta.url), "utf8"));
-const weapons = decodeRegulationData(read("regulation-vanilla-v1.17.js"));
-const movesets = expandMovesets(read("movesets.json"));
-const ashes: Ashes = read("ashes.json");
-const buffable: Buffable = read("buffable.json");
-const ammo: AmmoGroup[] = read("ammo.json");
-const allBuffs: Buff[] = read("buffs.json").buffs;
-const ashLabels = new Map(getAshChoices(ashes).map(({ value, label }) => [value, label]));
-
-const toAttributes = (stats: Record<string, number>) =>
-  Object.fromEntries(allAttributes.map((attribute) => [attribute, stats[attribute]])) as Attributes;
-
-/** The table's requests for some settings, worked out the way App does */
+/** The table's requests for some settings (before top N), and whether a moveset was missing */
 function tableRequests(settings: Partial<AppState>) {
-  const state = { ...defaultAppState, ...settings };
-  const selectedBuffs = allBuffs.filter((buff) => state.buffs.includes(getBuffKey(buff)));
-  const plan = getPlannedStats(
-    state.stats,
-    state.plannedStats,
-    startingClasses[state.startingClass],
-  );
-  const attackActive = state.objective !== "spellScaling";
-  const offhandWeaponData = weapons.find(
-    (weapon) => weapon.weaponName === state.offhandWeapon && weapon.affinityId === 0,
-  );
-  const getWeaponRequests = getWeaponRequestBuilder({
-    ...state,
-    ...getBuffSelection(selectedBuffs, state.stackTier, state.health),
-    movesets,
-    buffable,
-    ashes,
-    limit:
-      state.chainLimit.mode === "steps"
-        ? { steps: state.chainLimit.steps }
-        : state.chainLimit.mode === "seconds"
-        ? { seconds: state.chainLimit.seconds }
-        : undefined,
-    countedEnemyHp: state.enemyHp > 0 ? state.enemyHp : undefined,
-    scadutreeBlessingRate: 1,
-    offhandWeaponData,
-    offhandBuffEffects: [],
-    showRowLabels: attackActive && state.attacks.length + state.ashesOfWar.length > 0,
-    ashLabels,
-    bonusAttributes: getBuffStats(selectedBuffs),
-    classAttributes: toAttributes(startingClasses[state.startingClass]),
-    selectedBuffs,
-    catalyst: undefined,
-    castingRequirements: undefined,
-    attackActive,
-    enemyDefenses: {
-      ...state.defenses,
-      [AttackPowerType.PHYSICAL]: {
-        defense: state.defenses[AttackPowerType.PHYSICAL].defense,
-        negation: state.physicalNegation.standard,
-      },
-    },
-    planLevel: getCharacterLevel(plan),
-    planAttributes: toAttributes(plan),
-    startLevel: getCharacterLevel(state.stats),
-    passives: new Map(
-      allBuffs.filter((buff) => buff.kind === "offhand").map((buff) => [buff.name, buff]),
-    ),
-  });
-  return getTableRequests({
-    ...state,
-    weapons,
-    validSelectedWeapons: state.selectedWeapons,
-    ammo,
-    buffable,
-    ashes,
-    getWeaponRequests,
-    attackActive,
-    upgradeLevels: state.upgradeLevels,
-  });
+  const builder = new engine.RequestBuilder({ ...defaultAppState, ...settings });
+  try {
+    const raw = builder.appRequests() as RawRequests & { movesetsMissing: boolean };
+    return { unfilteredRequests: parseRequests(raw), movesetsMissing: raw.movesetsMissing };
+  } finally {
+    builder.free();
+  }
 }
 
 /** Each request's row name (with plain spaces), with its reason if it isn't available */
@@ -100,7 +27,9 @@ const rows = (settings: Partial<AppState>) =>
     return request.unavailableReason ? `${name}: ${request.unavailableReason}` : name;
   });
 
-const fireGrease = getBuffKey({ kind: "consumable", name: "Fire Grease" });
+const fireGrease = getPageData(false).buffs.find(
+  (buff) => buff.kind === "consumable" && buff.name === "Fire Grease",
+)!.key;
 
 describe("getTableRequests", () => {
   it("makes a row for each selected affinity of a weapon picked by name", () => {
@@ -212,44 +141,25 @@ describe("getTableRequests", () => {
       affinityIds: [0],
     }).unfilteredRequests;
     expect(request.unavailableReason).toBeUndefined();
-    expect(request.offhand?.weapon.weaponName).toBe("Nagakiba");
-  });
-
-  it("gives the same results with only the upgrade levels used sent to the worker", () => {
-    // Regular and somber main weapons and off hand weapons, at levels that differ
-    const requests = [
-      ...tableRequests({
-        selectedWeapons: ["Uchigatana", "Moonveil"],
-        attacks: ["R1", "Powerstance L1"],
-        offhandWeapon: "Nagakiba",
-        offhandUpgradeLevel: 10,
-        upgradeLevels: [7, 25],
-        affinityIds: [0, -1],
-      }).unfilteredRequests,
-      ...tableRequests({
-        selectedWeapons: ["Nagakiba"],
-        attacks: ["Powerstance L1"],
-        offhandWeapon: "Moonveil",
-        offhandUpgradeLevel: 25,
-        upgradeLevels: [0],
-        affinityIds: [0, -1],
-      }).unfilteredRequests,
-    ];
-    expect(requests.filter((request) => request.offhand)).toHaveLength(4);
-    for (const request of requests) {
-      const trimmed = structuredClone(withUsedLevelsOnly(request));
-      expect(trimmed.weapon.reinforce.attackRates).toHaveLength(0);
-      expect(Object.keys(trimmed.weapon.levelOverrides ?? {}).length).toBeLessThanOrEqual(2);
-      expect(optimizeBuild(trimmed)).toEqual(optimizeBuild(request));
-    }
+    expect(request.offhand?.weapon).toBe("Nagakiba");
   });
 
   it("leaves out a weapon without the attack, noting the missing moveset", () => {
     const { unfilteredRequests, movesetsMissing } = tableRequests({
       selectedWeapons: ["Astrologer's Staff"],
+      ashesOfWar: ["fixed"],
     });
     expect(unfilteredRequests).toEqual([]);
     expect(movesetsMissing).toBe(true);
+    // An attack none of the picked weapons has isn't one of the attack choices, so it isn't chosen
+    // (as the TS getAppRequests did; the TS test of getTableRequests passed it in unchecked): no
+    // requests, and nothing chosen to miss
+    const unchosen = tableRequests({ selectedWeapons: ["Astrologer's Staff"] });
+    expect(
+      engine.getAttackChoices({ ...defaultAppState, selectedWeapons: ["Astrologer's Staff"] }),
+    ).not.toContain("R1");
+    expect(unchosen.unfilteredRequests).toEqual([]);
+    expect(unchosen.movesetsMissing).toBe(false);
   });
 });
 

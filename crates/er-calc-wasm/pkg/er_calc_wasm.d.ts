@@ -158,6 +158,12 @@ export function getPageData(debug: boolean): any;
 export function getPlannedStats(stats: any, planned: any, base_stats: any): any;
 
 /**
+ * The damage types and statuses a request with its weapons by name can deal or build up, before
+ * any stats (TS `getRequestTypes`, as an array). Throws "no weapon named X" for an unknown name.
+ */
+export function getRequestTypes(request: any): Uint32Array;
+
+/**
  * The stat whose part of a catalyst's spell scaling multiplies the buffs' flat attack, e.g. "fai",
  * or undefined (TS `getSpellScalingAttribute`)
  */
@@ -220,6 +226,12 @@ export function optimizeBuildNamed(request: any): any;
  */
 export function parseAshChoice(choice: string): Array<any>;
 
+/**
+ * Whether a request with its weapons by name passes the weapon settings' filters that apply
+ * before optimizing (TS `passesFilters`). Throws "no weapon named X" for an unknown weapon name.
+ */
+export function passesFilters(request: any, filters: any): boolean;
+
 export function start(): void;
 
 /**
@@ -265,6 +277,7 @@ export interface InitOutput {
     readonly getOffhandBuffChoices: (a: any) => [number, number, number, number];
     readonly getPageData: (a: number) => [number, number, number];
     readonly getPlannedStats: (a: any, b: any, c: any) => [number, number, number];
+    readonly getRequestTypes: (a: any) => [number, number, number, number];
     readonly getSpellScalingAttribute: (a: number, b: number) => [number, number, number, number];
     readonly getUsableAshChoices: (a: any) => [number, number, number];
     readonly getWeaponAttacks: (a: any, b: any) => [number, number, number];
@@ -275,6 +288,7 @@ export interface InitOutput {
     readonly optimizeBuildCached: (a: any) => [number, number, number];
     readonly optimizeBuildNamed: (a: any) => [number, number, number];
     readonly parseAshChoice: (a: number, b: number) => any;
+    readonly passesFilters: (a: any, b: any) => [number, number, number];
     readonly requestbuilder_appRequests: (a: number) => [number, number, number];
     readonly requestbuilder_new: (a: any) => [number, number, number];
     readonly requestbuilder_weaponRequests: (a: number, b: number, c: number, d: number, e: number, f: any) => [number, number, number];

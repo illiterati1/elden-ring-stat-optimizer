@@ -17,6 +17,8 @@ import type { RequestState } from "../app/rustRequests.ts";
 import type { GameConstants } from "./constants.ts";
 import type { PageData } from "./pageData.ts";
 import type { Attribute, Attributes } from "../calculator/attributes.ts";
+import type { AttackPowerType } from "../calculator/attackPowerTypes.ts";
+import type { WeaponFilters } from "../app/weaponFilters.ts";
 
 let started: Promise<void> | undefined;
 let dataLoaded = false;
@@ -165,6 +167,21 @@ export const getSpellScalingAttribute = (buffKeys: readonly string[]): Attribute
 /** The keys of the weapon buffs the state's powerstance off hand weapon can take */
 export const getOffhandBuffChoices = (state: RequestState): string[] =>
   wasm.getOffhandBuffChoices(state);
+
+/**
+ * Whether a request (weapons by name) passes the weapon settings' filters that apply before
+ * optimizing (all but top N)
+ * @throws for a weapon name the game data doesn't have
+ */
+export const passesFilters = (request: NamedRequest, filters: WeaponFilters): boolean =>
+  wasm.passesFilters(request, filters);
+
+/**
+ * The damage types and statuses a request (weapons by name) can deal or build up, before any stats
+ * @throws for a weapon name the game data doesn't have
+ */
+export const getRequestTypes = (request: NamedRequest): Set<AttackPowerType> =>
+  new Set(Array.from(wasm.getRequestTypes(request)) as AttackPowerType[]);
 
 /** Optimizes a request whose weapons are named, looked up in the game data */
 export const optimizeBuildNamed = (request: NamedRequest): BuildResult =>

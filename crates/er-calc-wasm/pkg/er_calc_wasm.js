@@ -525,6 +525,22 @@ export function getPlannedStats(stats, planned, base_stats) {
 }
 
 /**
+ * The damage types and statuses a request with its weapons by name can deal or build up, before
+ * any stats (TS `getRequestTypes`, as an array). Throws "no weapon named X" for an unknown name.
+ * @param {any} request
+ * @returns {Uint32Array}
+ */
+export function getRequestTypes(request) {
+    const ret = wasm.getRequestTypes(request);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v1 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v1;
+}
+
+/**
  * The stat whose part of a catalyst's spell scaling multiplies the buffs' flat attack, e.g. "fai",
  * or undefined (TS `getSpellScalingAttribute`)
  * @param {string[]} buff_keys
@@ -671,6 +687,21 @@ export function parseAshChoice(choice) {
     const len0 = WASM_VECTOR_LEN;
     const ret = wasm.parseAshChoice(ptr0, len0);
     return ret;
+}
+
+/**
+ * Whether a request with its weapons by name passes the weapon settings' filters that apply
+ * before optimizing (TS `passesFilters`). Throws "no weapon named X" for an unknown weapon name.
+ * @param {any} request
+ * @param {any} filters
+ * @returns {boolean}
+ */
+export function passesFilters(request, filters) {
+    const ret = wasm.passesFilters(request, filters);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] !== 0;
 }
 
 export function start() {
@@ -1129,6 +1160,11 @@ function getArrayJsValueFromWasm0(ptr, len) {
     return result;
 }
 
+function getArrayU32FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getUint32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
+}
+
 function getArrayU8FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return getUint8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len);
@@ -1161,6 +1197,14 @@ function getInt32ArrayMemory0() {
 function getStringFromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return decodeText(getUint8ArrayMemory0().subarray(ptr, ptr + len));
+}
+
+let cachedUint32ArrayMemory0 = null;
+function getUint32ArrayMemory0() {
+    if (cachedUint32ArrayMemory0 === null || cachedUint32ArrayMemory0.byteLength === 0) {
+        cachedUint32ArrayMemory0 = new Uint32Array(wasm.memory.buffer);
+    }
+    return cachedUint32ArrayMemory0;
 }
 
 let cachedUint8ArrayMemory0 = null;
@@ -1281,6 +1325,7 @@ function __wbg_finalize_init(instance, module) {
     cachedDataViewMemory0 = null;
     cachedFloat64ArrayMemory0 = null;
     cachedInt32ArrayMemory0 = null;
+    cachedUint32ArrayMemory0 = null;
     cachedUint8ArrayMemory0 = null;
     wasm.__wbindgen_start();
     return wasm;

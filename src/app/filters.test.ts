@@ -1,30 +1,37 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { AttackPowerType } from "../calculator/attackPowerTypes.ts";
-import type { AttackDataHit, BuildRequest } from "../optimizer/build.ts";
-import { decodeRegulationData } from "../regulationData.ts";
-import { getRequestTypes, passesFilters as passesFiltersWith } from "./filters.ts";
+import type { AttackDataHit } from "../optimizer/build.ts";
+import type { BuildRequest } from "../engine/types.ts";
+import { findWeapon, getRequestTypes, passesFilters } from "../engine/engine.ts";
 import { defaultWeaponFilters, type WeaponFilters } from "./weaponFilters.ts";
-import { expandMovesets } from "./useMovesets.ts";
+import { RustRequestBuilder } from "./rustRequests.ts";
+import { defaultAppState } from "./useAppState.ts";
 
-const weapons = decodeRegulationData(
-  JSON.parse(
-    readFileSync(new URL("../../public/regulation-vanilla-v1.17.js", import.meta.url), "utf8"),
-  ),
-);
+/** A built request's fields the filters don't read, with no attack, buffs or off hand weapon */
+const template = (() => {
+  const builder = new RustRequestBuilder(defaultAppState);
+  try {
+    const [built] = builder.weaponRequests("Uchigatana", undefined, {
+      attack: "R1",
+      ashOfWar: "",
+      upgradeLevel: 25,
+      twoHanding: false,
+    });
+    const { attack: _a, buffs: _b, offhand: _o, catalyst: _c, ...rest } = built;
+    return rest;
+  } finally {
+    builder.free();
+  }
+})();
 
-const movesets = expandMovesets(
-  JSON.parse(readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8")),
-);
-
-const passesFilters = (request: BuildRequest, filters: WeaponFilters) =>
-  passesFiltersWith(request, filters, movesets);
-
+/** A request for the weapon with this name, at +25 */
 function request(name: string, extra: Partial<BuildRequest> = {}): BuildRequest {
-  const weapon = weapons.find((weapon) => weapon.name === name);
-  if (!weapon) throw new Error(`No weapon named ${name}`);
-  return { weapon, regularUpgradeLevel: 25, ...extra } as BuildRequest;
+  if (!findWeapon(name)) throw new Error(`No weapon named ${name}`);
+  return { ...template, weapon: name, regularUpgradeLevel: 25, ...extra };
 }
+
+/** The game data's weapon with this name */
+const weapon = (name: string) => findWeapon(name)!;
 
 const hit = (extra: Partial<AttackDataHit> = {}): AttackDataHit => ({
   motionValue: 100,
@@ -84,7 +91,7 @@ describe("weapon filters", () => {
 
     const uchigatana = request("Uchigatana");
     const light = { ...defaultWeaponFilters, maxWeight: { enabled: true, value: 5 } };
-    expect(uchigatana.weapon.weight).toBe(5.5);
+    expect(weapon("Uchigatana").weight).toBe(5.5);
     expect(passesFilters(uchigatana, light)).toBe(false);
     expect(passesFilters(uchigatana, { ...light, maxWeight: { enabled: true, value: 5.5 } })).toBe(
       true,
@@ -106,7 +113,7 @@ describe("weapon filters", () => {
       },
     });
     const uchigatana = request("Uchigatana");
-    expect(uchigatana.weapon.requirements).toMatchObject({ str: 11, dex: 15 });
+    expect(weapon("Uchigatana").requirements).toMatchObject({ str: 11, dex: 15 });
     expect(passesFilters(uchigatana, max({ str: 11, dex: 15 }))).toBe(true);
     expect(passesFilters(uchigatana, max({ dex: 14 }))).toBe(false);
     expect(
@@ -119,9 +126,8 @@ describe("weapon filters", () => {
       }),
     ).toBe(true);
 
-    const greatsword = request("Greatsword");
     const powerstanced = request("Uchigatana", {
-      offhand: { weapon: greatsword.weapon, regularUpgradeLevel: 25, stanceBase: 0 },
+      offhand: { weapon: "Greatsword", regularUpgradeLevel: 25, stanceBase: 0 },
     });
     expect(passesFilters(powerstanced, max({ str: 11, dex: 15 }))).toBe(false);
   });

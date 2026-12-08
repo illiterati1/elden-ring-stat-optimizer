@@ -1,23 +1,17 @@
 /**
- * The page's Rust request building (rustRequests.ts): the WASM RequestBuilder gives the TS
- * getAppRequests' requests with their weapons by name, and StableRequests keeps their identity.
+ * The page's Rust request building (rustRequests.ts): the WASM RequestBuilder gives the requests
+ * saved in fixtures/requests.jsonl.gz (the TS getAppRequests'), with their weapons by name, and
+ * StableRequests keeps their identity.
  */
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as engine from "../engine/engine.ts";
-import type { BuildRequest as WeaponRequest } from "../optimizer/build.ts";
+import type { Weapon } from "../calculator/weapon.ts";
 import type { BuildRequest } from "../engine/types.ts";
-import { toNamedRequest } from "../../test/toNamedRequest.ts";
+import { weaponTypeAmmoClasses } from "../engine/constants.ts";
+import { getPageData } from "../engine/pageData.ts";
 import { differences, fixtureFiles, readFixtures } from "../../test/fixtures.ts";
-import { readGameData } from "../../test/requestFixtures.ts";
-import { getAppRequests } from "./appRequests.ts";
-import {
-  findWeaponWithAmmo,
-  getAmmoKey,
-  getAmmoLabel,
-  weaponTypeAmmoClasses,
-  withAmmo,
-} from "./useAmmo.ts";
+import type { RequestRecord } from "../../test/requestFixtures.ts";
 import { defaultAppState, type AppState } from "./useAppState.ts";
 import type { RowChoice } from "./pins.ts";
 import { getRequestKey } from "./results.ts";
@@ -37,8 +31,31 @@ const publicDir = new URL("../../public/", import.meta.url);
 /** What the Rust engine loads (built from public/'s JSON by `npm run data:rkyv`) */
 const archive = readFileSync(new URL("game-data.rkyv", publicDir));
 const wasmBytes = readFileSync(new URL("er_calc_wasm_bg.wasm", pkg));
-const data = readGameData(publicDir);
-const weaponsByName = new Map(data.weapons.map((weapon) => [weapon.name, weapon]));
+const pageData = getPageData(false);
+/** The game data's weapons, by name */
+const weaponsByName = new Map(pageData.weapons.map((weapon) => [weapon.name, weapon]));
+/** Each ammunition group, with its key, label and class */
+const ammo = pageData.ammo;
+
+/** The saved request records (the TS request building's outputs) */
+const records = readFixtures<RequestRecord>(fixtureFiles.requests);
+/** The saved record with this label */
+const record = (label: string) => {
+  const found = records.find((candidate) => candidate.label === label);
+  if (!found) throw new Error(`No record ${label}`);
+  return found;
+};
+/** The saved appRequests records' states and outputs (none is an error) */
+const appRequestRecords = records.filter((candidate) => candidate.kind === "appRequests") as {
+  label: string;
+  input: { state: AppState };
+  output: {
+    requests: BuildRequest[];
+    derivedWeapons?: Record<string, Weapon>;
+    movesetsMissing: boolean;
+    plan: unknown;
+  };
+}[];
 
 /** Rust and V8 can differ in the last bit of e.g. `pow` */
 const tolerance = 1e-9;
@@ -65,9 +82,6 @@ const encode = (value: unknown): unknown =>
  */
 const compare = (expected: unknown, actual: unknown) =>
   differences(encode(expected), encode(actual), "", tolerance).slice(0, 20);
-
-/** TS requests as Rust gives them: their weapons by name */
-const named = (requests: readonly WeaponRequest[]) => requests.map(toNamedRequest);
 
 /** @returns the Rust requests for a state */
 const build = (state: AppState) => {
@@ -104,37 +118,46 @@ describe("Rust request building on the page", () => {
       await loadRustRequests(archive, wasmBytes);
     });
 
-    it("matches the TS getAppRequests on the default state", () => {
-      const ts = getAppRequests(defaultState, data);
+    it("matches the saved getAppRequests on the default state", () => {
+      const saved = record("appRequests default");
+      expect(saved.input.state).toEqual(defaultState);
       const builder = new RustRequestBuilder(defaultState);
       const rust = builder.appRequests();
       builder.free();
       expect(rust.requests.length).toBeGreaterThan(0);
-      expect(compare(named(ts.requests), rust.requests)).toEqual([]);
-      expect(rust.movesetsMissing).toBe(ts.movesetsMissing);
-      expect(rust.plan).toEqual(ts.plan);
+      expect(compare(saved.output.requests, rust.requests)).toEqual([]);
+      expect(rust.movesetsMissing).toBe(saved.output.movesetsMissing);
+      expect(rust.plan).toEqual(saved.output.plan);
       // Game data weapons, by name
       expect(rust.requests.every((r) => weaponsByName.has(r.weapon))).toBe(true);
     });
 
     it("requests name ranged weapons with their ammunition", () => {
-      const state: AppState = {
-        ...defaultState,
-        selectedWeapons: ["Uchigatana", "Longbow", "Heavy Crossbow"],
-        attacks: ["R1", "Standard Shot"],
-        selectedAmmo: data.ammo.map(getAmmoKey),
-      };
-      const ts = getAppRequests(state, data);
-      const builder = new RustRequestBuilder(state);
+      // The saved state with the most ranged weapons with ammunition
+      const derivedCount = (saved: typeof appRequestRecords[number]) =>
+        Object.keys(saved.output.derivedWeapons ?? {}).length;
+      const saved = appRequestRecords.reduce((best, candidate) =>
+        derivedCount(candidate) > derivedCount(best) ? candidate : best,
+      );
+      expect(derivedCount(saved)).toBeGreaterThan(1);
+      const builder = new RustRequestBuilder(saved.input.state);
       const rust = builder.appRequests();
       builder.free();
-      expect(compare(named(ts.requests), rust.requests)).toEqual([]);
+      expect(compare(saved.output.requests, rust.requests)).toEqual([]);
       // e.g. "Longbow (Arrow)", which the engine finds as the bow firing it
       const ranged = rust.requests.filter((r) => !weaponsByName.has(r.weapon));
       expect(ranged.length).toBeGreaterThan(0);
       for (const request of ranged) {
-        expect(request.weapon).toMatch(/^(Longbow|Heavy Crossbow) \(.+\)$/);
+        const [, base, label] = /^(.+) \((.+)\)$/.exec(request.weapon)!;
+        expect(weaponsByName.has(base), request.weapon).toBe(true);
+        expect(
+          ammo.some((group) => group.label === label),
+          request.weapon,
+        ).toBe(true);
         expect(findWeapon(request.weapon)?.name).toBe(request.weapon);
+        expect(
+          compare(saved.output.derivedWeapons![request.weapon], findWeapon(request.weapon)),
+        ).toEqual([]);
       }
       for (const request of rust.requests) {
         if (request.offhand) expect(weaponsByName.has(request.offhand.weapon)).toBe(true);
@@ -142,24 +165,17 @@ describe("Rust request building on the page", () => {
       }
     });
 
-    it("matches the TS getAppRequests on every 10th saved appRequests state", () => {
-      const states = readFixtures<{ kind: string; input: { state: AppState } }>(
-        fixtureFiles.requests,
-      )
-        .filter((record) => record.kind === "appRequests")
-        .filter((_, i) => i % 10 === 0)
-        .map((record) => record.input.state);
-      expect(states.length).toBeGreaterThan(100);
+    it("matches the saved getAppRequests on every 10th saved appRequests state", () => {
+      const saved = appRequestRecords.filter((_, i) => i % 10 === 0);
+      expect(saved.length).toBeGreaterThan(100);
       const found: string[] = [];
       let compared = 0;
-      for (const state of states) {
-        let ts;
-        try {
-          ts = getAppRequests(state, data).requests;
-        } catch {
-          continue;
-        }
-        found.push(...compare(named(ts), build(state)).slice(0, 20 - found.length));
+      for (const { label, input, output } of saved) {
+        found.push(
+          ...compare(output.requests, build(input.state))
+            .slice(0, 20 - found.length)
+            .map((difference) => `${label}  ${difference}`),
+        );
         compared++;
       }
       expect(compared).toBeGreaterThan(100);
@@ -169,11 +185,7 @@ describe("Rust request building on the page", () => {
     it("builds the same requests from the fields the page sends (requestStateKeys)", () => {
       // The page sends Rust only requestStateKeys' fields; the tests and the MCP server send the
       // whole state
-      const states = readFixtures<{ kind: string; input: { state: AppState } }>(
-        fixtureFiles.requests,
-      )
-        .filter((record) => record.kind === "appRequests")
-        .map((record) => record.input.state);
+      const states = appRequestRecords.map((saved) => saved.input.state);
       expect(states.length).toBeGreaterThanOrEqual(2_827);
       const raw = (state: RequestState) => {
         const builder = new engine.RequestBuilder(state);
@@ -225,12 +237,36 @@ describe("Rust request building on the page", () => {
     });
 
     it("findWeapon finds the weapons findWeaponWithAmmo does, by every bow and ammunition name", () => {
-      const names = new Set<string>();
-      for (const weapon of data.weapons) {
-        if (!weaponTypeAmmoClasses.has(weapon.weaponType)) continue;
-        for (const group of data.ammo) names.add(`${weapon.name} (${getAmmoLabel(group)})`);
+      // The saved ammoWeapon records: a ranged weapon firing some ammunition (TS withAmmo)
+      const saved = new Map(
+        records
+          .filter((candidate) => candidate.kind === "ammoWeapon")
+          .map(({ input, output }) => [`${input.weapon}\n${input.ammo}`, output as Weapon]),
+      );
+      expect(saved.size).toBeGreaterThan(500);
+      // (labels name groups: each is one group's)
+      expect(new Set(ammo.map((group) => group.label)).size).toBe(ammo.length);
+      /** Each name's weapon as TS findWeaponWithAmmo finds it: null for none */
+      const expected = new Map<string, () => Weapon | null>();
+      let fromRecords = 0;
+      for (const weapon of pageData.weapons) {
+        const ammoClass = weaponTypeAmmoClasses.get(weapon.weaponType);
+        if (!ammoClass) continue;
+        for (const group of ammo) {
+          const name = `${weapon.name} (${group.label})`;
+          if (group.class !== ammoClass) {
+            expected.set(name, () => null);
+            continue;
+          }
+          const record = saved.get(`${weapon.name}\n${group.key}`);
+          if (record) fromRecords++;
+          // (the ones no record has: withAmmo as the engine has it, held to the records in
+          // test/wasm-requests.test.ts)
+          expected.set(name, () => record ?? engine.getAmmoWeapon(weapon.name, group.key));
+        }
       }
-      const ammoClasses = new Set(data.ammo.map((group) => group.class));
+      expect(fromRecords).toBe(saved.size);
+      const ammoClasses = new Set(ammo.map((group) => group.class));
       expect(ammoClasses.size).toBeGreaterThan(2);
       // ... plus names that aren't: a melee weapon with arrows, cut short, unknown, empty, doubled
       const nonMatches = [
@@ -246,12 +282,20 @@ describe("Rust request building on the page", () => {
       let found = 0;
       let notFound = 0;
       const wrong: string[] = [];
-      for (const name of [...names, ...nonMatches, "Longbow", "Uchigatana"]) {
-        const expected = findWeaponWithAmmo(name, weaponsByName, data.ammo, withAmmo);
+      for (const name of nonMatches) expected.set(name, () => null);
+      for (const name of ["Longbow", "Uchigatana"]) {
+        expected.set(name, () => {
+          const weapon = engine.findWeapon(name)!;
+          expect(weapon.name).toBe(name);
+          return weapon;
+        });
+      }
+      for (const [name, get] of expected) {
+        const weapon = get();
         const actual = findWeapon(name);
-        if (expected) found++;
+        if (weapon) found++;
         else notFound++;
-        wrong.push(...compare(expected ?? null, actual ?? null).map((d) => `${name}  ${d}`));
+        wrong.push(...compare(weapon, actual ?? null).map((d) => `${name}  ${d}`));
       }
       for (const name of nonMatches) expect(findWeapon(name), name).toBeUndefined();
       // (a bow only fires its own class of ammunition, so many of the names are neither)
@@ -262,11 +306,14 @@ describe("Rust request building on the page", () => {
 
     it("keeps a request holding an infinite number exact (JSON would make it null)", () => {
       const state: AppState = { ...defaultState, enemyHp: Infinity };
-      const ts = getAppRequests(state, data).requests;
+      // The default state's saved requests, counting the infinite HP
+      const expected = record("appRequests default").output.requests.map(
+        (request: BuildRequest) => ({ ...request, enemyHp: Infinity }),
+      );
       const rust = build(state);
       expect(rust.length).toBeGreaterThan(0);
       expect(rust.every((request) => request.enemyHp === Infinity)).toBe(true);
-      expect(compare(named(ts), rust)).toEqual([]);
+      expect(compare(expected, rust)).toEqual([]);
     });
 
     it("reuses unchanged requests when given a StableRequests", () => {
@@ -327,7 +374,7 @@ describe("Rust request building on the page", () => {
     });
 
     it("reuses a ranged weapon's requests with its ammunition", () => {
-      const arrow = data.ammo.find((group) => group.class === "arrow")!;
+      const arrow = ammo.find((group) => group.class === "arrow")!;
       const stable = new StableRequests();
       const appRequests = (state: AppState) => {
         const builder = new RustRequestBuilder(state);
@@ -342,7 +389,7 @@ describe("Rust request building on the page", () => {
         weaponTypes: [],
         selectedWeapons: ["Longbow"],
         attacks: ["Standard Shot"],
-        selectedAmmo: [getAmmoKey(arrow)],
+        selectedAmmo: [arrow.key],
       };
       const first = appRequests(bow);
       expect(first.length).toBeGreaterThan(0);
@@ -430,12 +477,12 @@ describe("Rust request building on the page", () => {
     });
 
     it("keeps unchanged request objects when one changes", () => {
-      const [arrow, boneArrow] = data.ammo.filter((group) => group.class === "arrow");
+      const [arrow, boneArrow] = ammo.filter((group) => group.class === "arrow");
       const state: AppState = {
         ...defaultState,
         selectedWeapons: ["Uchigatana", "Longbow", "Dagger"],
         attacks: ["R1", "Standard Shot"],
-        selectedAmmo: [getAmmoKey(arrow)],
+        selectedAmmo: [arrow.key],
       };
       const stable = new StableRequests();
       const first = stable.update(build(state));
@@ -443,7 +490,7 @@ describe("Rust request building on the page", () => {
       expect(first.filter(isBow).length).toBeGreaterThan(0);
       expect(first.filter((request) => !isBow(request)).length).toBeGreaterThan(0);
       // Another arrow changes only the Longbow's requests
-      const second = stable.update(build({ ...state, selectedAmmo: [getAmmoKey(boneArrow)] }));
+      const second = stable.update(build({ ...state, selectedAmmo: [boneArrow.key] }));
       expect(second).not.toBe(first);
       expect(second.length).toBe(first.length);
       second.forEach((request, i) => {
@@ -452,7 +499,7 @@ describe("Rust request building on the page", () => {
       });
       // A request whose key stays but whose values change is a new object
       const third = stable.update(
-        build({ ...state, selectedAmmo: [getAmmoKey(boneArrow)], enemyHp: 12_345 }),
+        build({ ...state, selectedAmmo: [boneArrow.key], enemyHp: 12_345 }),
       );
       expect(third.length).toBe(second.length);
       expect(third.every((request, i) => getRequestKey(request) === getRequestKey(second[i]))).toBe(
@@ -464,7 +511,7 @@ describe("Rust request building on the page", () => {
         build({
           ...state,
           selectedWeapons: ["Uchigatana"],
-          selectedAmmo: [getAmmoKey(boneArrow)],
+          selectedAmmo: [boneArrow.key],
           enemyHp: 12_345,
         }),
       );
@@ -473,35 +520,45 @@ describe("Rust request building on the page", () => {
     });
 
     it("finds a pinned ranged weapon by its ammunition name", () => {
-      const longbow = weaponsByName.get("Longbow")!;
-      const arrow = data.ammo.find(
-        (group) =>
-          getAmmoLabel(group) === "Arrow" &&
-          weaponTypeAmmoClasses.get(longbow.weaponType) === group.class,
-      )!;
       const pin: RowChoice = { attack: "R1", ashOfWar: "", upgradeLevel: 25, twoHanding: true };
-      const ts = getAppRequests(defaultState, data).getWeaponRequests(
-        withAmmo(longbow, arrow),
-        undefined,
-        pin,
-      );
+      // (the default state with an arrow selected, which a pin's requests don't read)
+      const saved = record("weaponRequests default Longbow R1  2h");
+      expect(saved.input).toMatchObject({ weapon: "Longbow", ammo: "arrow:Arrow", choice: pin });
+      expect(saved.input.unavailableReason).toBeUndefined();
+      expect(saved.input.state).toEqual({ ...defaultState, selectedAmmo: ["arrow:Arrow"] });
       const builder = new RustRequestBuilder(defaultState);
       const rust = builder.weaponRequests("Longbow (Arrow)", undefined, pin);
       builder.free();
       expect(rust.length).toBeGreaterThan(0);
-      expect(compare(named(ts), rust)).toEqual([]);
+      expect(compare(saved.output.requests, rust)).toEqual([]);
       expect(rust[0].weapon).toBe("Longbow (Arrow)");
     });
 
     it("gives a game data weapon's pin requests", () => {
-      const weapon = weaponsByName.get("Uchigatana")!;
-      const pin: RowChoice = { attack: "R1", ashOfWar: "", upgradeLevel: 10, twoHanding: false };
-      const ts = getAppRequests(defaultState, data).getWeaponRequests(weapon, "reason", pin);
+      const pin: RowChoice = { attack: "R1", ashOfWar: "", upgradeLevel: 25, twoHanding: false };
+      const saved = record("weaponRequests default Uchigatana R1  1h");
+      expect(saved.input).toMatchObject({ weapon: "Uchigatana", choice: pin });
+      expect(saved.input.unavailableReason).toBeUndefined();
+      expect(saved.input.state).toEqual({ ...defaultState, selectedAmmo: ["arrow:Arrow"] });
+      // The saved requests, with the reason given
+      const expected = saved.output.requests.map((request: BuildRequest) => ({
+        ...request,
+        unavailableReason: "reason",
+      }));
       const builder = new RustRequestBuilder(defaultState);
       const rust = builder.weaponRequests("Uchigatana", "reason", pin);
       builder.free();
-      expect(compare(named(ts), rust)).toEqual([]);
+      expect(rust.length).toBeGreaterThan(0);
+      expect(compare(expected, rust)).toEqual([]);
       expect(rust.every((request) => request.weapon === "Uchigatana")).toBe(true);
+      // At another upgrade level, in another saved state
+      const other = record("weaponRequests state 560 Claws of Night R1  1h");
+      expect(other.input.choice.upgradeLevel).toBe(10);
+      const otherBuilder = new RustRequestBuilder(other.input.state);
+      const atTen = otherBuilder.weaponRequests("Claws of Night", undefined, other.input.choice);
+      otherBuilder.free();
+      expect(atTen.length).toBeGreaterThan(0);
+      expect(compare(other.output.requests, atTen)).toEqual([]);
     });
 
     it("throws for a weapon name it doesn't know", () => {
