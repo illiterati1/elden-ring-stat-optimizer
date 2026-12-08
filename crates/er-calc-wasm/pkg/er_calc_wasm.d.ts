@@ -104,6 +104,11 @@ export function getBreakdown(options: any, leveled: any): any;
 export function getBuffEffects(buff_keys: string[], stack_tier: number, health: number): any;
 
 /**
+ * The stats the buffs with these keys add (TS `getBuffStats`)
+ */
+export function getBuffStats(buff_keys: string[]): any;
+
+/**
  * A character's level for their stats (TS `getCharacterLevel`)
  */
 export function getCharacterLevel(stats: any): number;
@@ -137,9 +142,27 @@ export function getNgPlusLabel(ng_plus: number): string;
 export function getNgPlusStanceRate(ng_plus: number): number;
 
 /**
+ * The keys of the weapon buffs the state's powerstance off hand weapon can take (TS
+ * `getOffhandBuffChoices` of `getOffhandWeaponData`)
+ */
+export function getOffhandBuffChoices(state: any): string[];
+
+/**
+ * The page's lists (er_calc `PageData`: weapon summaries, buffs, ammunition, enemy areas… with
+ * their keys, labels and descriptions); with `debug`, the Training Dummy area too
+ */
+export function getPageData(debug: boolean): any;
+
+/**
  * The stats to optimize from (TS `getPlannedStats`)
  */
 export function getPlannedStats(stats: any, planned: any, base_stats: any): any;
+
+/**
+ * The stat whose part of a catalyst's spell scaling multiplies the buffs' flat attack, e.g. "fai",
+ * or undefined (TS `getSpellScalingAttribute`)
+ */
+export function getSpellScalingAttribute(buff_keys: string[]): string | undefined;
 
 /**
  * The Ash of War picker's choices for the state's picked weapons (TS `getUsableAshChoices`):
@@ -233,13 +256,17 @@ export interface InitOutput {
     readonly getAttackData: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any, i: number, j: number) => [number, number, number];
     readonly getBreakdown: (a: any, b: any) => [number, number, number];
     readonly getBuffEffects: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly getBuffStats: (a: number, b: number) => [number, number, number];
     readonly getCharacterLevel: (a: any) => [number, number, number];
     readonly getConstants: () => [number, number, number];
     readonly getEnemySettings: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly getHpStops: (a: number, b: number) => [number, number, number, number];
     readonly getNgPlusLabel: (a: number) => [number, number];
     readonly getNgPlusStanceRate: (a: number) => number;
+    readonly getOffhandBuffChoices: (a: any) => [number, number, number, number];
+    readonly getPageData: (a: number) => [number, number, number];
     readonly getPlannedStats: (a: any, b: any, c: any) => [number, number, number];
+    readonly getSpellScalingAttribute: (a: number, b: number) => [number, number, number, number];
     readonly getUsableAshChoices: (a: any) => [number, number, number];
     readonly getWeaponAttacks: (a: any, b: any) => [number, number, number];
     readonly getWeapons: () => [number, number, number];

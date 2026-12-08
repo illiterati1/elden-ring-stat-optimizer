@@ -6,7 +6,7 @@ use serde::Serialize;
 use super::data::{EnemiesFile, Enemy, EnemyArea, EnemyRole};
 use crate::attack_power::{ByType, FIRE, HOLY, LIGHTNING, MAGIC, PHYSICAL};
 use crate::calculator::CalcError;
-use crate::js::js_round;
+use crate::js::{js_number_string, js_round};
 use crate::optimizer::build::attack::CriticalEffect;
 use crate::optimizer::defense::{ByPhysicalType, Defense, Defenses};
 use crate::weapon::EnemyType;
@@ -228,5 +228,109 @@ mod tests {
             "Cannot read properties of undefined (reading 'hp')"
         );
         assert!(ng_plus_rates(7, "hp").is_ok());
+    }
+}
+
+/// The label of the group an enemy is listed in (TS `getEnemyCategory`)
+pub fn get_enemy_category(enemy: &Enemy) -> &'static str {
+    match enemy.role {
+        EnemyRole::Friendly => "Friendly",
+        EnemyRole::Boss => "Bosses",
+        EnemyRole::Neutral => "Neutral",
+        EnemyRole::Normal => "Enemies",
+    }
+}
+
+/// What an enemy's critical effects do, the attacks with the same effect together, e.g.
+/// "Riposte, Backstab and Lifesteal Fist's and Golden Crux's grabs: ×0.7 damage" (TS
+/// `describeCriticalEffects`)
+pub fn describe_critical_effects(effects: &IndexMap<String, CriticalEffect>) -> String {
+    let mut by_description: IndexMap<String, Vec<&str>> = IndexMap::new();
+    // (grabs last; a stable sort, as the TS's)
+    let mut entries: Vec<(&String, &CriticalEffect)> = effects.iter().collect();
+    entries.sort_by_key(|(attack, _)| *attack == "Grab");
+    for (attack, effect) in entries {
+        // (`x && text`: 0, NaN and a missing value leave it out)
+        let damage = effect
+            .damage_rate
+            .filter(|&rate| rate != 0.0 && !rate.is_nan())
+            .map(|rate| {
+                format!(
+                    "×{} damage{}",
+                    js_number_string(rate),
+                    if effect.from.is_some() { " on its big hit" } else { "" }
+                )
+            });
+        let hp = effect
+            .hp_rate
+            .filter(|&rate| rate != 0.0 && !rate.is_nan())
+            .map(|rate| {
+                format!(
+                    "loses {}% of its max HP",
+                    js_number_string(js_round(rate * 1000.0) / 10.0)
+                )
+            });
+        let description = [damage, hp].into_iter().flatten().collect::<Vec<_>>().join(", and ");
+        let name = if attack == "Grab" {
+            "Lifesteal Fist's and Golden Crux's grabs"
+        } else {
+            attack.as_str()
+        };
+        by_description.entry(description).or_default().push(name);
+    }
+    by_description
+        .iter()
+        .map(|(description, attacks)| {
+            let names = match attacks.split_last() {
+                Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+                _ => attacks[0].to_string(),
+            };
+            format!("{names}: {description}")
+        })
+        .collect::<Vec<_>>()
+        .join(". ")
+}
+
+/// The debug Training Dummy area's name (TS `trainingDummyArea.name`)
+pub const TRAINING_DUMMY_AREA: &str = "Training Dummy";
+
+/// The Boss Arena mod's training dummy (NpcParam 36600015), for in-game tests: the TS
+/// `trainingDummyArea`, which says where each number comes from. Only offered with ?debug.
+const TRAINING_DUMMY_JSON: &str = r#"{"areas": [{
+  "name": "Training Dummy",
+  "region": "Boss Arena (mod)",
+  "defense": [123.2, 123.2, 123.2, 123.2, 123.2],
+  "ngPlusDefense": [144.4, 144.4, 144.4, 144.4, 144.4],
+  "enemies": [{
+    "name": "Training Dummy",
+    "npcParamIds": [36600015],
+    "hp": 74212,
+    "stance": 100,
+    "defense": [123.2, 123.2, 123.2, 123.2, 123.2],
+    "negation": [0, -10, -20, -30, -5, -15, -25, -35],
+    "ngPlus": {"hp": 254846, "defense": [144.4, 144.4, 144.4, 144.4, 144.4]},
+    "ripostes": ["Riposte"]
+  }]
+}]}"#;
+
+/// The debug Training Dummy area alone, as an enemies file (its one area is
+/// [`TRAINING_DUMMY_AREA`])
+pub fn training_dummy() -> EnemiesFile {
+    serde_json::from_str(TRAINING_DUMMY_JSON).expect("the training dummy's JSON is valid")
+}
+
+#[cfg(test)]
+mod training_dummy_tests {
+    use super::*;
+
+    #[test]
+    fn training_dummy_reads() {
+        let file = training_dummy();
+        assert_eq!(file.areas.len(), 1);
+        assert_eq!(file.areas[0].name, TRAINING_DUMMY_AREA);
+        assert_eq!(
+            get_enemy_key(&file, &file.areas[0].enemies[0]),
+            "Training Dummy|36600015"
+        );
     }
 }

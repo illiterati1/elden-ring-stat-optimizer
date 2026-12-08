@@ -5,6 +5,7 @@
 pub mod ammo;
 pub mod archive_file;
 pub mod ashes;
+pub mod buff_descriptions;
 pub mod buffs;
 pub mod constants;
 pub mod data;
@@ -12,6 +13,7 @@ pub mod enemies;
 pub mod filters;
 pub mod movesets;
 pub mod named;
+pub mod page_data;
 pub mod ranged;
 pub mod regulation;
 pub mod weapon_requests;

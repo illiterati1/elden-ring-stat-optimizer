@@ -2991,7 +2991,7 @@ impl EnemiesFile {
 }
 
 /// enemies.json as written: what [`EnemiesFile`] reads from and writes back
-mod enemies_json {
+pub mod enemies_json {
     use super::{js, CriticalEffect, Deserialize, EnemyType, IndexMap, Serialize};
 
     #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]

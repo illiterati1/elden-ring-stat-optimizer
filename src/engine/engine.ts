@@ -15,6 +15,8 @@ import type { EnemySettings } from "../app/useEnemies.ts";
 import type { NamedRequest } from "../optimizer/worker.ts";
 import type { RequestState } from "../app/rustRequests.ts";
 import type { GameConstants } from "./constants.ts";
+import type { PageData } from "./pageData.ts";
+import type { Attribute, Attributes } from "../calculator/attributes.ts";
 
 let started: Promise<void> | undefined;
 let dataLoaded = false;
@@ -145,6 +147,24 @@ export const getHpStops = (buffKeys: string[]): number[] => Array.from(wasm.getH
 
 /** Whether the buffs with these two keys can't be active together */
 export const buffsConflict = (a: string, b: string): boolean => wasm.buffsConflict(a, b);
+
+/** The page's lists (see pageData.ts, which keeps them) */
+export const getPageDataJs = (debug: boolean): PageData => wasm.getPageData(debug) as PageData;
+
+/** The stats the buffs with these keys add (not counted towards level); unknown keys are left out */
+export const getBuffStats = (buffKeys: readonly string[]): Attributes =>
+  wasm.getBuffStats([...buffKeys]) as Attributes;
+
+/**
+ * The stat whose part of a catalyst's spell scaling multiplies the buffs' (by key) flat attack,
+ * e.g. Faith for Electrify Armament, or undefined if none does
+ */
+export const getSpellScalingAttribute = (buffKeys: readonly string[]): Attribute | undefined =>
+  wasm.getSpellScalingAttribute([...buffKeys]) as Attribute | undefined;
+
+/** The keys of the weapon buffs the state's powerstance off hand weapon can take */
+export const getOffhandBuffChoices = (state: RequestState): string[] =>
+  wasm.getOffhandBuffChoices(state);
 
 /** Optimizes a request whose weapons are named, looked up in the game data */
 export const optimizeBuildNamed = (request: NamedRequest): BuildResult =>

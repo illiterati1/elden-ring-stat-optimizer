@@ -364,6 +364,21 @@ export function getBuffEffects(buff_keys, stack_tier, health) {
 }
 
 /**
+ * The stats the buffs with these keys add (TS `getBuffStats`)
+ * @param {string[]} buff_keys
+ * @returns {any}
+ */
+export function getBuffStats(buff_keys) {
+    const ptr0 = passArrayJsValueToWasm0(buff_keys, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.getBuffStats(ptr0, len0);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * A character's level for their stats (TS `getCharacterLevel`)
  * @param {any} stats
  * @returns {number}
@@ -466,6 +481,36 @@ export function getNgPlusStanceRate(ng_plus) {
 }
 
 /**
+ * The keys of the weapon buffs the state's powerstance off hand weapon can take (TS
+ * `getOffhandBuffChoices` of `getOffhandWeaponData`)
+ * @param {any} state
+ * @returns {string[]}
+ */
+export function getOffhandBuffChoices(state) {
+    const ret = wasm.getOffhandBuffChoices(state);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]);
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v1;
+}
+
+/**
+ * The page's lists (er_calc `PageData`: weapon summaries, buffs, ammunition, enemy areas… with
+ * their keys, labels and descriptions); with `debug`, the Training Dummy area too
+ * @param {boolean} debug
+ * @returns {any}
+ */
+export function getPageData(debug) {
+    const ret = wasm.getPageData(debug);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * The stats to optimize from (TS `getPlannedStats`)
  * @param {any} stats
  * @param {any} planned
@@ -478,6 +523,27 @@ export function getPlannedStats(stats, planned, base_stats) {
         throw takeFromExternrefTable0(ret[1]);
     }
     return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * The stat whose part of a catalyst's spell scaling multiplies the buffs' flat attack, e.g. "fai",
+ * or undefined (TS `getSpellScalingAttribute`)
+ * @param {string[]} buff_keys
+ * @returns {string | undefined}
+ */
+export function getSpellScalingAttribute(buff_keys) {
+    const ptr0 = passArrayJsValueToWasm0(buff_keys, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.getSpellScalingAttribute(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    let v2;
+    if (ret[0] !== 0) {
+        v2 = getStringFromWasm0(ret[0], ret[1]);
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v2;
 }
 
 /**

@@ -15,15 +15,20 @@ use er_calc::optimizer::{get_breakdown, optimize_attributes, OptimizeOptions};
 use er_calc::requests::ammo::{get_ammo_key, with_ammo};
 use er_calc::requests::ashes::{get_ash_attack, get_ash_attacks, get_ash_choices, parse_ash_choice};
 use er_calc::requests::buffs::{buffs_conflict, get_hp_stops};
-use er_calc::requests::buffs::{get_buff_effects, get_buff_key};
+use er_calc::requests::buffs::{get_buff_effects, get_buff_key, get_buff_stats, get_spell_scaling_attribute};
 use er_calc::requests::constants::game_constants;
 use er_calc::requests::data::Buff;
 use er_calc::requests::enemies::{
-    get_area_settings, get_enemy_key, get_enemy_settings, get_ng_plus_label, get_ng_plus_stance_rate,
+    get_area_settings, get_enemy_key, get_enemy_settings, get_ng_plus_label, get_ng_plus_stance_rate, training_dummy,
+    TRAINING_DUMMY_AREA,
 };
 use er_calc::requests::movesets::{can_two_hand, get_attack_data, ChainLimit};
+use er_calc::requests::page_data::page_data;
 use er_calc::requests::weapon_requests::{with_grip, with_upgrade_level_on_scale, RowChoice};
-use er_calc::requests::{get_attack_choices, get_usable_ash_choices, GameData, RequestBuilder, RequestState};
+use er_calc::requests::{
+    get_attack_choices, get_offhand_buff_choices, get_offhand_weapon_data, get_usable_ash_choices, GameData,
+    RequestBuilder, RequestState,
+};
 use er_calc::{get_weapon_attack, Attributes, Weapon, WeaponAttackOptions};
 use js_sys::{Array, Float64Array, Reflect};
 use serde::Serialize;
@@ -295,24 +300,76 @@ pub fn get_enemy_settings_js(
     radahn_beaten: bool,
 ) -> Result<JsValue, JsError> {
     let data = game_data()?;
-    let area = data
-        .enemies
+    // (the debug Training Dummy area isn't in the game data's file)
+    let dummy;
+    let file = if area_name == TRAINING_DUMMY_AREA && !data.enemies.areas.iter().any(|area| area.name == area_name) {
+        dummy = training_dummy();
+        &dummy
+    } else {
+        &data.enemies
+    };
+    let area = file
         .areas
         .iter()
         .find(|area| area.name == area_name)
         .ok_or_else(|| JsError::new(&format!("no enemy area named {area_name}")))?;
     let settings = match enemy_key {
-        None => get_area_settings(&data.enemies, area, ng_plus)?,
+        None => get_area_settings(file, area, ng_plus)?,
         Some(key) => {
             let enemy = area
                 .enemies
                 .iter()
-                .find(|enemy| get_enemy_key(&data.enemies, enemy) == key)
+                .find(|enemy| get_enemy_key(file, enemy) == key)
                 .ok_or_else(|| JsError::new(&format!("no enemy {key} in {area_name}")))?;
-            get_enemy_settings(&data.enemies, area, enemy, ng_plus, radahn_beaten)?
+            get_enemy_settings(file, area, enemy, ng_plus, radahn_beaten)?
         }
     };
     to_js(&settings)
+}
+
+/// The page's lists (er_calc `PageData`: weapon summaries, buffs, ammunition, enemy areas… with
+/// their keys, labels and descriptions); with `debug`, the Training Dummy area too
+#[wasm_bindgen(js_name = getPageData)]
+pub fn get_page_data(debug: bool) -> Result<JsValue, JsError> {
+    let data = game_data()?;
+    to_js(&page_data(&data, debug))
+}
+
+/// The buffs with these keys (getBuffKey), in the game data's order; keys it doesn't have are left
+/// out, as the page picks the selected buffs
+fn buffs_with_keys<'a>(data: &'a GameData, keys: &[String]) -> Vec<&'a Buff> {
+    data.buffs
+        .iter()
+        .filter(|buff| keys.contains(&get_buff_key(buff)))
+        .collect()
+}
+
+/// The stats the buffs with these keys add (TS `getBuffStats`)
+#[wasm_bindgen(js_name = getBuffStats)]
+pub fn get_buff_stats_js(buff_keys: Vec<String>) -> Result<JsValue, JsError> {
+    let data = game_data()?;
+    to_js(&get_buff_stats(&buffs_with_keys(&data, &buff_keys)))
+}
+
+/// The stat whose part of a catalyst's spell scaling multiplies the buffs' flat attack, e.g. "fai",
+/// or undefined (TS `getSpellScalingAttribute`)
+#[wasm_bindgen(js_name = getSpellScalingAttribute)]
+pub fn get_spell_scaling_attribute_js(buff_keys: Vec<String>) -> Result<Option<String>, JsError> {
+    let data = game_data()?;
+    Ok(get_spell_scaling_attribute(&buffs_with_keys(&data, &buff_keys)).map(|attribute| attribute.name().to_string()))
+}
+
+/// The keys of the weapon buffs the state's powerstance off hand weapon can take (TS
+/// `getOffhandBuffChoices` of `getOffhandWeaponData`)
+#[wasm_bindgen(js_name = getOffhandBuffChoices)]
+pub fn get_offhand_buff_choices_js(state: JsValue) -> Result<Vec<String>, JsError> {
+    let data = game_data()?;
+    let state: RequestState = serde_wasm_bindgen::from_value(state)?;
+    let offhand = get_offhand_weapon_data(&data, state.offhand_weapon.as_deref(), state.offhand_affinity_id);
+    Ok(get_offhand_buff_choices(&data, offhand.as_deref())
+        .into_iter()
+        .map(get_buff_key)
+        .collect())
 }
 
 fn find_buffs<'a>(data: &'a GameData, keys: &[String]) -> Result<Vec<&'a Buff>, JsError> {
