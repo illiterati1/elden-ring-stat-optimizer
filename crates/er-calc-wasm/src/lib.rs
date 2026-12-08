@@ -49,12 +49,11 @@ fn game_data() -> Result<Rc<GameData>, JsError> {
         .ok_or_else(|| JsError::new("game data not loaded"))
 }
 
-/// Reads the game data files (`{regulation, movesets, buffs, ammo, ashes, buffable, enemies}`,
-/// each file's text) and keeps them for the request building calls
+/// Reads public/game-data.rkyv's bytes (`npm run data:rkyv`) and keeps the game data for the
+/// request building calls. Throws for other bytes, another archive format or a damaged file.
 #[wasm_bindgen(js_name = loadGameData)]
-pub fn load_game_data(files: JsValue) -> Result<(), JsError> {
-    let files: GameDataFiles = serde_wasm_bindgen::from_value(files)?;
-    let data = GameData::from_json(&files)?;
+pub fn load_game_data(archive: &[u8]) -> Result<(), JsError> {
+    let data = GameData::from_archive(archive)?;
     GAME_DATA.set(Some(Rc::new(data)));
     Ok(())
 }

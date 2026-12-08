@@ -14,21 +14,6 @@ import { getRequestKey } from "./results.ts";
 import type { AppState } from "./useAppState.ts";
 
 /**
- * The game data files' texts, as fetched from public/ (crates/er-calc requests::GameDataFiles):
- * regulation-vanilla-v1.17.js, movesets.json, buffs.json, ammo.json, ashes.json, buffable.json and
- * enemies.json
- */
-export interface GameDataTexts {
-  regulation: string;
-  movesets: string;
-  buffs: string;
-  ammo: string;
-  ashes: string;
-  buffable: string;
-  enemies: string;
-}
-
-/**
  * The app state's fields requests are built from (crates/er-calc RequestState: every field
  * appRequests.ts reads)
  */
@@ -120,9 +105,10 @@ let dataLoaded = false;
 /**
  * Starts the WASM on the main thread (once) and gives it the game data, so RustRequestBuilder can
  * be used
+ * @param archive public/game-data.rkyv's bytes
  * @param wasm the WASM file's bytes, where it can't be fetched (Node, tests); the page fetches it
  */
-export async function loadRustRequests(texts: GameDataTexts, wasm?: BufferSource): Promise<void> {
+export async function loadRustRequests(archive: Uint8Array, wasm?: BufferSource): Promise<void> {
   loaded ??= (async () => {
     const module =
       wasm ?? (await import("../../crates/er-calc-wasm/pkg/er_calc_wasm_bg.wasm?url")).default;
@@ -134,7 +120,7 @@ export async function loadRustRequests(texts: GameDataTexts, wasm?: BufferSource
     loaded = undefined;
     throw error;
   }
-  engine.loadGameData(texts);
+  engine.loadGameData(archive);
   dataLoaded = true;
 }
 
@@ -142,9 +128,9 @@ export async function loadRustRequests(texts: GameDataTexts, wasm?: BufferSource
  * loadRustRequests at once, with the WASM file's bytes (e.g. the MCP server's, read from a file)
  * @throws if the WASM or the game data can't be loaded
  */
-export function loadRustRequestsSync(texts: GameDataTexts, wasm: BufferSource) {
+export function loadRustRequestsSync(archive: Uint8Array, wasm: BufferSource) {
   engine.initSync({ module: wasm });
-  engine.loadGameData(texts);
+  engine.loadGameData(archive);
   dataLoaded = true;
 }
 

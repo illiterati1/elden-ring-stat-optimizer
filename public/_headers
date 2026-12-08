@@ -1,0 +1,4 @@
+# Cloudflare compresses only types it knows; served as JSON, the archive gets Brotli
+# (measured 2026-12-07: 557 KB of movesets → 130 KB). The page reads it as bytes either way.
+/game-data.rkyv
+  Content-Type: application/json

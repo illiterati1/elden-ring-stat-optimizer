@@ -46,7 +46,7 @@ const pkg = new URL("../crates/er-calc-wasm/pkg/", import.meta.url);
 const built = existsSync(new URL("er_calc_wasm_bg.wasm", pkg));
 const publicDir = new URL("../public/", import.meta.url);
 
-/** The game data files' texts (crates/er-calc requests::GameDataFiles) */
+/** The game data files' texts, for the TS side */
 interface GameDataFiles {
   regulation: string;
   movesets: string;
@@ -59,7 +59,7 @@ interface GameDataFiles {
 
 interface ErCalcWasm {
   initSync(options: { module: BufferSource }): unknown;
-  loadGameData(files: GameDataFiles): void;
+  loadGameData(archive: Uint8Array): void;
   getWeapons(): Weapon[];
   getAttackData(
     weaponName: string,
@@ -124,6 +124,8 @@ const files: GameDataFiles = {
   buffable: read("buffable.json"),
   enemies: read("enemies.json"),
 };
+/** What the Rust engine loads (built from the files by `npm run data:rkyv`) */
+const archive = readFileSync(new URL("game-data.rkyv", publicDir));
 
 /** Rust and V8 can differ in the last bit of e.g. `pow` */
 const tolerance = 1e-9;
@@ -142,7 +144,14 @@ describe.skipIf(!built)("Rust request building (WASM) matches TS", () => {
   beforeAll(async () => {
     wasm = (await import(/* @vite-ignore */ new URL("er_calc_wasm.js", pkg).href)) as ErCalcWasm;
     wasm.initSync({ module: readFileSync(new URL("er_calc_wasm_bg.wasm", pkg)) });
-    wasm.loadGameData(files);
+    wasm.loadGameData(archive);
+  });
+
+  it("refuses bytes that aren't a game data archive", () => {
+    // e.g. the page's index.html, which Cloudflare Pages serves for a missing file
+    expect(() => wasm.loadGameData(new TextEncoder().encode("<!doctype html><html></html>"))).toThrow(
+      /not a game data archive/,
+    );
   });
 
   it("decoded weapons match decodeRegulationData", () => {
