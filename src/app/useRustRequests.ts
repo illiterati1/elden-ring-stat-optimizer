@@ -4,11 +4,17 @@ import { loadRustRequests } from "./rustRequests.ts";
 let rustRequestsPromise: Promise<void> | undefined;
 
 /**
+ * public/game-data.rkyv's URL, with its content hash, so a cached archive from another deploy is
+ * never loaded into this build's WASM
+ */
+export const gameDataUrl = () => `/game-data.rkyv?v=${__GAME_DATA_HASH__}`;
+
+/**
  * Starts the WASM on the main thread with public/game-data.rkyv (the TS code fetches its own JSON),
  * once
  */
 function loadPageRustRequests() {
-  rustRequestsPromise ??= fetch("/game-data.rkyv")
+  rustRequestsPromise ??= fetch(gameDataUrl())
     .then((res) => {
       if (!res.ok) throw new Error(`game-data.rkyv: ${res.status} ${res.statusText}`);
       return res.arrayBuffer();

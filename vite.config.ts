@@ -1,9 +1,21 @@
 // https://vitejs.dev/config/
 import { configDefaults, defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react-swc";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+
+/**
+ * public/game-data.rkyv's content hash: the page fetches the archive with it in the URL, so a
+ * browser never pairs a cached archive from another deploy with this build's WASM
+ */
+const gameDataHash = createHash("sha256")
+  .update(readFileSync(new URL("public/game-data.rkyv", import.meta.url)))
+  .digest("hex")
+  .slice(0, 16);
 
 export default defineConfig({
   plugins: [react()],
+  define: { __GAME_DATA_HASH__: JSON.stringify(gameDataHash) },
   build: {
     outDir: "build",
     rollupOptions: {
