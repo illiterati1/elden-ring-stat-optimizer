@@ -93,9 +93,11 @@ Weapons' round trip prints "DIFFERENT" in `rkyv_spike` only because of the graph
 
 - **Committed like `pkg/`.** Cloudflare Pages has no Rust, so the `.rkyv` files are built locally
   and committed (e.g. `public/data/*.rkyv`, or next to the JSON).
-- **Header per file:** format version + hash of the source JSON. Loading a mismatched or stale file
-  fails with a clear message. A vitest checks the committed `.rkyv` hashes against the current JSON
-  (the stale-build check, like `wasm.test.ts` for `pkg/`).
+- **One file, `public/game-data.rkyv`, with a header:** magic + format version. A wrong file (e.g.
+  Cloudflare's `index.html` for a missing path) or an old cached file fails at load with a clear
+  message. Staleness is checked by rebuilding: `build_game_data --check` byte-compares the
+  committed file with a fresh build from the JSON, run by a vitest (stronger than a stored hash, so
+  no hash in the header). Chosen in the plan, 2026-12-07.
 - **One command** rebuilds them (e.g. `npm run data:rkyv`), and the data build scripts' docs say to
   run it after changing JSON.
 - **MCP package** ships the `.rkyv` files (as it ships the `.wasm`) and reads them from `dist/`.
@@ -123,7 +125,9 @@ Weapons' round trip prints "DIFFERENT" in `rkyv_spike` only because of the graph
 - Bad indexes are refused, not clamped (2026-12-07).
 - Full read into Rust structs, not zero-copy (2026-12-07).
 
-## Open (to settle before the plan)
+## Open (all settled 2026-12-07)
+
+Plan: `docs/superpowers/plans/2026-12-07-rkyv-data-files.md`
 
 1. ~~Small files~~: archived as they are; shaping them is a maybe-todo (2026-12-07).
 2. ~~Compression check~~: measured on a preview deploy 2026-12-07 (temporary branch, deleted).
@@ -134,9 +138,8 @@ Weapons' round trip prints "DIFFERENT" in `rkyv_spike` only because of the graph
    Cloudflare compresses** (`application/json` works; a nicer listed type may too). No
    pre-compressed files needed. Add a check to the deploy notes: `curl -H 'Accept-Encoding: br'`
    shows `content-encoding: br`.
-3. **Download during project 2**: the page fetches both JSON (TS) and `.rkyv` (Rust), ~+365 KB gz
-   until project 3. Fine as temporary (as in project 1), or should project 2 ship together with
-   project 3?
+3. ~~Download during project 2~~: fetching both JSON (TS) and `.rkyv` (Rust) until project 3 is
+   fine (2026-12-07).
 4. ~~Where the spike's code goes~~: no preference from you beyond "save anything useful"
    (2026-12-07). The spike's commits are already clean and pass every test, so merge `rkyv-spike`
    into main as it is (history and size tools kept) and plan the remaining work on top.
