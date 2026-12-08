@@ -15,11 +15,6 @@ import {
   ToggleButtonGroup,
   Typography,
 } from "@mui/material";
-import {
-  maxRegularUpgradeLevel,
-  scadutreeBlessingRates,
-  toSpecialUpgradeLevel,
-} from "../optimizer/build.ts";
 import type { Objective } from "../optimizer/optimizer.ts";
 import { allAttributes } from "../calculator/attributes.ts";
 import { allPhysicalTypes } from "../optimizer/defense.ts";
@@ -36,13 +31,19 @@ import {
 import { countActiveFilters, type WeaponFilters } from "./filters.ts";
 import WeaponTypePicker from "./WeaponTypePicker.tsx";
 import NumberTextField from "./NumberTextField.tsx";
-import { chainAttacks, type AttackName } from "./useMovesets.ts";
-import { fixedSkillsChoice, parseAshChoice } from "./useAshes.ts";
+import type { AttackName } from "./useMovesets.ts";
 import AffinityPicker from "./AffinityPicker.tsx";
 import AmmoPicker from "./AmmoPicker.tsx";
 import type { AmmoGroup } from "./useAmmo.ts";
 import OffhandPicker from "./OffhandPicker.tsx";
 import type { Buff } from "./useBuffs.ts";
+import {
+  chainAttacks,
+  fixedSkillsChoice,
+  maxRegularUpgradeLevel,
+  scadutreeBlessingRates,
+} from "../engine/constants.ts";
+import { parseAshChoice, toSpecialUpgradeLevel } from "../engine/engine.ts";
 
 interface Props {
   /** The picked upgrade levels, lowest first */

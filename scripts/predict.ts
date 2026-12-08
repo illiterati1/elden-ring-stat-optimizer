@@ -39,6 +39,8 @@
  * which the app applies too.
  */
 import { readFileSync } from "node:fs";
+// (first: the app modules below read the game constants from the engine when they load)
+import "../test/setupEngine.ts";
 import { allDamageTypes, AttackPowerType, type Attributes } from "../src/calculator/calculator.ts";
 import type { Weapon } from "../src/calculator/weapon.ts";
 import { decodeRegulationData } from "../src/regulationData.ts";

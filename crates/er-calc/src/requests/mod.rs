@@ -6,6 +6,7 @@ pub mod ammo;
 pub mod archive_file;
 pub mod ashes;
 pub mod buffs;
+pub mod constants;
 pub mod data;
 pub mod enemies;
 pub mod filters;

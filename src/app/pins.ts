@@ -1,16 +1,12 @@
 import type { BuildRequest } from "../optimizer/build.ts";
 import type { Weapon } from "../calculator/weapon.ts";
-import {
-  allStats,
-  getCharacterLevel,
-  getStatLabel,
-  type Stats,
-} from "../optimizer/startingClasses.ts";
+import { allStats, getStatLabel, type Stats } from "../optimizer/startingClasses.ts";
 import { AttackPowerType } from "../calculator/calculator.ts";
-import { ashAttack } from "./useAshes.ts";
 import { getBuffKey, getSpellScalingAttribute, hasStackTiers, type Buff } from "./useBuffs.ts";
 import { affinityOptions, objectiveOptions } from "./uiUtils.ts";
 import type { AppState } from "./useAppState.ts";
+import { ashAttack } from "../engine/constants.ts";
+import { getCharacterLevel } from "../engine/engine.ts";
 
 const settingKeys = <K extends keyof AppState>(...keys: K[]) => keys;
 

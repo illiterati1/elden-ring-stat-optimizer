@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import {
-  optimizeBuild as optimizeBuildWasm,
-  optimizeBuildNamed,
-} from "../crates/er-calc-wasm/pkg/er_calc_wasm.js";
-import type { BuildRequest, BuildResult } from "../src/optimizer/build.ts";
+import { optimizeBuild, optimizeBuildNamed } from "../src/engine/engine.ts";
 import WorkerPool, { getAttackSteps, type OptimizerWorker } from "../src/app/workerPool.ts";
 import type { WorkerRequest } from "../src/optimizer/worker.ts";
 import { formatAttackSteps } from "../src/app/hitsText.ts";
@@ -15,16 +11,13 @@ const data = loadGameData(
   new URL("../crates/er-calc-wasm/pkg/er_calc_wasm_bg.wasm", import.meta.url),
 );
 
-/** optimizeBuild in the WASM (started by loadGameData) */
-const optimizeBuild = (request: BuildRequest) => optimizeBuildWasm(request) as BuildResult;
-
 /** The optimizer's worker, on this thread (with the game data loadGameData gave the WASM) */
 function createWorker(): OptimizerWorker {
   const worker: OptimizerWorker = {
     onmessage: null,
     postMessage: (message) => {
       const { chunk, requests } = message as WorkerRequest;
-      const results = requests.map((request) => optimizeBuildNamed(request) as BuildResult);
+      const results = requests.map((request) => optimizeBuildNamed(request));
       const data = { chunk, results };
       setTimeout(() => worker.onmessage?.({ data } as MessageEvent));
     },

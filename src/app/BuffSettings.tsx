@@ -26,7 +26,6 @@ import {
   getSpellScalingAttribute,
   hasStackTiers,
   isWeaponOnlyBuff,
-  stackTiers,
   type ArmorSlot,
   type Buff,
   type BuffKind,
@@ -39,6 +38,7 @@ import {
   groupByKind,
   typedKinds,
 } from "./buffListing.tsx";
+import { stackTiers } from "../engine/constants.ts";
 
 interface Props {
   buffs: readonly Buff[];

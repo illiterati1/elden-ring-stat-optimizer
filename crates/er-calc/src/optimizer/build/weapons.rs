@@ -21,10 +21,15 @@ pub fn to_special_upgrade_level(regular_upgrade_level: u8) -> u8 {
 }
 
 pub fn get_weapon_upgrade_level(weapon: &Weapon, regular_upgrade_level: u8) -> u8 {
-    if weapon.max_upgrade_level == MAX_SPECIAL_UPGRADE_LEVEL {
+    upgrade_level_on_scale(weapon.max_upgrade_level, regular_upgrade_level)
+}
+
+/// get_weapon_upgrade_level for a weapon with this maximum upgrade level
+pub fn upgrade_level_on_scale(max_upgrade_level: u8, regular_upgrade_level: u8) -> u8 {
+    if max_upgrade_level == MAX_SPECIAL_UPGRADE_LEVEL {
         return to_special_upgrade_level(regular_upgrade_level);
     }
-    regular_upgrade_level.min(weapon.max_upgrade_level)
+    regular_upgrade_level.min(max_upgrade_level)
 }
 
 /// The multiplier to flat attack added to a weapon's base attack (ReinforceParamWeapon

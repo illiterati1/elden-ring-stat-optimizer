@@ -1,11 +1,10 @@
 /**
  * The workers get requests with their weapons by name and look the weapons up in their own game
- * data: optimizeBuildNamed (the WASM, with public/game-data.rkyv loaded) on saved optimizeBuild
+ * data: optimizeBuildNamed (the WASM, with public/game-data.rkyv loaded by test/setupEngine.ts) on saved optimizeBuild
  * requests whose weapons are the game data's gives the saved results
  */
-import { readFileSync } from "node:fs";
-import { beforeAll, describe, expect, it } from "vitest";
-import * as engine from "../crates/er-calc-wasm/pkg/er_calc_wasm.js";
+import { describe, expect, it } from "vitest";
+import * as engine from "../src/engine/engine.ts";
 import type { BuildRequest, BuildResult } from "../src/optimizer/build.ts";
 import { toNamedRequest } from "../src/app/workerPool.ts";
 import { FixtureWriter, differences, fixtureFiles, readFixtures } from "./fixtures.ts";
@@ -15,12 +14,6 @@ const tolerance = 1e-9;
 
 /** How many requests to check, spread out over the saved ones */
 const count = 50;
-
-beforeAll(() => {
-  const pkg = new URL("../crates/er-calc-wasm/pkg/", import.meta.url);
-  engine.initSync({ module: readFileSync(new URL("er_calc_wasm_bg.wasm", pkg)) });
-  engine.loadGameData(readFileSync(new URL("../public/game-data.rkyv", import.meta.url)));
-});
 
 describe("requests with weapons by name", () => {
   it("give the saved results for the game data's weapons", () => {

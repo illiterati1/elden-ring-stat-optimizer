@@ -1,12 +1,12 @@
 import type { Weapon } from "../calculator/weapon.ts";
-import { maxSpecialUpgradeLevel } from "../optimizer/build.ts";
 import type { StartingClassName, Stats } from "../optimizer/startingClasses.ts";
 import { weaponSlots, type SaveCharacter, type WeaponSlot } from "./saveFile.ts";
 import { getAmmoKey, type AmmoGroup } from "./useAmmo.ts";
 import type { AppState, Grip } from "./useAppState.ts";
-import { fixedSkillsChoice, parseAshChoice, type Ashes } from "./useAshes.ts";
+import type { Ashes } from "./useAshes.ts";
 import { getBuffKey, type Buff } from "./useBuffs.ts";
-import { maxNgPlus } from "./useEnemies.ts";
+import { fixedSkillsChoice, maxNgPlus, maxSpecialUpgradeLevel } from "../engine/constants.ts";
+import { parseAshChoice } from "../engine/engine.ts";
 
 /** public/saveItems.json (scripts/build_save_data.py): names by the save's item IDs */
 export interface SaveItems {

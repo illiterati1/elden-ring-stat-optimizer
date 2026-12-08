@@ -1,16 +1,11 @@
 import { memo } from "react";
 import { Box, Button, FormControl, InputLabel, MenuItem, Select, Typography } from "@mui/material";
-import {
-  allStats,
-  getCharacterLevel,
-  getPlannedStats,
-  getStatLabel,
-  startingClasses,
-  type StartingClassName,
-} from "../optimizer/startingClasses.ts";
+import { allStats, getStatLabel, type StartingClassName } from "../optimizer/startingClasses.ts";
 import NumberTextField from "./NumberTextField.tsx";
 import Section from "./Section.tsx";
 import type { AppState, UpdateAppState } from "./useAppState.ts";
+import { startingClasses } from "../engine/constants.ts";
+import { getCharacterLevel, getPlannedStats } from "../engine/engine.ts";
 
 interface Props {
   startingClass: AppState["startingClass"];

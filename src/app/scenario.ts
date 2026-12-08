@@ -7,12 +7,7 @@ import { AttackPowerType } from "../calculator/attackPowerTypes.ts";
 import { allAttributes } from "../calculator/attributes.ts";
 import { allEnemyTypes, type EnemyType, type Weapon } from "../calculator/weapon.ts";
 import type { Objective } from "../optimizer/optimizer.ts";
-import {
-  allStats,
-  startingClasses,
-  type StartingClassName,
-  type Stats,
-} from "../optimizer/startingClasses.ts";
+import { allStats, type StartingClassName, type Stats } from "../optimizer/startingClasses.ts";
 import type { WeaponFilters } from "./filters.ts";
 import {
   affinityOptions,
@@ -35,18 +30,24 @@ import {
   type PhysicalType,
   type SortBy,
 } from "./useAppState.ts";
-import { fixedSkillsChoice, getAshChoices, type Ashes } from "./useAshes.ts";
-import { getBuffKey, stackTiers, type Buff, type StackTier } from "./useBuffs.ts";
+import { getAshChoices, type Ashes } from "./useAshes.ts";
+import { getBuffKey, type Buff, type StackTier } from "./useBuffs.ts";
 import {
   getAreaSettings,
   getEnemyKey,
   getEnemySettings,
-  maxNgPlus,
   type Enemy,
   type EnemyArea,
   type EnemySettings,
 } from "./useEnemies.ts";
-import { allAttacks, type AttackChoice } from "./useMovesets.ts";
+import type { AttackChoice } from "./useMovesets.ts";
+import {
+  allAttacks,
+  fixedSkillsChoice,
+  maxNgPlus,
+  stackTiers,
+  startingClasses,
+} from "../engine/constants.ts";
 
 const damageTypeKeys = {
   physical: AttackPowerType.PHYSICAL,

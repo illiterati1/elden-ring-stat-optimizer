@@ -1,6 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box, Button, Typography } from "@mui/material";
-import { maxCharacterLevel } from "../optimizer/runes.ts";
 import NumberTextField from "./NumberTextField.tsx";
 import { colors } from "./theme.ts";
 import type { AppState, UpdateAppState } from "./useAppState.ts";
@@ -10,6 +9,7 @@ import { allAttributes } from "../calculator/calculator.ts";
 import { getStatLabel } from "../optimizer/startingClasses.ts";
 import { countRender } from "./perfProbe.ts";
 import RowName from "./RowName.tsx";
+import { maxCharacterLevel } from "../engine/constants.ts";
 
 interface Props {
   /** Results to chart, in display order. Only the first few are shown. */

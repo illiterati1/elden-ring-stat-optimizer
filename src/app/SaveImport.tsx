@@ -21,11 +21,12 @@ import {
   type SaveImportData,
   type SaveItems,
 } from "./saveImport.ts";
-import { getNgPlusLabel, maxNgPlus } from "./useEnemies.ts";
 import { loadRememberedSave, storeRememberedSave, type RememberedSave } from "./rememberedSave.ts";
 import Section from "./Section.tsx";
 import { desktopOs, type DesktopOs } from "./mobile.ts";
 import type { UpdateAppState } from "./useAppState.ts";
+import { maxNgPlus } from "../engine/constants.ts";
+import { getNgPlusLabel } from "../engine/engine.ts";
 
 /** Chrome and Edge's File System Access API, which TypeScript's DOM types don't have yet */
 declare global {

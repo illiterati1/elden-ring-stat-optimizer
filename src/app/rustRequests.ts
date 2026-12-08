@@ -5,7 +5,7 @@
  * its arrows, the ones Rust returns whole). StableRequests keeps the request objects and the array
  * the same while their values are, so the optimizer only reruns when the requests change.
  */
-import * as engine from "../../crates/er-calc-wasm/pkg/er_calc_wasm.js";
+import * as engine from "../engine/engine.ts";
 import type { Weapon } from "../calculator/weapon.ts";
 import type { BuildRequest } from "../optimizer/build.ts";
 import type { Stats } from "../optimizer/startingClasses.ts";
@@ -99,29 +99,16 @@ export interface JoinedRequests {
   byName: (name: string) => Weapon | undefined;
 }
 
-let loaded: Promise<void> | undefined;
-let dataLoaded = false;
-
 /**
- * Starts the WASM on the main thread (once) and gives it the game data, so RustRequestBuilder can
- * be used
+ * Starts the WASM on the main thread (once; initEngine) and gives it the game data, so
+ * RustRequestBuilder can be used
  * @param archive public/game-data.rkyv's bytes
  * @param wasm the WASM file's bytes, where it can't be fetched (Node, tests); the page fetches it
  */
 export async function loadRustRequests(archive: Uint8Array, wasm?: BufferSource): Promise<void> {
-  loaded ??= (async () => {
-    const module =
-      wasm ?? (await import("../../crates/er-calc-wasm/pkg/er_calc_wasm_bg.wasm?url")).default;
-    await engine.default({ module_or_path: module });
-  })();
-  try {
-    await loaded;
-  } catch (error) {
-    loaded = undefined;
-    throw error;
-  }
-  engine.loadGameData(archive);
-  dataLoaded = true;
+  if (wasm) engine.initEngineSync(wasm);
+  else await engine.initEngine();
+  engine.loadEngineData(archive);
 }
 
 /**
@@ -129,9 +116,8 @@ export async function loadRustRequests(archive: Uint8Array, wasm?: BufferSource)
  * @throws if the WASM or the game data can't be loaded
  */
 export function loadRustRequestsSync(archive: Uint8Array, wasm: BufferSource) {
-  engine.initSync({ module: wasm });
-  engine.loadGameData(archive);
-  dataLoaded = true;
+  engine.initEngineSync(wasm);
+  engine.loadEngineData(archive);
 }
 
 /**
@@ -278,8 +264,8 @@ export class StableRequests {
  * @throws before loadRustRequests, or for a name or key Rust doesn't know
  */
 export function getAmmoWeapon(weaponName: string, ammoKey: string): Weapon {
-  if (!dataLoaded) throw new Error("game data not loaded");
-  return engine.getAmmoWeapon(weaponName, ammoKey) as Weapon;
+  if (!engine.isEngineDataLoaded()) throw new Error("game data not loaded");
+  return engine.getAmmoWeapon(weaponName, ammoKey);
 }
 
 /**
@@ -290,8 +276,8 @@ export function getAmmoWeapon(weaponName: string, ammoKey: string): Weapon {
  * @throws before loadRustRequests
  */
 export function findWeapon(name: string): Weapon | undefined {
-  if (!dataLoaded) throw new Error("game data not loaded");
-  return engine.findWeapon(name) as Weapon | undefined;
+  if (!engine.isEngineDataLoaded()) throw new Error("game data not loaded");
+  return engine.findWeapon(name);
 }
 
 /** Whether two requests have the same values and weapons (e.g. one built again for the same pin) */
@@ -351,7 +337,7 @@ export class RustRequestBuilder {
 
   /** @throws Error("game data not loaded") before loadRustRequests */
   constructor(state: RequestState) {
-    if (!dataLoaded) throw new Error("game data not loaded");
+    if (!engine.isEngineDataLoaded()) throw new Error("game data not loaded");
     this.state = state;
     this.builder = new engine.RequestBuilder(state);
   }

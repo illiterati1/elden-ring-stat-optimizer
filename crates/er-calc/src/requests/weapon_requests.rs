@@ -27,7 +27,7 @@ use crate::calculator::CalcError;
 use crate::js::js_max;
 use crate::optimizer::build::attack::{AttackData, CriticalEffects};
 use crate::optimizer::build::buffs::{BuffEffect, Hand};
-use crate::optimizer::build::weapons::get_weapon_upgrade_level;
+use crate::optimizer::build::weapons::{get_weapon_upgrade_level, upgrade_level_on_scale};
 use crate::optimizer::build::{BuildRequest, Offhand, Row, SkillVariant, WeaponRef};
 use crate::optimizer::defense::{ByPhysicalType, Defenses};
 use crate::optimizer::limits::Limits;
@@ -231,8 +231,17 @@ pub fn same_with_either_grip(
 /// A weapon's name with its upgrade level, on its own scale (e.g. +10 for a somber weapon), kept
 /// together so the level doesn't wrap onto a line alone (TS `withUpgradeLevel`)
 pub fn with_upgrade_level(weapon: Option<&Weapon>, name: &str, regular_upgrade_level: u8) -> String {
-    let level = match weapon {
-        Some(weapon) => get_weapon_upgrade_level(weapon, regular_upgrade_level),
+    with_upgrade_level_on_scale(
+        weapon.map(|weapon| weapon.max_upgrade_level),
+        name,
+        regular_upgrade_level,
+    )
+}
+
+/// with_upgrade_level for a weapon with this maximum upgrade level (None for no weapon)
+pub fn with_upgrade_level_on_scale(max_upgrade_level: Option<u8>, name: &str, regular_upgrade_level: u8) -> String {
+    let level = match max_upgrade_level {
+        Some(max) => upgrade_level_on_scale(max, regular_upgrade_level),
         None => regular_upgrade_level,
     };
     format!("{name}\u{a0}+{level}")

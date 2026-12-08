@@ -104,6 +104,17 @@ export function getBreakdown(options: any, leveled: any): any;
 export function getBuffEffects(buff_keys: string[], stack_tier: number, health: number): any;
 
 /**
+ * A character's level for their stats (TS `getCharacterLevel`)
+ */
+export function getCharacterLevel(stats: any): number;
+
+/**
+ * The game constants the page reads (er_calc `GameConstants`: starting classes, maximum levels,
+ * attack lists…); no game data needed
+ */
+export function getConstants(): any;
+
+/**
  * getEnemySettings for an enemy (by its getEnemyKey) in an area (by name), or getAreaSettings
  * without an enemy key; throws above NG+7, as the TS does
  */
@@ -113,6 +124,22 @@ export function getEnemySettings(area_name: string, enemy_key: string | null | u
  * getHpStops for the buffs with these keys (getBuffKey)
  */
 export function getHpStops(buff_keys: string[]): Float64Array;
+
+/**
+ * "NG", "NG+", "NG+2"… (TS `getNgPlusLabel`)
+ */
+export function getNgPlusLabel(ng_plus: number): string;
+
+/**
+ * The multiplier on the stance damage every enemy takes at an NG+ level (TS
+ * `getNgPlusStanceRate`)
+ */
+export function getNgPlusStanceRate(ng_plus: number): number;
+
+/**
+ * The stats to optimize from (TS `getPlannedStats`)
+ */
+export function getPlannedStats(stats: any, planned: any, base_stats: any): any;
 
 /**
  * The Ash of War picker's choices for the state's picked weapons (TS `getUsableAshChoices`):
@@ -165,7 +192,29 @@ export function optimizeBuildCached(request: any): any;
  */
 export function optimizeBuildNamed(request: any): any;
 
+/**
+ * An Ash of War picker value's Ash of War and counted follow-up: `[ash, followUp | undefined]`
+ * (TS `parseAshChoice`)
+ */
+export function parseAshChoice(choice: string): Array<any>;
+
 export function start(): void;
+
+/**
+ * A somber weapon's upgrade level for a regular weapon's (TS `toSpecialUpgradeLevel`)
+ */
+export function toSpecialUpgradeLevel(regular_upgrade_level: number): number;
+
+/**
+ * An attack's label with its grip before it, e.g. "2H R1" (TS `withGrip`)
+ */
+export function withGrip(label: string, two_handing: boolean): string;
+
+/**
+ * A weapon's name with its upgrade level on its own scale (TS `withUpgradeLevel`): `weapon` is
+ * the weapon (only its `maxUpgradeLevel` is read) or undefined
+ */
+export function withUpgradeLevel(weapon: any, name: string, regular_upgrade_level: number): string;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
@@ -184,8 +233,13 @@ export interface InitOutput {
     readonly getAttackData: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any, i: number, j: number) => [number, number, number];
     readonly getBreakdown: (a: any, b: any) => [number, number, number];
     readonly getBuffEffects: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly getCharacterLevel: (a: any) => [number, number, number];
+    readonly getConstants: () => [number, number, number];
     readonly getEnemySettings: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly getHpStops: (a: number, b: number) => [number, number, number, number];
+    readonly getNgPlusLabel: (a: number) => [number, number];
+    readonly getNgPlusStanceRate: (a: number) => number;
+    readonly getPlannedStats: (a: any, b: any, c: any) => [number, number, number];
     readonly getUsableAshChoices: (a: any) => [number, number, number];
     readonly getWeaponAttacks: (a: any, b: any) => [number, number, number];
     readonly getWeapons: () => [number, number, number];
@@ -194,10 +248,14 @@ export interface InitOutput {
     readonly optimizeBuild: (a: any) => [number, number, number];
     readonly optimizeBuildCached: (a: any) => [number, number, number];
     readonly optimizeBuildNamed: (a: any) => [number, number, number];
+    readonly parseAshChoice: (a: number, b: number) => any;
     readonly requestbuilder_appRequests: (a: number) => [number, number, number];
     readonly requestbuilder_new: (a: any) => [number, number, number];
     readonly requestbuilder_weaponRequests: (a: number, b: number, c: number, d: number, e: number, f: any) => [number, number, number];
     readonly start: () => void;
+    readonly toSpecialUpgradeLevel: (a: number) => number;
+    readonly withGrip: (a: number, b: number, c: number) => [number, number];
+    readonly withUpgradeLevel: (a: any, b: number, c: number, d: number) => [number, number, number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;

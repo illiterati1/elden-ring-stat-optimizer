@@ -4,6 +4,8 @@
  * the same every run. Runs under vite-node (the app's modules import images), with `npm run fixtures`.
  */
 import { readFileSync } from "node:fs";
+// (first: the app modules below read the game constants from the engine when they load)
+import "../test/setupEngine.ts";
 import { allAttacks, type ChainLimit } from "../src/app/useMovesets.ts";
 import { weaponTypeAmmoClasses, getAmmoKey } from "../src/app/useAmmo.ts";
 import { fixedSkillsChoice, getAshChoices, ashAttack } from "../src/app/useAshes.ts";

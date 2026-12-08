@@ -364,6 +364,32 @@ export function getBuffEffects(buff_keys, stack_tier, health) {
 }
 
 /**
+ * A character's level for their stats (TS `getCharacterLevel`)
+ * @param {any} stats
+ * @returns {number}
+ */
+export function getCharacterLevel(stats) {
+    const ret = wasm.getCharacterLevel(stats);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0];
+}
+
+/**
+ * The game constants the page reads (er_calc `GameConstants`: starting classes, maximum levels,
+ * attack lists…); no game data needed
+ * @returns {any}
+ */
+export function getConstants() {
+    const ret = wasm.getConstants();
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * getEnemySettings for an enemy (by its getEnemyKey) in an area (by name), or getAreaSettings
  * without an enemy key; throws above NG+7, as the TS does
  * @param {string} area_name
@@ -408,6 +434,50 @@ export function getHpStops(buff_keys) {
     var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
     return v2;
+}
+
+/**
+ * "NG", "NG+", "NG+2"… (TS `getNgPlusLabel`)
+ * @param {number} ng_plus
+ * @returns {string}
+ */
+export function getNgPlusLabel(ng_plus) {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+        const ret = wasm.getNgPlusLabel(ng_plus);
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
+}
+
+/**
+ * The multiplier on the stance damage every enemy takes at an NG+ level (TS
+ * `getNgPlusStanceRate`)
+ * @param {number} ng_plus
+ * @returns {number}
+ */
+export function getNgPlusStanceRate(ng_plus) {
+    const ret = wasm.getNgPlusStanceRate(ng_plus);
+    return ret;
+}
+
+/**
+ * The stats to optimize from (TS `getPlannedStats`)
+ * @param {any} stats
+ * @param {any} planned
+ * @param {any} base_stats
+ * @returns {any}
+ */
+export function getPlannedStats(stats, planned, base_stats) {
+    const ret = wasm.getPlannedStats(stats, planned, base_stats);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
 }
 
 /**
@@ -525,8 +595,83 @@ export function optimizeBuildNamed(request) {
     return takeFromExternrefTable0(ret[0]);
 }
 
+/**
+ * An Ash of War picker value's Ash of War and counted follow-up: `[ash, followUp | undefined]`
+ * (TS `parseAshChoice`)
+ * @param {string} choice
+ * @returns {Array<any>}
+ */
+export function parseAshChoice(choice) {
+    const ptr0 = passStringToWasm0(choice, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.parseAshChoice(ptr0, len0);
+    return ret;
+}
+
 export function start() {
     wasm.start();
+}
+
+/**
+ * A somber weapon's upgrade level for a regular weapon's (TS `toSpecialUpgradeLevel`)
+ * @param {number} regular_upgrade_level
+ * @returns {number}
+ */
+export function toSpecialUpgradeLevel(regular_upgrade_level) {
+    const ret = wasm.toSpecialUpgradeLevel(regular_upgrade_level);
+    return ret;
+}
+
+/**
+ * An attack's label with its grip before it, e.g. "2H R1" (TS `withGrip`)
+ * @param {string} label
+ * @param {boolean} two_handing
+ * @returns {string}
+ */
+export function withGrip(label, two_handing) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const val2 = +two_handing;
+        const ptr0 = passStringToWasm0(label, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.withGrip(ptr0, len0, val2);
+        deferred3_0 = ret[0];
+        deferred3_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * A weapon's name with its upgrade level on its own scale (TS `withUpgradeLevel`): `weapon` is
+ * the weapon (only its `maxUpgradeLevel` is read) or undefined
+ * @param {any} weapon
+ * @param {string} name
+ * @param {number} regular_upgrade_level
+ * @returns {string}
+ */
+export function withUpgradeLevel(weapon, name, regular_upgrade_level) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        const val2 = +regular_upgrade_level;
+        const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.withUpgradeLevel(weapon, ptr0, len0, val2);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
 }
 function __wbg_get_imports() {
     const import0 = {
@@ -574,6 +719,10 @@ function __wbg_get_imports() {
         },
         __wbg___wbindgen_is_function_741ff2bb612836f5: function(arg0) {
             const ret = typeof(arg0) === 'function';
+            return ret;
+        },
+        __wbg___wbindgen_is_null_c22311b1cc228e3a: function(arg0) {
+            const ret = arg0 === null;
             return ret;
         },
         __wbg___wbindgen_is_object_8b968c3ab8e96595: function(arg0) {

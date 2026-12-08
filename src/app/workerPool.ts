@@ -1,4 +1,4 @@
-import * as engine from "../../crates/er-calc-wasm/pkg/er_calc_wasm.js";
+import * as engine from "../engine/engine.ts";
 import {
   getErrorResult,
   type AttackResultHit,
@@ -87,7 +87,7 @@ export function getAttackSteps(result: BuildResult) {
       attributes: result.attributes,
       fixedAttributes: true,
       dpsCurve: false,
-    }) as BuildResult;
+    });
     resultSteps.set(result, attackSteps);
   }
   return resultSteps.get(result);

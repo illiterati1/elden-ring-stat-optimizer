@@ -1,12 +1,7 @@
 import { memo } from "react";
 import { Box, Button, Checkbox, FormControlLabel } from "@mui/material";
-import {
-  ammoClassLabels,
-  getAmmoKey,
-  getAmmoLabel,
-  type AmmoClass,
-  type AmmoGroup,
-} from "./useAmmo.ts";
+import { getAmmoKey, getAmmoLabel, type AmmoClass, type AmmoGroup } from "./useAmmo.ts";
+import { ammoClassLabels } from "../engine/constants.ts";
 
 interface Props {
   ammo: AmmoGroup[];

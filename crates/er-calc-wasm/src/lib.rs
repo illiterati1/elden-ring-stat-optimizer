@@ -7,17 +7,22 @@ mod non_finite;
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use er_calc::optimizer::build::weapons::to_special_upgrade_level;
 use er_calc::optimizer::build::{get_error_result, optimize_build, BuildRequest, BuildResult, WeaponRef};
 use er_calc::optimizer::curve_cache::CurveCache;
+use er_calc::optimizer::starting_classes::{get_character_level, get_planned_stats, PartialStats, Stats};
 use er_calc::optimizer::{get_breakdown, optimize_attributes, OptimizeOptions};
 use er_calc::requests::ammo::{get_ammo_key, with_ammo};
-use er_calc::requests::ashes::{get_ash_attack, get_ash_attacks, get_ash_choices};
+use er_calc::requests::ashes::{get_ash_attack, get_ash_attacks, get_ash_choices, parse_ash_choice};
 use er_calc::requests::buffs::{buffs_conflict, get_hp_stops};
 use er_calc::requests::buffs::{get_buff_effects, get_buff_key};
+use er_calc::requests::constants::game_constants;
 use er_calc::requests::data::Buff;
-use er_calc::requests::enemies::{get_area_settings, get_enemy_key, get_enemy_settings};
+use er_calc::requests::enemies::{
+    get_area_settings, get_enemy_key, get_enemy_settings, get_ng_plus_label, get_ng_plus_stance_rate,
+};
 use er_calc::requests::movesets::{can_two_hand, get_attack_data, ChainLimit};
-use er_calc::requests::weapon_requests::RowChoice;
+use er_calc::requests::weapon_requests::{with_grip, with_upgrade_level_on_scale, RowChoice};
 use er_calc::requests::{get_attack_choices, get_usable_ash_choices, GameData, RequestBuilder, RequestState};
 use er_calc::{get_weapon_attack, Attributes, Weapon, WeaponAttackOptions};
 use js_sys::{Array, Float64Array, Reflect};
@@ -51,6 +56,82 @@ pub fn load_game_data(archive: &[u8]) -> Result<(), JsError> {
     let data = GameData::from_archive(archive)?;
     GAME_DATA.set(Some(Rc::new(data)));
     Ok(())
+}
+
+/// The game constants the page reads (er_calc `GameConstants`: starting classes, maximum levels,
+/// attack lists…); no game data needed
+#[wasm_bindgen(js_name = getConstants)]
+pub fn get_constants() -> Result<JsValue, JsError> {
+    to_js(&game_constants())
+}
+
+/// A character's level for their stats (TS `getCharacterLevel`)
+#[wasm_bindgen(js_name = getCharacterLevel)]
+pub fn get_character_level_js(stats: JsValue) -> Result<f64, JsError> {
+    let stats: Stats = serde_wasm_bindgen::from_value(stats)?;
+    Ok(get_character_level(&stats))
+}
+
+/// The stats to optimize from (TS `getPlannedStats`)
+#[wasm_bindgen(js_name = getPlannedStats)]
+pub fn get_planned_stats_js(stats: JsValue, planned: JsValue, base_stats: JsValue) -> Result<JsValue, JsError> {
+    let stats: Stats = serde_wasm_bindgen::from_value(stats)?;
+    let planned: PartialStats = serde_wasm_bindgen::from_value(planned)?;
+    let base_stats: Stats = serde_wasm_bindgen::from_value(base_stats)?;
+    to_js(&get_planned_stats(&stats, &planned, &base_stats))
+}
+
+/// A somber weapon's upgrade level for a regular weapon's (TS `toSpecialUpgradeLevel`)
+#[wasm_bindgen(js_name = toSpecialUpgradeLevel)]
+pub fn to_special_upgrade_level_js(regular_upgrade_level: u8) -> u8 {
+    to_special_upgrade_level(regular_upgrade_level)
+}
+
+/// The multiplier on the stance damage every enemy takes at an NG+ level (TS
+/// `getNgPlusStanceRate`)
+#[wasm_bindgen(js_name = getNgPlusStanceRate)]
+pub fn get_ng_plus_stance_rate_js(ng_plus: u32) -> f64 {
+    get_ng_plus_stance_rate(ng_plus)
+}
+
+/// "NG", "NG+", "NG+2"… (TS `getNgPlusLabel`)
+#[wasm_bindgen(js_name = getNgPlusLabel)]
+pub fn get_ng_plus_label_js(ng_plus: u32) -> String {
+    get_ng_plus_label(ng_plus)
+}
+
+/// An Ash of War picker value's Ash of War and counted follow-up: `[ash, followUp | undefined]`
+/// (TS `parseAshChoice`)
+#[wasm_bindgen(js_name = parseAshChoice)]
+pub fn parse_ash_choice_js(choice: &str) -> Array {
+    let (ash, follow_up) = parse_ash_choice(choice);
+    Array::of2(&ash.into(), &follow_up.map_or(JsValue::UNDEFINED, JsValue::from))
+}
+
+/// An attack's label with its grip before it, e.g. "2H R1" (TS `withGrip`)
+#[wasm_bindgen(js_name = withGrip)]
+pub fn with_grip_js(label: &str, two_handing: bool) -> String {
+    with_grip(label, two_handing)
+}
+
+/// A weapon's name with its upgrade level on its own scale (TS `withUpgradeLevel`): `weapon` is
+/// the weapon (only its `maxUpgradeLevel` is read) or undefined
+#[wasm_bindgen(js_name = withUpgradeLevel)]
+pub fn with_upgrade_level_js(weapon: JsValue, name: &str, regular_upgrade_level: u8) -> Result<String, JsError> {
+    let max_upgrade_level = if weapon.is_undefined() || weapon.is_null() {
+        None
+    } else {
+        let max = Reflect::get(&weapon, &JsValue::from_str("maxUpgradeLevel"))
+            .ok()
+            .and_then(|max| max.as_f64())
+            .ok_or_else(|| JsError::new("weapon without a maxUpgradeLevel"))?;
+        Some(max as u8)
+    };
+    Ok(with_upgrade_level_on_scale(
+        max_upgrade_level,
+        name,
+        regular_upgrade_level,
+    ))
 }
 
 /// The decoded weapons, as decodeRegulationData gives them (for tests)

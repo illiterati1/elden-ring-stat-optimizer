@@ -1,4 +1,4 @@
-import { labelSeparator } from "./weaponRequests.ts";
+import { labelSeparator } from "../engine/constants.ts";
 
 /**
  * A row's name, wrapping after the dot between its weapon and its attack rather than inside its

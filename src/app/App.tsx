@@ -18,12 +18,7 @@ import {
 } from "@mui/material";
 import { allAttributes, AttackPowerType, type Attributes } from "../calculator/calculator.ts";
 import type { BuildRequest, BuildResult } from "../optimizer/build.ts";
-import {
-  getCharacterLevel,
-  getPlannedStats,
-  startingClasses,
-  type Stats,
-} from "../optimizer/startingClasses.ts";
+import type { Stats } from "../optimizer/startingClasses.ts";
 import theme from "./theme.ts";
 import { CloseIcon, useBackClosable, useTouch } from "./Details.tsx";
 import useAppState, { defaultAppState, statusSortBy } from "./useAppState.ts";
@@ -33,8 +28,8 @@ import useBuffable from "./useBuffable.ts";
 import useBuffs from "./useBuffs.ts";
 import BuffSettings from "./BuffSettings.tsx";
 import ReportIssueDialog from "./ReportIssueDialog.tsx";
-import useAshes, { ashAttack, getAshChoices } from "./useAshes.ts";
-import useMovesets, { attackTimingNotes, mountedAttacks, oneOffAttacks } from "./useMovesets.ts";
+import useAshes, { getAshChoices } from "./useAshes.ts";
+import useMovesets from "./useMovesets.ts";
 import useAmmo from "./useAmmo.ts";
 import useBuildResults, { useDpsCurves } from "./useBuildResults.ts";
 import useStableArray from "./useStableArray.ts";
@@ -109,12 +104,7 @@ import {
 } from "./uiUtils.ts";
 import { countRender } from "./perfProbe.ts";
 import { isMobile } from "./mobile.ts";
-import {
-  labelSeparator,
-  withAssumedStats,
-  withGrip,
-  withUpgradeLevel,
-} from "./weaponRequests.ts";
+import { withAssumedStats } from "./weaponRequests.ts";
 import useRustRequests from "./useRustRequests.ts";
 import {
   findWeapon as findRustWeapon,
@@ -124,6 +114,20 @@ import {
   StableRequestsById,
   type RequestState,
 } from "./rustRequests.ts";
+import {
+  ashAttack,
+  attackTimingNotes,
+  labelSeparator,
+  mountedAttacks,
+  oneOffAttacks,
+  startingClasses,
+} from "../engine/constants.ts";
+import {
+  getCharacterLevel,
+  getPlannedStats,
+  withGrip,
+  withUpgradeLevel,
+} from "../engine/engine.ts";
 
 /** No requests (the same array each time) */
 const noRequests: BuildRequest[] = [];

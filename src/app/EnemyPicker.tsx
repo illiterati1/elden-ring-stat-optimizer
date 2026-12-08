@@ -19,13 +19,12 @@ import useEnemies, {
   getEnemyCategory,
   getEnemyKey,
   getEnemySettings,
-  getNgPlusLabel,
-  getNgPlusStanceRate,
-  maxNgPlus,
   type Enemy,
   type EnemyArea,
 } from "./useEnemies.ts";
 import { debug } from "./uiUtils.ts";
+import { maxNgPlus } from "../engine/constants.ts";
+import { getNgPlusLabel, getNgPlusStanceRate } from "../engine/engine.ts";
 
 interface Props {
   enemyArea: AppState["enemyArea"];

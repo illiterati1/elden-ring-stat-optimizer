@@ -3,8 +3,8 @@
  * weapons gives the TS getAppRequests' requests, and StableRequests keeps their identity.
  */
 import { readFileSync } from "node:fs";
-import { beforeAll, describe, expect, it } from "vitest";
-import * as engine from "../../crates/er-calc-wasm/pkg/er_calc_wasm.js";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import * as engine from "../engine/engine.ts";
 import type { Weapon } from "../calculator/weapon.ts";
 import type { BuildRequest } from "../optimizer/build.ts";
 import { differences, fixtureFiles, readFixtures } from "../../test/fixtures.ts";
@@ -79,18 +79,21 @@ const build = (state: AppState) => {
 const defaultState = defaultAppState;
 
 describe("Rust request building on the page", () => {
-  beforeAll(() => {
+  it("throws before the data is loaded", async () => {
+    // (fresh modules: the setup file has given these the game data)
+    vi.resetModules();
+    const fresh = await import("../engine/engine.ts");
+    const { RustRequestBuilder, findWeapon } = await import("./rustRequests.ts");
     // The WASM is ready, but the game data isn't loaded yet
-    engine.initSync({ module: wasmBytes });
-  });
-
-  it("throws before the data is loaded", () => {
+    fresh.initEngineSync(wasmBytes);
+    expect(fresh.isEngineDataLoaded()).toBe(false);
     // (every call that reads the game data, with the same message)
-    expect(() => new engine.RequestBuilder(defaultState)).toThrow("game data not loaded");
+    expect(() => new fresh.RequestBuilder(defaultState)).toThrow("game data not loaded");
     expect(() => new RustRequestBuilder(defaultState)).toThrow("game data not loaded");
-    expect(() => engine.findWeapon("Longbow (Arrow)")).toThrow("game data not loaded");
-    expect(() => engine.getAshChoices()).toThrow("game data not loaded");
+    expect(() => fresh.findWeapon("Longbow (Arrow)")).toThrow("game data not loaded");
+    expect(() => fresh.getAshChoices()).toThrow("game data not loaded");
     expect(() => findWeapon("Longbow (Arrow)")).toThrow("game data not loaded");
+    vi.resetModules();
   });
 
   describe("once loaded", () => {

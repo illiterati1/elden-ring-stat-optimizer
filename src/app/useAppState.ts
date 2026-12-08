@@ -10,15 +10,11 @@ import type { CriticalEffects } from "../optimizer/build.ts";
 import type { Defense } from "../optimizer/defense.ts";
 import type { Objective } from "../optimizer/optimizer.ts";
 import type { AttackChoice } from "./useMovesets.ts";
-import { ashAttack, fixedSkillsChoice } from "./useAshes.ts";
 import type { StackTier } from "./useBuffs.ts";
 import { defaultWeaponFilters, type WeaponFilters } from "./filters.ts";
 import { isPin, type Pin } from "./pins.ts";
-import {
-  startingClasses,
-  type StartingClassName,
-  type Stats,
-} from "../optimizer/startingClasses.ts";
+import type { StartingClassName, Stats } from "../optimizer/startingClasses.ts";
+import { ashAttack, fixedSkillsChoice, startingClasses } from "../engine/constants.ts";
 
 /** The least equip weight there can be with the Blue Dancer Charm on: the charm's own */
 export const minEquipWeight = 0.9;

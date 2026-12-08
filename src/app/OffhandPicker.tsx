@@ -8,11 +8,12 @@ import {
   Select,
   TextField,
 } from "@mui/material";
-import { maxRegularUpgradeLevel, toSpecialUpgradeLevel } from "../optimizer/build.ts";
 import type { AppState, UpdateAppState } from "./useAppState.ts";
 import { getBuffKey, type Buff } from "./useBuffs.ts";
 import { BuffOption, compareBuffs, groupByKind, typedKinds } from "./buffListing.tsx";
 import { affinityOptions } from "./uiUtils.ts";
+import { maxRegularUpgradeLevel } from "../engine/constants.ts";
+import { toSpecialUpgradeLevel } from "../engine/engine.ts";
 
 interface Props {
   offhandWeapon: AppState["offhandWeapon"];

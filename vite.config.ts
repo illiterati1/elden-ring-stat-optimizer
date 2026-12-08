@@ -40,6 +40,8 @@ export default defineConfig({
   test: {
     // Agents' worktrees under .claude/ hold copies of the tests
     exclude: [...configDefaults.exclude, ".claude/**"],
+    // (the engine starts before any module reads the game constants from it)
+    setupFiles: ["test/setupEngine.ts"],
   },
   server: {
     // File change notifications are unreliable on WSL, so poll for changes instead

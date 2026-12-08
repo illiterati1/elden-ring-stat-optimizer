@@ -8,16 +8,19 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { createServerTools, loadGameData, McpHost } from "./host.ts";
+import { readFileSync } from "node:fs";
+import { initEngineSync } from "../src/engine/engine.ts";
 import { createNodeWorker } from "./nodeWorker.ts";
 import { name, version } from "./package.json";
 
+// (copied next to it by vite.config.ts, as for the workers)
+const wasmFile = new URL("./er_calc_wasm_bg.wasm", import.meta.url);
+// The engine starts before the modules that read the game constants from it load
+initEngineSync(readFileSync(wasmFile));
+const { createServerTools, loadGameData, McpHost } = await import("./host.ts");
+
 const host = new McpHost(
-  loadGameData(
-    new URL("./data/", import.meta.url),
-    // (copied next to it by vite.config.ts, as for the workers)
-    new URL("./er_calc_wasm_bg.wasm", import.meta.url),
-  ),
+  loadGameData(new URL("./data/", import.meta.url), wasmFile),
   createNodeWorker,
 );
 const tools = createServerTools(host);
