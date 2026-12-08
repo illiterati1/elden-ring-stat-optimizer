@@ -18498,6 +18498,66 @@ describe("Ashes of War", () => {
     expect(build(icon)["Charged R2 chain"]).toEqual([chargedWithIcon, chargedWithIcon]);
   });
 
+  it("matches the Blood Lizard Greatsword's R2s on the NG+1 dummy in game", () => {
+    // Tested in game (logs 2026-12-08 11-37-46 and 11-43-35), Blood Lizard Greatsword +25, 99 in
+    // every stat. Frames from the press. One handed R2: the swing 707 with 7.7 stance and 71 blood
+    // loss, 25 stamina, 43-44 frames (47 once, from farther away); the projectile 455 with 5.5
+    // stance and 143 blood loss at 51. The one handed projectile missed the dummy from up close
+    // (probably slightly bugged); from farther away it hit. Charged R2: 1022 (27.5 stance, 143
+    // blood loss, 35 stamina) at 81-84, and its projectile 655 (5.5) at 89. Two handed R2 ×4: 752
+    // (9.02, 143, 30 stamina) at 40 and 455 (5.5, 143) at 46; charged 1095 (30.8, 143, 40 stamina)
+    // at 76 and 655 (5.5, 143) at 83. The 38326 hits were blood loss procs.
+    const lizard = (attack: AttackChoice, twoHanding: boolean) => {
+      const { steps, hits, stamina, hitFrames } = loggedOnNg1Dummy(
+        "Blood Lizard Greatsword",
+        (weapon) => getAttackData(weapon, attack, twoHanding, 0.5)!,
+        { twoHanding },
+      );
+      return {
+        hits: hits[0],
+        bleed: steps[0].map((hit) => Math.floor(hit.status[AttackPowerType.BLEED]!)),
+        stamina: stamina[0],
+        hitFrames: hitFrames[0],
+      };
+    };
+    expect(lizard("R2", false)).toEqual({
+      hits: [
+        [707, 7.7],
+        [455, 5.5],
+      ],
+      bleed: [71, 143],
+      stamina: 25,
+      hitFrames: [44, 50],
+    });
+    expect(lizard("Charged R2", false)).toEqual({
+      hits: [
+        [1022, 27.5],
+        [655, 5.5],
+      ],
+      bleed: [143, 143],
+      stamina: 35,
+      hitFrames: [82, 88],
+    });
+    expect(lizard("R2", true)).toEqual({
+      hits: [
+        [752, 9.02],
+        [455, 5.5],
+      ],
+      bleed: [143, 143],
+      stamina: 30,
+      hitFrames: [40, 46],
+    });
+    expect(lizard("Charged R2", true)).toEqual({
+      hits: [
+        [1095, 30.8],
+        [655, 5.5],
+      ],
+      bleed: [143, 143],
+      stamina: 40,
+      hitFrames: [76, 84],
+    });
+  });
+
   it("matches Moonlight Greatsword's R2s on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-28 21-01-21, +10, one handed). The skill: 32 FP 65
     // frames into its animation, no stamina; R2 out of it 121 frames in, mashed (its right hand
