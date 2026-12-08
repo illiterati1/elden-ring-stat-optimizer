@@ -18,6 +18,7 @@ import getWeaponAttack, {
   type WeaponReinforce,
   WeaponType,
 } from "../calculator/calculator.ts";
+import { wikiUrl } from "../calculator/weapon.ts";
 import type { Defenses, PhysicalType } from "./defense.ts";
 import {
   getAllocation,
@@ -1863,7 +1864,7 @@ function getNotApplicableResult(
     weaponName: weapon.name,
     ...(skillVariant && { skillVariant }),
     ...(row && { row }),
-    url: weapon.url,
+    url: wikiUrl(weapon.weaponName),
     applicable: false,
     exact: true,
     startValue: 0,
@@ -1937,7 +1938,7 @@ export function optimizeBuild(
   const upgradeLevel = getWeaponUpgradeLevel(requestedWeapon, regularUpgradeLevel);
   // The weapons held count towards equip weight
   const totalEquipWeight =
-    equipWeight + (requestedWeapon.weight ?? 0) + (offhand?.weapon.weight ?? 0);
+    equipWeight + requestedWeapon.weight + (offhand?.weapon.weight ?? 0);
   const buffs = applyEnemyTypes(applyEquipWeight(requestedBuffs, totalEquipWeight), enemyTypes);
   // Whether two handing's Strength bonus applies is decided by each hit (isDisableBothHandsAtkBonus):
   // e.g. paired weapons' two handed R1s don't get it, but the Golem Fist's charged R2s do. Without a
@@ -2479,7 +2480,7 @@ export function optimizeBuild(
   return {
     weaponName: weapon.name,
     ...(row && { row }),
-    url: weapon.url,
+    url: wikiUrl(weapon.weaponName),
     applicable: true,
     ...((buffNote || !meetsCastingRequirements) && {
       buffNote:

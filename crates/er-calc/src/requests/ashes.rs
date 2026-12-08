@@ -190,51 +190,52 @@ impl<'a> SkillStepPart<'a> {
 /// A weapon's version of a skill (TS `SkillHits`, with its main attack possibly another's)
 #[derive(Clone, Copy)]
 struct Hits<'a> {
+    /// The file the version's lists are in
+    ashes: &'a Ashes,
     version: &'a SkillHits,
     main: &'a [AshHit],
 }
 
 impl<'a> Hits<'a> {
     fn follow_ups(&self) -> &'a [FollowUp] {
-        &self.version.follow_ups
+        self.ashes.follow_ups(self.version.follow_ups)
+    }
+
+    /// A follow-up's hits
+    fn of(&self, follow_up: &FollowUp) -> &'a [AshHit] {
+        self.ashes.hits(follow_up.hits)
     }
 
     /// The main attack's hits then every follow-up's
     fn all_hits(&self) -> impl Iterator<Item = &'a AshHit> {
-        let follow_ups = self.follow_ups();
+        let ashes = self.ashes;
         self.main.iter().chain(
-            follow_ups
+            self.follow_ups()
                 .iter()
-                .flat_map(|follow_up| follow_up.hits.iter()),
+                .flat_map(move |follow_up| ashes.hits(follow_up.hits).iter()),
         )
     }
 }
 
 /// Twinblades' skill animation range, and the one they use for skills it lacks
-const TWINBLADE_SKILL_RANGE: i32 = 2400;
-const TWINBLADE_FALLBACK_RANGE: &str = "300";
+const TWINBLADE_SKILL_RANGE: u16 = 2400;
+const TWINBLADE_FALLBACK_RANGE: u16 = 300;
 
 /// TS `getPartTiming`: a part's timing, its own for the hands ("label|hands") or else its label's,
 /// for the weapon's animation range or else the default one (twinblades fall back to 300 first)
 fn get_part_timing<'a>(
-    hits: &'a SkillHits,
-    skill_range: i32,
+    hits: Hits<'a>,
+    skill_range: u16,
     label: &str,
     hands: Option<Hands>,
 ) -> Option<&'a SkillPartTiming> {
-    let timing = hits.timing.as_ref();
-    let own = timing.and_then(|timing| timing.get(&skill_range.to_string()));
-    let default = timing.and_then(|timing| timing.get("0"));
-    let twinblade = if skill_range == TWINBLADE_SKILL_RANGE {
-        timing.and_then(|timing| timing.get(TWINBLADE_FALLBACK_RANGE))
-    } else {
-        None
-    };
-    let own_part = |key: &str| own.and_then(|parts| parts.get(key));
+    let part = |range: u16, key: &str| hits.ashes.part_timing(hits.version, range, key);
+    let own_part = |key: &str| part(skill_range, key);
     let fallback = |key: &str| {
-        twinblade
-            .and_then(|parts| parts.get(key))
-            .or_else(|| default.and_then(|parts| parts.get(key)))
+        (skill_range == TWINBLADE_SKILL_RANGE)
+            .then(|| part(TWINBLADE_FALLBACK_RANGE, key))
+            .flatten()
+            .or_else(|| part(0, key))
     };
     if let Some(hands) = hands {
         let key = format!("{label}|{}", hands_key(hands));
@@ -246,9 +247,7 @@ fn get_part_timing<'a>(
 }
 
 fn uncounted(hit: &AshHit) -> bool {
-    hit.details
-        .as_ref()
-        .is_some_and(|details| is(details.uncounted))
+    hit.rare().rarer().uncounted
 }
 
 /// Hits that are counted (TS `countedHits`)
@@ -259,13 +258,14 @@ fn counted_hits(hits: &[AshHit]) -> impl Iterator<Item = &AshHit> {
 /// TS `getSkillStepTimes`: each step's times, or None if any step's aren't known
 fn get_skill_step_times(
     hits: Hits,
-    skill_range: i32,
+    skill_range: u16,
     parts: &[SkillStepPart],
     hands: Option<Hands>,
 ) -> Option<Vec<StepTimes>> {
+    let ashes = hits.ashes;
     let timings = parts
         .iter()
-        .map(|part| get_part_timing(hits.version, skill_range, part.label, hands))
+        .map(|part| get_part_timing(hits, skill_range, part.label, hands))
         .collect::<Option<Vec<_>>>()?;
     if timings.is_empty() {
         return None;
@@ -273,6 +273,8 @@ fn get_skill_step_times(
     let mut steps = Vec::new();
     for (i, part) in parts.iter().enumerate() {
         let timing = timings[i];
+        let rare = timing.rare();
+        let timing_hits = ashes.times(timing.hits);
         // Each counted hit's own time, if the part's hits are known
         let part_hits: Option<&[AshHit]> = if part.label.is_empty() {
             Some(hits.main)
@@ -280,12 +282,12 @@ fn get_skill_step_times(
             hits.follow_ups()
                 .iter()
                 .find(|follow_up| follow_up.label == part.label)
-                .map(|follow_up| &follow_up.hits[..])
+                .map(|follow_up| hits.of(follow_up))
         };
         let own_times: Option<Vec<Option<f64>>> = part_hits.and_then(|part_hits| {
-            timing.hit_times.clone().or_else(|| {
-                (timing.hits.len() == part_hits.len())
-                    .then(|| timing.hits.iter().map(|&time| Some(time)).collect())
+            ashes.hit_times(timing).map(<[Option<f64>]>::to_vec).or_else(|| {
+                (timing_hits.len() == part_hits.len())
+                    .then(|| timing_hits.iter().map(|&time| Some(time)).collect())
             })
         });
         let counted: Vec<usize> = part_hits
@@ -301,33 +303,35 @@ fn get_skill_step_times(
         let later = |lead: f64, times: &[f64]| -> Vec<f64> {
             times.iter().map(|time| lead + time).collect()
         };
-        if timing.loop_.is_some() {
+        let opening_hits = ashes.times(rare.opening_hits);
+        let early_rolls = Some(ashes.times(rare.early_rolls)).filter(|times| !times.is_empty());
+        if rare.loop_.is_some() {
             // A loop with hits before its first pass: the opening, then the pass from when it starts
-            if let (Some(opening_hits), Some(opening)) = (&timing.opening_hits, timing.opening) {
+            if let (false, Some(opening)) = (opening_hits.is_empty(), rare.opening) {
                 let lead = STEP_START_DELAY;
                 steps.push(StepTimes {
                     lead,
                     hits: later(lead, opening_hits),
                     roll: timing.roll.map(|time| lead + time),
-                    early_rolls: timing.early_rolls.as_ref().map(|times| later(lead, times)),
-                    early_roll_stays_open: is(timing.early_roll_stays_open).then_some(true),
+                    early_rolls: early_rolls.map(|times| later(lead, times)),
+                    early_roll_stays_open: rare.early_roll_stays_open.then_some(true),
                     cycle: Some(opening),
                     ..Default::default()
                 });
                 steps.push(StepTimes {
                     lead: 0.0,
-                    hits: timing.hits.clone(),
-                    cycle: timing.loop_,
+                    hits: timing_hits.to_vec(),
+                    cycle: rare.loop_,
                     is_loop: Some(true),
                     ..Default::default()
                 });
             } else {
                 steps.push(StepTimes {
                     lead: 0.0,
-                    hits: timing.hits.clone(),
-                    cycle: timing.loop_,
+                    hits: timing_hits.to_vec(),
+                    cycle: rare.loop_,
                     is_loop: Some(true),
-                    opening: timing.opening,
+                    opening: rare.opening,
                     ..Default::default()
                 });
             }
@@ -384,12 +388,12 @@ fn get_skill_step_times(
         });
         let mut step = StepTimes {
             lead,
-            hits: later(lead, &timing.hits),
+            hits: later(lead, timing_hits),
             earliest,
             right_hand_attack: timing.right_hand_attack.map(|time| lead + time),
             roll: timing.roll.map(|time| lead + time),
-            early_rolls: timing.early_rolls.as_ref().map(|times| later(lead, times)),
-            early_roll_stays_open: is(timing.early_roll_stays_open).then_some(true),
+            early_rolls: early_rolls.map(|times| later(lead, times)),
+            early_roll_stays_open: rare.early_roll_stays_open.then_some(true),
             block: timing.block.map(|time| lead + time),
             move_: timing.move_.map(|time| lead + time),
             ..Default::default()
@@ -401,15 +405,11 @@ fn get_skill_step_times(
                     .map(|&j| own_times.get(j).copied().flatten().map(|time| lead + time))
                     .collect(),
             );
+            let approximate = ashes.approximate(timing);
             step.approximate = Some(
                 counted
                     .iter()
-                    .map(|&j| {
-                        timing
-                            .approximate
-                            .as_ref()
-                            .is_some_and(|approximate| approximate.contains(&(j as f64)))
-                    })
+                    .map(|&j| u8::try_from(j).is_ok_and(|j| approximate.contains(&j)))
                     .collect(),
             );
         }
@@ -425,7 +425,7 @@ fn get_skill_step_times(
             }
         } else if !(last && part.no_repeat) {
             if let Some(next) = next {
-                match timing.no_stack {
+                match rare.no_stack {
                     Some(no_stack) if last && lead + no_stack > next => {
                         step.cycle = Some(lead + no_stack);
                         step.recast = Some(next);
@@ -435,9 +435,9 @@ fn get_skill_step_times(
             }
         }
         if i == 0 {
-            step.opening = timing.opening;
+            step.opening = rare.opening;
         }
-        step.hold_wait = truthy(timing.hold_wait);
+        step.hold_wait = truthy(rare.hold_wait);
         steps.push(step);
     }
     Some(steps)
@@ -473,7 +473,7 @@ fn cycle_times_of(step_times: Option<&Vec<StepTimes>>) -> Option<Vec<f64>> {
 /// TS `withSkillTiming`: step times, cycle times if all known, and each step's stamina cost
 fn with_skill_timing(
     hits: Hits,
-    skill_range: i32,
+    skill_range: u16,
     parts: &[SkillStepPart],
     stamina_rate: f64,
     hands: Option<Hands>,
@@ -484,7 +484,8 @@ fn with_skill_timing(
     // (a loop's opening and pass are two steps of one part, whose stamina isn't known)
     let split = step_times.len() != parts.len();
     let cycle_times = cycle_times_of(Some(&step_times));
-    let charged = |costs: &Vec<f64>| {
+    let ashes = hits.ashes;
+    let charged = |costs: &[f64]| {
         costs
             .iter()
             .fold(0.0, |sum, &cost| sum + charged_stamina(cost, stamina_rate))
@@ -492,16 +493,16 @@ fn with_skill_timing(
     let stamina: Vec<Option<f64>> = parts
         .iter()
         .map(|part| {
-            get_part_timing(hits.version, skill_range, part.label, hands)
-                .and_then(|timing| timing.stamina.as_ref())
+            get_part_timing(hits, skill_range, part.label, hands)
+                .and_then(|timing| ashes.stamina(timing.stamina))
                 .map(charged)
         })
         .collect();
     // (unless its opening's was measured too)
     let split_stamina = if split {
-        get_part_timing(hits.version, skill_range, parts[0].label, hands).and_then(|timing| match (
-            &timing.opening_stamina,
-            &timing.stamina,
+        get_part_timing(hits, skill_range, parts[0].label, hands).and_then(|timing| match (
+            ashes.stamina(timing.rare().opening_stamina),
+            ashes.stamina(timing.stamina),
         ) {
             (Some(opening), Some(pass)) => Some(vec![Some(charged(opening)), Some(charged(pass))]),
             _ => None,
@@ -561,14 +562,8 @@ fn skill_versions(skill: Option<&Skill>, include_unique: bool) -> Vec<&SkillHits
     skill
         .generic
         .iter()
-        .chain(skill.classes.iter().flat_map(|classes| classes.values()))
-        .chain(
-            skill
-                .unique
-                .iter()
-                .filter(|_| include_unique)
-                .flat_map(|unique| unique.values()),
-        )
+        .chain(skill.classes.values())
+        .chain(skill.unique.values().filter(|_| include_unique))
         .collect()
 }
 
@@ -577,12 +572,10 @@ fn is_loop_skill(ashes: &Ashes, skill: &str) -> bool {
     skill_versions(ashes.skills.get(skill), true)
         .into_iter()
         .any(|hits| {
-            hits.main.iter().any(|hit| {
-                hit.details
-                    .as_ref()
-                    .and_then(|details| details.kind.as_deref())
-                    == Some("Loop")
-            })
+            ashes
+                .hits(hits.main)
+                .iter()
+                .any(|hit| ashes.hit_kind(hit) == Some("Loop"))
         })
 }
 
@@ -590,23 +583,22 @@ fn is_loop_skill(ashes: &Ashes, skill: &str) -> bool {
 fn get_skill_hits<'a>(ashes: &'a Ashes, skill: &str, weapon: &Weapon) -> Option<Hits<'a>> {
     let skill_data = ashes.skills.get(skill);
     let version = skill_data
-        .and_then(|data| data.unique.as_ref()?.get(&weapon.weapon_name))
-        .or_else(|| {
-            skill_data.and_then(|data| data.classes.as_ref()?.get(&weapon.weapon_type.to_string()))
-        })
+        .and_then(|data| data.unique.get(&*weapon.weapon_name))
+        .or_else(|| skill_data.and_then(|data| data.classes.get(&weapon.weapon_type.to_string())))
         .or_else(|| skill_data.and_then(|data| data.generic.as_ref()))?;
     // A bow's skill fired with ammunition that has its own hits for it
     let ammo_hits = weapon
         .ammo_names
         .iter()
         .flatten()
-        .find_map(|name| version.ammo.as_ref()?.get(name));
-    let main = ammo_hits.unwrap_or(&version.main);
+        .find_map(|name| version.rare().ammo.get(name));
+    let main = ashes.hits(*ammo_hits.unwrap_or(&version.main));
     let generic_main = skill_data
         .and_then(|data| data.generic.as_ref())
-        .map(|generic| &generic.main[..])
+        .map(|generic| ashes.hits(generic.main))
         .filter(|main| !main.is_empty());
     Some(Hits {
+        ashes,
         version,
         main: match generic_main {
             Some(generic_main) if main.is_empty() => generic_main,
@@ -748,9 +740,9 @@ pub fn get_skill_upkeep<'a>(
     let skill_data = data.ashes.skills.get(skill)?;
     skill_data
         .unique
-        .as_ref()
-        .and_then(|unique| unique.get(weapon_name))
+        .get(weapon_name)
         .or(skill_data.generic.as_ref())?
+        .rare()
         .upkeep
         .as_ref()
 }
@@ -859,12 +851,7 @@ fn hit_does_damage(hit: &AshHit) -> bool {
         MotionValue::One(value) => std::slice::from_ref(value),
         MotionValue::ByType(values) => values,
     };
-    let flat = hit
-        .details
-        .as_ref()
-        .and_then(|details| details.flat.as_deref())
-        .unwrap_or_default();
-    motion_values.iter().chain(flat).any(|&value| value > 0.0)
+    motion_values.iter().chain(&hit.rare().flat).any(|&value| value > 0.0)
 }
 
 /// TS `doesDamage`: true for skills with a hit that does damage (or stance damage) in any version
@@ -872,32 +859,28 @@ fn does_damage(ashes: &Ashes, skill: &str) -> bool {
     skill_versions(ashes.skills.get(skill), true)
         .into_iter()
         .any(|hits| {
-            hits.main
+            ashes
+                .hits(hits.main)
                 .iter()
                 .chain(
-                    hits.follow_ups
+                    ashes
+                        .follow_ups(hits.follow_ups)
                         .iter()
-                        .flat_map(|follow_up| follow_up.hits.iter()),
+                        .flat_map(|follow_up| ashes.hits(follow_up.hits)),
                 )
                 .any(|hit| {
-                    let details = hit.details.as_ref();
+                    let rare = hit.rare();
                     let motion_values: &[f64] = match &hit.motion_value {
                         MotionValue::One(value) => std::slice::from_ref(value),
                         MotionValue::ByType(values) => values,
                     };
-                    let flat = details
-                        .and_then(|details| details.flat.as_deref())
-                        .unwrap_or_default();
-                    let buff = details
-                        .and_then(|details| details.buff.as_deref())
-                        .unwrap_or_default();
                     motion_values
                         .iter()
-                        .chain(flat)
-                        .chain(buff)
+                        .chain(&rare.flat)
+                        .chain(&rare.buff)
                         .copied()
                         .chain([hit.stance_motion_value])
-                        .chain(details.and_then(|details| details.stance))
+                        .chain(hit.stance)
                         .any(|value| value > 0.0)
                 })
         })
@@ -908,10 +891,10 @@ fn is_stance(ashes: &Ashes, skill: &str, include_unique: bool) -> bool {
     let skill_data = ashes.skills.get(skill);
     let versions = skill_versions(skill_data, include_unique);
     !versions.is_empty()
-        && versions.iter().all(|hits| hits.main.is_empty())
+        && versions.iter().all(|hits| hits.main.len == 0)
         && !skill_data
             .and_then(|data| data.generic.as_ref())
-            .is_some_and(|generic| !generic.main.is_empty())
+            .is_some_and(|generic| generic.main.len != 0)
 }
 
 /// Separates an Ash of War from a follow-up that counts with it in the picker's values
@@ -992,7 +975,7 @@ fn get_skill_choices(ashes: &Ashes, name: &str, built_in: bool) -> Vec<Choice> {
     if is_buffed_r2_skill(name) {
         let damages = skill_versions(skill, true)
             .into_iter()
-            .flat_map(|hits| hits.main.iter())
+            .flat_map(|hits| ashes.hits(hits.main))
             .any(hit_does_damage);
         return if damages {
             vec![Choice::new(name, name)]
@@ -1005,7 +988,8 @@ fn get_skill_choices(ashes: &Ashes, name: &str, built_in: bool) -> Vec<Choice> {
     let unique_versions = built_in || shared.is_empty();
     let versions = skill_versions(skill, unique_versions);
     let follow_ups = unique(versions.iter().flat_map(|hits| {
-        hits.follow_ups
+        ashes
+            .follow_ups(hits.follow_ups)
             .iter()
             .map(|follow_up| follow_up.label.as_str())
     }));
@@ -1158,7 +1142,7 @@ pub fn get_ash_attacks(
     };
     let (chosen_whole, chosen_ash) = version_of(choice)?;
     let ashes = &data.ashes;
-    let info = ashes.weapons.get(&weapon.weapon_name);
+    let info = ashes.weapons.get(&*weapon.weapon_name);
     let Some(info) =
         info.filter(|info| !info.can_change && matches!(chosen_whole, AshAttack::Attack { .. }))
     else {
@@ -1283,11 +1267,12 @@ impl OwnBuff {
 }
 
 /// TS `toHit`: a skill hit as attack data (physical type 4 and 5 are the weapon's own)
-fn to_hit(info: &AshWeapon, hit: &AshHit) -> AttackDataHit {
-    let details = hit.details.as_ref();
+fn to_hit(ashes: &Ashes, info: &AshWeapon, hit: &AshHit) -> AttackDataHit {
+    let rare = hit.rare();
+    let rarer = rare.rarer();
     // A critical hit's attack is multiplied by the weapon's Critical before defenses, its flat
     // attack too, but not weapon buffs'
-    let critical_rate = if details.is_some_and(|details| is(details.critical)) {
+    let critical_rate = if rarer.critical {
         truthy(info.critical_rate).unwrap_or(1.0)
     } else {
         1.0
@@ -1324,43 +1309,45 @@ fn to_hit(info: &AshWeapon, hit: &AshHit) -> AttackDataHit {
     }
     result.status_motion_value = hit.status_motion_value;
     result.stance_motion_value = hit.stance_motion_value;
-    let Some(details) = details else {
-        return result;
-    };
-    if let Some(flat) = &details.flat {
-        result.flat_attack = Some(flat.iter().map(|flat| Some(flat * critical_rate)).collect());
+    if !rare.flat.is_empty() {
+        result.flat_attack = Some(rare.flat.iter().map(|flat| Some(flat * critical_rate)).collect());
     }
-    if is(details.fixed) {
+    if rarer.fixed {
         result.fixed_flat_attack = Some(true);
     }
-    result.attack_element_correct = details.correct.clone();
-    result.attack_element_influence = details.influence.clone();
-    if is(details.no_two_hand_bonus) {
+    result.attack_element_correct = rare.correct.as_deref().cloned();
+    result.attack_element_influence = rarer.influence.clone();
+    if hit.no_two_hand_bonus {
         result.no_two_hand_bonus = Some(true);
     }
-    result.kind = details.kind.clone().filter(|kind| !kind.is_empty());
-    if is(details.tick) {
-        result.tick_interval = Some(details.tick_interval.unwrap_or(0.0));
+    result.kind = ashes
+        .hit_kind(hit)
+        .filter(|kind| !kind.is_empty())
+        .map(str::to_string);
+    if rarer.tick {
+        result.tick_interval = Some(rarer.tick_interval.unwrap_or(0.0));
     }
-    result.tick_duration = truthy(details.tick_duration);
-    result.tick_delay = truthy(details.tick_delay);
-    if is(details.not_counted) {
+    result.tick_duration = truthy(rarer.tick_duration);
+    result.tick_delay = truthy(rarer.tick_delay);
+    if rarer.not_counted {
         result.not_counted = Some(true);
     }
-    if is(details.critical) {
+    if rarer.critical {
         result.critical = Some(true);
     }
-    result.flat_stance = truthy(details.stance);
-    result.hp_damage = details.hp_damage.clone();
-    result.categories = details.categories.clone();
-    result.status = details.status.clone();
-    result.scaled_status = details.scaled_status.clone();
-    result.buff_motion_value = details.buff_motion_value;
-    if let Some(damage_rates) = &details.damage_rates {
-        result.damage_rates = Some(damage_rates.iter().map(|&rate| Some(rate)).collect());
+    result.flat_stance = truthy(hit.stance);
+    result.hp_damage = rarer.hp_damage.clone();
+    let categories = ashes.categories(hit);
+    result.categories = (!categories.is_empty()).then(|| categories.iter().map(|&category| f64::from(category)).collect());
+    result.status = rarer.status.clone();
+    result.scaled_status = rare.scaled_status.clone();
+    result.buff_motion_value = hit.buff_motion_value;
+    if !rarer.damage_rates.is_empty() {
+        result.damage_rates = Some(rarer.damage_rates.iter().map(|&rate| Some(rate)).collect());
     }
-    if let Some(buff) = &details.buff {
-        let buff_motion_value = details.buff_motion_value.unwrap_or(100.0);
+    if !rare.buff.is_empty() {
+        let buff = &rare.buff;
+        let buff_motion_value = hit.buff_motion_value.unwrap_or(100.0);
         result.buff_attack = Some(
             buff.iter()
                 .map(|value| Some((value * buff_motion_value) / 100.0))
@@ -1399,7 +1386,7 @@ fn get_skill_attack<'a>(
     let (ash, counted_follow_up) = parse_ash_choice(choice);
     // (an empty follow-up is falsy, like none, everywhere the TS reads it)
     let counted_follow_up = counted_follow_up.filter(|follow_up| !follow_up.is_empty());
-    let Some(info) = ashes.weapons.get(&weapon.weapon_name) else {
+    let Some(info) = ashes.weapons.get(&*weapon.weapon_name) else {
         return Ok(AshAttack::unavailable("No skill data"));
     };
 
@@ -1474,7 +1461,7 @@ fn get_skill_attack<'a>(
     };
     let skill_data = ashes.skills.get(skill);
 
-    let to_hit = |hit: &AshHit| to_hit(info, hit);
+    let to_hit = |hit: &AshHit| to_hit(ashes, info, hit);
     // Hits that aren't counted are left out, and the first one's damage is shown in the note
     let noted_hit = hits.all_hits().find(|hit| uncounted(hit)).map(to_hit);
     let follow_ups: Vec<&FollowUp> = hits
@@ -1504,25 +1491,23 @@ fn get_skill_attack<'a>(
         )));
     }
     let stance_base = get_stance_base(data, weapon);
-    let skill_range = info.skill_range.unwrap_or(0);
+    let skill_range = info.skill_range;
     let stamina_rate = info.stamina_rate.unwrap_or(1.0);
     // Each call's timing, with its weapon's stamina rate
     let timing_of = |parts: &[SkillStepPart]| {
         with_skill_timing(hits, skill_range, parts, stamina_rate, Some(hands))
     };
     // The skill's own weapon buff's flat attack, for the breakdown
-    let skill_buff = hits.all_hits().find_map(|hit| {
-        hit.details
-            .as_ref()
-            .and_then(|details| details.buff.clone())
-    });
+    let skill_buff = hits
+        .all_hits()
+        .find_map(|hit| Some(hit.rare().buff.clone()).filter(|buff| !buff.is_empty()));
     let own_buff = OwnBuff {
         skill_buff: skill_buff.clone(),
-        own_weapon_buff: (skill_data.is_some_and(|data| is(data.weapon_buff))
-            || is(hits.version.weapon_buff))
+        own_weapon_buff: (skill_data.is_some_and(|data| data.weapon_buff) || hits.version.weapon_buff)
             && !own_attack_only,
         note: hits
             .version
+            .rare()
             .note
             .as_ref()
             .or(skill_data.and_then(|data| data.note.as_ref()))
@@ -1631,13 +1616,13 @@ fn get_skill_attack<'a>(
         // (a step without hits isn't in the average: the weighting starts after it)
         let hitless = steps
             .iter()
-            .filter(|follow_up| follow_up.hits.is_empty())
+            .filter(|follow_up| follow_up.hits.len == 0)
             .count();
         let raw_weights: Vec<f64> = steps
             .iter()
             .enumerate()
             .map(|(i, follow_up)| {
-                if follow_up.hits.is_empty() {
+                if follow_up.hits.len == 0 {
                     0.0
                 } else {
                     chain_weight.powf(i as f64 - hitless as f64)
@@ -1647,7 +1632,7 @@ fn get_skill_attack<'a>(
         let mut attack = AttackData::new(
             steps
                 .iter()
-                .map(|follow_up| counted_hits(&follow_up.hits).map(to_buffed_hit).collect())
+                .map(|follow_up| counted_hits(hits.of(follow_up)).map(to_buffed_hit).collect())
                 .collect(),
             chain_weights(raw_weights, sum_chains),
             stance_base,
@@ -1750,7 +1735,7 @@ fn get_skill_attack<'a>(
                 "Cannot read properties of undefined (reading 'hits')".to_string(),
             ));
         };
-        let mut attack = AttackData::new(vec![hits_of(&follow_up.hits)], vec![1.0], stance_base);
+        let mut attack = AttackData::new(vec![hits_of(hits.of(follow_up))], vec![1.0], stance_base);
         attack.step_labels = Some(vec![format!("{skill} {}", follow_up.label)]);
         with_notes(&mut attack);
         // The skill's own animation's timing (repeated with its button where it's the weapon's
@@ -1770,7 +1755,7 @@ fn get_skill_attack<'a>(
     if let Some(follow_up) =
         follow_up.filter(|_| is_loop_skill(ashes, skill) || is_separate_follow_up_skill(skill))
     {
-        let mut attack = AttackData::new(vec![hits_of(&follow_up.hits)], vec![1.0], stance_base);
+        let mut attack = AttackData::new(vec![hits_of(hits.of(follow_up))], vec![1.0], stance_base);
         attack.step_labels = Some(vec![format!("{skill} {}", follow_up.label)]);
         with_notes(&mut attack);
         let part = SkillStepPart {
@@ -1782,8 +1767,7 @@ fn get_skill_attack<'a>(
     }
     // A loop with an opening (e.g. Spinning Wheel): the opening, done once, and one pass
     let loop_from = if follow_up.is_none() {
-        get_part_timing(hits.version, skill_range, "", Some(hands))
-            .and_then(|timing| timing.loop_from)
+        get_part_timing(hits, skill_range, "", Some(hands)).and_then(|timing| timing.rare().loop_from)
     } else {
         None
     };
@@ -1804,7 +1788,7 @@ fn get_skill_attack<'a>(
     // Only what counts is shown: the main attack, and the chosen follow-up, as a chain
     let mut steps = vec![hits_of(hits.main)];
     if let Some(follow_up) = follow_up {
-        steps.push(hits_of(&follow_up.hits));
+        steps.push(hits_of(hits.of(follow_up)));
     }
     let weights = match follow_up {
         None => vec![1.0],
@@ -1938,12 +1922,12 @@ fn weapon_attack_skill(
     // Powerstanced with another weapon, the buff is only on the right hand's
     let left_buffed = offhand_name
         .filter(|name| !name.is_empty())
-        .is_none_or(|name| name == weapon.weapon_name);
+        .is_none_or(|name| name == &*weapon.weapon_name);
     let extra_hits: Option<Vec<Vec<&ExtraHit>>> = hits
         .version
+        .rare()
         .extra_hits
-        .as_ref()
-        .and_then(|extra_hits| extra_hits.get(&format!("{attack_name}|{}", hands_key(hands))))
+        .get(&format!("{attack_name}|{}", hands_key(hands)))
         .map(|steps| {
             steps
                 .iter()
@@ -1966,7 +1950,7 @@ fn weapon_attack_skill(
         ),
         _ => None,
     };
-    let cast = hits.version.upkeep.as_ref().map(|upkeep| upkeep.cast);
+    let cast = hits.version.rare().upkeep.as_ref().map(|upkeep| upkeep.cast);
     let (Some(extra_hits), Some(weapon_attack), Some(cast)) = (extra_hits, weapon_attack, cast)
     else {
         return Ok(AshAttack::unavailable(format!(
@@ -2013,7 +1997,7 @@ fn weapon_attack_skill(
         follow_ups
             .iter()
             .find(|follow_up| follow_up.label == label)
-            .map(|follow_up| counted_hits(&follow_up.hits).collect())
+            .map(|follow_up| counted_hits(hits.of(follow_up)).collect())
             .unwrap_or_default()
     };
     let no_extras: Vec<&ExtraHit> = Vec::new();
@@ -2026,7 +2010,7 @@ fn weapon_attack_skill(
                 .map(|hit| with_buff(hit, i))
                 .chain(extras_at(i).iter().flat_map(|extra| {
                     version_hits(&extra.hit).into_iter().map(|hit| {
-                        let mut hit = to_hit(info, hit);
+                        let mut hit = to_hit(hits.ashes, info, hit);
                         if is(extra.left) {
                             hit.left_hand = Some(true);
                         }
@@ -2038,6 +2022,7 @@ fn weapon_attack_skill(
         .collect();
     let quick_l2 = hits
         .version
+        .rare()
         .upkeep
         .as_ref()
         .is_some_and(|upkeep| is(upkeep.quick_l2));

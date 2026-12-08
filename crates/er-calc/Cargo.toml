@@ -9,6 +9,7 @@ publish = false
 serde = { workspace = true, features = ["rc"] }
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 indexmap = { workspace = true }
+rkyv = { version = "0.8", features = ["indexmap-2"] }
 
 [dev-dependencies]
 flate2 = "1"

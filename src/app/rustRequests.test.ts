@@ -28,23 +28,14 @@ import {
   getAmmoWeapon,
   findWeapon,
   requestStateKeys,
-  type GameDataTexts,
   type RawRequests,
   type RequestState,
 } from "./rustRequests.ts";
 
 const pkg = new URL("../../crates/er-calc-wasm/pkg/", import.meta.url);
 const publicDir = new URL("../../public/", import.meta.url);
-const read = (file: string) => readFileSync(new URL(file, publicDir), "utf8");
-const texts: GameDataTexts = {
-  regulation: read("regulation-vanilla-v1.17.js"),
-  movesets: read("movesets.json"),
-  buffs: read("buffs.json"),
-  ammo: read("ammo.json"),
-  ashes: read("ashes.json"),
-  buffable: read("buffable.json"),
-  enemies: read("enemies.json"),
-};
+/** What the Rust engine loads (built from public/'s JSON by `npm run data:rkyv`) */
+const archive = readFileSync(new URL("game-data.rkyv", publicDir));
 const wasmBytes = readFileSync(new URL("er_calc_wasm_bg.wasm", pkg));
 const data = readGameData(publicDir);
 const weaponsByName = new Map(data.weapons.map((weapon) => [weapon.name, weapon]));
@@ -104,7 +95,7 @@ describe("Rust request building on the page", () => {
 
   describe("once loaded", () => {
     beforeAll(async () => {
-      await loadRustRequests(texts, wasmBytes);
+      await loadRustRequests(archive, wasmBytes);
     });
 
     it("matches the TS getAppRequests on the default state", () => {

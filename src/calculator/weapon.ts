@@ -160,15 +160,6 @@ export interface Weapon {
    */
   weaponName: string;
 
-  /**
-   * A (rarely-used) modifier to differentiate variants of weapons beyond what's shown in-game
-   */
-  variant?: string;
-
-  /**
-   * A wiki link for the weapon
-   */
-  url: string | null;
 
   /**
    * The affinity of the weapon for filtering, see uiUtils.tsx for a full list of vanilla affinities
@@ -263,7 +254,7 @@ export interface Weapon {
   enemyTypeRates?: EnemyTypeRates;
 
   /** The weapon's weight, which counts towards equip weight (e.g. for the Blue Dancer Charm) */
-  weight?: number;
+  weight: number;
 
   /** Stance damage of the ammunition a ranged weapon is firing, which replaces the weapon's own */
   ammoStance?: number;
@@ -303,4 +294,13 @@ export interface Weapon {
    * If true, this weapon is from the Shadow of the Erdtree expansion
    */
   dlc: boolean;
+}
+
+/**
+ * @returns the wiki page for a base weapon name, e.g. "Nightrider Glaive"
+ */
+export function wikiUrl(weaponName: string): string {
+  // Madding Hand's page is the incantation
+  const page = weaponName === "Madding Hand" ? "Madding Hand (weapon)" : weaponName;
+  return `https://eldenring.wiki.gg/wiki/${page.replaceAll(" ", "_")}`;
 }

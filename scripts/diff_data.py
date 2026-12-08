@@ -9,6 +9,10 @@ it holds the same data. public/movesets.json is compared with its step lists put
     python3 -I scripts/diff_data.py public/ashes.json main~3       # against another revision's
     python3 -I scripts/diff_data.py public/ashes.json --entries    # only which top-level entries changed
                                                                    # (e.g. /skills/<name>; --skills too)
+    python3 -I scripts/diff_data.py public/movesets.json /tmp/movesets.json  # a file written elsewhere
+                                                                   # (e.g. by Rust) against the file
+
+Numbers compare by value (a whole number written as 12.0 is the 12 in the file).
 """
 
 import json
@@ -47,9 +51,16 @@ def walk(old, new, path, changes):
         changes.append((path, f"{short(old)} -> {short(new)}"))
 
 
+def whole_as_int(text):
+    """A JSON number with a fraction or exponent: as an int if it's a whole number (so 12.0 is 12),
+    but not -0.0, which would lose its sign"""
+    value = float(text)
+    return int(value) if value.is_integer() and not (value == 0 and text.startswith("-")) else value
+
+
 def read(path, text):
     """@returns a data file's content, with public/movesets.json's pool expanded"""
-    data = json.loads(text)
+    data = json.loads(text, parse_float=whole_as_int)
     return expand_movesets(data) if os.path.basename(path) == "movesets.json" else data
 
 
@@ -57,6 +68,19 @@ def main(argv):
     args = [arg for arg in argv if arg not in ENTRY_OPTIONS]
     paths = [arg for arg in args if arg.endswith(".json")]
     revisions = [arg for arg in args if not arg.endswith(".json")]
+    if len(paths) == 2 and not revisions:
+        # a file against another: the first is the old one
+        old_path, new_path = paths
+        with open(old_path, encoding="utf-8") as old_file, open(new_path, encoding="utf-8") as new_file:
+            old = read(old_path, old_file.read())
+            new = read(old_path, new_file.read())
+        changes = []
+        walk(old, new, "", changes)
+        for path, change in changes:
+            print(path, change)
+        if not changes:
+            print(f"no changes from {old_path}")
+        return
     if len(paths) != 1 or len(revisions) > 1:
         sys.exit(__doc__)
     # (from the current folder or the repository's; relative to the repository, as git show takes it)

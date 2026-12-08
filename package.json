@@ -38,6 +38,7 @@
     "test": "vitest run",
     "perf": "node scripts/perf.mjs",
     "wasm": "wasm-pack build crates/er-calc-wasm --target web --release && node -e \"fs.rmSync('crates/er-calc-wasm/pkg/.gitignore', { force: true })\"",
+    "data:rkyv": "cargo run --release -q -p er-calc --bin build_game_data -- public",
     "fixtures": "node --experimental-strip-types --no-warnings scripts/dump_fixtures.ts && vitest run -c test/record.config.ts && vite-node scripts/dump_request_fixtures.ts",
     "lint": "eslint ."
   },

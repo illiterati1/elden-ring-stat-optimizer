@@ -10,7 +10,6 @@ import type { GameData } from "../src/app/appRequests.ts";
 import {
   loadRustRequestsSync,
   RustRequestBuilder,
-  type GameDataTexts,
 } from "../src/app/rustRequests.ts";
 import {
   getStatusTypesBuiltUp,
@@ -47,13 +46,13 @@ import WorkerPool, {
 } from "../src/app/workerPool.ts";
 
 /**
- * @returns the game data the page loads, read from its public folder or a copy of it, which the
- * Rust engine on this thread is given too (the same texts), to build the requests
+ * @returns the game data the page loads, read from its public folder or a copy of it; the Rust
+ * engine on this thread gets the same data from game-data.rkyv there, to build the requests
  * @param wasmFile the Rust engine's WASM file (next to the built server, or crates/er-calc-wasm/pkg)
  */
 export function loadGameData(folder: URL, wasmFile: URL): GameData {
   const read = (file: string) => readFileSync(new URL(file, folder), "utf8");
-  const texts: GameDataTexts = {
+  const texts = {
     regulation: read(gameDataFiles.weapons),
     movesets: read(gameDataFiles.movesets),
     buffs: read(gameDataFiles.buffs),
@@ -62,7 +61,7 @@ export function loadGameData(folder: URL, wasmFile: URL): GameData {
     buffable: read(gameDataFiles.buffable),
     enemies: read(gameDataFiles.enemyAreas),
   };
-  loadRustRequestsSync(texts, readFileSync(wasmFile));
+  loadRustRequestsSync(readFileSync(new URL(gameDataFiles.archive, folder)), readFileSync(wasmFile));
   return {
     weapons: decodeRegulationData(JSON.parse(texts.regulation)),
     buffs: JSON.parse(texts.buffs).buffs,

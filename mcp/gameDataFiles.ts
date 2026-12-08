@@ -7,4 +7,6 @@ export const gameDataFiles = {
   enemyAreas: "enemies.json",
   movesets: "movesets.json",
   buffable: "buffable.json",
+  /** The Rust engine's copy of the files above (npm run data:rkyv) */
+  archive: "game-data.rkyv",
 } as const;

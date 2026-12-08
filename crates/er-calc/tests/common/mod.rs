@@ -20,10 +20,14 @@ pub fn fixture_path(name: &str) -> PathBuf {
         .join(name)
 }
 
-/// The game data in `public/`, read once
+/// The game data in `public/game-data.rkyv` (as the page and MCP server load it), read once
 pub fn game_data() -> &'static GameData {
     static DATA: OnceLock<GameData> = OnceLock::new();
-    DATA.get_or_init(|| GameData::from_json(&game_data_files()).expect("game data"))
+    DATA.get_or_init(|| {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../public/game-data.rkyv");
+        let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        GameData::from_archive(&bytes).expect("game data")
+    })
 }
 
 /// The texts of the game data files in `public/` (mcp/host.ts gameDataFiles)

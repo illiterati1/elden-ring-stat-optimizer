@@ -11,18 +11,18 @@ use crate::weapon::{
     WeaponLevelOverride,
 };
 
-pub const MAX_REGULAR_UPGRADE_LEVEL: u32 = 25;
-pub const MAX_SPECIAL_UPGRADE_LEVEL: u32 = 10;
+pub const MAX_REGULAR_UPGRADE_LEVEL: u8 = 25;
+pub const MAX_SPECIAL_UPGRADE_LEVEL: u8 = 10;
 
 /// @returns the upgrade level for a somber weapon corresponding to a regular weapon's
-pub fn to_special_upgrade_level(regular_upgrade_level: u32) -> u32 {
+pub fn to_special_upgrade_level(regular_upgrade_level: u8) -> u8 {
     // For in between levels with no exact equivalent, round down
     ((regular_upgrade_level as f64 + 0.5)
         * (MAX_SPECIAL_UPGRADE_LEVEL as f64 / MAX_REGULAR_UPGRADE_LEVEL as f64))
-        .floor() as u32
+        .floor() as u8
 }
 
-pub fn get_weapon_upgrade_level(weapon: &Weapon, regular_upgrade_level: u32) -> u32 {
+pub fn get_weapon_upgrade_level(weapon: &Weapon, regular_upgrade_level: u8) -> u8 {
     if weapon.max_upgrade_level == MAX_SPECIAL_UPGRADE_LEVEL {
         return to_special_upgrade_level(regular_upgrade_level);
     }
@@ -31,7 +31,7 @@ pub fn get_weapon_upgrade_level(weapon: &Weapon, regular_upgrade_level: u32) -> 
 
 /// The multiplier to flat attack added to a weapon's base attack (ReinforceParamWeapon
 /// baseAtkRate): 1 at +0 up to 4 when fully upgraded
-pub fn get_base_attack_rate(weapon: &Weapon, upgrade_level: u32) -> f64 {
+pub fn get_base_attack_rate(weapon: &Weapon, upgrade_level: u8) -> f64 {
     let max = weapon.max_upgrade_level;
     if max > 0 {
         1.0 + (3.0 * upgrade_level as f64) / max as f64
@@ -41,12 +41,12 @@ pub fn get_base_attack_rate(weapon: &Weapon, upgrade_level: u32) -> f64 {
 }
 
 /// A catalyst's own upgrade level is at most its highest (e.g. 10 for a somber one)
-pub fn get_catalyst_upgrade_level(catalyst: &Weapon, catalyst_upgrade_level: u32) -> u32 {
+pub fn get_catalyst_upgrade_level(catalyst: &Weapon, catalyst_upgrade_level: u8) -> u8 {
     catalyst_upgrade_level.min(catalyst.max_upgrade_level)
 }
 
 /// The weapon's scaling for each attribute at an upgrade level (TS getLevelScalings)
-pub fn get_level_scalings(weapon: &Weapon, upgrade_level: u32) -> ByAttribute<f64> {
+pub fn get_level_scalings(weapon: &Weapon, upgrade_level: u8) -> ByAttribute<f64> {
     let mut scaling = ByAttribute::default();
     for attribute in Attribute::ALL {
         scaling.0[attribute as usize] = get_level_scaling(weapon, upgrade_level, attribute);
@@ -59,7 +59,7 @@ pub fn get_level_scalings(weapon: &Weapon, upgrade_level: u32) -> ByAttribute<f6
 pub fn get_spell_buff_weapon(
     weapon: &Weapon,
     catalyst: &Weapon,
-    catalyst_upgrade_level: u32,
+    catalyst_upgrade_level: u8,
     attribute: Attribute,
 ) -> Result<Weapon, CalcError> {
     let upgrade_level = get_catalyst_upgrade_level(catalyst, catalyst_upgrade_level);
@@ -73,7 +73,9 @@ pub fn get_spell_buff_weapon(
     correct.0[attribute as usize] = Some(Correct::Own(true));
     let mut attack_element_correct = ByType::default();
     let mut calc_correct_graphs = ByType::default();
+    let mut calc_correct_graph_ids = ByType::default();
     for damage_type in ALL_DAMAGE_TYPES {
+        calc_correct_graph_ids.0[damage_type] = catalyst.calc_correct_graph_ids.0[spell_type];
         attack_element_correct.0[damage_type] = Some(correct.clone());
         calc_correct_graphs.0[damage_type] = catalyst.calc_correct_graphs.0[spell_type].clone();
     }
@@ -82,7 +84,8 @@ pub fn get_spell_buff_weapon(
     Ok(Weapon {
         name: format!("{} {} +{upgrade_level}", catalyst.name, attribute.name()),
         requirements: ByAttribute::default(),
-        attack_element_correct,
+        attack_element_correct: Arc::new(crate::weapon::CorrectTable(attack_element_correct)),
+        calc_correct_graph_ids,
         calc_correct_graphs: Arc::new(calc_correct_graphs),
         fixed_scaling: Some(fixed_scaling),
         // Only overridden attack is kept: the scaling is the catalyst's at every level
@@ -105,14 +108,14 @@ pub fn get_spell_buff_weapon(
 }
 
 /// The weapon's override at an upgrade level, to change (TS withLevelOverride)
-fn level_override(weapon: &mut Weapon, upgrade_level: u32) -> &mut WeaponLevelOverride {
+fn level_override(weapon: &mut Weapon, upgrade_level: u8) -> &mut WeaponLevelOverride {
     weapon.level_overrides.entry(upgrade_level).or_default()
 }
 
 /// @returns the weapon with the buffs' status buildup added to its base status at the upgrade level
 pub fn with_buff_status<'a>(
     weapon: &Weapon,
-    upgrade_level: u32,
+    upgrade_level: u8,
     buffs: impl IntoIterator<Item = &'a BuffEffect> + Clone,
 ) -> Result<Weapon, CalcError> {
     if !buffs
@@ -136,7 +139,7 @@ pub fn with_buff_status<'a>(
 /// @returns the weapon with a buff's scaling bonus added to its scaling at its upgrade level
 pub fn with_scaling_bonus(
     weapon: &Weapon,
-    upgrade_level: u32,
+    upgrade_level: u8,
     bonus: Option<&ByAttribute<f64>>,
 ) -> Weapon {
     let Some(bonus) = bonus else {
@@ -157,7 +160,7 @@ pub fn with_scaling_bonus(
 
 /// @returns the weapon with its attack and scaling at one upgrade level moved to another, so an off
 /// hand weapon can be scaled at the main weapon's upgrade level
-pub fn align_weapon(weapon: &Weapon, from_level: u32, to_level: u32) -> Result<Weapon, CalcError> {
+pub fn align_weapon(weapon: &Weapon, from_level: u8, to_level: u8) -> Result<Weapon, CalcError> {
     let attack = get_level_attack(weapon, from_level)?;
     let attribute_scaling = get_level_scalings(weapon, from_level);
     let attribute_scaling_rates = get_level_scaling_rates(weapon, from_level).cloned();

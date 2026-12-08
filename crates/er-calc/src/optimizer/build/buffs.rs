@@ -12,7 +12,7 @@ use crate::optimizer::defense::PhysicalType;
 use crate::weapon::{get_enemy_type_rate, EnemyType, EnemyTypeRates};
 
 /// Which hand's weapon a weapon buff is on
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Hand {
     Main,
@@ -30,7 +30,7 @@ impl Hand {
 }
 
 /// One effect of a buff, by damage type (TS `BuffEffect`)
-#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BuffEffect {
     #[serde(skip_serializing_if = "Option::is_none")]

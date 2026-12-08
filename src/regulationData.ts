@@ -63,8 +63,8 @@ export interface EncodedRegulationDataJson {
 export interface EncodedWeaponJson {
   name: string;
   weaponName: string;
-  variant?: string;
-  url?: string | null;
+  /** A wiki link the app doesn't use (see wikiUrl) */
+  url?: string;
   affinityId: number;
   weaponType: WeaponType;
   requirements: Partial<Record<Attribute, number>>;
@@ -76,7 +76,7 @@ export interface EncodedWeaponJson {
   calcCorrectGraphIds?: Partial<Record<AttackPowerType, number>>;
   paired?: boolean;
   enemyTypeRates?: EnemyTypeRates;
-  weight?: number;
+  weight: number;
   sorceryTool?: boolean;
   incantationTool?: boolean;
   dlc?: boolean;
@@ -154,9 +154,11 @@ export function decodeRegulationData(
         [AttackPowerType.BLEED]: { arc: true },
         [AttackPowerType.MADNESS]: { arc: true },
         [AttackPowerType.SLEEP]: { arc: true },
-        [AttackPowerType.SCARLET_ROT]: { arc: reforgedQuirks },
-        [AttackPowerType.FROST]: { arc: reforgedQuirks },
-        [AttackPowerType.DEATH_BLIGHT]: { arc: reforgedQuirks },
+        ...(reforgedQuirks && {
+          [AttackPowerType.SCARLET_ROT]: { arc: true },
+          [AttackPowerType.FROST]: { arc: true },
+          [AttackPowerType.DEATH_BLIGHT]: { arc: true },
+        }),
       },
     ]),
   );
@@ -192,6 +194,7 @@ export function decodeRegulationData(
       attack: unupgradedAttack,
       attributeScaling: unupgradedAttributeScaling,
       dlc = false,
+      url: _url,
       ...weapon
     }): Weapon => {
       const attackElementCorrect = attackElementCorrectsById.get(attackElementCorrectId);
@@ -257,10 +260,6 @@ export function decodeRegulationData(
 
       return {
         ...weapon,
-        url:
-          weapon.url === undefined
-            ? `https://eldenring.wiki.gg/wiki/${weapon.weaponName.replaceAll(" ", "_")}`
-            : weapon.url,
         maxUpgradeLevel: reinforceParams.length - 1,
         unupgradedAttack,
         unupgradedScaling: Object.fromEntries(unupgradedAttributeScaling),

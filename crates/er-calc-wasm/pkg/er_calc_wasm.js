@@ -451,12 +451,14 @@ export function getWeapons() {
 }
 
 /**
- * Reads the game data files (`{regulation, movesets, buffs, ammo, ashes, buffable, enemies}`,
- * each file's text) and keeps them for the request building calls
- * @param {any} files
+ * Reads public/game-data.rkyv's bytes (`npm run data:rkyv`) and keeps the game data for the
+ * request building calls. Throws for other bytes, another archive format or a damaged file.
+ * @param {Uint8Array | number[]} archive
  */
-export function loadGameData(files) {
-    const ret = wasm.loadGameData(files);
+export function loadGameData(archive) {
+    const ptr0 = passArray8ToWasm0(archive, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.loadGameData(ptr0, len0);
     if (ret[1]) {
         throw takeFromExternrefTable0(ret[0]);
     }
@@ -954,6 +956,13 @@ function handleError(f, args) {
 
 function isLikeNone(x) {
     return x === undefined || x === null;
+}
+
+function passArray8ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 1, 1) >>> 0;
+    getUint8ArrayMemory0().set(arg, ptr / 1);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
 }
 
 function passArrayJsValueToWasm0(array, malloc) {

@@ -67,7 +67,7 @@ struct RequestSources<'a> {
 
 /// The weapon's base attack at the request's upgrade level (an error, as the TS throws, only for a
 /// weapon without reinforce tables, which request building never has)
-fn base_attack(weapon: &Weapon, regular_upgrade_level: u32) -> ByType<f64> {
+fn base_attack(weapon: &Weapon, regular_upgrade_level: u8) -> ByType<f64> {
     get_level_attack(
         weapon,
         get_weapon_upgrade_level(weapon, regular_upgrade_level),
@@ -200,7 +200,7 @@ pub fn get_weapon_physical_type(weapon: &Weapon, data: &GameData) -> Option<Phys
     if weapon.ammo_physical_type.is_some() {
         return weapon.ammo_physical_type;
     }
-    let moveset = data.movesets.weapons.get(&weapon.weapon_name)?;
+    let moveset = data.movesets.weapons.get(&*weapon.weapon_name)?;
     Some(
         ALL_PHYSICAL_TYPES
             .get(moveset.physical_type as usize)
@@ -230,7 +230,7 @@ pub fn passes_filters(
             .chain(offhand.map(|weapon| &**weapon))
             .any(|weapon| {
                 Attribute::ALL.iter().any(|&attribute| {
-                    weapon.requirements.get(attribute).copied().unwrap_or(0.0)
+                    weapon.requirements.requirement(attribute)
                         > filters.max_requirements.value.get(attribute)
                 })
             });
@@ -257,11 +257,7 @@ pub fn passes_filters(
             return false;
         }
     }
-    if filters.max_weight.enabled
-        && weapon
-            .weight
-            .is_some_and(|weight| weight > filters.max_weight.value + 1e-9)
-    {
+    if filters.max_weight.enabled && weapon.weight.get() > filters.max_weight.value + 1e-9 {
         return false;
     }
     if filters.damage_types.is_empty() && filters.status_types.is_empty() {

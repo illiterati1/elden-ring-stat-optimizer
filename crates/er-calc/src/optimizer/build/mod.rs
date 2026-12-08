@@ -9,6 +9,7 @@ pub mod attack;
 pub mod buffs;
 pub mod weapons;
 
+use std::num::NonZeroU8;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -85,7 +86,7 @@ pub struct WeaponRef(pub String);
 #[serde(rename_all = "camelCase")]
 pub struct Offhand<W = Weapon> {
     pub weapon: W,
-    pub regular_upgrade_level: u32,
+    pub regular_upgrade_level: u8,
     pub stance_base: f64,
 }
 
@@ -110,7 +111,7 @@ pub struct Row {
 #[serde(rename_all = "camelCase")]
 pub struct BuildRequest<W = Weapon> {
     pub weapon: W,
-    pub regular_upgrade_level: u32,
+    pub regular_upgrade_level: u8,
     pub two_handing: bool,
     pub start_level: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -178,9 +179,9 @@ pub struct BuildRequest<W = Weapon> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub catalyst: Option<W>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub catalyst_upgrade_level: Option<u32>,
+    pub catalyst_upgrade_level: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub casting_requirements: Option<ByAttribute<f64>>,
+    pub casting_requirements: Option<ByAttribute<NonZeroU8>>,
 }
 
 /// The best value achievable at each character level (TS `ValueCurve`)
@@ -227,7 +228,7 @@ pub struct BuildResult {
     pub attributes: Attributes,
     pub effective_attributes: Attributes,
     pub ineffective_attributes: Vec<Attribute>,
-    pub requirements: ByAttribute<f64>,
+    pub requirements: ByAttribute<NonZeroU8>,
     pub breakdown: Vec<BreakdownRow>,
     pub status_buildup: StatusBuildup,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -300,7 +301,7 @@ fn get_required_attributes(
 ) -> Attributes {
     let mut required = attributes.clone();
     for attribute in Attribute::ALL {
-        let requirement = weapon.requirements.get(attribute).copied().unwrap_or(0.0);
+        let requirement = weapon.requirements.requirement(attribute);
         let meets_requirement = |required: &Attributes| {
             adjust_attributes_for_two_handing(
                 weapon,
@@ -392,9 +393,7 @@ fn get_status_by_arcane(
         std::iter::once(class_arcane).chain(weapons.iter().map(|weapon| {
             weapon
                 .requirements
-                .get(Attribute::Arc)
-                .copied()
-                .unwrap_or(0.0)
+                .requirement(Attribute::Arc)
                 - bonus_arcane
         })),
     );
@@ -514,7 +513,7 @@ fn get_not_applicable_result(
 ) -> BuildResult {
     BuildResult {
         weapon_name: weapon.name.clone(),
-        url: weapon.url.clone(),
+        url: Some(weapon.wiki_url()),
         applicable: false,
         unavailable_reason: fields.unavailable_reason,
         buff_note: None,
@@ -606,12 +605,8 @@ pub fn optimize_build(
     let upgrade_level = get_weapon_upgrade_level(requested_weapon, request.regular_upgrade_level);
     // The weapons held count towards equip weight
     let total_equip_weight = request.equip_weight.unwrap_or(0.0)
-        + requested_weapon.weight.unwrap_or(0.0)
-        + request
-            .offhand
-            .as_ref()
-            .and_then(|offhand| offhand.weapon.weight)
-            .unwrap_or(0.0);
+        + requested_weapon.weight.get()
+        + request.offhand.as_ref().map_or(0.0, |offhand| offhand.weapon.weight.get());
     let buffs = apply_enemy_types(
         apply_equip_weight(
             request.buffs.clone().unwrap_or_default(),
@@ -662,22 +657,12 @@ pub fn optimize_build(
         Some(offhand) => {
             let mut requirements = ByAttribute::default();
             for attribute in Attribute::ALL {
-                let value = js_max2(
-                    paired_weapon
-                        .requirements
-                        .get(attribute)
-                        .copied()
-                        .unwrap_or(0.0),
-                    offhand
-                        .weapon
-                        .requirements
-                        .get(attribute)
-                        .copied()
-                        .unwrap_or(0.0),
-                );
-                if truthy(value) {
-                    requirements.0[attribute as usize] = Some(value);
-                }
+                // None (no requirement) is below every Some
+                requirements.0[attribute as usize] = paired_weapon
+                    .requirements
+                    .get(attribute)
+                    .max(offhand.weapon.requirements.get(attribute))
+                    .copied();
             }
             requirements
         }
@@ -741,8 +726,8 @@ pub fn optimize_build(
     });
     // The off hand weapon's own multiplier against the enemy's types, instead of the main weapon's
     let offhand_enemy_rate = offhand.map_or(1.0, |offhand| {
-        get_enemy_type_rate(offhand.weapon.enemy_type_rates.as_ref(), enemy_types)
-            / get_enemy_type_rate(weapon.enemy_type_rates.as_ref(), enemy_types)
+        get_enemy_type_rate(offhand.weapon.enemy_type_rates.as_deref(), enemy_types)
+            / get_enemy_type_rate(weapon.enemy_type_rates.as_deref(), enemy_types)
     });
     let to_hit = |hit: &AttackDataHit, weight: f64| -> AttackHit {
         let offhand_hit = offhand.is_some() && hit.left_hand();
@@ -916,7 +901,7 @@ pub fn optimize_build(
     });
 
     let enemy_rate = request.scadutree_blessing_rate.unwrap_or(1.0)
-        * get_enemy_type_rate(weapon.enemy_type_rates.as_ref(), enemy_types);
+        * get_enemy_type_rate(weapon.enemy_type_rates.as_deref(), enemy_types);
     // Spell scaling isn't affected by a weapon's attacks
     let hits: Option<Vec<AttackHit>> = match &attack {
         Some(attack) if !spell_scaling_objective => Some(
@@ -1106,8 +1091,7 @@ pub fn optimize_build(
             >= request
                 .casting_requirements
                 .as_ref()
-                .and_then(|requirements| requirements.get(attribute).copied())
-                .unwrap_or(0.0)
+                .map_or(0.0, |requirements| requirements.requirement(attribute))
     });
     let status_weapon = with_buff_status(
         &weapon,
@@ -1484,7 +1468,7 @@ pub fn optimize_build(
     Ok(BuildResult {
         weapon_name: weapon.name.clone(),
         row: request.row.clone(),
-        url: weapon.url.clone(),
+        url: Some(weapon.wiki_url()),
         applicable: true,
         unavailable_reason: None,
         buff_note: buff_note_shown.then(|| {

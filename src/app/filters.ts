@@ -196,7 +196,6 @@ export function passesFilters(request: BuildRequest, filters: WeaponFilters, mov
   }
   if (
     filters.maxWeight.enabled &&
-    weapon.weight != null &&
     weapon.weight > filters.maxWeight.value + 1e-9
   ) {
     return false;

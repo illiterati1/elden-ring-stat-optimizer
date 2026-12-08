@@ -6,7 +6,7 @@ use super::data::{AmmoClass, AmmoGroup};
 use crate::weapon::{weapon_type, EnemyTypeRates, Weapon};
 
 /// The ammunition each ranged weapon type uses
-pub const WEAPON_TYPE_AMMO_CLASSES: [(u32, AmmoClass); 5] = [
+pub const WEAPON_TYPE_AMMO_CLASSES: [(u8, AmmoClass); 5] = [
     (weapon_type::LIGHT_BOW, AmmoClass::Arrow),
     (weapon_type::BOW, AmmoClass::Arrow),
     (weapon_type::GREATBOW, AmmoClass::Greatarrow),
@@ -15,7 +15,7 @@ pub const WEAPON_TYPE_AMMO_CLASSES: [(u32, AmmoClass); 5] = [
 ];
 
 /// @returns the class of ammunition a weapon type fires, if it's a ranged weapon
-pub fn weapon_type_ammo_class(weapon_type: u32) -> Option<AmmoClass> {
+pub fn weapon_type_ammo_class(weapon_type: u8) -> Option<AmmoClass> {
     WEAPON_TYPE_AMMO_CLASSES
         .iter()
         .find(|(t, _)| *t == weapon_type)
@@ -75,7 +75,7 @@ pub fn with_ammo(weapon: &Weapon, group: &AmmoGroup) -> Weapon {
     let bonus = group
         .weapon_bonuses
         .as_ref()
-        .and_then(|bonuses| bonuses.get(&weapon.weapon_name));
+        .and_then(|bonuses| bonuses.get(&*weapon.weapon_name));
     let offhand_multipliers: IndexMap<String, _> = group
         .weapon_bonuses
         .iter()
@@ -115,14 +115,14 @@ pub fn with_ammo(weapon: &Weapon, group: &AmmoGroup) -> Weapon {
         let rate = |own: Option<f64>, weapons: Option<f64>| {
             Some(own.unwrap_or(1.0) * weapons.unwrap_or(1.0))
         };
-        let weapon_rates = weapon.enemy_type_rates.as_ref();
+        let weapon_rates = weapon.enemy_type_rates.as_deref();
         let weapon_rate = |get: fn(&EnemyTypeRates) -> Option<f64>| weapon_rates.and_then(get);
-        out.enemy_type_rates = Some(EnemyTypeRates {
+        out.enemy_type_rates = Some(Box::new(EnemyTypeRates {
             star: rate(rates.star, weapon_rate(|r| r.star)),
             death: rate(rates.death, weapon_rate(|r| r.death)),
             ancient_dragon: rate(rates.ancient_dragon, weapon_rate(|r| r.ancient_dragon)),
             dragon: rate(rates.dragon, weapon_rate(|r| r.dragon)),
-        });
+        }));
     }
     let mut additions = weapon.attack_additions.clone().unwrap_or_default();
     additions.push(group.attack.clone());

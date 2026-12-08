@@ -1,31 +1,25 @@
 import { useEffect, useState } from "react";
 import { loadRustRequests } from "./rustRequests.ts";
-import { loadAmmoText } from "./useAmmo.ts";
-import { loadAshesText } from "./useAshes.ts";
-import { loadBuffableText } from "./useBuffable.ts";
-import { loadBuffsText } from "./useBuffs.ts";
-import { loadEnemiesText } from "./useEnemies.ts";
-import { loadMovesetsText } from "./useMovesets.ts";
-import { loadWeaponsText } from "./useWeapons.ts";
 
 let rustRequestsPromise: Promise<void> | undefined;
 
 /**
- * Starts the WASM on the main thread with the game data files' texts (the same fetches the page's
- * own data comes from), once
+ * public/game-data.rkyv's URL, with its content hash, so a cached archive from another deploy is
+ * never loaded into this build's WASM
+ */
+export const gameDataUrl = () => `/game-data.rkyv?v=${__GAME_DATA_HASH__}`;
+
+/**
+ * Starts the WASM on the main thread with public/game-data.rkyv (the TS code fetches its own JSON),
+ * once
  */
 function loadPageRustRequests() {
-  rustRequestsPromise ??= Promise.all([
-    loadWeaponsText(),
-    loadMovesetsText(),
-    loadBuffsText(),
-    loadAmmoText(),
-    loadAshesText(),
-    loadBuffableText(),
-    loadEnemiesText(),
-  ]).then(([regulation, movesets, buffs, ammo, ashes, buffable, enemies]) =>
-    loadRustRequests({ regulation, movesets, buffs, ammo, ashes, buffable, enemies }),
-  );
+  rustRequestsPromise ??= fetch(gameDataUrl())
+    .then((res) => {
+      if (!res.ok) throw new Error(`game-data.rkyv: ${res.status} ${res.statusText}`);
+      return res.arrayBuffer();
+    })
+    .then((bytes) => loadRustRequests(new Uint8Array(bytes)));
   rustRequestsPromise.catch(() => (rustRequestsPromise = undefined));
   return rustRequestsPromise;
 }
