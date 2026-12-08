@@ -1,5 +1,4 @@
-import type { BuildRequest } from "../optimizer/build.ts";
-import type { Weapon } from "../calculator/weapon.ts";
+import type { BuildRequest } from "../engine/types.ts";
 import { allStats, getStatLabel, type Stats } from "../optimizer/startingClasses.ts";
 import { AttackPowerType } from "../calculator/calculator.ts";
 import { affinityOptions, objectiveOptions } from "./uiUtils.ts";
@@ -90,27 +89,14 @@ export interface FrozenPin {
 }
 
 /**
- * A frozen pin's request, with its weapons (the weapon, off hand weapon, and catalyst) by their full
- * names. Their data comes from the current weapon data, rather than storing it: most of it is the
- * game's scaling curves (about 25 KB a weapon).
+ * A frozen pin's request, as the requests are: its weapons (the weapon, off hand weapon, and
+ * catalyst) by their full names. Their data comes from the current game data, rather than storing
+ * it: most of it is the game's scaling curves (about 25 KB a weapon).
  */
-export type StoredRequest = Omit<BuildRequest, "weapon" | "offhand" | "catalyst"> & {
-  readonly weapon: string;
-  readonly offhand?: Omit<NonNullable<BuildRequest["offhand"]>, "weapon"> & {
-    readonly weapon: string;
-  };
-  readonly catalyst?: string;
-};
+export type StoredRequest = Readonly<BuildRequest>;
 
-export function storeRequest(request: BuildRequest): StoredRequest {
-  const { weapon, offhand, catalyst, ...rest } = request;
-  return {
-    ...rest,
-    weapon: weapon.name,
-    ...(offhand && { offhand: { ...offhand, weapon: offhand.weapon.name } }),
-    ...(catalyst && { catalyst: catalyst.name }),
-  };
-}
+/** @returns the request to store, as it is */
+export const storeRequest = (request: BuildRequest): StoredRequest => request;
 
 /**
  * Identifies what a frozen pin's values come from, so the same row isn't frozen twice with the same
@@ -133,25 +119,18 @@ export const stableStringify = (value: unknown) =>
   );
 
 /**
- * @param findWeapon a weapon by its full name (including ammunition, for a ranged weapon)
- * @returns the request with its weapons' current data, or undefined if one isn't found (e.g. it's
- * been renamed)
+ * @param hasWeapon whether the game data has a weapon of this full name (including ammunition, for
+ * a ranged weapon)
+ * @returns the request, or undefined if one of its weapons isn't found (e.g. it's been renamed)
  */
 export function restoreRequest(
   stored: StoredRequest,
-  findWeapon: (name: string) => Weapon | undefined,
+  hasWeapon: (name: string) => boolean,
 ): BuildRequest | undefined {
-  const { weapon: name, offhand, catalyst: catalystName, ...rest } = stored;
-  const weapon = findWeapon(name);
-  const offhandWeapon = offhand && findWeapon(offhand.weapon);
-  const catalyst = catalystName && findWeapon(catalystName);
-  if (!weapon || (offhand && !offhandWeapon) || (catalystName && !catalyst)) return undefined;
-  return {
-    ...rest,
-    weapon,
-    ...(offhand && { offhand: { ...offhand, weapon: offhandWeapon! } }),
-    ...(catalyst && { catalyst }),
-  };
+  const { weapon, offhand, catalyst } = stored;
+  if (!hasWeapon(weapon) || (offhand && !hasWeapon(offhand.weapon))) return undefined;
+  if (catalyst !== undefined && !hasWeapon(catalyst)) return undefined;
+  return stored;
 }
 
 /** What a row is besides its weapon and fixed skill version */
@@ -267,9 +246,9 @@ export function describePinSettings(
   const selected = frozen.buffs.flatMap((key) => buffsByKey.get(key) ?? []);
   const usesEffect = (test: (effect: BuffItem["effects"][number]) => unknown) =>
     selected.some((buff) => buff.effects.some(test));
-  const usesCatalyst = !!getSpellScalingAttribute(
-    selected.filter((buff) => buff.type === "weapon").map(({ key }) => key),
-  );
+  // (none before the engine has loaded the game data, which it needs)
+  const weaponBuffKeys = selected.filter((buff) => buff.type === "weapon").map(({ key }) => key);
+  const usesCatalyst = weaponBuffKeys.length > 0 && !!getSpellScalingAttribute(weaponBuffKeys);
   const specs: LineSpec[] = [
     { label: "Class", value: (s) => s.startingClass, always: true },
     {

@@ -1,7 +1,8 @@
 import type { AttackPowerType } from "../calculator/calculator.ts";
 import type { Attribute } from "../calculator/attributes.ts";
 import { getAllocation, getAllocationCount } from "../optimizer/allocations.ts";
-import type { BuildRequest, BuildResult, StepTimes, ValueCurve } from "../optimizer/build.ts";
+import type { BuildResult, StepTimes, ValueCurve } from "../optimizer/build.ts";
+import type { BuildRequest } from "../engine/types.ts";
 import type { AppState, SortBy } from "./useAppState.ts";
 import type { TopN } from "./workerPool.ts";
 
@@ -9,7 +10,7 @@ import type { TopN } from "./workerPool.ts";
  * Identifies a request's result: its row (the weapon, which version of its fixed skill, the attack,
  * and the upgrade level)
  */
-export const getRequestKey = (request: BuildRequest) => request.row?.id ?? request.weapon.name;
+export const getRequestKey = (request: BuildRequest) => request.row?.id ?? request.weapon;
 export const getResultKey = (result: BuildResult) => result.row?.id ?? result.weaponName;
 
 /**

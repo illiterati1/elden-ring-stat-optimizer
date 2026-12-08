@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { optimizeBuild, optimizeBuildNamed } from "../src/engine/engine.ts";
+import { optimizeBuildNamed } from "../src/engine/engine.ts";
 import WorkerPool, { getAttackSteps, type OptimizerWorker } from "../src/app/workerPool.ts";
 import type { WorkerRequest } from "../src/optimizer/worker.ts";
 import { formatAttackSteps } from "../src/app/hitsText.ts";
@@ -141,7 +141,7 @@ describe("the optimizer's worker", () => {
       expect(requests.length).toBeGreaterThan(4);
       const results = await new WorkerPool(1, () => worker).optimize(1, requests);
       results.forEach((result, i) => {
-        const { attackSteps } = optimizeBuild(requests[i]);
+        const { attackSteps } = optimizeBuildNamed(requests[i]);
         expect(result.attackSteps).toBeUndefined();
         expect(result.attackStepsText).toBe(attackSteps && formatAttackSteps(attackSteps));
         expect(result.attackHitCount).toBe(attackSteps?.flat().length);
@@ -202,7 +202,7 @@ describe("the optimizer's worker", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(answered).toBe(false);
       arrive();
-      const expected = requests.map((request) => optimizeBuild(request).finalValue);
+      const expected = requests.map((request) => optimizeBuildNamed(request).finalValue);
       expect((await results).map((result) => result.finalValue)).toEqual(expected);
       expect(fetched[0]).toMatch(/^\/game-data\.rkyv\?v=/);
     } finally {

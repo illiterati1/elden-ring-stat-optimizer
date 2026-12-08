@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { BuildRequest, BuildResult } from "../optimizer/build.ts";
+import type { BuildResult } from "../optimizer/build.ts";
+import type { BuildRequest } from "../engine/types.ts";
 import type {
   DpsCurveRequest,
   DpsCurveResponse,
@@ -7,7 +8,7 @@ import type {
   WorkerRequest,
   WorkerResponse,
 } from "../optimizer/worker.ts";
-import WorkerPool, { toNamedRequest, type RunProgress, type TopN } from "./workerPool.ts";
+import WorkerPool, { type RunProgress, type TopN } from "./workerPool.ts";
 
 /** What each fake worker was sent */
 let sent: { shard: number; requests: NamedRequest[] }[];
@@ -64,17 +65,7 @@ const noLimits = {
 };
 
 function request(name: string, extra: Partial<BuildRequest> = {}) {
-  return {
-    weapon: {
-      name,
-      maxUpgradeLevel: 0,
-      unupgradedAttack: [],
-      unupgradedScaling: {},
-      reinforce: { attackRates: new Float64Array(12), scalingRates: [{}] },
-    },
-    limits: noLimits,
-    ...extra,
-  } as BuildRequest;
+  return { weapon: name, limits: noLimits, ...extra } as BuildRequest;
 }
 
 const names = (results: BuildResult[]) => results.map((result) => result.weaponName);
@@ -103,7 +94,7 @@ describe("WorkerPool", () => {
   it("returns the results in the requests' order, shared out between the workers", async () => {
     const requests = Array.from({ length: 50 }, (_, i) => request(`w${i}`));
     const results = await pool.optimize(1, requests);
-    expect(names(results)).toEqual(requests.map((r) => r.weapon.name));
+    expect(names(results)).toEqual(requests.map((r) => r.weapon));
     expect(new Set(sent.map(({ shard }) => shard)).size).toBe(3);
   });
 
@@ -208,17 +199,16 @@ describe("WorkerPool", () => {
     );
     sent = [];
     const curves = await pool.dpsCurves(requests);
-    expect(curves).toEqual(requests.map((r) => Float64Array.of(value(toNamedRequest(r)))));
+    expect(curves).toEqual(requests.map((r) => Float64Array.of(value(r))));
     for (const { shard, requests } of sent) {
       for (const r of requests) expect(homes.get(r.weapon)).toBe(shard);
     }
     expect(await pool.dpsCurves([])).toEqual([]);
   });
 
-  it("posts requests with their weapons by name, for the workers to look up", async () => {
-    const offhand = { weapon: request("w2").weapon, regularUpgradeLevel: 25, stanceBase: 0 };
-    const catalyst = request("w3").weapon;
-    const pinned = request("w1", { offhand, catalyst, regularUpgradeLevel: 25 });
+  it("posts the requests as they are, their weapons by name for the workers to look up", async () => {
+    const offhand = { weapon: "w2", regularUpgradeLevel: 25, stanceBase: 0 };
+    const pinned = request("w1", { offhand, catalyst: "w3", regularUpgradeLevel: 25 });
     await pool.optimize(1, [pinned, request("w4")]);
     await pool.dpsCurves([pinned]);
     const posted = sent.flatMap(({ requests }) => requests);
@@ -237,15 +227,11 @@ describe("WorkerPool", () => {
       "limits",
       "weapon",
     ]);
-    // (the page's requests aren't changed)
-    expect(pinned.weapon.name).toBe("w1");
-    expect(pinned.offhand!.weapon).toBe(offhand.weapon);
   });
 
   it("makes a request the engine threw for a not applicable result with its weapon", async () => {
     const attributes = { str: 10, dex: 10, int: 10, fai: 10, arc: 10 };
     const failing = request("fail", { attributes, bonusAttributes: attributes });
-    failing.weapon = { ...failing.weapon, weaponName: "fail" };
     const [failed, ok] = await pool.optimize(1, [failing, request("w7")]);
     expect(failed).toMatchObject({
       weaponName: "fail",

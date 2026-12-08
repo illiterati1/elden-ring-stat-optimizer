@@ -17,7 +17,7 @@ import {
 import { getAllocation, getAllocationCount } from "../src/optimizer/allocations.ts";
 import { decodeRegulationData } from "../src/regulationData.ts";
 import { FixtureWriter, differences, fixtureFiles, readFixtures } from "./fixtures.ts";
-import { toNamedRequest } from "../src/app/workerPool.ts";
+import { toNamedRequest } from "./toNamedRequest.ts";
 import type { NamedRequest } from "../src/optimizer/worker.ts";
 
 const pkg = new URL("../crates/er-calc-wasm/pkg/", import.meta.url);

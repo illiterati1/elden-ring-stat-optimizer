@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { BuildRequest, BuildResult } from "../optimizer/build.ts";
+import type { BuildResult } from "../optimizer/build.ts";
+import type { BuildRequest } from "../engine/types.ts";
 import { afterPickersClose, isLatestChangeFromPicker } from "./pickerChange.ts";
 import WorkerPool, { getDefaultPoolSize, type RunProgress, type TopN } from "./workerPool.ts";
 

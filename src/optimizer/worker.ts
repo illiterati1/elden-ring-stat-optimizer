@@ -1,13 +1,13 @@
 import type { BuildResult } from "./build.ts";
-import type { RawRequest } from "../app/rustRequests.ts";
+import type { BuildRequest } from "../engine/types.ts";
 import { formatAttackSteps } from "../app/hitsText.ts";
 import { gameDataUrl } from "../app/gameDataUrl.ts";
 
 /**
- * A request as the workers get it: its weapon, off hand weapon and catalyst by name, looked up in
- * the worker's own game data (WorkerPool toNamedRequest)
+ * A request as the workers get it (the page's): its weapon, off hand weapon and catalyst by name,
+ * looked up in the worker's own game data
  */
-export type NamedRequest = RawRequest;
+export type NamedRequest = BuildRequest;
 
 /** A chunk of a list of requests to optimize (see WorkerPool) */
 export interface WorkerRequest {

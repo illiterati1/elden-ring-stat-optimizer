@@ -2,13 +2,13 @@ import * as engine from "../engine/engine.ts";
 import {
   getErrorResult,
   type AttackResultHit,
-  type BuildRequest,
+  type BuildRequest as WeaponRequest,
   type BuildResult,
 } from "../optimizer/build.ts";
+import type { BuildRequest } from "../engine/types.ts";
 import type {
   DpsCurveRequest,
   DpsCurveResponse,
-  NamedRequest,
   WorkerRequest,
   WorkerResponse,
 } from "../optimizer/worker.ts";
@@ -55,15 +55,36 @@ const createWebWorker = (): OptimizerWorker =>
   new Worker(new URL("../optimizer/worker.ts", import.meta.url), { type: "module", name: "rust" });
 
 /**
- * A request as the workers get it: its weapons by name, which they look up in their own game data
- * (much less to copy than the weapons)
+ * The result for a request the engine threw for (a bug, e.g. a weapon name it doesn't know): not
+ * applicable, saying what went wrong, with the request's weapon if the engine has it
  */
-export function toNamedRequest(request: BuildRequest): NamedRequest {
-  const { weapon, offhand, catalyst, ...rest } = request;
-  const named: NamedRequest = { ...rest, weapon: weapon.name };
-  if (offhand) named.offhand = { ...offhand, weapon: offhand.weapon.name };
-  if (catalyst) named.catalyst = catalyst.name;
-  return named;
+function getFailedResult(request: BuildRequest, error: string): BuildResult {
+  const weapon = engine.isEngineDataLoaded() ? engine.findWeapon(request.weapon) : undefined;
+  if (weapon) return getErrorResult({ ...request, weapon } as unknown as WeaponRequest, error);
+  const { startLevel, attributes, skillVariant, row } = request;
+  return {
+    weaponName: request.weapon,
+    ...(skillVariant && { skillVariant }),
+    ...(row && { row }),
+    url: null,
+    applicable: false,
+    unavailableReason: `Calculation error: ${error}`,
+    exact: true,
+    startValue: 0,
+    finalValue: 0,
+    curve: { startLevel, values: new Float64Array(0) },
+    finalLevel: startLevel,
+    levels: 0,
+    runes: 0,
+    reason: "maxedOut",
+    attributes,
+    effectiveAttributes: attributes,
+    ineffectiveAttributes: [],
+    requirements: {},
+    scaling: {},
+    statusBuildup: {},
+    breakdown: [],
+  };
 }
 
 /** The request each result from a worker is for (the page's own, with every upgrade level) */
@@ -83,7 +104,7 @@ export function getAttackSteps(result: BuildResult) {
     // (by the Rust engine on this thread, which the page and MCP server load before building
     // requests)
     const { attackSteps } = engine.optimizeBuildNamed({
-      ...toNamedRequest(request),
+      ...request,
       attributes: result.attributes,
       fixedAttributes: true,
       dpsCurve: false,
@@ -191,7 +212,7 @@ export default class WorkerPool {
   }
 
   private homeOf(request: BuildRequest) {
-    const { name } = request.weapon;
+    const name = request.weapon;
     let home = this.homes.get(name);
     if (home === undefined) {
       home = hash(name) % this.workers.length;
@@ -277,7 +298,7 @@ export default class WorkerPool {
         );
         indexes = batch.queues[longest].splice(-batch.chunkSize);
         if (indexes.length === 0) return;
-        indexes.forEach((i) => this.homes.set(batch.requests[i].weapon.name, shard));
+        indexes.forEach((i) => this.homes.set(batch.requests[i].weapon, shard));
       }
       const chunk = ++this.nextChunk;
       this.chunks.set(chunk, { batch, indexes });
@@ -285,7 +306,7 @@ export default class WorkerPool {
       const message: WorkerRequest = {
         id: batch.id,
         chunk,
-        requests: indexes.map((i) => toNamedRequest(batch.requests[i])),
+        requests: indexes.map((i) => batch.requests[i]),
       };
       this.workers[shard].postMessage(message);
     }
@@ -300,7 +321,7 @@ export default class WorkerPool {
       const sentResult = results[i];
       const result =
         "failed" in sentResult
-          ? getErrorResult(batch.requests[index], sentResult.failed)
+          ? getFailedResult(batch.requests[index], sentResult.failed)
           : sentResult;
       // The worker leaves out step times that are the request's own (see withoutRequestStepTimes)
       const stepTimes = batch.requests[index].attack?.stepTimes;
@@ -344,7 +365,7 @@ export default class WorkerPool {
       for (const shard of shards) {
         const message: DpsCurveRequest = {
           dpsId,
-          requests: shardIndexes[shard].map((i) => toNamedRequest(requests[i])),
+          requests: shardIndexes[shard].map((i) => requests[i]),
         };
         this.workers[shard].postMessage(message);
       }

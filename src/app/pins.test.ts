@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { WeaponType } from "../calculator/weaponTypes.ts";
-import type { BuildRequest } from "../optimizer/build.ts";
-import { decodeRegulationData } from "../regulationData.ts";
+import type { BuildRequest } from "../engine/types.ts";
+import { findWeapon } from "../engine/engine.ts";
+import { getPageData } from "../engine/pageData.ts";
 import {
   getFreezeBlocked,
   getFrozenKeys,
@@ -30,17 +30,11 @@ import {
 import { ashAttack } from "./useAshes.ts";
 import { defaultAppState, type AppState } from "./useAppState.ts";
 
-const weapons = decodeRegulationData(
-  JSON.parse(
-    readFileSync(new URL("../../public/regulation-vanilla-v1.17.js", import.meta.url), "utf8"),
-  ),
-);
-const findWeapon = (name: string) => weapons.find((weapon) => weapon.name === name);
+const hasWeapon = (name: string) => findWeapon(name) !== undefined;
 
 function request(name: string, extra: Partial<BuildRequest> = {}): BuildRequest {
-  const weapon = findWeapon(name);
-  if (!weapon) throw new Error(`No weapon named ${name}`);
-  return { weapon, regularUpgradeLevel: 25, twoHanding: false, ...extra } as BuildRequest;
+  if (!hasWeapon(name)) throw new Error(`No weapon named ${name}`);
+  return { weapon: name, regularUpgradeLevel: 25, twoHanding: false, ...extra } as BuildRequest;
 }
 
 function pin(id: string, extra: Partial<Pin> = {}): Pin {
@@ -101,9 +95,11 @@ describe("row keys", () => {
 });
 
 describe("stored requests", () => {
-  const catalyst = weapons.find((weapon) => weapon.weaponType === WeaponType.GLINTSTONE_STAFF)!;
+  const catalyst = getPageData(false).weapons.find(
+    (weapon) => weapon.weaponType === WeaponType.GLINTSTONE_STAFF,
+  )!.name;
   const full = request("Uchigatana", {
-    offhand: { weapon: findWeapon("Fire Uchigatana")! } as BuildRequest["offhand"],
+    offhand: { weapon: "Fire Uchigatana" } as BuildRequest["offhand"],
     catalyst,
   });
 
@@ -111,16 +107,14 @@ describe("stored requests", () => {
     const stored = storeRequest(full);
     expect(stored.weapon).toBe("Uchigatana");
     expect(stored.offhand?.weapon).toBe("Fire Uchigatana");
-    expect(stored.catalyst).toBe(catalyst.name);
-    expect(restoreRequest(stored, findWeapon)).toEqual(full);
+    expect(stored.catalyst).toBe(catalyst);
+    expect(restoreRequest(stored, hasWeapon)).toEqual(full);
   });
 
   it("can't be restored when one of its weapons is gone", () => {
     const stored = storeRequest(full);
-    for (const gone of ["Uchigatana", "Fire Uchigatana", catalyst.name]) {
-      expect(
-        restoreRequest(stored, (name) => (name === gone ? undefined : findWeapon(name))),
-      ).toBeUndefined();
+    for (const gone of ["Uchigatana", "Fire Uchigatana", catalyst]) {
+      expect(restoreRequest(stored, (name) => name !== gone && hasWeapon(name))).toBeUndefined();
     }
   });
 

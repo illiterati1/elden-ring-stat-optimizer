@@ -1,4 +1,4 @@
-import type { BuildRequest } from "../optimizer/build.ts";
+import type { BuildRequest } from "../engine/types.ts";
 import {
   getFrozenKey,
   getKeyOfPin,

@@ -6,7 +6,8 @@
  */
 import { useEffect, useRef, useState } from "react";
 import type { AttackPowerType } from "../calculator/attackPowerTypes.ts";
-import type { BuildRequest, BuildResult } from "../optimizer/build.ts";
+import type { BuildResult } from "../optimizer/build.ts";
+import type { BuildRequest } from "../engine/types.ts";
 import { allStats, type Stats } from "../optimizer/startingClasses.ts";
 import {
   getDamagePerStamina,
@@ -529,10 +530,10 @@ export function createTools(host: WebMcpHost, { page = true } = {}): ModelContex
           "row",
           page.requests.flatMap((request) => [
             [getRequestKey(request), request] as const,
-            [getRowName(request.row?.name ?? request.weapon.name), request] as const,
+            [getRowName(request.row?.name ?? request.weapon), request] as const,
           ]),
           errors,
-          (request) => getRowName(request.row?.name ?? request.weapon.name),
+          (request) => getRowName(request.row?.name ?? request.weapon),
         )(String(row));
         if (!request) throw new Error(errors.join("; "));
         const optimized = page.results.find(

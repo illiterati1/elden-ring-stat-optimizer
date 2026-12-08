@@ -3,14 +3,9 @@
  * optimizer's results worked out on Node workers when asked for (the page's job in WebMCP)
  */
 import { readFileSync } from "node:fs";
-import type { Weapon } from "../src/calculator/weapon.ts";
-import type { BuildRequest, BuildResult } from "../src/optimizer/build.ts";
-import {
-  findWeapon,
-  loadRustRequestsSync,
-  RustRequestBuilder,
-  type WeaponLookup,
-} from "../src/app/rustRequests.ts";
+import type { BuildResult } from "../src/optimizer/build.ts";
+import type { BuildRequest } from "../src/engine/types.ts";
+import { loadRustRequestsSync, RustRequestBuilder } from "../src/app/rustRequests.ts";
 import { getPageData, type PageData } from "../src/engine/pageData.ts";
 import {
   getStatusTypesBuiltUp,
@@ -59,25 +54,14 @@ export function loadGameData(folder: URL, wasmFile: URL): PageData {
   return getPageData(false);
 }
 
-/** Whole weapons by name, from the engine's game data (each looked up once) */
-function engineWeapons(): WeaponLookup {
-  const found = new Map<string, Weapon | undefined>();
-  return {
-    get: (name) => {
-      if (!found.has(name)) found.set(name, findWeapon(name));
-      return found.get(name);
-    },
-  };
-}
-
 /**
- * @returns the requests for the settings, built by the Rust engine (as the page's), with the game
- * data's weapons (TS getAppRequests)
+ * @returns the requests for the settings, built by the Rust engine (as the page's), their weapons
+ * by name (TS getAppRequests)
  */
-function buildRequests(state: AppState, weaponsByName: WeaponLookup) {
+function buildRequests(state: AppState) {
   const builder = new RustRequestBuilder(state);
   try {
-    return builder.appRequests(weaponsByName);
+    return builder.appRequests();
   } finally {
     builder.free();
   }
@@ -109,7 +93,6 @@ export class McpHost implements WebMcpHost {
   private runId = 0;
   private pool: WorkerPool | undefined;
   private readonly evaluator: ReturnType<typeof createSerialEvaluator>;
-  private readonly weaponsByName = engineWeapons();
 
   /** @param data loadGameData's (which loads the Rust engine's game data too) */
   constructor(readonly data: PageData, private readonly createWorker: () => OptimizerWorker) {
@@ -118,7 +101,7 @@ export class McpHost implements WebMcpHost {
   }
 
   private getSettings(state: AppState): Settings {
-    const { requests, plan } = buildRequests(state, this.weaponsByName);
+    const { requests, plan } = buildRequests(state);
     return {
       state,
       requests,
@@ -223,7 +206,7 @@ export class McpHost implements WebMcpHost {
 
   /** @returns the rows for these settings, over the current ones (for calculate_damage) */
   getRequests(settings: Partial<AppState>) {
-    return buildRequests({ ...this.settings.state, ...settings }, this.weaponsByName).requests;
+    return buildRequests({ ...this.settings.state, ...settings }).requests;
   }
 }
 

@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import * as engine from "../src/engine/engine.ts";
 import type { BuildRequest, BuildResult } from "../src/optimizer/build.ts";
-import { toNamedRequest } from "../src/app/workerPool.ts";
+import { toNamedRequest } from "./toNamedRequest.ts";
 import { FixtureWriter, differences, fixtureFiles, readFixtures } from "./fixtures.ts";
 
 /** Rust and V8 can differ in the last bit of e.g. `pow` */

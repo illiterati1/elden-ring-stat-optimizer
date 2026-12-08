@@ -19,7 +19,7 @@ import { generateAppStates, mulberry32, randomStats, withFilterVariant } from ".
 import { getAppRequests } from "../src/app/appRequests.ts";
 import { withAssumedStats } from "../src/app/weaponRequests.ts";
 import { RustRequestBuilder } from "../src/app/rustRequests.ts";
-import { toNamedRequest } from "../src/app/workerPool.ts";
+import { toNamedRequest } from "./toNamedRequest.ts";
 import type { NamedRequest } from "../src/optimizer/worker.ts";
 import { getLevelScalings, type Weapon } from "../src/calculator/weapon.ts";
 
@@ -324,7 +324,7 @@ describe.skipIf(!built || !process.env.HEAVY)("heavy TS vs WASM comparison", () 
           try {
             const builder = new RustRequestBuilder(state);
             try {
-              rust = builder.appRequests(weaponsByName);
+              rust = builder.appRequests();
             } finally {
               builder.free();
             }
@@ -351,7 +351,10 @@ describe.skipIf(!built || !process.env.HEAVY)("heavy TS vs WASM comparison", () 
           requestGroup.record(
             label,
             differences(
-              encodeRequests({ requests, movesetsMissing, plan }, weaponsByName),
+              encodeRequests(
+                { requests: requests.map(toNamedRequest), movesetsMissing, plan },
+                weaponsByName,
+              ),
               encodeRequests(
                 {
                   requests: rust!.requests,

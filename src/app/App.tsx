@@ -17,7 +17,8 @@ import {
   Typography,
 } from "@mui/material";
 import { allAttributes, AttackPowerType, type Attributes } from "../calculator/calculator.ts";
-import type { BuildRequest, BuildResult } from "../optimizer/build.ts";
+import type { BuildResult } from "../optimizer/build.ts";
+import type { BuildRequest } from "../engine/types.ts";
 import type { Stats } from "../optimizer/startingClasses.ts";
 import theme from "./theme.ts";
 import { CloseIcon, useBackClosable, useTouch } from "./Details.tsx";
@@ -92,7 +93,7 @@ import {
 } from "./uiUtils.ts";
 import { countRender } from "./perfProbe.ts";
 import { isMobile } from "./mobile.ts";
-import { withAssumedStats } from "./weaponRequests.ts";
+import { withAssumedStats } from "./assumedStats.ts";
 import usePageData from "./usePageData.ts";
 import {
   requestStateKeys,
@@ -100,7 +101,6 @@ import {
   StableRequests,
   StableRequestsById,
   type RequestState,
-  type WeaponLookup,
 } from "./rustRequests.ts";
 import {
   ashAttack,
@@ -416,18 +416,7 @@ export default function App() {
   );
 
   // The requests: built in Rust from those settings, by one builder per settings, freed once
-  // replaced. Their weapons are the engine's, each looked up once (the same object for a name, so
-  // requests built again for the same weapon are kept), e.g. "Longbow (Arrow)" with its ammunition.
-  const weaponsByName = useMemo((): WeaponLookup => {
-    const found = new Map<string, Weapon | undefined>();
-    return {
-      get: (name) => {
-        if (!rustReady) return undefined;
-        if (!found.has(name)) found.set(name, findWeapon(name));
-        return found.get(name);
-      },
-    };
-  }, [rustReady]);
+  // replaced
   const rustBuilder = useMemo(
     () => (rustReady ? new RustRequestBuilder(requestState) : undefined),
     [requestState, rustReady],
@@ -439,9 +428,9 @@ export default function App() {
   const [stableRequests] = useState(() => new StableRequests());
   const rustTableRequests = useMemo(() => {
     if (!rustBuilder) return undefined;
-    const { requests, movesetsMissing } = rustBuilder.appRequests(weaponsByName, stableRequests);
+    const { requests, movesetsMissing } = rustBuilder.appRequests(stableRequests);
     return { requests, movesetsMissing };
-  }, [rustBuilder, weaponsByName, stableRequests]);
+  }, [rustBuilder, stableRequests]);
   const requests = rustTableRequests?.requests ?? noRequests;
   const movesetsMissing = rustTableRequests?.movesetsMissing ?? false;
 
@@ -513,14 +502,25 @@ export default function App() {
   // settings with its own weapon and attack, and a frozen pin's the request it was frozen with.
   // They're worked out by a worker of their own, so they don't wait for the table or count towards
   // top N.
-  // (a ranged weapon's name includes its ammunition, e.g. "Longbow (Arrow)")
-  const findPinWeapon = useMemo(() => (name: string) => weaponsByName.get(name), [weaponsByName]);
+  // A pin's weapons, from the engine's game data, each looked up once (a ranged weapon's name
+  // includes its ammunition, e.g. "Longbow (Arrow)")
+  const findPinWeapon = useMemo(() => {
+    const found = new Map<string, Weapon | undefined>();
+    return (name: string) => {
+      if (!rustReady) return undefined;
+      if (!found.has(name)) found.set(name, findWeapon(name));
+      return found.get(name);
+    };
+  }, [rustReady]);
+  const hasPinWeapon = useCallback(
+    (name: string) => findPinWeapon(name) !== undefined,
+    [findPinWeapon],
+  );
   /** A pinned row's weapon's requests with its own choices */
   const getPinRequests = useMemo(
-    () => (weapon: Weapon, pin: Pin) =>
-      rustBuilder?.weaponRequests({ get: findPinWeapon }, weapon.name, undefined, pin).requests ??
-      [],
-    [rustBuilder, findPinWeapon],
+    () => (weaponName: string, pin: Pin) =>
+      rustBuilder?.weaponRequests(weaponName, undefined, pin) ?? [],
+    [rustBuilder],
   );
   // Which pin each request sent to the pins' worker is for, so results are matched to pins even
   // when they're for earlier requests
@@ -531,11 +531,11 @@ export default function App() {
     () =>
       new Map(
         pins.flatMap((pin): [string, BuildRequest][] => {
-          const request = pin.frozen && restoreRequest(pin.frozen.request, findPinWeapon);
+          const request = pin.frozen && restoreRequest(pin.frozen.request, hasPinWeapon);
           return request ? [[pin.id, request]] : [];
         }),
       ),
-    [pins, findPinWeapon],
+    [pins, hasPinWeapon],
   );
   // (a live pin's request is kept while its values are the same, as each settings change builds it
   // again)
@@ -545,21 +545,18 @@ export default function App() {
       pins.flatMap((pin): [string, BuildRequest][] => {
         const request = pin.frozen
           ? frozenRequests.get(pin.id)
-          : (() => {
-              const weapon = findPinWeapon(pin.weaponName);
-              return weapon
-                ? getPinRequests(weapon, pin).find(
-                    (candidate) => candidate.skillVariant?.short === pin.skillVariant,
-                  )
-                : undefined;
-            })();
+          : hasPinWeapon(pin.weaponName)
+          ? getPinRequests(pin.weaponName, pin).find(
+              (candidate) => candidate.skillVariant?.short === pin.skillVariant,
+            )
+          : undefined;
         if (!request) return [];
         pinRequestIds.set(request, pin.id);
         return [[pin.id, request]];
       }),
     );
     return stablePinRequests.update(built);
-  }, [pins, frozenRequests, findPinWeapon, getPinRequests, pinRequestIds, stablePinRequests]);
+  }, [pins, frozenRequests, hasPinWeapon, getPinRequests, pinRequestIds, stablePinRequests]);
   const pinRequestList = useMemo(() => [...pinRequests.values()], [pinRequests]);
   // The settings the pinned rows are shown with: other settings, like the chart's range, don't
   // change them, and they're kept with the pins' results like the table's
