@@ -136,7 +136,8 @@ Use these instead of writing your own dumps:
    `data/in-game-tests.md` for anything that would settle it.
 3. **Fix** in the build script (a cited override, or a real rule if it generalizes), rebuild with
    `python3 -I scripts/build_ash_data.py "<Game>"` (or the moveset/enemy build script), and check
-   with `scripts/diff_data.py` that the rebuild only touches what you meant. Every fitted or
+   with `scripts/diff_data.py` that the rebuild only touches what you meant. Then `npm run data:rkyv`
+   (rebuilds `public/game-data.rkyv`; `npm test` fails until you do). Every fitted or
    hand-set value gets a line in `data/fits.md` in the same commit, and "Fitted (data/fits.md)" in its
    code comment; when a test explains one, move it to that file's Explained section.
 4. **Lock it in:** add the in-game numbers to the test's comment and assert the calculator's values.
