@@ -10,6 +10,7 @@ pub mod data;
 pub mod enemies;
 pub mod filters;
 pub mod movesets;
+pub mod named;
 pub mod ranged;
 pub mod regulation;
 pub mod weapon_requests;

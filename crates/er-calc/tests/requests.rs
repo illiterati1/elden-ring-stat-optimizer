@@ -12,10 +12,12 @@ use er_calc::requests::buffs::{get_buff_effects, get_buff_key};
 use er_calc::requests::data::{AmmoGroup, Buff};
 use er_calc::requests::movesets::{get_attack_data, ChainLimit};
 use er_calc::requests::weapon_requests::RowChoice;
+use er_calc::optimizer::build::{BuildRequest, WeaponRef};
 use er_calc::requests::{RequestBuilder, RequestState};
 use er_calc::Weapon;
 use serde_json::Value;
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::sync::Arc;
 
 /// The records of one kind
@@ -278,6 +280,74 @@ fn app_requests_match() {
     });
     // (1,400 of them with weapon filters on, test/appStates.ts withFilterVariant)
     assert!(count >= 2_827, "{count} appRequests records");
+}
+
+/// The workers get requests with their weapons by name (as request building gives them) and look
+/// the weapons up in their own game data: each saved appRequests record's names resolve to the
+/// game data's weapon, or for a ranged weapon with ammunition ("Longbow (Arrow)") to a weapon equal
+/// to the record's derived weapon of that name
+#[test]
+fn named_requests_resolve_to_the_saved_weapons() {
+    let data = game_data();
+    let mut seen = HashSet::new();
+    let mut found = Vec::new();
+    let mut derived_count = 0;
+    for record in records("appRequests") {
+        let output = &record["output"];
+        let Some(requests) = output["requests"].as_array() else {
+            continue;
+        };
+        let expected = |name: &str| match output.get("derivedWeapons").and_then(|derived| derived.get(name)) {
+            Some(weapon) => weapon.clone(),
+            None => encode(&**data.weapon(name).unwrap_or_else(|| panic!("no game weapon {name}"))),
+        };
+        for request in requests {
+            let names = (
+                request["weapon"].clone(),
+                request.pointer("/offhand/weapon").cloned(),
+                request.get("catalyst").cloned(),
+            );
+            // (each combination of names once: deserializing every request takes a while)
+            if !seen.insert(serde_json::to_string(&names).unwrap()) {
+                continue;
+            }
+            let named: BuildRequest<WeaponRef> = serde_json::from_value(request.clone()).expect("request");
+            let resolved = named
+                .clone()
+                .resolve(data)
+                .unwrap_or_else(|error| panic!("{}: {error}", named.weapon.0));
+            let mut check = |name: &WeaponRef, weapon: &Weapon| {
+                let label = format!("{} {}", record["label"].as_str().unwrap_or_default(), name.0);
+                derived_count += usize::from(data.weapon(&name.0).is_none());
+                found.extend(strict_differences(&expected(&name.0), &encode(weapon), &label));
+            };
+            check(&named.weapon, &resolved.weapon);
+            if let (Some(named), Some(resolved)) = (&named.offhand, &resolved.offhand) {
+                check(&named.weapon, &resolved.weapon);
+            }
+            assert_eq!(named.offhand.is_some(), resolved.offhand.is_some());
+            if let (Some(named), Some(resolved)) = (&named.catalyst, &resolved.catalyst) {
+                check(named, resolved);
+            }
+            assert_eq!(named.catalyst.is_some(), resolved.catalyst.is_some());
+        }
+    }
+    println!("{} name combinations, {derived_count} derived weapons", seen.len());
+    assert!(seen.len() > 1_000, "{} name combinations", seen.len());
+    assert!(derived_count > 10, "{derived_count} derived weapons");
+    assert_no_differences(found.into_iter());
+
+    let mut unknown: BuildRequest<WeaponRef> = serde_json::from_value(
+        records("appRequests")
+            .find_map(|record| record["output"]["requests"].get(0).cloned())
+            .expect("a request"),
+    )
+    .unwrap();
+    unknown.weapon = WeaponRef("Nope".to_owned());
+    assert_eq!(
+        unknown.resolve(data).err().map(|error| error.0),
+        Some("no weapon named Nope".to_owned())
+    );
 }
 
 /// getWeaponRequests (one weapon's rows, as for a pinned row) on every saved input. A ranged

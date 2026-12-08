@@ -19,6 +19,8 @@ import { generateAppStates, mulberry32, randomStats, withFilterVariant } from ".
 import { getAppRequests } from "../src/app/appRequests.ts";
 import { withAssumedStats } from "../src/app/weaponRequests.ts";
 import { RustRequestBuilder } from "../src/app/rustRequests.ts";
+import { toNamedRequest } from "../src/app/workerPool.ts";
+import type { NamedRequest } from "../src/optimizer/worker.ts";
 import { getLevelScalings, type Weapon } from "../src/calculator/weapon.ts";
 
 const pkg = new URL("../crates/er-calc-wasm/pkg/", import.meta.url);
@@ -27,8 +29,9 @@ const built = existsSync(new URL("er_calc_wasm_bg.wasm", pkg));
 interface ErCalcWasm {
   initSync(options: { module: BufferSource }): unknown;
   optimizeBuild(request: BuildRequest): unknown;
-  optimizeBuildCached(request: BuildRequest): unknown;
-  dpsCurves(requests: BuildRequest[]): (Float64Array | undefined)[];
+  optimizeBuildCached(request: NamedRequest): unknown;
+  dpsCurves(requests: NamedRequest[]): (Float64Array | undefined)[];
+  loadGameData(archive: Uint8Array): void;
 }
 
 async function loadWasm() {
@@ -36,6 +39,8 @@ async function loadWasm() {
     /* @vite-ignore */ new URL("er_calc_wasm.js", pkg).href
   )) as ErCalcWasm;
   wasm.initSync({ module: readFileSync(new URL("er_calc_wasm_bg.wasm", pkg)) });
+  // (the workers' entry points look the requests' weapon names up in it)
+  wasm.loadGameData(readFileSync(new URL("../public/game-data.rkyv", import.meta.url)));
   return wasm;
 }
 
@@ -167,7 +172,7 @@ describe.skipIf(!built || !process.env.HEAVY)("heavy TS vs WASM comparison", () 
         start = performance.now();
         let actual: unknown;
         try {
-          actual = wasm.optimizeBuildCached(request);
+          actual = wasm.optimizeBuildCached(toNamedRequest(request));
         } catch (error) {
           group.wasmThrows++;
           actual = `error: ${error}`;
@@ -225,7 +230,7 @@ describe.skipIf(!built || !process.env.HEAVY)("heavy TS vs WASM comparison", () 
           const start = performance.now();
           let actual: unknown;
           try {
-            actual = wasm.optimizeBuildCached(request);
+            actual = wasm.optimizeBuildCached(toNamedRequest(request));
           } catch (error) {
             repeat.wasmThrows++;
             actual = `error: ${error}`;
@@ -251,7 +256,7 @@ describe.skipIf(!built || !process.env.HEAVY)("heavy TS vs WASM comparison", () 
           const start = performance.now();
           let result: (Float64Array | undefined)[] | string;
           try {
-            result = wasm.dpsCurves(batch.map(({ request }) => request));
+            result = wasm.dpsCurves(batch.map(({ request }) => toNamedRequest(request)));
           } catch (error) {
             curves.wasmThrows += batch.length;
             result = `error: ${error}`;

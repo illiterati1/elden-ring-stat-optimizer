@@ -17,6 +17,8 @@ import {
 import { getAllocation, getAllocationCount } from "../src/optimizer/allocations.ts";
 import { decodeRegulationData } from "../src/regulationData.ts";
 import { FixtureWriter, differences, fixtureFiles, readFixtures } from "./fixtures.ts";
+import { toNamedRequest } from "../src/app/workerPool.ts";
+import type { NamedRequest } from "../src/optimizer/worker.ts";
 
 const pkg = new URL("../crates/er-calc-wasm/pkg/", import.meta.url);
 const built = existsSync(new URL("er_calc_wasm_bg.wasm", pkg));
@@ -27,8 +29,9 @@ interface ErCalcWasm {
   optimizeAttributes(options: OptimizeOptions): OptimizationCurve | null;
   getBreakdown(options: OptimizeOptions, leveled: Attributes): unknown;
   optimizeBuild(request: BuildRequest): unknown;
-  optimizeBuildCached(request: BuildRequest): unknown;
-  dpsCurves(requests: BuildRequest[]): (Float64Array | undefined)[];
+  optimizeBuildCached(request: NamedRequest): unknown;
+  dpsCurves(requests: NamedRequest[]): (Float64Array | undefined)[];
+  loadGameData(archive: Uint8Array): void;
 }
 
 async function loadWasm() {
@@ -245,12 +248,13 @@ describe.skipIf(!built)("Rust engine (WASM) matches TS", () => {
     expect(found).toEqual([]);
   }, 600_000);
 
-  // The worker's entry points (src/optimizer/worker.ts with ?engine=rust): every generated request
-  // twice through the WASM's curve cache, so the second pass finds each curve cached, and every 10th's
-  // DPS curve. (Not the optimizer tests' requests: some change a weapon without renaming it, which
-  // the cache key, like the TS worker's, takes as the same weapon.)
+  // The worker's entry points (src/optimizer/worker.ts): every generated request, with its weapons by
+  // name as the workers get them, twice through the WASM's curve cache, so the second pass finds
+  // each curve cached, and every 10th's DPS curve. (Not the optimizer tests' requests: some change
+  // a weapon without renaming it, which a name can't carry.)
   it("optimizeBuildCached and dpsCurves", async () => {
     const wasm = await loadWasm();
+    wasm.loadGameData(readFileSync(new URL("../public/game-data.rkyv", import.meta.url)));
     const encoder = new FixtureWriter();
     const found: string[] = [];
     const records = [
@@ -258,7 +262,9 @@ describe.skipIf(!built)("Rust engine (WASM) matches TS", () => {
     ];
     for (const pass of [1, 2]) {
       for (const { label, request } of records) {
-        const actual = wasm.optimizeBuildCached(request) as ReturnType<typeof optimizeBuild>;
+        const actual = wasm.optimizeBuildCached(toNamedRequest(request)) as ReturnType<
+          typeof optimizeBuild
+        >;
         expect(actual.curve.values).toBeInstanceOf(Float64Array);
         for (const difference of differences(
           encoder.encode(optimizeBuild(request)),
@@ -271,7 +277,7 @@ describe.skipIf(!built)("Rust engine (WASM) matches TS", () => {
       }
     }
     const dpsRequests = records.filter((_, i) => i % 10 === 0).map(({ request }) => request);
-    const curves = wasm.dpsCurves(dpsRequests);
+    const curves = wasm.dpsCurves(dpsRequests.map(toNamedRequest));
     expect(curves.filter((curve) => curve instanceof Float64Array).length).toBeGreaterThan(50);
     dpsRequests.forEach((request, i) => {
       const expected = optimizeBuild({ ...request, fast: false, dpsCurve: true }).curve.dps;

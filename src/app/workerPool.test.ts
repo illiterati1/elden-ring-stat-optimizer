@@ -3,17 +3,19 @@ import type { BuildRequest, BuildResult } from "../optimizer/build.ts";
 import type {
   DpsCurveRequest,
   DpsCurveResponse,
+  NamedRequest,
   WorkerRequest,
   WorkerResponse,
 } from "../optimizer/worker.ts";
-import WorkerPool, { type RunProgress, type TopN } from "./workerPool.ts";
+import WorkerPool, { toNamedRequest, type RunProgress, type TopN } from "./workerPool.ts";
 
 /** What each fake worker was sent */
-let sent: { shard: number; requests: BuildRequest[] }[];
+let sent: { shard: number; requests: NamedRequest[] }[];
 
 /**
  * A stand-in for the optimizer worker: a request's result has the value in its weapon's name
- * ("w300" is 300), is applicable unless the request has a reason, and says whether it was fast
+ * ("w300" is 300), is applicable unless the request has a reason, and says whether it was fast. A
+ * weapon named "fail" fails, as the worker sends a request the engine threw for.
  */
 class FakeWorker {
   static count = 0;
@@ -33,14 +35,15 @@ class FakeWorker {
     }
     reply({
       chunk: message.chunk,
-      results: message.requests.map(
-        (request) =>
-          ({
-            weaponName: request.weapon.name,
-            applicable: !request.unavailableReason,
-            finalValue: value(request),
-            fast: !!request.fast,
-          } as BuildResult & { fast: boolean }),
+      results: message.requests.map((request) =>
+        request.weapon === "fail"
+          ? { failed: "no weapon named fail" }
+          : ({
+              weaponName: request.weapon,
+              applicable: !request.unavailableReason,
+              finalValue: value(request),
+              fast: !!request.fast,
+            } as BuildResult & { fast: boolean }),
       ),
     });
   }
@@ -48,7 +51,7 @@ class FakeWorker {
   terminate() {}
 }
 
-const value = (request: BuildRequest) => +request.weapon.name.replace(/\D/g, "");
+const value = (request: NamedRequest) => +request.weapon.replace(/\D/g, "");
 
 const noLimits = {
   maxLevels: null,
@@ -108,7 +111,7 @@ describe("WorkerPool", () => {
     const requests = Array.from({ length: 6 }, (_, i) => request(`w${i}`));
     await pool.optimize(1, requests);
     const shardOf = (list: typeof sent) =>
-      new Map(list.flatMap(({ shard, requests }) => requests.map((r) => [r.weapon.name, shard])));
+      new Map(list.flatMap(({ shard, requests }) => requests.map((r) => [r.weapon, shard])));
     const first = shardOf(sent);
     sent = [];
     await pool.optimize(2, requests);
@@ -163,7 +166,7 @@ describe("WorkerPool", () => {
         sent
           .flatMap(({ requests }) => requests)
           .filter((r) => !!r.fast === fast)
-          .map((r) => r.weapon.name)
+          .map((r) => r.weapon)
           .sort();
       expect(sentNames(true)).toEqual(["w100", "w300", "w400", "w500", "w900"]);
       expect(sentNames(false)).toEqual(["w400", "w500"]);
@@ -201,14 +204,54 @@ describe("WorkerPool", () => {
     const requests = Array.from({ length: 10 }, (_, i) => request(`w${i}`));
     await pool.optimize(1, requests);
     const homes = new Map(
-      sent.flatMap(({ shard, requests }) => requests.map((r) => [r.weapon.name, shard])),
+      sent.flatMap(({ shard, requests }) => requests.map((r) => [r.weapon, shard])),
     );
     sent = [];
     const curves = await pool.dpsCurves(requests);
-    expect(curves).toEqual(requests.map((r) => Float64Array.of(value(r))));
+    expect(curves).toEqual(requests.map((r) => Float64Array.of(value(toNamedRequest(r)))));
     for (const { shard, requests } of sent) {
-      for (const r of requests) expect(homes.get(r.weapon.name)).toBe(shard);
+      for (const r of requests) expect(homes.get(r.weapon)).toBe(shard);
     }
     expect(await pool.dpsCurves([])).toEqual([]);
+  });
+
+  it("posts requests with their weapons by name, for the workers to look up", async () => {
+    const offhand = { weapon: request("w2").weapon, regularUpgradeLevel: 25, stanceBase: 0 };
+    const catalyst = request("w3").weapon;
+    const pinned = request("w1", { offhand, catalyst, regularUpgradeLevel: 25 });
+    await pool.optimize(1, [pinned, request("w4")]);
+    await pool.dpsCurves([pinned]);
+    const posted = sent.flatMap(({ requests }) => requests);
+    expect(posted.map((r) => r.weapon).sort()).toEqual(["w1", "w1", "w4"]);
+    for (const r of posted.filter((r) => r.weapon === "w1")) {
+      expect(r).toEqual({
+        weapon: "w1",
+        limits: noLimits,
+        regularUpgradeLevel: 25,
+        offhand: { weapon: "w2", regularUpgradeLevel: 25, stanceBase: 0 },
+        catalyst: "w3",
+      });
+    }
+    // (only the fields a request has)
+    expect(Object.keys(posted.find((r) => r.weapon === "w4")!).sort()).toEqual([
+      "limits",
+      "weapon",
+    ]);
+    // (the page's requests aren't changed)
+    expect(pinned.weapon.name).toBe("w1");
+    expect(pinned.offhand!.weapon).toBe(offhand.weapon);
+  });
+
+  it("makes a request the engine threw for a not applicable result with its weapon", async () => {
+    const attributes = { str: 10, dex: 10, int: 10, fai: 10, arc: 10 };
+    const failing = request("fail", { attributes, bonusAttributes: attributes });
+    failing.weapon = { ...failing.weapon, weaponName: "fail" };
+    const [failed, ok] = await pool.optimize(1, [failing, request("w7")]);
+    expect(failed).toMatchObject({
+      weaponName: "fail",
+      applicable: false,
+      unavailableReason: "Calculation error: no weapon named fail",
+    });
+    expect(ok.finalValue).toBe(7);
   });
 });

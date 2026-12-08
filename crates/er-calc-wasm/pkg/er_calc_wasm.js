@@ -127,9 +127,10 @@ export function canTwoHand(weapon_name, attack) {
 }
 
 /**
- * The DPS curves of some requests (the worker's handleDpsRequest): each one's damage per second at
- * every level as a Float64Array, through the curve cache, or undefined if its attack's timing isn't
- * known or the calculation fails (logged to the console)
+ * The DPS curves of some requests with their weapons by name (the worker's handleDpsRequest):
+ * each one's damage per second at every level as a Float64Array, through the curve cache, or
+ * undefined if its attack's timing isn't known or the calculation fails, or a weapon name isn't
+ * found (logged to the console). Throws "game data not loaded" before loadGameData.
  * @param {any} requests
  * @returns {Array<any>}
  */
@@ -494,15 +495,30 @@ export function optimizeBuild(request) {
 }
 
 /**
- * optimizeBuild with the curve cache: one weapon's build, as the worker sends it but for the
- * worker's own changes to it (attackStepsText etc.). curve.values and dps are Float64Arrays. A
- * calculation error (a bug) gives a not applicable result saying so, logged to the console, so the
- * rest of the run still finishes (the worker's optimizeBuildSafely).
+ * optimizeBuild with the curve cache, on a request with its weapons by name (resolve_request):
+ * one weapon's build, as the worker sends it but for the worker's own changes to it
+ * (attackStepsText etc.). curve.values and dps are Float64Arrays. A calculation error (a bug)
+ * gives a not applicable result saying so, logged to the console, so the rest of the run still
+ * finishes (the worker's optimizeBuildSafely).
  * @param {any} request
  * @returns {any}
  */
 export function optimizeBuildCached(request) {
     const ret = wasm.optimizeBuildCached(request);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * optimizeBuild on a request with its weapons by name (resolve_request): one weapon's build, as
+ * optimizeBuild gives it (for the page's getAttackSteps). Throws on a calculation error.
+ * @param {any} request
+ * @returns {any}
+ */
+export function optimizeBuildNamed(request) {
+    const ret = wasm.optimizeBuildNamed(request);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }

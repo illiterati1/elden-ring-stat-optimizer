@@ -1,17 +1,33 @@
-import { getErrorResult, type BuildRequest, type BuildResult } from "./build.ts";
+import type { BuildResult } from "./build.ts";
+import type { RawRequest } from "../app/rustRequests.ts";
 import { formatAttackSteps } from "../app/hitsText.ts";
+import { gameDataUrl } from "../app/gameDataUrl.ts";
+
+/**
+ * A request as the workers get it: its weapon, off hand weapon and catalyst by name, looked up in
+ * the worker's own game data (WorkerPool toNamedRequest)
+ */
+export type NamedRequest = RawRequest;
 
 /** A chunk of a list of requests to optimize (see WorkerPool) */
 export interface WorkerRequest {
   /** The list's ID: a chunk is abandoned as soon as one for a newer list arrives */
   id: number;
   chunk: number;
-  requests: BuildRequest[];
+  requests: NamedRequest[];
+}
+
+/**
+ * A request the engine threw for (a bug, e.g. a weapon name it doesn't know): WorkerPool makes it
+ * a not applicable result saying so, with the request's weapon
+ */
+export interface FailedResult {
+  failed: string;
 }
 
 export interface WorkerResponse {
   chunk: number;
-  results: BuildResult[];
+  results: (BuildResult | FailedResult)[];
 }
 
 /**
@@ -20,7 +36,7 @@ export interface WorkerResponse {
  */
 export interface DpsCurveRequest {
   dpsId: number;
-  requests: BuildRequest[];
+  requests: NamedRequest[];
 }
 
 export interface DpsCurveResponse {
@@ -34,12 +50,27 @@ const yieldIntervalMs = 15;
 
 /**
  * The Rust engine (crates/er-calc-wasm, built to WASM by `npm run wasm`), on the page's workers and
- * the MCP server's Node workers (mcp/workerScope.ts). Its curves have a cache in the WASM instance.
+ * the MCP server's Node workers (mcp/workerScope.ts), with the game data the requests' weapon names
+ * are looked up in. Its curves have a cache in the WASM instance. Requests that arrive while it
+ * loads wait for it.
  */
 const rustEngine = loadRustEngine();
+// (logged once; each request it fails answers with the error, so the page isn't left waiting)
+rustEngine.catch((error: unknown) => console.error("Loading the engine failed:", error));
+
+/** The loaded engine, or why it couldn't be loaded */
+async function getRustEngine() {
+  try {
+    return { rust: await rustEngine };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
 
 /** The WASM file's bytes, when the scope has them (Node, which can't fetch a file) */
 declare const rustWasm: BufferSource | undefined;
+/** public/game-data.rkyv's bytes, when the scope has them (Node) */
+declare const rustGameData: Uint8Array | undefined;
 
 async function loadRustEngine() {
   const engine = await import("../../crates/er-calc-wasm/pkg/er_calc_wasm.js");
@@ -47,8 +78,18 @@ async function loadRustEngine() {
     typeof rustWasm !== "undefined"
       ? rustWasm
       : (await import("../../crates/er-calc-wasm/pkg/er_calc_wasm_bg.wasm?url")).default;
-  await engine.default({ module_or_path: wasm });
+  const [, archive] = await Promise.all([
+    engine.default({ module_or_path: wasm }),
+    typeof rustGameData !== "undefined" ? rustGameData : fetchGameData(),
+  ]);
+  engine.loadGameData(archive);
   return engine;
+}
+
+async function fetchGameData() {
+  const res = await fetch(gameDataUrl());
+  if (!res.ok) throw new Error(`game-data.rkyv: ${res.status} ${res.statusText}`);
+  return new Uint8Array(await res.arrayBuffer());
 }
 
 type RustEngine = Awaited<ReturnType<typeof loadRustEngine>>;
@@ -69,16 +110,16 @@ function yieldToMessages() {
 let latestId = -1;
 
 /**
- * optimizeBuild, or a not applicable result saying what went wrong if it throws (a bug), so the rest
- * of the run still finishes
+ * optimizeBuild, or what went wrong if it throws (a bug), so the rest of the run still finishes
  */
-function optimizeBuildSafely(request: BuildRequest, rust: RustEngine): BuildResult {
+function optimizeBuildSafely(request: NamedRequest, rust: RustEngine): BuildResult | FailedResult {
   try {
-    // (Rust returns a calculation error's result itself, so this catches only what it couldn't read)
+    // (Rust returns a calculation error's result itself, so this catches only what it couldn't read
+    // or find)
     return rust.optimizeBuildCached(request) as BuildResult;
   } catch (error) {
-    console.error(`Calculating ${request.weapon.name} failed:`, error);
-    return getErrorResult(request, error);
+    console.error(`Calculating ${request.weapon} failed:`, error);
+    return { failed: error instanceof Error ? error.message : String(error) };
   }
 }
 
@@ -86,9 +127,14 @@ function optimizeBuildSafely(request: BuildRequest, rust: RustEngine): BuildResu
  * Optimizes each request, yielding to incoming messages now and then
  * @returns the results, or null if a newer request arrived meanwhile
  */
-async function optimizeAll(id: number, requests: readonly BuildRequest[]) {
-  const rust = await rustEngine;
-  const results: BuildResult[] = [];
+async function optimizeAll(id: number, requests: readonly NamedRequest[]) {
+  const { rust, error } = await getRustEngine();
+  if (!rust) {
+    if (id !== latestId) return null;
+    const failed: FailedResult = { failed: `Loading the engine failed: ${error}` };
+    return requests.map(() => failed);
+  }
+  const results: (BuildResult | FailedResult)[] = [];
   let lastYield = performance.now();
   for (const request of requests) {
     if (performance.now() - lastYield > yieldIntervalMs) {
@@ -96,8 +142,9 @@ async function optimizeAll(id: number, requests: readonly BuildRequest[]) {
       lastYield = performance.now();
     }
     if (id !== latestId) return null;
+    const result = optimizeBuildSafely(request, rust);
     results.push(
-      withoutAttackSteps(withoutRequestStepTimes(optimizeBuildSafely(request, rust), request)),
+      "failed" in result ? result : withoutAttackSteps(withoutRequestStepTimes(result, request)),
     );
   }
   return results;
@@ -124,7 +171,7 @@ function withoutAttackSteps(result: BuildResult): BuildResult {
  * WorkerPool puts the page's copy back. Compared by value, not as the same object, so it works on
  * results that were copied (e.g. from WebAssembly).
  */
-function withoutRequestStepTimes(result: BuildResult, request: BuildRequest) {
+function withoutRequestStepTimes(result: BuildResult, request: NamedRequest) {
   const own = request.attack?.stepTimes;
   if (
     result.attackStepTimes === undefined ||
@@ -148,8 +195,12 @@ async function handleRequest({ id, chunk, requests }: WorkerRequest) {
   const response: WorkerResponse = { chunk, results };
   // (the curves are moved, not copied: each result's are its own)
   self.postMessage(response, {
-    transfer: results.flatMap(({ curve }) =>
-      curve.dps ? [curve.values.buffer, curve.dps.buffer] : [curve.values.buffer],
+    transfer: results.flatMap((result) =>
+      "failed" in result
+        ? []
+        : result.curve.dps
+        ? [result.curve.values.buffer, result.curve.dps.buffer]
+        : [result.curve.values.buffer],
     ) as ArrayBuffer[],
   });
 }
@@ -159,9 +210,12 @@ async function handleRequest({ id, chunk, requests }: WorkerRequest) {
  * results have already used it
  */
 async function handleDpsRequest({ dpsId, requests }: DpsCurveRequest) {
-  const rust = await rustEngine;
-  // (a request that throws, a bug, gets no curve, like one without a DPS)
-  const curves = rust.dpsCurves(requests) as (Float64Array | undefined)[];
+  const { rust } = await getRustEngine();
+  // (a request that throws, a bug, gets no curve, like one without a DPS, and so does every one if
+  // the engine couldn't be loaded)
+  const curves: (Float64Array | undefined)[] = rust
+    ? (rust.dpsCurves(requests) as (Float64Array | undefined)[])
+    : requests.map(() => undefined);
   const response: DpsCurveResponse = { dpsId, curves };
   self.postMessage(response, {
     transfer: curves.flatMap((curve) => (curve ? [curve.buffer] : [])) as ArrayBuffer[],

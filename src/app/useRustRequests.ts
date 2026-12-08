@@ -1,13 +1,8 @@
 import { useEffect, useState } from "react";
 import { loadRustRequests } from "./rustRequests.ts";
+import { gameDataUrl } from "./gameDataUrl.ts";
 
 let rustRequestsPromise: Promise<void> | undefined;
-
-/**
- * public/game-data.rkyv's URL, with its content hash, so a cached archive from another deploy is
- * never loaded into this build's WASM
- */
-export const gameDataUrl = () => `/game-data.rkyv?v=${__GAME_DATA_HASH__}`;
 
 /**
  * Starts the WASM on the main thread with public/game-data.rkyv (the TS code fetches its own JSON),

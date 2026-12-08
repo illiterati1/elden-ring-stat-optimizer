@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { gameDataUrl } from "../src/app/useRustRequests.ts";
+import { gameDataUrl } from "../src/app/gameDataUrl.ts";
 
 it("public/game-data.rkyv is built from the current JSON", () => {
   const env = { ...process.env, PATH: `${join(homedir(), ".cargo", "bin")}:${process.env.PATH}` };

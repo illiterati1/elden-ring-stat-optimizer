@@ -180,6 +180,96 @@ pub struct BuildRequest<W = Weapon> {
     pub casting_requirements: Option<ByAttribute<NonZeroU8>>,
 }
 
+impl<W> BuildRequest<W> {
+    /// The same request with each weapon (its own, the off hand's and the catalyst) mapped
+    pub fn map_weapons<V, E>(self, mut map: impl FnMut(W) -> Result<V, E>) -> Result<BuildRequest<V>, E> {
+        // Destructured, so a new field can't be left out unnoticed
+        let BuildRequest {
+            weapon,
+            regular_upgrade_level,
+            two_handing,
+            start_level,
+            current_level,
+            attributes,
+            class_attributes,
+            bonus_attributes,
+            objective,
+            defenses,
+            motion_value,
+            limits,
+            meet_requirements,
+            attack,
+            physical_negation,
+            enemy_hp,
+            critical_effects,
+            stance_damage_rate,
+            hp_burn_damage_rate,
+            enemy_types,
+            scadutree_blessing_rate,
+            offhand,
+            buffs,
+            fast,
+            fixed_attributes,
+            dps_curve,
+            unavailable_reason,
+            buff_note,
+            skill_variant,
+            row,
+            equip_weight,
+            catalyst,
+            catalyst_upgrade_level,
+            casting_requirements,
+        } = self;
+        Ok(BuildRequest {
+            weapon: map(weapon)?,
+            offhand: match offhand {
+                Some(Offhand {
+                    weapon,
+                    regular_upgrade_level,
+                    stance_base,
+                }) => Some(Offhand {
+                    weapon: map(weapon)?,
+                    regular_upgrade_level,
+                    stance_base,
+                }),
+                None => None,
+            },
+            catalyst: catalyst.map(&mut map).transpose()?,
+            regular_upgrade_level,
+            two_handing,
+            start_level,
+            current_level,
+            attributes,
+            class_attributes,
+            bonus_attributes,
+            objective,
+            defenses,
+            motion_value,
+            limits,
+            meet_requirements,
+            attack,
+            physical_negation,
+            enemy_hp,
+            critical_effects,
+            stance_damage_rate,
+            hp_burn_damage_rate,
+            enemy_types,
+            scadutree_blessing_rate,
+            buffs,
+            fast,
+            fixed_attributes,
+            dps_curve,
+            unavailable_reason,
+            buff_note,
+            skill_variant,
+            row,
+            equip_weight,
+            catalyst_upgrade_level,
+            casting_requirements,
+        })
+    }
+}
+
 /// The best value achievable at each character level (TS `ValueCurve`)
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]

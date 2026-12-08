@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { optimizeBuild as optimizeBuildWasm } from "../crates/er-calc-wasm/pkg/er_calc_wasm.js";
+import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import {
+  optimizeBuild as optimizeBuildWasm,
+  optimizeBuildNamed,
+} from "../crates/er-calc-wasm/pkg/er_calc_wasm.js";
 import type { BuildRequest, BuildResult } from "../src/optimizer/build.ts";
 import WorkerPool, { getAttackSteps, type OptimizerWorker } from "../src/app/workerPool.ts";
 import type { WorkerRequest } from "../src/optimizer/worker.ts";
@@ -14,13 +18,14 @@ const data = loadGameData(
 /** optimizeBuild in the WASM (started by loadGameData) */
 const optimizeBuild = (request: BuildRequest) => optimizeBuildWasm(request) as BuildResult;
 
-/** The optimizer's worker, on this thread */
+/** The optimizer's worker, on this thread (with the game data loadGameData gave the WASM) */
 function createWorker(): OptimizerWorker {
   const worker: OptimizerWorker = {
     onmessage: null,
     postMessage: (message) => {
       const { chunk, requests } = message as WorkerRequest;
-      const data = { chunk, results: requests.map((request) => optimizeBuild(request)) };
+      const results = requests.map((request) => optimizeBuildNamed(request) as BuildResult);
+      const data = { chunk, results };
       setTimeout(() => worker.onmessage?.({ data } as MessageEvent));
     },
     terminate: () => {},
@@ -128,7 +133,9 @@ describe("the optimizer's worker", () => {
       postMessage: (data: unknown) =>
         setTimeout(() => worker.onmessage?.({ data: structuredClone(data) } as MessageEvent)),
     };
-    Object.assign(globalThis, { self: scope });
+    // (the game data's bytes, as mcp/workerScope.ts gives them)
+    const rustGameData = readFileSync(new URL("../public/game-data.rkyv", import.meta.url));
+    Object.assign(globalThis, { self: scope, rustGameData });
     try {
       await import("../src/optimizer/worker.ts");
       const host = new McpHost(data, createWorker);
@@ -152,6 +159,107 @@ describe("the optimizer's worker", () => {
       expect(results.some((result) => result.attackHitCount! > 1)).toBe(true);
     } finally {
       delete (globalThis as { self?: unknown }).self;
+      delete (globalThis as { rustGameData?: unknown }).rustGameData;
+    }
+  });
+
+  it("answers requests that arrive before its game data has loaded, once it has", async () => {
+    vi.resetModules();
+    const worker: OptimizerWorker = {
+      onmessage: null,
+      postMessage: (message) => setTimeout(() => scope.onmessage?.({ data: message })),
+      terminate: () => {},
+    };
+    const scope = {
+      onmessage: null as ((evt: { data: unknown }) => void) | null,
+      postMessage: (data: unknown) =>
+        setTimeout(() => worker.onmessage?.({ data } as MessageEvent)),
+    };
+    // (the page's worker fetches game-data.rkyv: here it arrives late)
+    let arrive = () => {};
+    const archive = readFileSync(new URL("../public/game-data.rkyv", import.meta.url));
+    const fetched: string[] = [];
+    vi.stubGlobal("self", scope);
+    // (the WASM file's bytes, as mcp/workerScope.ts gives them: the reset modules start it again)
+    vi.stubGlobal(
+      "rustWasm",
+      readFileSync(new URL("../crates/er-calc-wasm/pkg/er_calc_wasm_bg.wasm", import.meta.url)),
+    );
+    vi.stubGlobal("fetch", async (url: string) => {
+      fetched.push(url);
+      await new Promise<void>((resolve) => (arrive = resolve));
+      return new Response(archive);
+    });
+    try {
+      await import("../src/optimizer/worker.ts");
+      const host = new McpHost(data, createWorker);
+      const requests = host.getRequests({
+        selectedWeapons: ["Uchigatana"],
+        affinityIds: [0],
+        attacks: ["R1"],
+        ashesOfWar: [],
+      });
+      expect(requests.length).toBeGreaterThan(0);
+      let answered = false;
+      const results = new WorkerPool(1, () => worker).optimize(1, requests).then((results) => {
+        answered = true;
+        return results;
+      });
+      await vi.waitFor(() => expect(fetched).toHaveLength(1));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(answered).toBe(false);
+      arrive();
+      const expected = requests.map((request) => optimizeBuild(request).finalValue);
+      expect((await results).map((result) => result.finalValue)).toEqual(expected);
+      expect(fetched[0]).toMatch(/^\/game-data\.rkyv\?v=/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("answers with the error when its game data can't be loaded", async () => {
+    vi.resetModules();
+    const worker: OptimizerWorker = {
+      onmessage: null,
+      postMessage: (message) => setTimeout(() => scope.onmessage?.({ data: message })),
+      terminate: () => {},
+    };
+    const scope = {
+      onmessage: null as ((evt: { data: unknown }) => void) | null,
+      postMessage: (data: unknown) =>
+        setTimeout(() => worker.onmessage?.({ data } as MessageEvent)),
+    };
+    vi.stubGlobal("self", scope);
+    vi.stubGlobal(
+      "rustWasm",
+      readFileSync(new URL("../crates/er-calc-wasm/pkg/er_calc_wasm_bg.wasm", import.meta.url)),
+    );
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response("gone", { status: 404, statusText: "Not Found" }),
+    );
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await import("../src/optimizer/worker.ts");
+      const requests = new McpHost(data, createWorker).getRequests({
+        selectedWeapons: ["Uchigatana"],
+        affinityIds: [0],
+        attacks: ["R1"],
+        ashesOfWar: [],
+      });
+      const pool = new WorkerPool(1, () => worker);
+      const results = await pool.optimize(1, requests);
+      expect(results.map((result) => [result.applicable, result.unavailableReason])).toEqual(
+        requests.map(() => [
+          false,
+          "Calculation error: Loading the engine failed: game-data.rkyv: 404 Not Found",
+        ]),
+      );
+      expect(await pool.dpsCurves(requests)).toEqual(requests.map(() => undefined));
+      expect(logged).toHaveBeenCalled();
+    } finally {
+      logged.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 });

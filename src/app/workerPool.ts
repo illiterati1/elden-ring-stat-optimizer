@@ -1,6 +1,6 @@
+import * as engine from "../../crates/er-calc-wasm/pkg/er_calc_wasm.js";
 import {
-  optimizeBuild,
-  withUsedLevelsOnly,
+  getErrorResult,
   type AttackResultHit,
   type BuildRequest,
   type BuildResult,
@@ -8,6 +8,7 @@ import {
 import type {
   DpsCurveRequest,
   DpsCurveResponse,
+  NamedRequest,
   WorkerRequest,
   WorkerResponse,
 } from "../optimizer/worker.ts";
@@ -53,6 +54,18 @@ export interface OptimizerWorker {
 const createWebWorker = (): OptimizerWorker =>
   new Worker(new URL("../optimizer/worker.ts", import.meta.url), { type: "module", name: "rust" });
 
+/**
+ * A request as the workers get it: its weapons by name, which they look up in their own game data
+ * (much less to copy than the weapons)
+ */
+export function toNamedRequest(request: BuildRequest): NamedRequest {
+  const { weapon, offhand, catalyst, ...rest } = request;
+  const named: NamedRequest = { ...rest, weapon: weapon.name };
+  if (offhand) named.offhand = { ...offhand, weapon: offhand.weapon.name };
+  if (catalyst) named.catalyst = catalyst.name;
+  return named;
+}
+
 /** The request each result from a worker is for (the page's own, with every upgrade level) */
 const resultRequests = new WeakMap<BuildResult, BuildRequest>();
 /** Each result's hits once worked out (see getAttackSteps) */
@@ -67,12 +80,14 @@ export function getAttackSteps(result: BuildResult) {
   if (result.attackSteps || !resultRequests.has(result)) return result.attackSteps;
   if (!resultSteps.has(result)) {
     const request = resultRequests.get(result)!;
-    const { attackSteps } = optimizeBuild({
-      ...request,
+    // (by the Rust engine on this thread, which the page and MCP server load before building
+    // requests)
+    const { attackSteps } = engine.optimizeBuildNamed({
+      ...toNamedRequest(request),
       attributes: result.attributes,
       fixedAttributes: true,
       dpsCurve: false,
-    });
+    }) as BuildResult;
     resultSteps.set(result, attackSteps);
   }
   return resultSteps.get(result);
@@ -270,7 +285,7 @@ export default class WorkerPool {
       const message: WorkerRequest = {
         id: batch.id,
         chunk,
-        requests: indexes.map((i) => withUsedLevelsOnly(batch.requests[i])),
+        requests: indexes.map((i) => toNamedRequest(batch.requests[i])),
       };
       this.workers[shard].postMessage(message);
     }
@@ -282,7 +297,11 @@ export default class WorkerPool {
     this.chunks.delete(chunk);
     const { batch, indexes } = sent;
     indexes.forEach((index, i) => {
-      const result = results[i];
+      const sentResult = results[i];
+      const result =
+        "failed" in sentResult
+          ? getErrorResult(batch.requests[index], sentResult.failed)
+          : sentResult;
       // The worker leaves out step times that are the request's own (see withoutRequestStepTimes)
       const stepTimes = batch.requests[index].attack?.stepTimes;
       if (stepTimes && result.applicable && !("attackStepTimes" in result)) {
@@ -325,7 +344,7 @@ export default class WorkerPool {
       for (const shard of shards) {
         const message: DpsCurveRequest = {
           dpsId,
-          requests: shardIndexes[shard].map((i) => withUsedLevelsOnly(requests[i])),
+          requests: shardIndexes[shard].map((i) => toNamedRequest(requests[i])),
         };
         this.workers[shard].postMessage(message);
       }

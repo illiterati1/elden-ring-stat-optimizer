@@ -467,13 +467,31 @@ pub fn optimize_build_js(request: JsValue) -> Result<JsValue, JsError> {
     to_js(&optimize_build(&request, &mut optimize_attributes)?)
 }
 
-/// optimizeBuild with the curve cache: one weapon's build, as the worker sends it but for the
-/// worker's own changes to it (attackStepsText etc.). curve.values and dps are Float64Arrays. A
-/// calculation error (a bug) gives a not applicable result saying so, logged to the console, so the
-/// rest of the run still finishes (the worker's optimizeBuildSafely).
+/// A request with its weapons by name (as request building gives them), with the weapons looked up
+/// in the loaded game data. Throws "game data not loaded" before loadGameData, and "no weapon named
+/// X" for a name that's neither a game weapon nor a ranged weapon with its ammunition.
+fn resolve_request(request: JsValue) -> Result<BuildRequest, JsError> {
+    let data = game_data()?;
+    let request: BuildRequest<WeaponRef> = serde_wasm_bindgen::from_value(request)?;
+    Ok(request.resolve(&data)?)
+}
+
+/// optimizeBuild on a request with its weapons by name (resolve_request): one weapon's build, as
+/// optimizeBuild gives it (for the page's getAttackSteps). Throws on a calculation error.
+#[wasm_bindgen(js_name = optimizeBuildNamed)]
+pub fn optimize_build_named(request: JsValue) -> Result<JsValue, JsError> {
+    let request = resolve_request(request)?;
+    to_js(&optimize_build(&request, &mut optimize_attributes)?)
+}
+
+/// optimizeBuild with the curve cache, on a request with its weapons by name (resolve_request):
+/// one weapon's build, as the worker sends it but for the worker's own changes to it
+/// (attackStepsText etc.). curve.values and dps are Float64Arrays. A calculation error (a bug)
+/// gives a not applicable result saying so, logged to the console, so the rest of the run still
+/// finishes (the worker's optimizeBuildSafely).
 #[wasm_bindgen(js_name = optimizeBuildCached)]
 pub fn optimize_build_cached(request: JsValue) -> Result<JsValue, JsError> {
-    let request: BuildRequest = serde_wasm_bindgen::from_value(request)?;
+    let request = resolve_request(request)?;
     let result =
         CURVE_CACHE.with_borrow_mut(|cache| optimize_build(&request, &mut |options| cache.find_curve(options)));
     let result = result.unwrap_or_else(|error| {
@@ -501,14 +519,24 @@ fn result_to_js(mut result: BuildResult) -> Result<JsValue, JsError> {
     Ok(js)
 }
 
-/// The DPS curves of some requests (the worker's handleDpsRequest): each one's damage per second at
-/// every level as a Float64Array, through the curve cache, or undefined if its attack's timing isn't
-/// known or the calculation fails (logged to the console)
+/// The DPS curves of some requests with their weapons by name (the worker's handleDpsRequest):
+/// each one's damage per second at every level as a Float64Array, through the curve cache, or
+/// undefined if its attack's timing isn't known or the calculation fails, or a weapon name isn't
+/// found (logged to the console). Throws "game data not loaded" before loadGameData.
 #[wasm_bindgen(js_name = dpsCurves)]
 pub fn dps_curves(requests: JsValue) -> Result<Array, JsError> {
-    let requests: Vec<BuildRequest> = serde_wasm_bindgen::from_value(requests)?;
+    let data = game_data()?;
+    let requests: Vec<BuildRequest<WeaponRef>> = serde_wasm_bindgen::from_value(requests)?;
     let curves = Array::new();
-    for mut request in requests {
+    for request in requests {
+        let mut request = match request.resolve(&data) {
+            Ok(request) => request,
+            Err(error) => {
+                console_error(&format!("Calculating a DPS curve failed: {error}"));
+                curves.push(&JsValue::UNDEFINED);
+                continue;
+            }
+        };
         request.fast = Some(false);
         request.dps_curve = Some(true);
         let result =

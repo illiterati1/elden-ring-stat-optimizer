@@ -23,6 +23,7 @@ export const loadGameData: (a: number, b: number) => [number, number];
 export const optimizeAttributes: (a: any) => [number, number, number];
 export const optimizeBuild: (a: any) => [number, number, number];
 export const optimizeBuildCached: (a: any) => [number, number, number];
+export const optimizeBuildNamed: (a: any) => [number, number, number];
 export const requestbuilder_appRequests: (a: number) => [number, number, number];
 export const requestbuilder_new: (a: any) => [number, number, number];
 export const requestbuilder_weaponRequests: (a: number, b: number, c: number, d: number, e: number, f: any) => [number, number, number];

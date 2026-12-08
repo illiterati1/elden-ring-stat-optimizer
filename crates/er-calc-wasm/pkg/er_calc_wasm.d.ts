@@ -42,9 +42,10 @@ export function buffsConflict(a: string, b: string): boolean;
 export function canTwoHand(weapon_name: string, attack?: string | null): boolean;
 
 /**
- * The DPS curves of some requests (the worker's handleDpsRequest): each one's damage per second at
- * every level as a Float64Array, through the curve cache, or undefined if its attack's timing isn't
- * known or the calculation fails (logged to the console)
+ * The DPS curves of some requests with their weapons by name (the worker's handleDpsRequest):
+ * each one's damage per second at every level as a Float64Array, through the curve cache, or
+ * undefined if its attack's timing isn't known or the calculation fails, or a weapon name isn't
+ * found (logged to the console). Throws "game data not loaded" before loadGameData.
  */
 export function dpsCurves(requests: any): Array<any>;
 
@@ -150,12 +151,19 @@ export function optimizeAttributes(options: any): any;
 export function optimizeBuild(request: any): any;
 
 /**
- * optimizeBuild with the curve cache: one weapon's build, as the worker sends it but for the
- * worker's own changes to it (attackStepsText etc.). curve.values and dps are Float64Arrays. A
- * calculation error (a bug) gives a not applicable result saying so, logged to the console, so the
- * rest of the run still finishes (the worker's optimizeBuildSafely).
+ * optimizeBuild with the curve cache, on a request with its weapons by name (resolve_request):
+ * one weapon's build, as the worker sends it but for the worker's own changes to it
+ * (attackStepsText etc.). curve.values and dps are Float64Arrays. A calculation error (a bug)
+ * gives a not applicable result saying so, logged to the console, so the rest of the run still
+ * finishes (the worker's optimizeBuildSafely).
  */
 export function optimizeBuildCached(request: any): any;
+
+/**
+ * optimizeBuild on a request with its weapons by name (resolve_request): one weapon's build, as
+ * optimizeBuild gives it (for the page's getAttackSteps). Throws on a calculation error.
+ */
+export function optimizeBuildNamed(request: any): any;
 
 export function start(): void;
 
@@ -185,6 +193,7 @@ export interface InitOutput {
     readonly optimizeAttributes: (a: any) => [number, number, number];
     readonly optimizeBuild: (a: any) => [number, number, number];
     readonly optimizeBuildCached: (a: any) => [number, number, number];
+    readonly optimizeBuildNamed: (a: any) => [number, number, number];
     readonly requestbuilder_appRequests: (a: number) => [number, number, number];
     readonly requestbuilder_new: (a: any) => [number, number, number];
     readonly requestbuilder_weaponRequests: (a: number, b: number, c: number, d: number, e: number, f: any) => [number, number, number];
