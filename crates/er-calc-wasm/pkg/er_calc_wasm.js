@@ -142,6 +142,21 @@ export function dpsCurves(requests) {
 }
 
 /**
+ * The objective's value at these leveled attributes, or undefined if it doesn't apply (TS
+ * `evaluateObjective`)
+ * @param {any} options
+ * @param {any} leveled
+ * @returns {number | undefined}
+ */
+export function evaluateObjective(options, leveled) {
+    const ret = wasm.evaluateObjective(options, leveled);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    return ret[0] === 0 ? undefined : ret[1];
+}
+
+/**
  * The weapon with this name, or a ranged weapon's with its ammunition's label, e.g. "Longbow
  * (Arrow)" (TS `findWeaponWithAmmo` with `withAmmo`, as pins name weapons), whole; undefined for a
  * name that's neither
@@ -152,6 +167,46 @@ export function findWeapon(name) {
     const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
     const ret = wasm.findWeapon(ptr0, len0);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * The ammunition's names, any words they all end with once (TS `getAmmoLabel`)
+ * @param {any} group
+ * @returns {string}
+ */
+export function getAmmoLabel(group) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ret = wasm.getAmmoLabel(group);
+        var ptr1 = ret[0];
+        var len1 = ret[1];
+        if (ret[3]) {
+            ptr1 = 0; len1 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred2_0 = ptr1;
+        deferred2_1 = len1;
+        return getStringFromWasm0(ptr1, len1);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * The ammunition's bonuses from the off hand weapon with this name (TS `getAmmoOffhandEffects`)
+ * @param {any} weapon
+ * @param {string | null} [offhand_name]
+ * @returns {any}
+ */
+export function getAmmoOffhandEffects(weapon, offhand_name) {
+    var ptr0 = isLikeNone(offhand_name) ? 0 : passStringToWasm0(offhand_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len0 = WASM_VECTOR_LEN;
+    const ret = wasm.getAmmoOffhandEffects(weapon, ptr0, len0);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }
@@ -184,10 +239,10 @@ export function getAmmoWeapon(weapon_name, ammo_key) {
 }
 
 /**
- * getAshAttack for the weapon with this name (TS `getAshAttack`): `{skill, attack}` or
+ * getAshAttack for the weapon with this name, or this weapon (TS `getAshAttack`): `{skill, attack}` or
  * `{unavailableReason, shown?}`. `offhand_name` is a powerstance attack's left hand weapon's
  * weaponName.
- * @param {string} weapon_name
+ * @param {any} weapon
  * @param {string} choice
  * @param {boolean} two_handing
  * @param {number} chain_weight
@@ -197,55 +252,15 @@ export function getAmmoWeapon(weapon_name, ammo_key) {
  * @param {string | null} [ammo_key]
  * @returns {any}
  */
-export function getAshAttack(weapon_name, choice, two_handing, chain_weight, sum_chains, limit, offhand_name, ammo_key) {
-    const val5 = +two_handing;
-    const val6 = +chain_weight;
-    const val7 = +sum_chains;
-    let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
-    try {
-        ptr0 = passStringToWasm0(weapon_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        len0 = WASM_VECTOR_LEN;
-        ptr1 = passStringToWasm0(choice, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        len1 = WASM_VECTOR_LEN;
-        ptr2 = isLikeNone(offhand_name) ? 0 : passStringToWasm0(offhand_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        len2 = WASM_VECTOR_LEN;
-        ptr3 = isLikeNone(ammo_key) ? 0 : passStringToWasm0(ammo_key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        len3 = WASM_VECTOR_LEN;
-    } catch (e) {
-        if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
-        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
-        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
-        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
-        throw e;
-    }
-    const ret = wasm.getAshAttack(ptr0, len0, ptr1, len1, val5, val6, val7, limit, ptr2, len2, ptr3, len3);
-    if (ret[2]) {
-        throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-}
-
-/**
- * getAshAttacks for the weapon with this name (TS `getAshAttacks`): `[{ash, variant?}]`. `limit`
- * is `{steps}`, `{seconds}` or undefined; `ammo_key` the ammunition a ranged weapon fires, if any.
- * @param {string} weapon_name
- * @param {string} choice
- * @param {boolean} two_handing
- * @param {number} chain_weight
- * @param {boolean} sum_chains
- * @param {any} limit
- * @param {string | null} [ammo_key]
- * @returns {any}
- */
-export function getAshAttacks(weapon_name, choice, two_handing, chain_weight, sum_chains, limit, ammo_key) {
+export function getAshAttack(weapon, choice, two_handing, chain_weight, sum_chains, limit, offhand_name, ammo_key) {
     const val4 = +two_handing;
     const val5 = +chain_weight;
     const val6 = +sum_chains;
     let ptr0, len0, ptr1, len1, ptr2, len2;
     try {
-        ptr0 = passStringToWasm0(weapon_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        ptr0 = passStringToWasm0(choice, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         len0 = WASM_VECTOR_LEN;
-        ptr1 = passStringToWasm0(choice, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        ptr1 = isLikeNone(offhand_name) ? 0 : passStringToWasm0(offhand_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         len1 = WASM_VECTOR_LEN;
         ptr2 = isLikeNone(ammo_key) ? 0 : passStringToWasm0(ammo_key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         len2 = WASM_VECTOR_LEN;
@@ -255,7 +270,41 @@ export function getAshAttacks(weapon_name, choice, two_handing, chain_weight, su
         if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
         throw e;
     }
-    const ret = wasm.getAshAttacks(ptr0, len0, ptr1, len1, val4, val5, val6, limit, ptr2, len2);
+    const ret = wasm.getAshAttack(weapon, ptr0, len0, val4, val5, val6, limit, ptr1, len1, ptr2, len2);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * getAshAttacks for the weapon with this name, or this weapon (TS `getAshAttacks`): `[{ash, variant?}]`. `limit`
+ * is `{steps}`, `{seconds}` or undefined; `ammo_key` the ammunition a ranged weapon fires, if any.
+ * @param {any} weapon
+ * @param {string} choice
+ * @param {boolean} two_handing
+ * @param {number} chain_weight
+ * @param {boolean} sum_chains
+ * @param {any} limit
+ * @param {string | null} [ammo_key]
+ * @returns {any}
+ */
+export function getAshAttacks(weapon, choice, two_handing, chain_weight, sum_chains, limit, ammo_key) {
+    const val3 = +two_handing;
+    const val4 = +chain_weight;
+    const val5 = +sum_chains;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passStringToWasm0(choice, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = isLikeNone(ammo_key) ? 0 : passStringToWasm0(ammo_key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.getAshAttacks(weapon, ptr0, len0, val3, val4, val5, limit, ptr1, len1);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }
@@ -292,10 +341,10 @@ export function getAttackChoices(state) {
 }
 
 /**
- * getAttackData for the weapon with this name (TS `getAttackData`): the attack's data, or null if
- * the weapon doesn't have it. `limit` is `{steps}`, `{seconds}` or undefined. `ammo_key` is the
+ * getAttackData for the weapon with this name, or this weapon (TS `getAttackData`): the attack's
+ * data, or null if the weapon doesn't have it. `limit` is `{steps}`, `{seconds}` or undefined. `ammo_key` is the
  * ammunition (getAmmoKey) a ranged weapon fires, if any.
- * @param {string} weapon_name
+ * @param {any} weapon
  * @param {string} attack
  * @param {boolean} two_handing
  * @param {number} chain_weight
@@ -304,25 +353,22 @@ export function getAttackChoices(state) {
  * @param {string | null} [ammo_key]
  * @returns {any}
  */
-export function getAttackData(weapon_name, attack, two_handing, chain_weight, sum_chains, limit, ammo_key) {
-    const val4 = +two_handing;
-    const val5 = +chain_weight;
-    const val6 = +sum_chains;
-    let ptr0, len0, ptr1, len1, ptr2, len2;
+export function getAttackData(weapon, attack, two_handing, chain_weight, sum_chains, limit, ammo_key) {
+    const val3 = +two_handing;
+    const val4 = +chain_weight;
+    const val5 = +sum_chains;
+    let ptr0, len0, ptr1, len1;
     try {
-        ptr0 = passStringToWasm0(weapon_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        ptr0 = passStringToWasm0(attack, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         len0 = WASM_VECTOR_LEN;
-        ptr1 = passStringToWasm0(attack, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        ptr1 = isLikeNone(ammo_key) ? 0 : passStringToWasm0(ammo_key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         len1 = WASM_VECTOR_LEN;
-        ptr2 = isLikeNone(ammo_key) ? 0 : passStringToWasm0(ammo_key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        len2 = WASM_VECTOR_LEN;
     } catch (e) {
-        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
         if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
         if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
         throw e;
     }
-    const ret = wasm.getAttackData(ptr0, len0, ptr1, len1, val4, val5, val6, limit, ptr2, len2);
+    const ret = wasm.getAttackData(weapon, ptr0, len0, val3, val4, val5, limit, ptr1, len1);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }
@@ -344,18 +390,14 @@ export function getBreakdown(options, leveled) {
 }
 
 /**
- * getBuffEffects for the buffs with these keys (getBuffKey), in this order (for tests)
- * @param {string[]} buff_keys
+ * getBuffEffects for these buffs (by key, or the buffs themselves), in this order (for tests)
+ * @param {any} buffs
  * @param {number} stack_tier
  * @param {number} health
  * @returns {any}
  */
-export function getBuffEffects(buff_keys, stack_tier, health) {
-    const val2 = +stack_tier;
-    const val3 = +health;
-    const ptr0 = passArrayJsValueToWasm0(buff_keys, wasm.__wbindgen_malloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.getBuffEffects(ptr0, len0, val2, val3);
+export function getBuffEffects(buffs, stack_tier, health) {
+    const ret = wasm.getBuffEffects(buffs, stack_tier, health);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }
@@ -404,6 +446,37 @@ export function getConstants() {
 }
 
 /**
+ * One damage type's damage with the options' hits or motion value (TS `getDamage`)
+ * @param {number} damage_type
+ * @param {number} attack_power
+ * @param {any} defense
+ * @param {any} options
+ * @returns {number}
+ */
+export function getDamage(damage_type, attack_power, defense, options) {
+    const ret = wasm.getDamage(damage_type, attack_power, defense, options);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0];
+}
+
+/**
+ * One damage type's damage after defense and negation (TS `getDamageAfterDefense`)
+ * @param {number} attack_power
+ * @param {any} defense
+ * @param {number | null} [motion_value]
+ * @returns {number}
+ */
+export function getDamageAfterDefense(attack_power, defense, motion_value) {
+    const ret = wasm.getDamageAfterDefense(attack_power, defense, !isLikeNone(motion_value), isLikeNone(motion_value) ? 0 : motion_value);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0];
+}
+
+/**
  * getEnemySettings for an enemy (by its getEnemyKey) in an area (by name), or getAreaSettings
  * without an enemy key; throws above NG+7, as the TS does
  * @param {string} area_name
@@ -434,6 +507,61 @@ export function getEnemySettings(area_name, enemy_key, ng_plus, radahn_beaten) {
 }
 
 /**
+ * An enemy's (by its getEnemyKey) HP and defenses in an area (by name) at an NG+ level (TS
+ * `getEnemyStats`): `{hp, defense}`; throws above NG+7
+ * @param {string} area_name
+ * @param {string} enemy_key
+ * @param {number} ng_plus
+ * @param {boolean} radahn_beaten
+ * @returns {any}
+ */
+export function getEnemyStats(area_name, enemy_key, ng_plus, radahn_beaten) {
+    const val3 = +ng_plus;
+    const val4 = +radahn_beaten;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passStringToWasm0(area_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(enemy_key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.getEnemyStats(ptr0, len0, ptr1, len1, val3, val4);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * The equip load's damage multiplier for the Blue Dancer Charm (TS `getEquipWeightRate`)
+ * @param {number} weight
+ * @returns {number}
+ */
+export function getEquipWeightRate(weight) {
+    const ret = wasm.getEquipWeightRate(weight);
+    return ret;
+}
+
+/**
+ * Percentage of max HP damage over all its ticks, each rounded down (TS `getHpDamage`)
+ * @param {any} hp_damage
+ * @param {number} enemy_hp
+ * @param {number | null} [hp_burn_damage_rate]
+ * @returns {number}
+ */
+export function getHpDamage(hp_damage, enemy_hp, hp_burn_damage_rate) {
+    const ret = wasm.getHpDamage(hp_damage, enemy_hp, !isLikeNone(hp_burn_damage_rate), isLikeNone(hp_burn_damage_rate) ? 0 : hp_burn_damage_rate);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0];
+}
+
+/**
  * getHpStops for the buffs with these keys (getBuffKey)
  * @param {string[]} buff_keys
  * @returns {Float64Array}
@@ -448,6 +576,36 @@ export function getHpStops(buff_keys) {
     var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
     return v2;
+}
+
+/**
+ * The weapon's attack at an upgrade level (TS `getLevelAttack`)
+ * @param {any} weapon
+ * @param {number} upgrade_level
+ * @returns {any}
+ */
+export function getLevelAttack(weapon, upgrade_level) {
+    const ret = wasm.getLevelAttack(weapon, upgrade_level);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * The weapon's scaling with a stat ("str"…) at an upgrade level, or undefined (TS
+ * `getLevelScaling`)
+ * @param {any} weapon
+ * @param {number} upgrade_level
+ * @param {any} attribute
+ * @returns {number | undefined}
+ */
+export function getLevelScaling(weapon, upgrade_level, attribute) {
+    const ret = wasm.getLevelScaling(weapon, upgrade_level, attribute);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    return ret[0] === 0 ? undefined : ret[1];
 }
 
 /**
@@ -541,6 +699,31 @@ export function getRequestTypes(request) {
 }
 
 /**
+ * A weapon's own skill's buff cast again when it runs out, or null (TS `getSkillUpkeep`)
+ * @param {string} weapon_name
+ * @param {string} skill
+ * @returns {any}
+ */
+export function getSkillUpkeep(weapon_name, skill) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passStringToWasm0(weapon_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(skill, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.getSkillUpkeep(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * The stat whose part of a catalyst's spell scaling multiplies the buffs' flat attack, e.g. "fai",
  * or undefined (TS `getSpellScalingAttribute`)
  * @param {string[]} buff_keys
@@ -559,6 +742,33 @@ export function getSpellScalingAttribute(buff_keys) {
         wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
     }
     return v2;
+}
+
+/**
+ * The weapon's base stance damage (TS `getStanceBase`)
+ * @param {any} weapon
+ * @returns {number}
+ */
+export function getStanceBase(weapon) {
+    const ret = wasm.getStanceBase(weapon);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0];
+}
+
+/**
+ * A buff's upkeep with its cast time at this Dexterity (TS `getUpkeepAtDex`)
+ * @param {any} upkeep
+ * @param {number} dex
+ * @returns {any}
+ */
+export function getUpkeepAtDex(upkeep, dex) {
+    const ret = wasm.getUpkeepAtDex(upkeep, dex);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
 }
 
 /**
@@ -633,12 +843,15 @@ export function optimizeAttributes(options) {
 /**
  * optimizeBuild with optimizeAttributes finding the curve: one weapon's build (`BuildResult`,
  * curve.values and dps arrays, curve.allocations a Uint8Array). Throws on a calculation error,
- * like the TS (the worker turns it into getErrorResult).
+ * like the TS (the worker turns it into getErrorResult). `on_curve_options`, if given, is called
+ * with each optimizeAttributes options the build finds a curve for (for tests); what it throws is
+ * thrown on.
  * @param {any} request
+ * @param {Function | null} [on_curve_options]
  * @returns {any}
  */
-export function optimizeBuild(request) {
-    const ret = wasm.optimizeBuild(request);
+export function optimizeBuild(request, on_curve_options) {
+    const ret = wasm.optimizeBuild(request, isLikeNone(on_curve_options) ? 0 : addToExternrefTable0(on_curve_options));
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }
@@ -704,6 +917,20 @@ export function passesFilters(request, filters) {
     return ret[0] !== 0;
 }
 
+/**
+ * Whether the off hand weapon powerstances with the main one (TS `powerstancesWith`)
+ * @param {any} main
+ * @param {any} offhand
+ * @returns {boolean}
+ */
+export function powerstancesWith(main, offhand) {
+    const ret = wasm.powerstancesWith(main, offhand);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] !== 0;
+}
+
 export function start() {
     wasm.start();
 }
@@ -716,6 +943,67 @@ export function start() {
 export function toSpecialUpgradeLevel(regular_upgrade_level) {
     const ret = wasm.toSpecialUpgradeLevel(regular_upgrade_level);
     return ret;
+}
+
+/**
+ * Why an attack too slow to roll in time can't be used (TS `tooSlowReason`)
+ * @returns {string}
+ */
+export function tooSlowReason() {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+        const ret = wasm.tooSlowReason();
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
+}
+
+/**
+ * A ranged weapon firing this ammunition (TS `withAmmo`)
+ * @param {any} weapon
+ * @param {any} group
+ * @returns {any}
+ */
+export function withAmmo(weapon, group) {
+    const ret = wasm.withAmmo(weapon, group);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * An Ash of War picker value for a skill's follow-up (TS `withFollowUp`)
+ * @param {string} ash
+ * @param {string} follow_up
+ * @returns {string}
+ */
+export function withFollowUp(ash, follow_up) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(ash, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(follow_up, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.withFollowUp(ptr0, len0, ptr1, len1);
+        deferred3_0 = ret[0];
+        deferred3_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
 }
 
 /**
@@ -738,6 +1026,33 @@ export function withGrip(label, two_handing) {
     } finally {
         wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
     }
+}
+
+/**
+ * A powerstance attack with its left hand hits' attack rows for the off hand weapon (TS
+ * `withOffhandRows`)
+ * @param {any} attack
+ * @param {string} main_weapon_name
+ * @param {string} offhand_weapon_name
+ * @returns {any}
+ */
+export function withOffhandRows(attack, main_weapon_name, offhand_weapon_name) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passStringToWasm0(main_weapon_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(offhand_weapon_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.withOffhandRows(attack, ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
 }
 
 /**
@@ -861,6 +1176,10 @@ function __wbg_get_imports() {
         },
         __wbg_call_40b008ba32f73991: function() { return handleError(function (arg0, arg1) {
             const ret = arg0.call(arg1);
+            return ret;
+        }, arguments); },
+        __wbg_call_a410eb4b59ed5965: function() { return handleError(function (arg0, arg1, arg2) {
+            const ret = arg0.call(arg1, arg2);
             return ret;
         }, arguments); },
         __wbg_done_57e08d0be6e30c02: function(arg0) {

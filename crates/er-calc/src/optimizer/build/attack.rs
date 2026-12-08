@@ -531,7 +531,7 @@ fn get_tick_damage(hp_damage: &HpDamage, enemy_hp: f64, hp_burn_damage_rate: f64
 }
 
 /// @returns the total damage of a percentage of max HP damage over time, each tick rounded down
-fn get_hp_damage(hp_damage: &HpDamage, ticks: f64, enemy_hp: f64, hp_burn_damage_rate: f64) -> f64 {
+pub fn get_hp_damage(hp_damage: &HpDamage, ticks: f64, enemy_hp: f64, hp_burn_damage_rate: f64) -> f64 {
     ticks * get_tick_damage(hp_damage, enemy_hp, hp_burn_damage_rate).floor()
 }
 

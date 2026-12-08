@@ -2,7 +2,7 @@
 
 What the calculator predicts but nobody has checked in game yet. Timings are frames at 60 fps,
 from the press that starts the attack (the skill's L2, or the first R1/R2), with each next press as
-soon as possible. Tested results go in the tests (`src/optimizer/optimizer.test.ts`) and the build
+soon as possible. Tested results go in the tests (`test/in-game.test.ts`) and the build
 scripts' comments; then remove them from here. `scripts/predict.ts` gives the calculated values.
 
 - Flails' sweet spot (×1.125) is only for hits that land in it: when their window opens, or

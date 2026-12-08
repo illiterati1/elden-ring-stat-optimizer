@@ -38,9 +38,13 @@ mismatch or report from the first cast alone.
 - `known-issues.md` — public list of what's wrong or untested in the app (linked from the page).
   Update it when a test fixes or confirms an issue listed there, or finds a new one that won't be
   fixed now.
-- `src/optimizer/optimizer.test.ts` — tested results, mostly as `it("matches <Skill> in game", …)`
+- `test/in-game.test.ts` — tested results, mostly as `it("matches <Skill> in game", …)`
   in `describe("Ashes of War")`. The comment says what was seen in game, the assertions pin the
-  calculator's values (note when they're off by a frame or two: "164 … (162 here)").
+  calculator's values (note when they're off by a frame or two: "164 … (162 here)"). It runs the
+  Rust engine through the WASM; its helpers (`getWeapon`, `getAttackData`, `getAshAttack`,
+  `getBuffEffects`, `optimizeBuild`, …) are in `test/engineApi.ts`, which takes no movesets or
+  ashes arguments and gives buffs, ammunition and enemies as `gameBuffs()`, `gameAmmo()` and
+  `gameEnemyAreas()`. After a change in `crates/`, run `npm run wasm` before the tests.
 - `scripts/build_ash_data.py` — skills' data and timing. Override tables, each with comments citing
   the in-game measurement: `HIT_TIME_FITS` and `MEASURED_HIT_TIMES` (projectile/AoE hit times),
   `CANCEL_FITS` (re-use and roll cancels), `ANIMATION_SEQUENCES` (several animations in a row, e.g. a

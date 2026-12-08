@@ -103,7 +103,7 @@ impl<'de> Deserialize<'de> for Objective {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OptimizeOptions {
     pub weapon: Arc<Weapon>,
@@ -201,7 +201,7 @@ impl OptimizeOptions {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AttackHit {
     #[serde(deserialize_with = "js::number")]

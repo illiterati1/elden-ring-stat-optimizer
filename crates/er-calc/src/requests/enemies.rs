@@ -78,6 +78,7 @@ pub fn get_enemy_key(file: &EnemiesFile, enemy: &Enemy) -> String {
 }
 
 /// An enemy's HP and defenses at an NG+ level
+#[derive(Serialize)]
 pub struct EnemyStats {
     pub hp: f64,
     /// Physical, magic, fire, lightning, holy

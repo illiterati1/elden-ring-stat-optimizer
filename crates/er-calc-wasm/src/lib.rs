@@ -7,31 +7,43 @@ mod non_finite;
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use er_calc::optimizer::build::attack::{get_hp_damage, get_upkeep_at_dex, AttackData, HpDamage, SkillUpkeep};
+use er_calc::optimizer::build::buffs::get_equip_weight_rate;
 use er_calc::optimizer::build::weapons::to_special_upgrade_level;
 use er_calc::optimizer::build::{get_error_result, optimize_build, BuildRequest, BuildResult, WeaponRef};
 use er_calc::optimizer::curve_cache::CurveCache;
+use er_calc::optimizer::defense::{get_damage_after_defense, ByPhysicalType, Defense};
 use er_calc::optimizer::starting_classes::{get_character_level, get_planned_stats, PartialStats, Stats};
-use er_calc::optimizer::{get_breakdown, optimize_attributes, OptimizeOptions};
-use er_calc::requests::ammo::{get_ammo_key, with_ammo};
-use er_calc::requests::ashes::{get_ash_attack, get_ash_attacks, get_ash_choices, parse_ash_choice};
+use er_calc::optimizer::{
+    evaluate_objective, get_breakdown, get_damage, optimize_attributes, AttackHit, DamageOptions, OptimizeOptions,
+};
+use er_calc::requests::ammo::{get_ammo_key, get_ammo_label, with_ammo};
+use er_calc::requests::ashes::{
+    get_ash_attack, get_ash_attacks, get_ash_choices, get_skill_upkeep, parse_ash_choice, with_follow_up,
+};
 use er_calc::requests::buffs::{buffs_conflict, get_hp_stops};
 use er_calc::requests::buffs::{get_buff_effects, get_buff_key, get_buff_stats, get_spell_scaling_attribute};
 use er_calc::requests::constants::game_constants;
-use er_calc::requests::data::Buff;
+use er_calc::requests::data::{AmmoGroup, Buff, EnemiesFile, Enemy, EnemyArea};
 use er_calc::requests::enemies::{
-    get_area_settings, get_enemy_key, get_enemy_settings, get_ng_plus_label, get_ng_plus_stance_rate, training_dummy,
-    TRAINING_DUMMY_AREA,
+    get_area_settings, get_enemy_key, get_enemy_settings, get_enemy_stats, get_ng_plus_label, get_ng_plus_stance_rate,
+    training_dummy, TRAINING_DUMMY_AREA,
 };
 use er_calc::requests::filters::{get_request_types, passes_filters, WeaponFilters};
-use er_calc::requests::movesets::{can_two_hand, get_attack_data, ChainLimit};
+use er_calc::requests::movesets::{
+    can_two_hand, get_attack_data, get_stance_base, with_offhand_rows, ChainLimit, TOO_SLOW_REASON,
+};
 use er_calc::requests::named::resolve_weapon;
 use er_calc::requests::page_data::page_data;
-use er_calc::requests::weapon_requests::{with_grip, with_upgrade_level_on_scale, RowChoice};
+use er_calc::requests::weapon_requests::{
+    get_ammo_offhand_effects, powerstances_with, with_grip, with_upgrade_level_on_scale, RowChoice,
+};
 use er_calc::requests::{
     get_attack_choices, get_offhand_buff_choices, get_offhand_weapon_data, get_usable_ash_choices, GameData,
     RequestBuilder, RequestState,
 };
-use er_calc::{get_weapon_attack, Attributes, Weapon, WeaponAttackOptions};
+use er_calc::weapon::{get_level_attack, get_level_scaling};
+use er_calc::{get_weapon_attack, Attribute, Attributes, ByType, Weapon, WeaponAttackOptions};
 use js_sys::{Array, Float64Array, Reflect};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
@@ -147,12 +159,12 @@ pub fn get_weapons() -> Result<JsValue, JsError> {
     to_js(&game_data()?.weapons)
 }
 
-/// getAttackData for the weapon with this name (TS `getAttackData`): the attack's data, or null if
-/// the weapon doesn't have it. `limit` is `{steps}`, `{seconds}` or undefined. `ammo_key` is the
+/// getAttackData for the weapon with this name, or this weapon (TS `getAttackData`): the attack's
+/// data, or null if the weapon doesn't have it. `limit` is `{steps}`, `{seconds}` or undefined. `ammo_key` is the
 /// ammunition (getAmmoKey) a ranged weapon fires, if any.
 #[wasm_bindgen(js_name = getAttackData)]
 pub fn get_attack_data_js(
-    weapon_name: &str,
+    weapon: JsValue,
     attack: &str,
     two_handing: bool,
     chain_weight: f64,
@@ -161,7 +173,7 @@ pub fn get_attack_data_js(
     ammo_key: Option<String>,
 ) -> Result<JsValue, JsError> {
     let data = game_data()?;
-    let weapon = find_weapon(&data, weapon_name, ammo_key.as_deref())?;
+    let weapon = weapon_arg(&data, weapon, ammo_key.as_deref())?;
     let limit: Option<ChainLimit> = serde_wasm_bindgen::from_value(limit)?;
     let attack_data = get_attack_data(
         &data,
@@ -175,6 +187,15 @@ pub fn get_attack_data_js(
     match attack_data {
         Some(attack_data) => to_js(&attack_data),
         None => Ok(JsValue::NULL),
+    }
+}
+
+/// A weapon argument: the weapon with this name (firing the ammunition with this key if given), or a
+/// weapon object as findWeapon gives it (ammo_key unused)
+fn weapon_arg(data: &GameData, weapon: JsValue, ammo_key: Option<&str>) -> Result<std::sync::Arc<Weapon>, JsError> {
+    match weapon.as_string() {
+        Some(name) => find_weapon(data, &name, ammo_key),
+        None => Ok(std::sync::Arc::new(serde_wasm_bindgen::from_value(weapon)?)),
     }
 }
 
@@ -194,11 +215,11 @@ fn find_weapon(data: &GameData, weapon_name: &str, ammo_key: Option<&str>) -> Re
     Ok(std::sync::Arc::new(with_ammo(weapon, group)))
 }
 
-/// getAshAttacks for the weapon with this name (TS `getAshAttacks`): `[{ash, variant?}]`. `limit`
+/// getAshAttacks for the weapon with this name, or this weapon (TS `getAshAttacks`): `[{ash, variant?}]`. `limit`
 /// is `{steps}`, `{seconds}` or undefined; `ammo_key` the ammunition a ranged weapon fires, if any.
 #[wasm_bindgen(js_name = getAshAttacks)]
 pub fn get_ash_attacks_js(
-    weapon_name: &str,
+    weapon: JsValue,
     choice: &str,
     two_handing: bool,
     chain_weight: f64,
@@ -207,7 +228,7 @@ pub fn get_ash_attacks_js(
     ammo_key: Option<String>,
 ) -> Result<JsValue, JsError> {
     let data = game_data()?;
-    let weapon = find_weapon(&data, weapon_name, ammo_key.as_deref())?;
+    let weapon = weapon_arg(&data, weapon, ammo_key.as_deref())?;
     let limit: Option<ChainLimit> = serde_wasm_bindgen::from_value(limit)?;
     let attacks = get_ash_attacks(
         &data,
@@ -222,13 +243,13 @@ pub fn get_ash_attacks_js(
     to_js(&attacks)
 }
 
-/// getAshAttack for the weapon with this name (TS `getAshAttack`): `{skill, attack}` or
+/// getAshAttack for the weapon with this name, or this weapon (TS `getAshAttack`): `{skill, attack}` or
 /// `{unavailableReason, shown?}`. `offhand_name` is a powerstance attack's left hand weapon's
 /// weaponName.
 #[allow(clippy::too_many_arguments)]
 #[wasm_bindgen(js_name = getAshAttack)]
 pub fn get_ash_attack_js(
-    weapon_name: &str,
+    weapon: JsValue,
     choice: &str,
     two_handing: bool,
     chain_weight: f64,
@@ -238,7 +259,7 @@ pub fn get_ash_attack_js(
     ammo_key: Option<String>,
 ) -> Result<JsValue, JsError> {
     let data = game_data()?;
-    let weapon = find_weapon(&data, weapon_name, ammo_key.as_deref())?;
+    let weapon = weapon_arg(&data, weapon, ammo_key.as_deref())?;
     let limit: Option<ChainLimit> = serde_wasm_bindgen::from_value(limit)?;
     let attack = get_ash_attack(
         &data,
@@ -261,18 +282,29 @@ pub fn get_ash_choices_js() -> Result<JsValue, JsError> {
     to_js(&get_ash_choices(&data))
 }
 
-/// getBuffEffects for the buffs with these keys (getBuffKey), in this order (for tests)
+/// A buff argument: its key (getBuffKey), or the buff itself (as buffs.json or the page data has it)
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum BuffArg {
+    Key(String),
+    Buff(Box<Buff>),
+}
+
+/// getBuffEffects for these buffs (by key, or the buffs themselves), in this order (for tests)
 #[wasm_bindgen(js_name = getBuffEffects)]
-pub fn get_buff_effects_js(buff_keys: Vec<String>, stack_tier: u8, health: f64) -> Result<JsValue, JsError> {
+pub fn get_buff_effects_js(buffs: JsValue, stack_tier: u8, health: f64) -> Result<JsValue, JsError> {
     let data = game_data()?;
+    let args: Vec<BuffArg> = serde_wasm_bindgen::from_value(buffs)?;
     let mut buffs: Vec<&Buff> = Vec::new();
-    for key in &buff_keys {
-        let buff = data
-            .buffs
-            .iter()
-            .find(|buff| &get_buff_key(buff) == key)
-            .ok_or_else(|| JsError::new(&format!("no buff {key}")))?;
-        buffs.push(buff);
+    for arg in &args {
+        buffs.push(match arg {
+            BuffArg::Key(key) => data
+                .buffs
+                .iter()
+                .find(|buff| &get_buff_key(buff) == key)
+                .ok_or_else(|| JsError::new(&format!("no buff {key}")))?,
+            BuffArg::Buff(buff) => buff,
+        });
     }
     to_js(&get_buff_effects(&buffs, stack_tier, health))
 }
@@ -301,8 +333,25 @@ pub fn get_enemy_settings_js(
     ng_plus: u32,
     radahn_beaten: bool,
 ) -> Result<JsValue, JsError> {
+    with_enemy_area(area_name, |file, area| {
+        let settings = match enemy_key {
+            None => get_area_settings(file, area, ng_plus)?,
+            Some(key) => {
+                let enemy = find_enemy(file, area, &key)?;
+                get_enemy_settings(file, area, enemy, ng_plus, radahn_beaten)?
+            }
+        };
+        to_js(&settings)
+    })
+}
+
+/// Calls `f` with the enemy area with this name and the file it's in (the debug Training Dummy
+/// area isn't in the game data's file)
+fn with_enemy_area<R>(
+    area_name: &str,
+    f: impl FnOnce(&EnemiesFile, &EnemyArea) -> Result<R, JsError>,
+) -> Result<R, JsError> {
     let data = game_data()?;
-    // (the debug Training Dummy area isn't in the game data's file)
     let dummy;
     let file = if area_name == TRAINING_DUMMY_AREA && !data.enemies.areas.iter().any(|area| area.name == area_name) {
         dummy = training_dummy();
@@ -315,18 +364,15 @@ pub fn get_enemy_settings_js(
         .iter()
         .find(|area| area.name == area_name)
         .ok_or_else(|| JsError::new(&format!("no enemy area named {area_name}")))?;
-    let settings = match enemy_key {
-        None => get_area_settings(file, area, ng_plus)?,
-        Some(key) => {
-            let enemy = area
-                .enemies
-                .iter()
-                .find(|enemy| get_enemy_key(file, enemy) == key)
-                .ok_or_else(|| JsError::new(&format!("no enemy {key} in {area_name}")))?;
-            get_enemy_settings(file, area, enemy, ng_plus, radahn_beaten)?
-        }
-    };
-    to_js(&settings)
+    f(file, area)
+}
+
+/// The enemy with this key (getEnemyKey) in an area
+fn find_enemy<'a>(file: &EnemiesFile, area: &'a EnemyArea, key: &str) -> Result<&'a Enemy, JsError> {
+    area.enemies
+        .iter()
+        .find(|enemy| get_enemy_key(file, enemy) == key)
+        .ok_or_else(|| JsError::new(&format!("no enemy {key} in {}", area.name)))
 }
 
 /// The page's lists (er_calc `PageData`: weapon summaries, buffs, ammunition, enemy areas… with
@@ -615,11 +661,31 @@ pub fn get_breakdown_js(options: JsValue, leveled: JsValue) -> Result<JsValue, J
 
 /// optimizeBuild with optimizeAttributes finding the curve: one weapon's build (`BuildResult`,
 /// curve.values and dps arrays, curve.allocations a Uint8Array). Throws on a calculation error,
-/// like the TS (the worker turns it into getErrorResult).
+/// like the TS (the worker turns it into getErrorResult). `on_curve_options`, if given, is called
+/// with each optimizeAttributes options the build finds a curve for (for tests); what it throws is
+/// thrown on.
 #[wasm_bindgen(js_name = optimizeBuild)]
-pub fn optimize_build_js(request: JsValue) -> Result<JsValue, JsError> {
+pub fn optimize_build_js(request: JsValue, on_curve_options: Option<js_sys::Function>) -> Result<JsValue, JsValue> {
     let request: BuildRequest = serde_wasm_bindgen::from_value(request)?;
-    to_js(&optimize_build(&request, &mut optimize_attributes)?)
+    let Some(callback) = on_curve_options else {
+        return Ok(to_js(
+            &optimize_build(&request, &mut optimize_attributes).map_err(JsError::from)?,
+        )?);
+    };
+    let mut thrown = None;
+    let result = optimize_build(&request, &mut |options| {
+        if thrown.is_none() {
+            let called = to_js(options)
+                .map_err(JsValue::from)
+                .and_then(|options| callback.call1(&JsValue::NULL, &options));
+            thrown = called.err();
+        }
+        optimize_attributes(options)
+    });
+    if let Some(thrown) = thrown {
+        return Err(thrown);
+    }
+    Ok(to_js(&result.map_err(JsError::from)?)?)
 }
 
 /// A request with its weapons by name (as request building gives them), with the weapons looked up
@@ -709,4 +775,185 @@ pub fn dps_curves(requests: JsValue) -> Result<Array, JsError> {
         curves.push(&curve.unwrap_or(JsValue::UNDEFINED));
     }
     Ok(curves)
+}
+
+// For the in-game tests (test/engineApi.ts) and scripts/predict.ts: thin calls into er-calc
+
+/// An enemy's (by its getEnemyKey) HP and defenses in an area (by name) at an NG+ level (TS
+/// `getEnemyStats`): `{hp, defense}`; throws above NG+7
+#[wasm_bindgen(js_name = getEnemyStats)]
+pub fn get_enemy_stats_js(
+    area_name: &str,
+    enemy_key: &str,
+    ng_plus: u32,
+    radahn_beaten: bool,
+) -> Result<JsValue, JsError> {
+    with_enemy_area(area_name, |file, area| {
+        let enemy = find_enemy(file, area, enemy_key)?;
+        to_js(&get_enemy_stats(file, enemy, ng_plus, radahn_beaten)?)
+    })
+}
+
+/// The weapon's base stance damage (TS `getStanceBase`)
+#[wasm_bindgen(js_name = getStanceBase)]
+pub fn get_stance_base_js(weapon: JsValue) -> Result<f64, JsError> {
+    let data = game_data()?;
+    let weapon: Weapon = serde_wasm_bindgen::from_value(weapon)?;
+    Ok(get_stance_base(&data, &weapon))
+}
+
+/// A powerstance attack with its left hand hits' attack rows for the off hand weapon (TS
+/// `withOffhandRows`)
+#[wasm_bindgen(js_name = withOffhandRows)]
+pub fn with_offhand_rows_js(
+    attack: JsValue,
+    main_weapon_name: &str,
+    offhand_weapon_name: &str,
+) -> Result<JsValue, JsError> {
+    let data = game_data()?;
+    let attack: AttackData = serde_wasm_bindgen::from_value(attack)?;
+    to_js(&with_offhand_rows(attack, &data, main_weapon_name, offhand_weapon_name))
+}
+
+/// Why an attack too slow to roll in time can't be used (TS `tooSlowReason`)
+#[wasm_bindgen(js_name = tooSlowReason)]
+pub fn too_slow_reason() -> String {
+    TOO_SLOW_REASON.to_string()
+}
+
+/// A weapon's own skill's buff cast again when it runs out, or null (TS `getSkillUpkeep`)
+#[wasm_bindgen(js_name = getSkillUpkeep)]
+pub fn get_skill_upkeep_js(weapon_name: &str, skill: &str) -> Result<JsValue, JsError> {
+    let data = game_data()?;
+    to_js(&get_skill_upkeep(&data, weapon_name, skill))
+}
+
+/// An Ash of War picker value for a skill's follow-up (TS `withFollowUp`)
+#[wasm_bindgen(js_name = withFollowUp)]
+pub fn with_follow_up_js(ash: &str, follow_up: &str) -> String {
+    with_follow_up(ash, follow_up)
+}
+
+/// The ammunition's bonuses from the off hand weapon with this name (TS `getAmmoOffhandEffects`)
+#[wasm_bindgen(js_name = getAmmoOffhandEffects)]
+pub fn get_ammo_offhand_effects_js(weapon: JsValue, offhand_name: Option<String>) -> Result<JsValue, JsError> {
+    let weapon: Weapon = serde_wasm_bindgen::from_value(weapon)?;
+    to_js(&get_ammo_offhand_effects(&weapon, offhand_name.as_deref()))
+}
+
+/// Whether the off hand weapon powerstances with the main one (TS `powerstancesWith`)
+#[wasm_bindgen(js_name = powerstancesWith)]
+pub fn powerstances_with_js(main: JsValue, offhand: JsValue) -> Result<bool, JsError> {
+    let main: Weapon = serde_wasm_bindgen::from_value(main)?;
+    let offhand: Weapon = serde_wasm_bindgen::from_value(offhand)?;
+    Ok(powerstances_with(&main, &offhand))
+}
+
+/// The equip load's damage multiplier for the Blue Dancer Charm (TS `getEquipWeightRate`)
+#[wasm_bindgen(js_name = getEquipWeightRate)]
+pub fn get_equip_weight_rate_js(weight: f64) -> f64 {
+    get_equip_weight_rate(weight)
+}
+
+/// Percentage of max HP damage over all its ticks, each rounded down (TS `getHpDamage`)
+#[wasm_bindgen(js_name = getHpDamage)]
+pub fn get_hp_damage_js(hp_damage: JsValue, enemy_hp: f64, hp_burn_damage_rate: Option<f64>) -> Result<f64, JsError> {
+    let hp_damage: HpDamage = serde_wasm_bindgen::from_value(hp_damage)?;
+    Ok(get_hp_damage(
+        &hp_damage,
+        hp_damage.ticks,
+        enemy_hp,
+        hp_burn_damage_rate.unwrap_or(1.0),
+    ))
+}
+
+/// A buff's upkeep with its cast time at this Dexterity (TS `getUpkeepAtDex`)
+#[wasm_bindgen(js_name = getUpkeepAtDex)]
+pub fn get_upkeep_at_dex_js(upkeep: JsValue, dex: f64) -> Result<JsValue, JsError> {
+    let upkeep: SkillUpkeep = serde_wasm_bindgen::from_value(upkeep)?;
+    to_js(&get_upkeep_at_dex(&upkeep, dex))
+}
+
+/// A ranged weapon firing this ammunition (TS `withAmmo`)
+#[wasm_bindgen(js_name = withAmmo)]
+pub fn with_ammo_js(weapon: JsValue, group: JsValue) -> Result<JsValue, JsError> {
+    let weapon: Weapon = serde_wasm_bindgen::from_value(weapon)?;
+    let group: AmmoGroup = serde_wasm_bindgen::from_value(group)?;
+    to_js(&with_ammo(&weapon, &group))
+}
+
+/// The ammunition's names, any words they all end with once (TS `getAmmoLabel`)
+#[wasm_bindgen(js_name = getAmmoLabel)]
+pub fn get_ammo_label_js(group: JsValue) -> Result<String, JsError> {
+    let group: AmmoGroup = serde_wasm_bindgen::from_value(group)?;
+    Ok(get_ammo_label(&group))
+}
+
+/// The weapon's attack at an upgrade level (TS `getLevelAttack`)
+#[wasm_bindgen(js_name = getLevelAttack)]
+pub fn get_level_attack_js(weapon: JsValue, upgrade_level: u8) -> Result<JsValue, JsError> {
+    let weapon: Weapon = serde_wasm_bindgen::from_value(weapon)?;
+    to_js(&get_level_attack(&weapon, upgrade_level)?)
+}
+
+/// The weapon's scaling with a stat ("str"…) at an upgrade level, or undefined (TS
+/// `getLevelScaling`)
+#[wasm_bindgen(js_name = getLevelScaling)]
+pub fn get_level_scaling_js(weapon: JsValue, upgrade_level: u8, attribute: JsValue) -> Result<Option<f64>, JsError> {
+    let weapon: Weapon = serde_wasm_bindgen::from_value(weapon)?;
+    let attribute: Attribute = serde_wasm_bindgen::from_value(attribute)?;
+    Ok(get_level_scaling(&weapon, upgrade_level, attribute))
+}
+
+/// One damage type's damage after defense and negation (TS `getDamageAfterDefense`)
+#[wasm_bindgen(js_name = getDamageAfterDefense)]
+pub fn get_damage_after_defense_js(
+    attack_power: f64,
+    defense: JsValue,
+    motion_value: Option<f64>,
+) -> Result<f64, JsError> {
+    let defense: Defense = serde_wasm_bindgen::from_value(defense)?;
+    Ok(get_damage_after_defense(
+        attack_power,
+        &defense,
+        motion_value.unwrap_or(100.0),
+    ))
+}
+
+/// TS `DamageOptions` as getDamage takes them from JS
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DamageOptionsJs {
+    motion_value: Option<f64>,
+    hits: Option<Vec<AttackHit>>,
+    physical_negation: Option<ByPhysicalType>,
+    damage_multipliers: Option<ByType<f64>>,
+}
+
+/// One damage type's damage with the options' hits or motion value (TS `getDamage`)
+#[wasm_bindgen(js_name = getDamage)]
+pub fn get_damage_js(
+    damage_type: usize,
+    attack_power: f64,
+    defense: JsValue,
+    options: JsValue,
+) -> Result<f64, JsError> {
+    let defense: Option<Defense> = serde_wasm_bindgen::from_value(defense)?;
+    let options: DamageOptionsJs = serde_wasm_bindgen::from_value(options)?;
+    let damage_options = DamageOptions::new(
+        options.motion_value,
+        options.hits.as_deref(),
+        options.physical_negation.as_ref(),
+        options.damage_multipliers.as_ref(),
+    );
+    Ok(get_damage(damage_type, attack_power, defense, &damage_options))
+}
+
+/// The objective's value at these leveled attributes, or undefined if it doesn't apply (TS
+/// `evaluateObjective`)
+#[wasm_bindgen(js_name = evaluateObjective)]
+pub fn evaluate_objective_js(options: JsValue, leveled: JsValue) -> Result<Option<f64>, JsError> {
+    let options: OptimizeOptions = serde_wasm_bindgen::from_value(options)?;
+    let leveled: Attributes = serde_wasm_bindgen::from_value(leveled)?;
+    Ok(evaluate_objective(&options, &leveled)?)
 }

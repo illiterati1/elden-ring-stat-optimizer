@@ -39,40 +39,42 @@
  * which the app applies too.
  */
 import { readFileSync } from "node:fs";
-// (first: the app modules below read the game constants from the engine when they load)
+// (first: the modules below read the game constants from the engine when they load)
 import "../test/setupEngine.ts";
-import { allDamageTypes, AttackPowerType, type Attributes } from "../src/calculator/calculator.ts";
+import type { Attributes } from "../src/calculator/calculator.ts";
 import type { Weapon } from "../src/calculator/weapon.ts";
-import { decodeRegulationData } from "../src/regulationData.ts";
-import { optimizeBuild, maxSpecialUpgradeLevel } from "../src/optimizer/build.ts";
 import type { AttackData, CriticalEffects, StepTimes } from "../src/optimizer/build.ts";
-import {
-  allAttacks,
-  expandMovesets,
-  getAttackData,
-  getStanceBase,
-  withOffhandRows,
-  type AttackName,
-} from "../src/app/useMovesets.ts";
-import {
-  getEnemyStats,
-  trainingDummyArea,
-  type Enemy,
-  type EnemyArea,
-} from "../src/app/useEnemies.ts";
-import { getAshAttacks, getAshChoices, parseAshChoice, type Ashes } from "../src/app/useAshes.ts";
+import type { AttackName } from "../src/app/useMovesets.ts";
+import type { Enemy } from "../src/app/useEnemies.ts";
 import type { SaveItems } from "../src/app/saveImport.ts";
-import { withAmmo, type AmmoGroup } from "../src/app/useAmmo.ts";
-import { getAmmoOffhandEffects, powerstancesWith } from "../src/app/weaponRequests.ts";
-import { getBuffEffects, isWeaponOnlyBuff, type Buff } from "../src/app/useBuffs.ts";
+import { allAttacks, maxSpecialUpgradeLevel } from "../src/engine/constants.ts";
+import { getPageData } from "../src/engine/pageData.ts";
+import {
+  allDamageTypes,
+  AttackPowerType,
+  gameAmmo,
+  gameBuffs,
+  gameEnemyAreas,
+  getAmmoOffhandEffects,
+  getAshAttacks,
+  getAshChoices,
+  getAttackData,
+  getBuffEffects,
+  getEnemyStats,
+  getStanceBase,
+  getWeapon as getGameWeapon,
+  isWeaponOnlyBuff,
+  optimizeBuild,
+  parseAshChoice,
+  powerstancesWith,
+  withAmmo,
+  withOffhandRows,
+} from "../test/engineApi.ts";
 
 const root = new URL("../public/", import.meta.url);
 const read = (file: string) => JSON.parse(readFileSync(new URL(file, root), "utf8"));
-const weapons = decodeRegulationData(read("regulation-vanilla-v1.17.js"));
-const movesets = expandMovesets(read("movesets.json"));
-const ashes: Ashes = read("ashes.json");
 const items: SaveItems = read("saveItems.json");
-const ammo: AmmoGroup[] = read("ammo.json");
+const ammo = gameAmmo();
 
 const args = process.argv.slice(2).filter((arg) => arg !== "--");
 const flag = (name: string) => args.includes(name);
@@ -111,8 +113,7 @@ const buffNames =
   option("--buff")
     ?.split(",")
     .map((name) => name.trim()) ?? [];
-const allBuffs = JSON.parse(readFileSync(new URL("../public/buffs.json", import.meta.url), "utf8"))
-  .buffs as Buff[];
+const allBuffs = gameBuffs();
 // Combined as the app does (getBuffEffects: armor's bonuses for the same attacks add up), with
 // successive attack stacks at their most
 const buffEffects = getBuffEffects(
@@ -136,7 +137,7 @@ const buffEffects = getBuffEffects(
 const stat = Number(option("--stat") ?? 99);
 const twoHanding = flag("--2h");
 const json = flag("--json");
-// The training dummy's defense in NG and NG+1 (useEnemies.ts's trainingDummyArea)
+// The training dummy's defense in NG and NG+1 (the debug Training Dummy area's)
 const defense = ngPlus > 0 ? 144.4 : 123.2;
 
 const AFFINITIES: Record<string, number> = {
@@ -182,11 +183,12 @@ function getTarget(npcParamId: number | undefined): Target {
   const enemy =
     npcParamId == null
       ? undefined
-      : (read("enemies.json").areas as EnemyArea[])
+      : gameEnemyAreas()
           .flatMap((area) => area.enemies)
           .find((enemy: Enemy) => enemy.npcParamIds.includes(npcParamId));
   if (!enemy) {
-    const dummy = trainingDummyArea.enemies[0];
+    // (the debug page data's last area)
+    const dummy = getPageData(true).enemyAreas.at(-1)!.enemies[0];
     const [standard, slash, strike, pierce, ...elemental] = dummy.negation;
     return {
       name: `${ngPlus > 0 ? "NG+1" : "NG"} dummy (${defense})`,
@@ -281,11 +283,13 @@ function getWeapon(
     const upgrade = useOptions ? option("--upgrade") : undefined;
     level = upgrade == null ? undefined : Number(upgrade);
   }
-  const matches = (w: Weapon) => w.weaponName.toLowerCase() === name?.toLowerCase();
-  const weapon =
+  const weapons = getPageData(false).weapons;
+  const matches = (w: typeof weapons[number]) => w.weaponName.toLowerCase() === name?.toLowerCase();
+  const summary =
     weapons.find((w) => matches(w) && w.affinityId === affinityId) ??
     (affinityId === 0 ? weapons.find((w) => matches(w) && w.affinityId === -1) : undefined);
-  if (!weapon) return undefined;
+  if (!summary) return undefined;
+  const weapon = getGameWeapon(summary.name);
   const special = weapon.maxUpgradeLevel === maxSpecialUpgradeLevel;
   if (level == null) return { weapon, level: 25 };
   return { weapon, level: special ? Math.max(0, Math.ceil(level * 2.5 - 0.5)) : level };
@@ -370,13 +374,13 @@ function predict(
       minPotentialPerRemainingLevel: null,
     },
     attack: offhand
-      ? withOffhandRows(attack, movesets, weapon.weaponName, offhand.weapon.weaponName)
+      ? withOffhandRows(attack, weapon.weaponName, offhand.weapon.weaponName)
       : attack,
     ...(offhand && {
       offhand: {
         weapon: offhand.weapon,
         regularUpgradeLevel: offhand.level,
-        stanceBase: getStanceBase(movesets, offhand.weapon),
+        stanceBase: getStanceBase(offhand.weapon),
       },
     }),
     buffs: [
@@ -465,21 +469,13 @@ function getPredictions(weapon: Weapon, level: number, target: Target): Predicti
       ? /^\d+$/.test(ashOption)
         ? items.ashes[Number(ashOption)]
         : ashOption
-      : ashes.weapons[weapon.weaponName]?.skill;
-    const choices = getAshChoices(ashes).filter(
+      : getPageData(false).weaponSkills[weapon.weaponName]?.skill;
+    const choices = getAshChoices().filter(
       ({ value }) => parseAshChoice(value)[0].toLowerCase() === skill?.toLowerCase(),
     );
     if (!choices.length && skill) choices.push({ value: skill, label: skill });
     for (const { value, label } of choices) {
-      for (const { ash, variant } of getAshAttacks(
-        ashes,
-        movesets,
-        weapon,
-        value,
-        twoHanding,
-        0.5,
-        true,
-      )) {
+      for (const { ash, variant } of getAshAttacks(weapon, value, twoHanding, 0.5, true)) {
         const name = variant ? `${label}: ${variant.short}` : label;
         if (!("attack" in ash)) {
           predictions.push({ label: name, note: ash.unavailableReason, steps: [] });
@@ -499,7 +495,7 @@ function getPredictions(weapon: Weapon, level: number, target: Target): Predicti
       })
     : allAttacks.map((name) => [name, undefined]);
   for (const [attackName, step] of movesetAttacks) {
-    const attack = getAttackData(movesets, weapon, attackName, twoHanding, 0.5, true);
+    const attack = getAttackData(weapon, attackName, twoHanding, 0.5, true);
     if (!attack) continue;
     predictions.push(predict(attackName, weapon, level, attack, target, step));
   }

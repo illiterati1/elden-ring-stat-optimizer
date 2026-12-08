@@ -1,70 +1,68 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import getWeaponAttack, {
+import type { Attributes, Weapon } from "../src/calculator/calculator.ts";
+import { getTypedBuffs, groupBuffsByKind } from "../src/app/buffListing.tsx";
+import { getPageData } from "../src/engine/pageData.ts";
+import type { Limits } from "../src/optimizer/limits.ts";
+import type { AmmoGroup } from "../src/app/useAmmo.ts";
+import type { AttackChoice, ChainLimit } from "../src/app/useMovesets.ts";
+import type { Buff } from "../src/app/useBuffs.ts";
+import type { Ashes } from "../src/app/useAshes.ts";
+import type { AttackData, BuffEffect, BuildRequest } from "../src/optimizer/build.ts";
+import type { EnemyArea } from "../src/app/useEnemies.ts";
+import type { OptimizeOptions } from "../src/optimizer/optimizer.ts";
+import {
   allAttributes,
   allDamageTypes,
+  allPhysicalTypes,
   AttackPowerType,
-  type Attributes,
-  getLevelAttack,
-  getLevelScaling,
-  type Weapon,
-} from "../calculator/calculator.ts";
-import { decodeRegulationData } from "../regulationData.ts";
-import { getAllocation } from "./allocations.ts";
-import { getTypedBuffs, groupBuffsByKind } from "../app/buffListing.tsx";
-import { getPageData } from "../engine/pageData.ts";
-import { allPhysicalTypes, getDamageAfterDefense } from "./defense.ts";
-import { type Limits } from "./limits.ts";
-import { getAmmoLabel, withAmmo, type AmmoGroup } from "../app/useAmmo.ts";
-import { getAmmoOffhandEffects } from "../app/weaponRequests.ts";
-import {
   attackTimingNotes,
   canTwoHand,
-  expandMovesets,
-  getAttackData,
-  getStanceBase,
-  tooSlowReason,
-  withOffhandRows,
-  type AttackChoice,
-  type ChainLimit,
-  type Movesets,
-} from "../app/useMovesets.ts";
-import {
   describeBuff,
-  getBuffEffects,
-  getHpStops,
-  isWeaponOnlyBuff,
-  type Buff,
-} from "../app/useBuffs.ts";
-import {
+  evaluateObjective,
+  gameAmmo,
+  gameBuffs,
+  gameEnemyAreas,
+  getAllocation,
+  getAmmoLabel,
+  getAmmoOffhandEffects,
   getAshAttack,
   getAshAttacks,
   getAshChoices,
-  getSkillUpkeep,
-  withFollowUp,
-  type Ashes,
-} from "../app/useAshes.ts";
-import type { AttackData, BuildRequest } from "./build.ts";
-import { getDamage } from "./optimizer.ts";
-import { getEnemyStats, type EnemyArea } from "../app/useEnemies.ts";
-import {
+  getAttackData,
+  getBuffEffects,
+  getDamage,
+  getDamageAfterDefense,
+  getEnemyStats,
   getEquipWeightRate,
   getHpDamage,
+  getHpStops,
+  getLevelAttack,
+  getLevelScaling,
+  getSkillUpkeep,
+  getStanceBase,
   getUpkeepAtDex,
+  getWeapon,
+  getWeaponAttack,
+  isWeaponOnlyBuff,
+  optimizeAttributes,
   optimizeBuild,
+  readGameData,
   scadutreeBlessingRates,
-  type BuffEffect,
-} from "./build.ts";
-import { evaluateObjective, optimizeAttributes, type OptimizeOptions } from "./optimizer.ts";
+  tooSlowReason,
+  withAmmo,
+  withFollowUp,
+  withOffhandRows,
+} from "./engineApi.ts";
 
-const weapons = decodeRegulationData(
-  JSON.parse(
-    readFileSync(new URL("../../public/regulation-vanilla-v1.17.js", import.meta.url), "utf8"),
-  ),
-);
+/** The game data's movesets as movesets.json has them (for their own stance and physical type) */
+const movesets = readGameData<{ weapons: Record<string, { stance: number; type: number }> }>(
+  "movesets.json",
+).weapons;
+/** The game data's skills as ashes.json has them */
+const ashes = readGameData<Ashes>("ashes.json");
 
 /** A single hit with 100 motion values, i.e. the weapon's plain attack power */
-function plainHit(movesets: Movesets, weapon: Weapon): AttackData {
+function plainHit(weapon: Weapon): AttackData {
   const moveset = movesets[weapon.weaponName];
   return {
     steps: [
@@ -80,12 +78,6 @@ function plainHit(movesets: Movesets, weapon: Weapon): AttackData {
     weights: [1],
     stanceBase: moveset.stance,
   };
-}
-
-function getWeapon(name: string) {
-  const weapon = weapons.find((weapon) => weapon.name === name);
-  if (!weapon) throw new Error(`No weapon named ${name}`);
-  return weapon;
 }
 
 const noBonus: Attributes = { str: 0, dex: 0, int: 0, fai: 0, arc: 0 };
@@ -123,20 +115,12 @@ function bruteForce(options: OptimizeOptions, maxLevels: number) {
 }
 
 /** The Crucible Knights' critical effects (×0.7 from their riposted and backstabbed animations) */
-const crucibleKnightEffects = (
-  JSON.parse(readFileSync(new URL("../../public/enemies.json", import.meta.url), "utf8"))
-    .areas as EnemyArea[]
-)
+const crucibleKnightEffects = (gameEnemyAreas() as EnemyArea[])
   .flatMap((area) => area.enemies)
   .find((enemy) => enemy.name === "Crucible Knight [Boss]")!.criticalEffects;
 
 describe("bows", () => {
-  const ammo: AmmoGroup[] = JSON.parse(
-    readFileSync(new URL("../../public/ammo.json", import.meta.url), "utf8"),
-  );
-  const movesets = expandMovesets(
-    JSON.parse(readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8")),
-  );
+  const ammo: AmmoGroup[] = gameAmmo();
   const shoot = (bowName: string, arrowName: string) => {
     const group = ammo.find((group) => group.names.includes(arrowName))!;
     const bow = withAmmo(getWeapon(bowName), group);
@@ -161,24 +145,18 @@ describe("bows", () => {
 
   it("times a Longbow's shot", () => {
     // Tested in game at 60 fps: a Longbow's shot hits 65 frames after the press at point blank
-    const shot = getAttackData(movesets, getWeapon("Longbow"), "Standard Shot", true, 0.5)!;
+    const shot = getAttackData(getWeapon("Longbow"), "Standard Shot", true, 0.5)!;
     expect(Math.round(shot.stepTimes![0].hits[0] * 60)).toBe(65);
     // Its release can be cancelled into the next shot 36 frames in (99 from the press: tested on
     // the Black Bow, which hits 65 frames after the press too)
     expect(Math.round(shot.cycleTimes![0] * 60)).toBe(99);
     // A Shortbow's hits 50 frames after the press, then every 73
-    const short = getAttackData(movesets, getWeapon("Shortbow"), "Standard Shot", true, 0.5)!;
+    const short = getAttackData(getWeapon("Shortbow"), "Standard Shot", true, 0.5)!;
     expect(Math.round(short.stepTimes![0].hits[0] * 60)).toBe(50);
     expect(Math.round(short.cycleTimes![0] * 60)).toBe(73);
     // Its jump shot then landing shot: 96% and 100%, a pair every 116 frames, the landing shot 56.5
     // after the jump shot
-    const pair = getAttackData(
-      movesets,
-      getWeapon("Shortbow"),
-      "Jump Shot + Landing Shot",
-      true,
-      0.5,
-    )!;
+    const pair = getAttackData(getWeapon("Shortbow"), "Jump Shot + Landing Shot", true, 0.5)!;
     expect(pair.steps[0].map((hit) => hit.motionValue)).toEqual([96, 100]);
     expect(Math.round(pair.cycleTimes![0] * 60)).toBe(116);
     const [jumpHit, landingHit] = pair.stepTimes![0].hits;
@@ -194,30 +172,23 @@ describe("bows", () => {
       ["Spread Crossbow", 49, 150],
       ["Black Bow", 34.5, 74],
     ] as const) {
-      const jump = getAttackData(movesets, getWeapon(name), "Jumping R1", true, 0.5)!;
+      const jump = getAttackData(getWeapon(name), "Jumping R1", true, 0.5)!;
       expect(jump.stepTimes![0].hits[0] * 60).toBeCloseTo(hit);
       expect(jump.cycleTimes![0] * 60).toBeCloseTo(cycle);
     }
     // A Greatbow's hits 127 frames after the press, then every 220
-    const great = getAttackData(movesets, getWeapon("Greatbow"), "Standard Shot", true, 0.5)!;
+    const great = getAttackData(getWeapon("Greatbow"), "Standard Shot", true, 0.5)!;
     expect(Math.round(great.stepTimes![0].hits[0] * 60)).toBe(127);
     expect(Math.round(great.cycleTimes![0] * 60)).toBe(220);
     // A loaded crossbow's bolt hits about 29 frames after the press (point blank); shooting again, with a reload each
     // time, the Heavy Crossbow's every 110.5 (an unloaded one's hits 75 frames after the press)
-    const crossbow = getAttackData(
-      movesets,
-      getWeapon("Heavy Crossbow"),
-      "Standard Shot",
-      true,
-      0.5,
-    )!;
+    const crossbow = getAttackData(getWeapon("Heavy Crossbow"), "Standard Shot", true, 0.5)!;
     expect(crossbow.stepTimes![0].hits[0] * 60).toBeCloseTo(29);
     expect(crossbow.stepTimes![0].approximate).toEqual([true]);
     expect(crossbow.cycleTimes![0] * 60).toBeCloseTo(110.5);
     // The Pulley Crossbow's 3 bolts 10 frames apart (logged loaded: 34-35, 44-45, and 54-55 frames
     // after the press), then every 118.5
     const pulley = getAttackData(
-      movesets,
       withAmmo(getWeapon("Pulley Crossbow"), ammo.find((group) => group.names.includes("Bolt"))!),
       "Standard Shot",
       true,
@@ -231,14 +202,13 @@ describe("bows", () => {
       ["Spread Crossbow", 29, 137.5],
       ["Repeating Crossbow", 29, 111],
     ] as const) {
-      const shot = getAttackData(movesets, getWeapon(name), "Standard Shot", true, 0.5)!;
+      const shot = getAttackData(getWeapon(name), "Standard Shot", true, 0.5)!;
       expect(shot.stepTimes![0].hits[0] * 60).toBeCloseTo(hit);
       expect(shot.cycleTimes![0] * 60).toBeCloseTo(cycle);
     }
     // The Jar Cannon's 85 frames after its R2, then every 263.5 (measured in game: 406, then 491,
     // 755, and 1018), each shot costing its ammunition's 40 stamina times its 1.12
     const jarCannon = getAttackData(
-      movesets,
       withAmmo(
         getWeapon("Jar Cannon"),
         ammo.find((group) => group.names.includes("Ballista Bolt"))!,
@@ -254,7 +224,6 @@ describe("bows", () => {
     // The Hand Ballista's bolt 82 frames after its R2, then every 263.5 (measured in game: 775, then
     // 857, 1148, and 1411: 82, then 291 (the second R2 presumably pressed late) and 263)
     const handBallista = getAttackData(
-      movesets,
       withAmmo(
         getWeapon("Hand Ballista"),
         ammo.find((group) => group.names.includes("Ballista Bolt"))!,
@@ -268,7 +237,6 @@ describe("bows", () => {
     // Rabbath's Cannon's 88 frames after its R2, then every 267 (measured in game: 577, then 665,
     // 933, and 1199: 88, then 268 and 266)
     const rabbathsCannon = getAttackData(
-      movesets,
       withAmmo(
         getWeapon("Rabbath's Cannon"),
         ammo.find((group) => group.names.includes("Ballista Bolt"))!,
@@ -281,7 +249,6 @@ describe("bows", () => {
     expect(rabbathsCannon.cycleTimes![0] * 60).toBeCloseTo(267);
     // A Longbow's shot with Arrows costs 13
     const arrowShot = getAttackData(
-      movesets,
       withAmmo(getWeapon("Longbow"), ammo.find((group) => group.names.includes("Arrow"))!),
       "Standard Shot",
       true,
@@ -296,13 +263,7 @@ describe("bows", () => {
     // buffered, so 34-43 from their press), the landing shot 54-57 after it (56.5 here), and a pair
     // every 115-119 (116 here)
     for (const name of ["Black Bow", "Ansbach's Longbow"]) {
-      const light = getAttackData(
-        movesets,
-        getWeapon(name),
-        "Jump Shot + Landing Shot",
-        true,
-        0.5,
-      )!;
+      const light = getAttackData(getWeapon(name), "Jump Shot + Landing Shot", true, 0.5)!;
       expect(Math.round(light.cycleTimes![0] * 60)).toBe(116);
       const [jump, landing] = light.stepTimes![0].hits;
       expect(Math.round(jump * 60)).toBe(33);
@@ -310,7 +271,7 @@ describe("bows", () => {
     }
     // Only light bows
     expect(
-      getAttackData(movesets, getWeapon("Longbow"), "Jump Shot + Landing Shot", true, 0.5),
+      getAttackData(getWeapon("Longbow"), "Jump Shot + Landing Shot", true, 0.5),
     ).toBeUndefined();
   });
 
@@ -318,7 +279,7 @@ describe("bows", () => {
     // Tested in game at +25 with 99 in every stat: a Longbow's shot does 309 with Arrows, its
     // jumping shot 293 (0.96 times the attack power, from its jumping animations' SpEffect 436)
     const { attackPower } = shoot("Longbow", "Arrow");
-    const jumping = getAttackData(movesets, getWeapon("Longbow"), "Jumping R1", true, 0.5)!;
+    const jumping = getAttackData(getWeapon("Longbow"), "Jumping R1", true, 0.5)!;
     const motionValue = jumping.steps[0][0].motionValue;
     const damage = (rate: number) =>
       Math.floor(
@@ -329,7 +290,7 @@ describe("bows", () => {
       );
     expect([damage(100), damage(motionValue)]).toEqual([309, 293]);
     // Greatbows have none
-    expect(getAttackData(movesets, getWeapon("Greatbow"), "Jumping R1", true, 0.5)).toBeUndefined();
+    expect(getAttackData(getWeapon("Greatbow"), "Jumping R1", true, 0.5)).toBeUndefined();
   });
 
   it("matches Mighty Shot in game", () => {
@@ -392,7 +353,6 @@ describe("bows", () => {
     // Tested in game: Stormwing Bone Arrows do 5 stance damage from a Longbow, whose own is 2
     const stance = (arrowName: string) =>
       getAttackData(
-        movesets,
         withAmmo(getWeapon("Longbow"), ammo.find((group) => group.names.includes(arrowName))!),
         "Standard Shot",
         true,
@@ -419,7 +379,7 @@ describe("bows", () => {
       bonusAttributes: noBonus,
       objective: "totalAttack",
       limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(movesets, weapon, "Standard Shot", true, 0.5),
+      attack: getAttackData(weapon, "Standard Shot", true, 0.5),
     });
     expect(result.attackSteps![0]).toHaveLength(3);
     expect(result.attackStatus![AttackPowerType.SCARLET_ROT]).toBe(141);
@@ -441,7 +401,7 @@ describe("bows", () => {
     };
     const shot = (name: string) => {
       const weapon = withAmmo(getWeapon(name), bolt);
-      const attack = getAttackData(movesets, weapon, "Standard Shot", false, 0.5)!;
+      const attack = getAttackData(weapon, "Standard Shot", false, 0.5)!;
       const { attackSteps } = optimizeBuild({
         weapon,
         regularUpgradeLevel: 25,
@@ -482,14 +442,14 @@ describe("bows", () => {
       getWeapon("Pulley Crossbow"),
       ammo.find((group) => group.names.includes("Bolt"))!,
     );
-    const attack = getAttackData(movesets, weapon, "Standard Shot", true, 0.5)!;
+    const attack = getAttackData(weapon, "Standard Shot", true, 0.5)!;
     expect(attack.steps[0].map((hit) => hit.statusMotionValue)).toEqual([100, 100, 100]);
   });
 
   it("charges a several-bolt shot's stamina (logged in game)", () => {
     const bolt = ammo.find((group) => group.names.includes("Bolt"))!;
     const stamina = (name: string, attack: "Standard Shot" | "Jumping R1") =>
-      getAttackData(movesets, withAmmo(getWeapon(name), bolt), attack, true, 0.5)!.stamina![0];
+      getAttackData(withAmmo(getWeapon(name), bolt), attack, true, 0.5)!.stamina![0];
     // The Pulley Crossbow's three bolts 10 each, the Spread Crossbow's 15 for the shot; a jump 10
     expect(stamina("Pulley Crossbow", "Standard Shot")).toBe(30);
     expect(stamina("Pulley Crossbow", "Jumping R1")).toBe(40);
@@ -619,13 +579,10 @@ describe("getAmmoLabel", () => {
 });
 
 describe("attacks", () => {
-  const movesets = expandMovesets(
-    JSON.parse(readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8")),
-  );
   const longsword = getWeapon("Longsword");
 
   it("weights chains towards the first hit", () => {
-    const r1 = getAttackData(movesets, longsword, "R1", false, 0.5)!;
+    const r1 = getAttackData(longsword, "R1", false, 0.5)!;
     expect(r1.steps.map((step) => step.map((hit) => hit.motionValue))).toEqual([
       [100],
       [101],
@@ -635,17 +592,17 @@ describe("attacks", () => {
     ]);
     expect(r1.weights.map((w) => w * 31)).toEqual([16, 8, 4, 2, 1].map((w) => expect.closeTo(w)));
 
-    const r2 = getAttackData(movesets, longsword, "R2", false, 0.5)!;
+    const r2 = getAttackData(longsword, "R2", false, 0.5)!;
     expect(r2.weights).toEqual([expect.closeTo(2 / 3), expect.closeTo(1 / 3)]);
     expect(r2.steps.map((step) => step[0].physicalType)).toEqual(["pierce", "standard"]);
 
     // Two handing uses the two handed attacks
-    const r1TwoHanded = getAttackData(movesets, longsword, "R1", true, 0.5)!;
+    const r1TwoHanded = getAttackData(longsword, "R1", true, 0.5)!;
     expect(r1TwoHanded.steps[0][0].motionValue).toBe(103);
   });
 
   it("optimizes the weighted damage of an attack's hits", () => {
-    const attack = getAttackData(movesets, longsword, "R1", false, 0.5)!;
+    const attack = getAttackData(longsword, "R1", false, 0.5)!;
     const result = optimizeBuild({
       weapon: longsword,
       regularUpgradeLevel: 25,
@@ -677,8 +634,8 @@ describe("attacks", () => {
   });
 
   it("only shoots with ranged weapons", () => {
-    expect(getAttackData(movesets, longsword, "Standard Shot", false, 0.5)).toBeUndefined();
-    expect(getAttackData(movesets, getWeapon("Longbow"), "Standard Shot", true, 0.5)).toBeDefined();
+    expect(getAttackData(longsword, "Standard Shot", false, 0.5)).toBeUndefined();
+    expect(getAttackData(getWeapon("Longbow"), "Standard Shot", true, 0.5)).toBeDefined();
   });
 
   it("weights status buildup across a chain", () => {
@@ -695,7 +652,7 @@ describe("attacks", () => {
     };
     const base = optimizeBuild({
       ...request,
-      attack: plainHit(movesets, uchigatana),
+      attack: plainHit(uchigatana),
     });
     const bleed = base.statusBuildup[AttackPowerType.BLEED]!;
     expect(base.attackStatus![AttackPowerType.BLEED]).toBeCloseTo(bleed);
@@ -740,7 +697,7 @@ describe("attacks", () => {
     // two handed, on a training dummy with 123.2 defense and no negation: the projectile does 470,
     // and the blade and projectile together 881 (each hit is rounded down)
     const wing = getWeapon("Wing of Astel");
-    const attack = getAttackData(movesets, wing, "R2", true, 0.5)!;
+    const attack = getAttackData(wing, "R2", true, 0.5)!;
     const [blade, projectile] = attack.steps[0];
     expect(projectile.motionValues).toEqual([0, 150, 0, 0, 0]);
     const result = optimizeBuild({
@@ -787,16 +744,15 @@ describe("attacks", () => {
         limits: { ...noLimits, maxLevels: 0 },
         attack,
       });
-    const jumpingR2 = request(getAttackData(movesets, rellana, "Jumping R2", true, 0.5)!);
+    const jumpingR2 = request(getAttackData(rellana, "Jumping R2", true, 0.5)!);
     expect(Math.floor(jumpingR2.attackSteps![0][0].damage)).toBe(708);
 
     // Two handed R2s are the one handed ones, with the same damage
     for (const attack of ["R2", "Charged R2"] as const) {
       const damage = (twoHanding: boolean) =>
-        request(
-          getAttackData(movesets, rellana, attack, twoHanding, 0.5)!,
-          twoHanding,
-        ).attackSteps!.map((step) => step.map((hit) => Math.floor(hit.damage)));
+        request(getAttackData(rellana, attack, twoHanding, 0.5)!, twoHanding).attackSteps!.map(
+          (step) => step.map((hit) => Math.floor(hit.damage)),
+        );
       expect(damage(true)).toEqual(damage(false));
     }
   });
@@ -821,7 +777,7 @@ describe("attacks", () => {
         ),
         physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
         limits: { ...noLimits, maxLevels: 0 },
-        attack: getAttackData(movesets, getWeapon("Bloodfiend's Arm"), attackName, false, 0.5)!,
+        attack: getAttackData(getWeapon("Bloodfiend's Arm"), attackName, false, 0.5)!,
       });
       return Math.floor(result.attackSteps![0][1].damage);
     };
@@ -844,7 +800,7 @@ describe("attacks", () => {
         bonusAttributes: noBonus,
         objective: "totalAttack",
         limits: { ...noLimits, maxLevels: 0 },
-        attack: getAttackData(movesets, blood, attackName, false, 0.5)!,
+        attack: getAttackData(blood, attackName, false, 0.5)!,
       });
     const r2 = bleed("R2");
     expect(r2.attackSteps![0][1].status[AttackPowerType.BLEED]).toBeCloseTo(144, -1);
@@ -857,7 +813,7 @@ describe("attacks", () => {
     // Tested in game: the Lizard Greatsword's two handed R2 projectile does 328 at +25 with 99 in
     // every stat on the training dummy (340 with the bonus)
     const lizard = getWeapon("Lizard Greatsword");
-    const attack = getAttackData(movesets, lizard, "R2", true, 0.5)!;
+    const attack = getAttackData(lizard, "R2", true, 0.5)!;
     expect(attack.steps[0][1].noTwoHandBonus).toBe(true);
     const request = {
       weapon: lizard,
@@ -935,7 +891,7 @@ describe("attacks", () => {
       ),
       physicalNegation: { standard: 10, slash: 10, strike: 0, pierce: 10 },
       limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(movesets, weapon, "Guard Counter", true, 0.5)!,
+      attack: getAttackData(weapon, "Guard Counter", true, 0.5)!,
     });
     const [punch, areaAttack] = result.attackSteps![0];
     expect(Math.floor(areaAttack.damage)).toBe(148);
@@ -946,7 +902,7 @@ describe("attacks", () => {
     // Bloodfiend's Flame Art Arm: its R2 area attack's flat fire scales with Faith, while the punch
     // scales with Strength
     const weapon = getWeapon("Bloodfiend's Flame Art Arm");
-    const attack = getAttackData(movesets, weapon, "R2", true, 0.5)!;
+    const attack = getAttackData(weapon, "R2", true, 0.5)!;
     const hits = attack.steps.flatMap((step, i) =>
       step.map((hit) => ({
         ...hit,
@@ -1000,13 +956,13 @@ describe("attacks", () => {
         ),
         physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
         limits: { ...noLimits, maxLevels: 0 },
-        attack: getAttackData(movesets, weapon, "Charged R2", true, 0.5)!,
+        attack: getAttackData(weapon, "Charged R2", true, 0.5)!,
       });
       return result.attackSteps![0].reduce((sum, hit) => sum + Math.floor(hit.damage), 0);
     };
     expect(total("Golem Fist")).toBe(1734);
     expect(total("Blood Golem Fist")).toBe(1662);
-    const r1 = getAttackData(movesets, getWeapon("Golem Fist"), "R1", true, 0.5)!;
+    const r1 = getAttackData(getWeapon("Golem Fist"), "R1", true, 0.5)!;
     expect(r1.steps[0].every((hit) => hit.noTwoHandBonus)).toBe(true);
   });
 
@@ -1025,7 +981,7 @@ describe("attacks", () => {
           bonusAttributes: noBonus,
           objective: "totalAttack",
           limits: { ...noLimits, maxLevels: 0 },
-          attack: getAttackData(movesets, weapon, attack, twoHanding, 0.5)!,
+          attack: getAttackData(weapon, attack, twoHanding, 0.5)!,
         }).attackSteps!.map((step) => step.map((hit) => hit.damage));
       expect(damage(true)).toEqual(damage(false));
     }
@@ -1051,7 +1007,7 @@ describe("attacks", () => {
           ),
           physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
           limits: { ...noLimits, maxLevels: 0 },
-          attack: getAttackData(movesets, weapon, attack, twoHanding, 0.5)!,
+          attack: getAttackData(weapon, attack, twoHanding, 0.5)!,
         }).attackSteps![0].reduce((sum, hit) => sum + Math.floor(hit.damage), 0),
       );
     expect(damage(false)).toBe(844);
@@ -1080,13 +1036,13 @@ describe("attacks", () => {
           ),
           physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
           limits: { ...noLimits, maxLevels: 0 },
-          attack: getAttackData(movesets, weapon, attack, true, 0.5)!,
+          attack: getAttackData(weapon, attack, true, 0.5)!,
         }).attackSteps![0][0].damage,
       );
     expect(
       (["R2", "Charged R2", "Running R2", "Jumping R2"] as const).map((attack) => firstHit(attack)),
     ).toEqual([1140, 1530, 1091, 1188]);
-    const charged = getAttackData(movesets, weapon, "Charged R2", true, 0.5)!;
+    const charged = getAttackData(weapon, "Charged R2", true, 0.5)!;
     expect(
       optimizeBuild({
         weapon,
@@ -1110,8 +1066,8 @@ describe("attacks", () => {
   it("has four steps in the Ornamental Straight Sword's two handed R1", () => {
     // Tested in game: the sheet lists a fifth step, but there isn't one
     const weapon = getWeapon("Ornamental Straight Sword");
-    expect(getAttackData(movesets, weapon, "R1", true, 0.5)!.steps).toHaveLength(4);
-    expect(getAttackData(movesets, weapon, "R1", false, 0.5)!.steps).toHaveLength(5);
+    expect(getAttackData(weapon, "R1", true, 0.5)!.steps).toHaveLength(4);
+    expect(getAttackData(weapon, "R1", false, 0.5)!.steps).toHaveLength(5);
   });
 
   it("matches the hand-to-hand arts' two handed R1 chains in game", () => {
@@ -1133,7 +1089,7 @@ describe("attacks", () => {
         ),
         physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
         limits: { ...noLimits, maxLevels: 0 },
-        attack: getAttackData(movesets, weapon, "R1", true, 0.5)!,
+        attack: getAttackData(weapon, "R1", true, 0.5)!,
       });
       return result.attackSteps!.flat().reduce((sum, hit) => sum + Math.floor(hit.damage), 0);
     };
@@ -1146,7 +1102,7 @@ describe("attacks", () => {
     // 30 one handed and 34 two handed. Its melee hits use standard weapon scaling
     // (AttackElementCorrectParam 10000), not the staff's Intelligence scaling.
     const weapon = getWeapon("Lusat's Glintstone Staff");
-    expect(getAttackData(movesets, weapon, "R1", false, 0.5)).toBeUndefined();
+    expect(getAttackData(weapon, "R1", false, 0.5)).toBeUndefined();
     const bonk = (twoHanding: boolean) =>
       Math.floor(
         optimizeBuild({
@@ -1164,7 +1120,7 @@ describe("attacks", () => {
           physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
           limits: { ...noLimits, maxLevels: 0 },
           // (a catalyst's melee strikes are its R2, its R1 casting)
-          attack: getAttackData(movesets, weapon, "R2", twoHanding, 0.5)!,
+          attack: getAttackData(weapon, "R2", twoHanding, 0.5)!,
         }).attackSteps![0][0].damage,
       );
     expect(bonk(false)).toBe(30);
@@ -1182,13 +1138,13 @@ describe("attacks", () => {
       bonusAttributes: noBonus,
       objective: "totalAttack",
       limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(movesets, weapon, "R2", false, 0.5)!,
+      attack: getAttackData(weapon, "R2", false, 0.5)!,
     }).breakdown;
     expect(breakdown[0].total).toBeCloseTo(102.9, 0);
     expect(breakdown[0].attributes.int).toBeUndefined();
 
     // The optimizer values Strength and Dexterity for them, not Intelligence
-    const attack = getAttackData(movesets, weapon, "R2", false, 0.5)!;
+    const attack = getAttackData(weapon, "R2", false, 0.5)!;
     for (const defenses of [
       undefined,
       Object.fromEntries(
@@ -1260,20 +1216,18 @@ describe("attacks", () => {
 
   it("never two hands weapons that can't be", () => {
     const grafted = getWeapon("Grafted Dragon");
-    const oneHanded = getAttackData(movesets, grafted, "R1", false, 0.5)!;
-    expect(getAttackData(movesets, grafted, "R1", true, 0.5)).toEqual(oneHanded);
-    expect(canTwoHand(movesets, grafted)).toBe(false);
-    expect(canTwoHand(movesets, longsword)).toBe(true);
+    const oneHanded = getAttackData(grafted, "R1", false, 0.5)!;
+    expect(getAttackData(grafted, "R1", true, 0.5)).toEqual(oneHanded);
+    expect(canTwoHand(grafted)).toBe(false);
+    expect(canTwoHand(longsword)).toBe(true);
   });
 
   it("applies buffs to the hits they apply to", () => {
-    const buffs = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as { name: string; effects: BuffEffect[] }[];
+    const buffs = gameBuffs() as { name: string; effects: BuffEffect[] }[];
     // Skills come last, e.g. Golden Vow is the incantation, not the skill
     const effectsOf = (...names: string[]) =>
       names.flatMap((name) => buffs.find((buff) => buff.name === name)!.effects);
-    const buildResult = (attack: Parameters<typeof getAttackData>[2], buffEffects: BuffEffect[]) =>
+    const buildResult = (attack: Parameters<typeof getAttackData>[1], buffEffects: BuffEffect[]) =>
       optimizeBuild({
         weapon: longsword,
         regularUpgradeLevel: 25,
@@ -1288,11 +1242,11 @@ describe("attacks", () => {
         ),
         physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
         limits: { ...noLimits, maxLevels: 0 },
-        attack: getAttackData(movesets, longsword, attack, false, 0.5),
+        attack: getAttackData(longsword, attack, false, 0.5),
         buffs: buffEffects,
       });
     // Unrounded (the final value rounds each hit down), so multipliers can be compared exactly
-    const build = (attack: Parameters<typeof getAttackData>[2], buffEffects: BuffEffect[]) =>
+    const build = (attack: Parameters<typeof getAttackData>[1], buffEffects: BuffEffect[]) =>
       buildResult(attack, buffEffects).curve.values[0];
     const r1 = build("R1", []);
     const charged = build("Charged R2", []);
@@ -1362,7 +1316,7 @@ describe("attacks", () => {
       ),
       physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
       limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(movesets, getWeapon("Dagger"), "Powerstance L1", false, 0.5),
+      attack: getAttackData(getWeapon("Dagger"), "Powerstance L1", false, 0.5),
       buffs: effectsOf("Holy Grease"),
     });
     // (#3's 337.x rounds down to 337, 1 under the game's)
@@ -1386,7 +1340,7 @@ describe("attacks", () => {
       ),
       physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
       limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(movesets, getWeapon("Beast Claw"), "Powerstance L1", false, 0.5),
+      attack: getAttackData(getWeapon("Beast Claw"), "Powerstance L1", false, 0.5),
       buffs: effectsOf("Lightning Grease"),
     });
     // (#2's 3rd hit and #3's 2nd round down to 311 and 399, 1 under the game's)
@@ -1408,9 +1362,7 @@ describe("attacks", () => {
     // hits get its ×1.15: 1109 in total (1056 if the fist didn't). Blue Dancer Charm gave 1127, also
     // only possible if both hits get it (at about ×1.137, a lower equip load tier).
     const golemFist = getWeapon("Golem Fist");
-    const allBuffs = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const allBuffs = gameBuffs() as Buff[];
     const goldenVow = allBuffs.filter(
       (buff) => buff.kind === "spell" && buff.name === "Golden Vow",
     );
@@ -1429,7 +1381,7 @@ describe("attacks", () => {
         ),
         physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
         limits: { ...noLimits, maxLevels: 0 },
-        attack: getAttackData(movesets, golemFist, "Charged R2", false, 0.5),
+        attack: getAttackData(golemFist, "Charged R2", false, 0.5),
         buffs,
         equipWeight,
       }).attackSteps![0].map((hit) => Math.floor(hit.damage));
@@ -1450,10 +1402,7 @@ describe("attacks", () => {
   });
 
   it("stacks water (fire ×0.9, lightning ×1.1) and rain (×0.8, ×1.2)", () => {
-    const wet = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.kind === "wet");
+    const wet = (gameBuffs() as Buff[]).filter((buff) => buff.kind === "wet");
     expect(wet.map((buff) => buff.name)).toEqual(["Water", "Rain"]);
     expect(getBuffEffects(wet, 3)).toEqual([
       { damageRates: [1, 1, 0.9, 1.1, 1], sources: ["Water"] },
@@ -1462,15 +1411,11 @@ describe("attacks", () => {
   });
 
   it("scales status buffs with the weapon's Arcane status scaling", () => {
-    const buffs = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const buffs = gameBuffs() as Buff[];
     const effectsOf = (name: string) => buffs.find((buff) => buff.name === name)!.effects;
     // A buffable weapon that scales with Arcane
     const rippleBlade = getWeapon("Ripple Blade");
-    const buffable = JSON.parse(
-      readFileSync(new URL("../../public/buffable.json", import.meta.url), "utf8"),
-    ) as Record<string, number[]>;
+    const buffable = readGameData("buffable.json") as Record<string, number[]>;
     expect(buffable["Ripple Blade"]).toContain(rippleBlade.affinityId);
     const statusOf = (name: string, arc: number) =>
       optimizeBuild({
@@ -1483,7 +1428,7 @@ describe("attacks", () => {
         bonusAttributes: noBonus,
         objective: "totalAttack",
         limits: { ...noLimits, maxLevels: 0 },
-        attack: getAttackData(movesets, rippleBlade, "R1", false, 0.5),
+        attack: getAttackData(rippleBlade, "R1", false, 0.5),
         buffs: effectsOf(name),
       }).statusBuildup;
     // Poison, blood loss, and sleep scale with the weapon's Arcane like its own status would: 63 ×
@@ -1500,10 +1445,9 @@ describe("attacks", () => {
   });
 
   it("scales weapon buff spells with the catalyst's spell scaling", () => {
-    const effects = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).find((buff) => buff.kind === "spell" && buff.name === "Electrify Armament")!.effects;
+    const effects = (gameBuffs() as Buff[]).find(
+      (buff) => buff.kind === "spell" && buff.name === "Electrify Armament",
+    )!.effects;
     const stats = { str: 99, dex: 99, int: 99, fai: 99, arc: 99 };
     const buildResult = (
       buffs: BuffEffect[],
@@ -1529,7 +1473,7 @@ describe("attacks", () => {
         bonusAttributes: noBonus,
         objective: "totalAttack",
         limits: { ...noLimits, maxLevels },
-        attack: getAttackData(movesets, longsword, "R1", false, 0.5),
+        attack: getAttackData(longsword, "R1", false, 0.5),
         buffs,
         catalyst,
         ...options,
@@ -1599,10 +1543,9 @@ describe("attacks", () => {
     // Black Flame Blade's hits also do black flame, a percentage of the enemy's max HP. Tested in
     // game with a Finger Seal +0 on a Longsword +25's one handed R1 #1, 99 in every stat on the
     // training dummy: 535, then 1575 of black flame (2110 in all)
-    const blackFlameBlade = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).find((buff) => buff.name === "Black Flame Blade")!;
+    const blackFlameBlade = (gameBuffs() as Buff[]).find(
+      (buff) => buff.name === "Black Flame Blade",
+    )!;
     const blackFlame = optimizeBuild({
       weapon: longsword,
       regularUpgradeLevel: 25,
@@ -1617,7 +1560,7 @@ describe("attacks", () => {
       ),
       physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
       limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(movesets, longsword, "R1", false, 0.5),
+      attack: getAttackData(longsword, "R1", false, 0.5),
       buffs: getBuffEffects([blackFlameBlade], 1),
       catalyst: getWeapon("Finger Seal"),
       catalystUpgradeLevel: 0,
@@ -1631,9 +1574,7 @@ describe("attacks", () => {
     // Tested in game on a Longsword +25's one handed R1 #1 with 99 in every stat on the training
     // dummy: 490 without a buff, 521 with Seppuku, 882 with Royal Knight's Resolve, and 629 with
     // Shriek of Sorrow at its strongest level (below 30% HP)
-    const allBuffs = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const allBuffs = gameBuffs() as Buff[];
     const longsword = getWeapon("Longsword");
     const firstHit = (name: string, health?: number) =>
       Math.floor(
@@ -1651,7 +1592,7 @@ describe("attacks", () => {
           ),
           physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
           limits: { ...noLimits, maxLevels: 0 },
-          attack: getAttackData(movesets, longsword, "R1", false, 0.5),
+          attack: getAttackData(longsword, "R1", false, 0.5),
           buffs: getBuffEffects(
             allBuffs.filter((buff) => buff.name === name),
             1,
@@ -1689,9 +1630,7 @@ describe("attacks", () => {
     // A Dagger +0's one handed R2 with the Rotten Winged Sword Insignia and the Thorny Cracked Tear
     // on the training dummy, 99 in every stat: 108, 114, 127 at tiers 1-3 (adding the two
     // multipliers would give 108, 113, 124)
-    const allBuffs = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const allBuffs = gameBuffs() as Buff[];
     const stacking = allBuffs.filter((buff) =>
       ["Rotten Winged Sword Insignia", "Thorny Cracked Tear"].includes(buff.name),
     );
@@ -1712,7 +1651,7 @@ describe("attacks", () => {
           ),
           physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
           limits: { ...noLimits, maxLevels: 0 },
-          attack: getAttackData(movesets, dagger, "R2", false, 0),
+          attack: getAttackData(dagger, "R2", false, 0),
           buffs: getBuffEffects(stacking, tier),
         }).finalValue,
       ),
@@ -1725,7 +1664,7 @@ describe("attacks", () => {
     // timings allow: the one handed R1 chain takes 3.967s (0.567 + 0.6 + 0.633 + 0.533 + 1.467, and
     // a frame more a step); the two handed tapped R2s 2.3s (0.3 + 0.633 + 0.333 + 1.033, with their
     // charging window starts; 2.31s on a recording)
-    const dps = (attack: Parameters<typeof getAttackData>[2], twoHanding: boolean) => {
+    const dps = (attack: Parameters<typeof getAttackData>[1], twoHanding: boolean) => {
       const weapon = getWeapon("Longsword");
       const result = optimizeBuild({
         weapon,
@@ -1741,7 +1680,7 @@ describe("attacks", () => {
         ),
         physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
         limits: { ...noLimits, maxLevels: 0 },
-        attack: getAttackData(movesets, weapon, attack, twoHanding, 0.5),
+        attack: getAttackData(weapon, attack, twoHanding, 0.5),
       });
       const damage = result.attackSteps!.flat().reduce((sum, hit) => sum + hit.damage, 0);
       const stance = result.attackSteps!.flat().reduce((sum, hit) => sum + hit.stance, 0);
@@ -1769,7 +1708,7 @@ describe("attacks", () => {
     // again whenever it runs out, faster with more Dex (Black Flame Blade's, from 10 to 70 Dex)
     const weapon = getWeapon("Longsword");
     const attack = {
-      ...getAttackData(movesets, weapon, "R1", false, 0.5)!,
+      ...getAttackData(weapon, "R1", false, 0.5)!,
       buffUpkeep: {
         cast: 1.533,
         duration: 7,
@@ -1805,7 +1744,7 @@ describe("attacks", () => {
     // Longsword's R1s cost 12 and two handed charged R2s 36; a chain's is weighted like its damage
     const stamina = (
       name: string,
-      attack: Parameters<typeof getAttackData>[2],
+      attack: Parameters<typeof getAttackData>[1],
       twoHanding: boolean,
     ) => {
       const weapon = getWeapon(name);
@@ -1819,7 +1758,7 @@ describe("attacks", () => {
         bonusAttributes: noBonus,
         objective: "totalAttack",
         limits: { ...noLimits, maxLevels: 0 },
-        attack: getAttackData(movesets, weapon, attack, twoHanding, 0.5),
+        attack: getAttackData(weapon, attack, twoHanding, 0.5),
       });
       return {
         average: result.attackStamina,
@@ -1854,7 +1793,7 @@ describe("attacks", () => {
       ),
       physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
       limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(movesets, weapon, "Jumping R2", false, 0),
+      attack: getAttackData(weapon, "Jumping R2", false, 0),
     });
     expect(Math.floor(result.attackSteps![0][0].damage)).toBe(702);
   });
@@ -1880,7 +1819,7 @@ describe("attacks", () => {
       ),
       physicalNegation: { standard: 0, slash: -10, strike: 0, pierce: 0 },
       limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(movesets, weapon, "Guard Counter", true, 0),
+      attack: getAttackData(weapon, "Guard Counter", true, 0),
     });
     const hits = result.attackSteps![0].map((hit) => Math.floor(hit.damage));
     expect(hits.reduce((sum, damage) => sum + damage, 0)).toBe(1955);
@@ -1908,13 +1847,13 @@ describe("attacks", () => {
     };
     const total = (
       name: string,
-      attack: Parameters<typeof getAttackData>[2],
+      attack: Parameters<typeof getAttackData>[1],
       twoHanding: boolean,
       step: number,
       enemy = dummy,
     ) => {
       const weapon = getWeapon(name);
-      const data = getAttackData(movesets, weapon, attack, twoHanding, 0)!;
+      const data = getAttackData(weapon, attack, twoHanding, 0)!;
       const result = optimizeBuild({
         weapon,
         regularUpgradeLevel: 25,
@@ -1958,7 +1897,7 @@ describe("attacks", () => {
       ),
       physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
       limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(movesets, weapon, "R2", true, 0),
+      attack: getAttackData(weapon, "R2", true, 0),
     });
     const hits = result.attackSteps![0].map((hit) => Math.floor(hit.damage));
     expect(hits.reduce((sum, damage) => sum + damage, 0)).toBe(699);
@@ -1978,7 +1917,7 @@ describe("attacks", () => {
       bonusAttributes: noBonus,
       objective: "totalAttack",
       limits: { ...noLimits, maxLevels: 19 },
-      attack: getAttackData(movesets, milady, "Riposte", true, 0.5),
+      attack: getAttackData(milady, "Riposte", true, 0.5),
     });
     expect(result.attributes.str).toBe(10);
     expect(result.ineffectiveAttributes).toEqual([]);
@@ -1987,8 +1926,8 @@ describe("attacks", () => {
 
   it("has critical hits, powerstance, and mounted attacks", () => {
     const dagger = getWeapon("Dagger");
-    const motionValues = (attack: Parameters<typeof getAttackData>[2], twoHanding = false) =>
-      getAttackData(movesets, dagger, attack, twoHanding, 0.5)!.steps.map((step) =>
+    const motionValues = (attack: Parameters<typeof getAttackData>[1], twoHanding = false) =>
+      getAttackData(dagger, attack, twoHanding, 0.5)!.steps.map((step) =>
         step.map((hit) => hit.motionValue),
       );
     // The sheet's motion values include the weapon's critical multiplier (a dagger's 130)
@@ -1997,7 +1936,7 @@ describe("attacks", () => {
     expect(motionValues("Large Riposte")).toEqual([[157.3, 517.4]]);
     expect(motionValues("Mounted R1/L1")).toEqual([[110], [110], [110]]);
     // Powerstance is always one handed
-    expect(canTwoHand(movesets, dagger, "Powerstance L1")).toBe(false);
+    expect(canTwoHand(dagger, "Powerstance L1")).toBe(false);
     expect(motionValues("Powerstance L1", true)[0]).toEqual([80, 80, 80]);
 
     // Tested in game: a Longsword +25 with 99 in every stat backstabs the training dummy for 1220,
@@ -2018,7 +1957,7 @@ describe("attacks", () => {
         ),
         physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
         limits: { ...noLimits, maxLevels: 0 },
-        attack: getAttackData(movesets, weapon, "Backstab", twoHanding, 0.5),
+        attack: getAttackData(weapon, "Backstab", twoHanding, 0.5),
       });
     expect(Math.floor(backstab(false).finalValue)).toBe(1220);
     expect(Math.floor(backstab(true).finalValue)).toBe(1220);
@@ -2046,7 +1985,7 @@ describe("attacks", () => {
       ),
       physicalNegation: { standard: 10, slash: 10, strike: 0, pierce: 10 },
       limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(movesets, longsword, "Large Riposte", false, 0.5),
+      attack: getAttackData(longsword, "Large Riposte", false, 0.5),
     });
     expect(largeRiposte.attackSteps![0].reduce((sum, hit) => sum + Math.floor(hit.damage), 0)).toBe(
       2199,
@@ -2068,7 +2007,7 @@ describe("attacks", () => {
       ),
       physicalNegation: { standard: 0, slash: -10, strike: 0, pierce: 0 },
       limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(movesets, longsword, "Riposte", false, 0.5),
+      attack: getAttackData(longsword, "Riposte", false, 0.5),
     });
     expect(Math.floor(riposte.finalValue)).toBe(596);
 
@@ -2090,7 +2029,7 @@ describe("attacks", () => {
         ),
         physicalNegation: { standard: 35, slash: 35, strike: 35, pierce: 35 },
         limits: { ...noLimits, maxLevels: 0 },
-        attack: getAttackData(movesets, longsword, attack, false, 0.5),
+        attack: getAttackData(longsword, attack, false, 0.5),
         criticalEffects: crucibleKnightEffects,
       });
     expect(Math.floor(crucibleKnight("Riposte").finalValue)).toBe(833);
@@ -2119,7 +2058,7 @@ describe("attacks", () => {
       },
       physicalNegation: { standard: 10, slash: 0, strike: 10, pierce: 10 },
       limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(movesets, misericorde, "Riposte", false, 0.5),
+      attack: getAttackData(misericorde, "Riposte", false, 0.5),
     });
     expect(Math.floor(misericordeRiposte.finalValue)).toBe(2261);
   });
@@ -2140,7 +2079,7 @@ describe("attacks", () => {
         ),
         physicalNegation: { standard: 35, slash: 35, strike: 35, pierce: 35 },
         limits: { ...noLimits, maxLevels: 0 },
-        attack: getAttackData(movesets, longsword, "R1", false, 0.5),
+        attack: getAttackData(longsword, "R1", false, 0.5),
         scadutreeBlessingRate,
       });
     // The same Longsword +25 R1 that does 331 to the Stormhill Evergaol Crucible Knight, at +20
@@ -2166,14 +2105,8 @@ describe("attacks", () => {
 });
 
 describe("Ashes of War", () => {
-  const ashes: Ashes = JSON.parse(
-    readFileSync(new URL("../../public/ashes.json", import.meta.url), "utf8"),
-  );
-  const movesets = expandMovesets(
-    JSON.parse(readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8")),
-  );
   const skillOf = (name: string, ash: string) => {
-    const result = getAshAttack(ashes, movesets, getWeapon(name), ash, false);
+    const result = getAshAttack(getWeapon(name), ash, false);
     return "skill" in result ? result.skill : result.unavailableReason;
   };
   /**
@@ -2205,14 +2138,11 @@ describe("Ashes of War", () => {
     const weapon = getWeapon(weaponName);
     const offhandWeapon = offhand ? getWeapon(offhand) : undefined;
     const result =
-      typeof ash === "string"
-        ? getAshAttack(ashes, movesets, weapon, ash, twoHanding)
-        : { attack: ash(weapon) };
+      typeof ash === "string" ? getAshAttack(weapon, ash, twoHanding) : { attack: ash(weapon) };
     if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const passive = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).find((buff) => buff.kind === "offhand" && buff.name === weapon.weaponName);
+    const passive = (gameBuffs() as Buff[]).find(
+      (buff) => buff.kind === "offhand" && buff.name === weapon.weaponName,
+    );
     const negation: Partial<Record<AttackPowerType, number>> = negations
       ? {
           [AttackPowerType.MAGIC]: -5,
@@ -2248,7 +2178,7 @@ describe("Ashes of War", () => {
         offhand: {
           weapon: offhandWeapon,
           regularUpgradeLevel: offhandUpgradeLevel,
-          stanceBase: getStanceBase(movesets, offhandWeapon),
+          stanceBase: getStanceBase(offhandWeapon),
         },
       }),
     });
@@ -2303,8 +2233,7 @@ describe("Ashes of War", () => {
       weaponName,
       (weapon) =>
         withOffhandRows(
-          getAttackData(movesets, weapon, "Powerstance L1", false, 0.5)!,
-          movesets,
+          getAttackData(weapon, "Powerstance L1", false, 0.5)!,
           weapon.weaponName,
           getWeapon(offhand).weaponName,
         ),
@@ -2328,9 +2257,7 @@ describe("Ashes of War", () => {
     // stamina, stance 12.38 and 24.47, 77 and 93-95 frames into the animation), and after
     // Determination (10 FP), one handed, 899 and 2212 (10 and 30 stamina, stance 11 and 22, 76 and
     // 95 in). Both hits take the ×1.8 or ×1.6, not just the first
-    const buffList = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const buffList = gameBuffs() as Buff[];
     const buffed = (
       weaponName: string,
       attackName: "R1" | "Charged R2",
@@ -2339,7 +2266,7 @@ describe("Ashes of War", () => {
     ) => {
       const { attack, build } = onNg1Dummy(
         weaponName,
-        (weapon) => getAttackData(movesets, weapon, attackName, twoHanding, 0.5)!,
+        (weapon) => getAttackData(weapon, attackName, twoHanding, 0.5)!,
         true,
         buffList.filter((entry) => entry.name === buff),
         { twoHanding },
@@ -2396,7 +2323,7 @@ describe("Ashes of War", () => {
     // Flame of the Redmanes's fire only scales with Strength (25%, grown 1.8x like the weapon's
     // Strength scaling at +25), whatever the Flame Art weapon's Faith scaling
     const weapon = getWeapon("Flame Art Miséricorde");
-    const result = getAshAttack(ashes, movesets, weapon, "Flame of the Redmanes", false);
+    const result = getAshAttack(weapon, "Flame of the Redmanes", false);
     const build = optimizeBuild({
       weapon,
       regularUpgradeLevel: 25,
@@ -2421,7 +2348,7 @@ describe("Ashes of War", () => {
     // The Heavy Nagakiba's Beast's Roar doesn't scale, so its value at the requirements (18 Str,
     // 22 Dex) is also its value at 99s; 14 levels can't reach them, so the skill does nothing
     const weapon = getWeapon("Heavy Nagakiba");
-    const result = getAshAttack(ashes, movesets, weapon, "Beast's Roar", false);
+    const result = getAshAttack(weapon, "Beast's Roar", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = (maxLevels: number) =>
       optimizeBuild({
@@ -2449,7 +2376,7 @@ describe("Ashes of War", () => {
     // without its Strength: 30 levels two handed reach it (40 × 1.5), one handed they can't
     const weapon = getWeapon("Giant-Crusher");
     const build = (twoHanding: boolean) => {
-      const result = getAshAttack(ashes, movesets, weapon, "Beast's Roar", twoHanding);
+      const result = getAshAttack(weapon, "Beast's Roar", twoHanding);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -2490,7 +2417,7 @@ describe("Ashes of War", () => {
     ];
     const damage = (name: string, ash: string | null, buffs: BuffEffect[]) => {
       const weapon = getWeapon(name);
-      const result = ash ? getAshAttack(ashes, movesets, weapon, ash, false) : undefined;
+      const result = ash ? getAshAttack(weapon, ash, false) : undefined;
       if (result && !("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -2502,7 +2429,7 @@ describe("Ashes of War", () => {
         bonusAttributes: noBonus,
         objective: "totalAttack",
         limits: { ...noLimits, maxLevels: 0 },
-        attack: result ? result.attack : getAttackData(movesets, weapon, "R1", false, 0.5),
+        attack: result ? result.attack : getAttackData(weapon, "R1", false, 0.5),
         buffs,
       }).finalValue;
     };
@@ -2523,7 +2450,7 @@ describe("Ashes of War", () => {
     // build_ash_data.py's STAMINA_FITS)
     const weapon = getWeapon("Backhand Blade");
     const skill = (ash: string) => {
-      const result = getAshAttack(ashes, movesets, weapon, ash, false);
+      const result = getAshAttack(weapon, ash, false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return result.attack;
     };
@@ -2563,9 +2490,7 @@ describe("Ashes of War", () => {
     expect(projectile.status[AttackPowerType.BLEED]).toBe(60);
     // With Ansbach's set (Wise Man's Mask ×1.05, the other pieces ×1.03, for dynastic skills): 639
     // and 921, so the pieces add up to ×1.14 rather than multiplying to ×1.148
-    const allBuffs = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const allBuffs = gameBuffs() as Buff[];
     const ansbach = allBuffs.filter(
       (buff) =>
         buff.kind === "armor" &&
@@ -2611,7 +2536,7 @@ describe("Ashes of War", () => {
     const r1Build = build("Blood Blade", bloodflame, {
       ...sealOptions,
       twoHanding: true,
-      attack: getAttackData(movesets, weapon, "R1", true, 0.5),
+      attack: getAttackData(weapon, "R1", true, 0.5),
     });
     const r1 = r1Build.attackSteps![0];
     expect(r1.map((hit) => Math.floor(hit.damage))).toEqual([514, 514]);
@@ -2708,10 +2633,9 @@ describe("Ashes of War", () => {
     // skills; log 2026-11-28 15-21-28): 1840 with 37 stance and the slash wave 1029 with 11, for 60
     // stamina, the hits 174 and 178 after L2. The pieces add up to ×1.08 (1704 × 1.08 = 1840)
     // rather than multiplying to ×1.0824 (1844), as Ansbach's do (mergeArmorEffects)
-    const spellblade = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.kind === "armor" && buff.name.startsWith("Spellblade's"));
+    const spellblade = (gameBuffs() as Buff[]).filter(
+      (buff) => buff.kind === "armor" && buff.name.startsWith("Spellblade's"),
+    );
     expect(spellblade).toHaveLength(4);
     const { attack, build } = onNg1Dummy(
       "Magic Parrying Dagger",
@@ -2865,7 +2789,7 @@ describe("Ashes of War", () => {
     // Tested in game on a Longsword +25 with 99 in every stat on the training dummy
     const weapon = getWeapon("Longsword");
     const skillSteps = (ash: string, buffs: BuffEffect[] = []) => {
-      const result = getAshAttack(ashes, movesets, weapon, ash, false);
+      const result = getAshAttack(weapon, ash, false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -2923,10 +2847,7 @@ describe("Ashes of War", () => {
       skillSteps(withFollowUp("Flame Spear", "Uncharged"))[0].map((hit) => hit.damage),
     ).toEqual([395, 507]);
     // With the Winged Serpent Helm (×1.1 for fire knight skills): 992 (434 + 558)
-    const helm = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.name === "Winged Serpent Helm");
+    const helm = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Winged Serpent Helm");
     const helmed = skillSteps(withFollowUp("Flame Spear", "Uncharged"), getBuffEffects(helm, 3));
     expect(helmed[0].reduce((sum, hit) => sum + hit.damage, 0)).toBe(992);
     // Charged: 1311 (638 thrust with the buff, 673 projectile)
@@ -2982,13 +2903,7 @@ describe("Ashes of War", () => {
       // and on a poisoned target 4666, the extra 5% of the training dummy's 74212 HP plus 250
       const weapon = getWeapon("Poison Longsword");
       const moth = (target: string) => {
-        const result = getAshAttack(
-          ashes,
-          movesets,
-          weapon,
-          withFollowUp("Poison Moth Flight", target),
-          false,
-        );
+        const result = getAshAttack(weapon, withFollowUp("Poison Moth Flight", target), false);
         if (!("attack" in result)) throw new Error(result.unavailableReason);
         return optimizeBuild({
           weapon,
@@ -3239,20 +3154,11 @@ describe("Ashes of War", () => {
     // gets it, 860. Tapped, it's its early release: one hit and a thrust with less stance (er-logger,
     // 2026-11-26, on a Quality Gargoyle's Halberd +25: 249 with 2.5 stance, then 1396 with 7.5)
     const weapon = getWeapon("Spear");
-    const result = getAshAttack(ashes, movesets, weapon, "Charge Forth", false);
+    const result = getAshAttack(weapon, "Charge Forth", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const tap = getAshAttack(
-      ashes,
-      movesets,
-      weapon,
-      withFollowUp("Charge Forth", "Uncharged"),
-      false,
-    );
+    const tap = getAshAttack(weapon, withFollowUp("Charge Forth", "Uncharged"), false);
     if (!("attack" in tap)) throw new Error(tap.unavailableReason);
-    const icon = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.name === "Godfrey Icon");
+    const icon = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Godfrey Icon");
     const hits = (buffs: BuffEffect[], attack = result.attack) =>
       optimizeBuild({
         weapon,
@@ -3328,13 +3234,7 @@ describe("Ashes of War", () => {
     // 321 + 554), then
     // 887 with the follow-up R2, a chain
     const weapon = getWeapon("Great Mace");
-    const result = getAshAttack(
-      ashes,
-      movesets,
-      weapon,
-      withFollowUp("Earthshaker", " chain"),
-      false,
-    );
+    const result = getAshAttack(weapon, withFollowUp("Earthshaker", " chain"), false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attackSteps } = optimizeBuild({
       weapon,
@@ -3357,7 +3257,7 @@ describe("Ashes of War", () => {
     ]);
     // Eruption: its weapon hits (552 and 674), then its lava: one hit of 136 with 5 stance, and ticks of
     // 136 with 3 stance each
-    const eruption = getAshAttack(ashes, movesets, weapon, "Eruption", false);
+    const eruption = getAshAttack(weapon, "Eruption", false);
     if (!("attack" in eruption)) throw new Error(eruption.unavailableReason);
     const eruptionHits = optimizeBuild({
       weapon,
@@ -3383,8 +3283,7 @@ describe("Ashes of War", () => {
     ]);
     // A skill that's one chain is listed by its name alone
     expect(
-      getAshChoices(ashes).find(({ value }) => value === withFollowUp("Earthshaker", " chain"))!
-        .label,
+      getAshChoices().find(({ value }) => value === withFollowUp("Earthshaker", " chain"))!.label,
     ).toBe("Earthshaker");
   });
 
@@ -3461,7 +3360,7 @@ describe("Ashes of War", () => {
     // Tested in game: a Greatsword +25 with 99 in every stat on the training dummy does 1695 in one
     // hit
     const weapon = getWeapon("Greatsword");
-    const result = getAshAttack(ashes, movesets, weapon, "Giant Hunt", false);
+    const result = getAshAttack(weapon, "Giant Hunt", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -3495,13 +3394,7 @@ describe("Ashes of War", () => {
 
   it("hits 4 times with Golden Land's wave", () => {
     const weapon = getWeapon("Greatsword");
-    const result = getAshAttack(
-      ashes,
-      movesets,
-      weapon,
-      withFollowUp("Golden Land", " chain"),
-      false,
-    );
+    const result = getAshAttack(weapon, withFollowUp("Golden Land", " chain"), false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attackSteps } = optimizeBuild({
       weapon,
@@ -3533,13 +3426,7 @@ describe("Ashes of War", () => {
       76, 112, 145, 290, 308, 326, 334,
     ]);
     const sacredClub = getWeapon("Sacred Large Club");
-    const sacredResult = getAshAttack(
-      ashes,
-      movesets,
-      sacredClub,
-      withFollowUp("Golden Land", " chain"),
-      false,
-    );
+    const sacredResult = getAshAttack(sacredClub, withFollowUp("Golden Land", " chain"), false);
     if (!("attack" in sacredResult)) throw new Error(sacredResult.unavailableReason);
     expect(
       optimizeBuild({
@@ -3569,32 +3456,30 @@ describe("Ashes of War", () => {
     ]);
     // The Great Club's fixed Golden Land, also right in game at +25 with 99 in every stat
     const club = getWeapon("Great Club");
-    const clubAttacks = getAshAttacks(ashes, movesets, club, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon: club,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) =>
-            step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
+    const clubAttacks = getAshAttacks(club, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon: club,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
           ),
-        ];
-      },
-    );
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) =>
+          step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
+        ),
+      ];
+    });
     expect(clubAttacks).toEqual([
       [
         undefined,
@@ -3646,7 +3531,7 @@ describe("Ashes of War", () => {
     // Tested in game on a Greatsword +25 with 99 in every stat: one hit, 1584 close (the tush) or
     // 1132 further away (the shockwave); the close one counts, and the shockwave is shown but not counted
     const weapon = getWeapon("Greatsword");
-    const result = getAshAttack(ashes, movesets, weapon, "Golden Slam", false);
+    const result = getAshAttack(weapon, "Golden Slam", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attackSteps } = optimizeBuild({
       weapon,
@@ -3673,7 +3558,7 @@ describe("Ashes of War", () => {
     // Ground Slam is the same: only its tush counts, and its shockwave is shown but not counted
     // (tested in game on a Heavy Great Katana +25 with 99 in every stat: 1902 and 36 stance close,
     // or 1050 and 12 further away)
-    const groundSlam = getAshAttack(ashes, movesets, weapon, "Ground Slam", false);
+    const groundSlam = getAshAttack(weapon, "Ground Slam", false);
     if (!("attack" in groundSlam)) throw new Error(groundSlam.unavailableReason);
     expect(groundSlam.attack.steps).toMatchObject([
       [{ kind: "Tush" }, { kind: "Shockwave", notCounted: true }],
@@ -3681,7 +3566,7 @@ describe("Ashes of War", () => {
     // So is the Rotten Staff's Erdtree Slam: tested in game at +10 with 99 in every stat, 1441 with 36
     // stance close (the tush), or 1169 further away (the shockwave)
     const staff = getWeapon("Rotten Staff");
-    const erdtreeSlam = getAshAttack(ashes, movesets, staff, "Lion's Claw", false);
+    const erdtreeSlam = getAshAttack(staff, "Lion's Claw", false);
     if (!("attack" in erdtreeSlam)) throw new Error(erdtreeSlam.unavailableReason);
     expect(
       optimizeBuild({
@@ -3708,7 +3593,7 @@ describe("Ashes of War", () => {
     ]);
     // The Staff of the Avatar's is right in game too at +10 with 99 in every stat: 2175 with 36 stance
     const avatar = getWeapon("Staff of the Avatar");
-    const avatarSlam = getAshAttack(ashes, movesets, avatar, "Lion's Claw", false);
+    const avatarSlam = getAshAttack(avatar, "Lion's Claw", false);
     if (!("attack" in avatarSlam)) throw new Error(avatarSlam.unavailableReason);
     expect(
       optimizeBuild({
@@ -3765,7 +3650,7 @@ describe("Ashes of War", () => {
     // Tested in game on a Greatsword +25 with 99 in every stat: 1505 in total, the weapon hit and
     // its three rings, which stack
     const weapon = getWeapon("Greatsword");
-    const result = getAshAttack(ashes, movesets, weapon, "Gravitas", false);
+    const result = getAshAttack(weapon, "Gravitas", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attackSteps, finalValue } = optimizeBuild({
       weapon,
@@ -3807,7 +3692,7 @@ describe("Ashes of War", () => {
     // Tested in game: Dryleaf Arts +25 with 99 in every stat on the training dummy, 1731 damage and 28
     // stance
     const weapon = getWeapon("Dryleaf Arts");
-    const result = getAshAttack(ashes, movesets, weapon, "Dryleaf Whirlwind", false);
+    const result = getAshAttack(weapon, "Dryleaf Whirlwind", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -3875,7 +3760,7 @@ describe("Ashes of War", () => {
     expect(dragon.attackStancePerSecond).toBeCloseTo(normal.attackStancePerSecond! * 0.2);
     // Palm Blast: uncharged 954 (20 stance), charged 1996 (36 stance)
     const palmBlast = (level: string) => {
-      const palm = getAshAttack(ashes, movesets, weapon, withFollowUp("Palm Blast", level), false);
+      const palm = getAshAttack(weapon, withFollowUp("Palm Blast", level), false);
       if (!("attack" in palm)) throw new Error(palm.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -3945,7 +3830,7 @@ describe("Ashes of War", () => {
     // Tested in game on a Longsword +25 with 99 in every stat on the training dummy: 490 (7.5 stance)
     // and 370 (5 stance)
     const weapon = getWeapon("Longsword");
-    const result = getAshAttack(ashes, movesets, weapon, "Cragblade", false);
+    const result = getAshAttack(weapon, "Cragblade", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attackSteps } = optimizeBuild({
       weapon,
@@ -3975,7 +3860,7 @@ describe("Ashes of War", () => {
     // with 7.5 at 129 (128 here), 25 stamina at each. L2 mashed, the next cast's animation started
     // 172 frames after the first's (172 here); it did 1352 and 1073, with the first cast's buff
     const weapon = getWeapon("Occult Giant-Crusher");
-    const result = getAshAttack(ashes, movesets, weapon, "Cragblade", false);
+    const result = getAshAttack(weapon, "Cragblade", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
     const { stepTimes, cycleTimes, stamina } = result.attack;
@@ -4017,8 +3902,6 @@ describe("Ashes of War", () => {
     // ice spikes 672 and the shatter 96 (768 in total), and 140 frost (70 each)
     const weapon = getWeapon("Longsword");
     const result = getAshAttack(
-      ashes,
-      movesets,
       weapon,
       withFollowUp("Divine Beast Frost Stomp", "Uncharged"),
       false,
@@ -4043,8 +3926,6 @@ describe("Ashes of War", () => {
     expect(attackSteps!.flat().map((hit) => hit.damage)).toEqual([672, 96]);
     expect(attackStatus![AttackPowerType.FROST]).toBe(140);
     const charged = getAshAttack(
-      ashes,
-      movesets,
       weapon,
       withFollowUp("Divine Beast Frost Stomp", "Charged"),
       false,
@@ -4083,8 +3964,6 @@ describe("Ashes of War", () => {
     const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
     const version = (followUp: string) => {
       const result = getAshAttack(
-        ashes,
-        movesets,
         weapon,
         withFollowUp("Divine Beast Frost Stomp", followUp),
         false,
@@ -4140,7 +4019,7 @@ describe("Ashes of War", () => {
     // (205); about 95 frost (20 a tick and 20 for the explosion, less what wears off meanwhile)
     const weapon = getWeapon("Longsword");
     const build = (ash: string) => {
-      const result = getAshAttack(ashes, movesets, weapon, ash, false, 0.5, true);
+      const result = getAshAttack(weapon, ash, false, 0.5, true);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -4183,7 +4062,7 @@ describe("Ashes of War", () => {
     const claymore = getWeapon("Magic Claymore");
     const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
     const claymoreBuild = (ash: string) => {
-      const result = getAshAttack(ashes, movesets, claymore, ash, false, 0.5, true);
+      const result = getAshAttack(claymore, ash, false, 0.5, true);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       const { attackSteps } = optimizeBuild({
         weapon: claymore,
@@ -4255,10 +4134,7 @@ describe("Ashes of War", () => {
     // ×1.08, would give 391, 147, 320; 654, 320, 64, 2913)
     const weapon = getWeapon("Watchdog's Keen Greatsword");
     const buffs = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) =>
+      (gameBuffs() as Buff[]).filter((buff) =>
         [
           "Shard of Alexander",
           "Magic Scorpion Charm",
@@ -4272,8 +4148,6 @@ describe("Ashes of War", () => {
     );
     const build = (followUp: string) => {
       const result = getAshAttack(
-        ashes,
-        movesets,
         weapon,
         withFollowUp("Ghostflame Call", followUp),
         false,
@@ -4337,7 +4211,7 @@ describe("Ashes of War", () => {
     // The weapon hit gets the skill's frost weapon buff (60, like a grease), the mist burst applies
     // 60, and the lingering cloud 120 each tick (every 0.7s for 4s)
     const weapon = getWeapon("Longsword");
-    const result = getAshAttack(ashes, movesets, weapon, "Chilling Mist", false);
+    const result = getAshAttack(weapon, "Chilling Mist", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attackSteps, attackStatus } = optimizeBuild({
       weapon,
@@ -4366,7 +4240,7 @@ describe("Ashes of War", () => {
     // mist's burst 60 frost at 71 (72 here), the cloud 120 frost at 113 (115 here) and 42 later
     // (every 42 here), where the dummy was frostbitten; 38 stamina at 70-71
     const weapon = getWeapon("Magic Giant-Crusher");
-    const result = getAshAttack(ashes, movesets, weapon, "Chilling Mist", false);
+    const result = getAshAttack(weapon, "Chilling Mist", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
     expect({
@@ -4407,7 +4281,7 @@ describe("Ashes of War", () => {
     // Tested in game: about 85 blood loss on a Blood Great Katana +25 with 99 in every stat, its 60
     // with the weapon's Arcane correction for blood loss (×1.435)
     const weapon = getWeapon("Blood Great Katana");
-    const result = getAshAttack(ashes, movesets, weapon, "Bloody Slash", false);
+    const result = getAshAttack(weapon, "Bloody Slash", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attackSteps } = optimizeBuild({
       weapon,
@@ -4429,7 +4303,7 @@ describe("Ashes of War", () => {
     // Blood Blade on a Bloody Longsword +25 (tested in game): the slash's own 55 and the weapon's
     // blood loss, and the projectile's 60, both with the weapon's Arcane correction
     const bloodyLongsword = getWeapon("Bloody Longsword");
-    const bloodBlade = getAshAttack(ashes, movesets, bloodyLongsword, "Blood Blade", false);
+    const bloodBlade = getAshAttack(bloodyLongsword, "Blood Blade", false);
     if (!("attack" in bloodBlade)) throw new Error(bloodBlade.unavailableReason);
     const bloodBladeSteps = optimizeBuild({
       weapon: bloodyLongsword,
@@ -4451,9 +4325,7 @@ describe("Ashes of War", () => {
   });
 
   describe("blood and blink skills on the NG+1 dummy", () => {
-    const allBuffs = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const allBuffs = gameBuffs() as Buff[];
     // OFFLINE ONLY's setup in these logs (inferred from the numbers): the Shard of Alexander and four
     // Rakshasa pieces, the pieces multiplied (×1.0824; adding them, ×1.08, gives 1-2 lower), and
     // Golden Vow (the skill) where it showed
@@ -4472,7 +4344,7 @@ describe("Ashes of War", () => {
     const buffs = (...names: string[]) => [...rakshasa, ...named(...names)];
     const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
     const skill = (weaponName: string, ash: string) => {
-      const result = getAshAttack(ashes, movesets, getWeapon(weaponName), ash, false);
+      const result = getAshAttack(getWeapon(weaponName), ash, false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return result.attack;
     };
@@ -4672,7 +4544,7 @@ describe("Ashes of War", () => {
     // frames after L2 (STEP_START_DELAY) and takes stamina 34 after it, at its WeaponArtFPConsumption
     // event (330, 32 frames in, when it fires its sparks), which takes stamina for skills without FP
     const weapon = getWeapon("Firespark Perfume Bottle");
-    const result = getAshAttack(ashes, movesets, weapon, "Rolling Sparks", false);
+    const result = getAshAttack(weapon, "Rolling Sparks", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const frames = (time: number) => Math.round(time * 60);
     expect(result.attack.stepTimes![0].hitTimes!.map((time) => frames(time!)).at(-1)).toBe(103);
@@ -4706,7 +4578,7 @@ describe("Ashes of War", () => {
     // with 3.2 stance and 54 frost (twice in two casts), 96-112 frames after L2 (103 here); 10
     // stamina 33-34 frames after L2 and 10 more 52 later (20 here)
     const weapon = getWeapon("Chilling Perfume Bottle");
-    const result = getAshAttack(ashes, movesets, weapon, "Rolling Sparks", false);
+    const result = getAshAttack(weapon, "Rolling Sparks", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
     expect(frames(result.attack.stepTimes![0].hitTimes!.at(-1))).toBe(103);
@@ -4748,7 +4620,7 @@ describe("Ashes of War", () => {
     // and 807 at 40, 64, 74 and 96 frames into its animation, and a Keen Great Katana +25's (609040200)
     // 858, 428, 428 and 1026 at 51, 75, 85 and 107, both 33 stamina (7, 7, 7, 12)
     const weapon = getWeapon("Bloody Longsword");
-    const result = getAshAttack(ashes, movesets, weapon, "Repeating Thrust", false);
+    const result = getAshAttack(weapon, "Repeating Thrust", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attackSteps } = optimizeBuild({
       weapon,
@@ -4781,13 +4653,7 @@ describe("Ashes of War", () => {
     // and the R2 566, 645, and 692
     const weapon = getWeapon("Great Katana");
     const steps = (followUp: string) => {
-      const result = getAshAttack(
-        ashes,
-        movesets,
-        weapon,
-        withFollowUp("Overhead Stance", followUp),
-        false,
-      );
+      const result = getAshAttack(weapon, withFollowUp("Overhead Stance", followUp), false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -4809,7 +4675,7 @@ describe("Ashes of War", () => {
     expect(steps("R1")[0].map((hit) => hit.damage)).toEqual([1008]);
     expect(steps("R2")[0].map((hit) => hit.damage)).toEqual([566, 645, 692]);
     // Piercing Fang: one hit of 1454 (33 stance)
-    const fang = getAshAttack(ashes, movesets, weapon, "Piercing Fang", false);
+    const fang = getAshAttack(weapon, "Piercing Fang", false);
     if (!("attack" in fang)) throw new Error(fang.unavailableReason);
     expect(
       optimizeBuild({
@@ -4844,7 +4710,7 @@ describe("Ashes of War", () => {
     const weapon = getWeapon("Keen Great Katana");
     const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
     const build = (ash: string) => {
-      const result = getAshAttack(ashes, movesets, weapon, ash, false);
+      const result = getAshAttack(weapon, ash, false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       const { attackSteps } = optimizeBuild({
         weapon,
@@ -4913,7 +4779,7 @@ describe("Ashes of War", () => {
     // (10 stance), and the bullet 1219 (25 stance) with 160 frost
     const weapon = getWeapon("Spear");
     const steps = (ash: string) => {
-      const result = getAshAttack(ashes, movesets, weapon, ash, false);
+      const result = getAshAttack(weapon, ash, false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -4956,7 +4822,7 @@ describe("Ashes of War", () => {
     ]);
     // Loretta's War Sickle's own, also right in game at +25 with 99 in every stat: 572 and 1411
     const sickle = getWeapon("Loretta's War Sickle");
-    const sickleResult = getAshAttack(ashes, movesets, sickle, "Lion's Claw", false);
+    const sickleResult = getAshAttack(sickle, "Lion's Claw", false);
     if (!("attack" in sickleResult)) throw new Error(sickleResult.unavailableReason);
     expect(
       optimizeBuild({
@@ -5055,7 +4921,7 @@ describe("Ashes of War", () => {
     // Tested in game on a Blood Smithscript Dagger +25 with 99 in every stat on the training dummy:
     // one hit of 571, 3 stance, and 50 blood loss
     const weapon = getWeapon("Blood Smithscript Dagger");
-    const result = getAshAttack(ashes, movesets, weapon, "Piercing Throw", false);
+    const result = getAshAttack(weapon, "Piercing Throw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attackSteps } = optimizeBuild({
       weapon,
@@ -5096,7 +4962,7 @@ describe("Ashes of War", () => {
     // dummy (log 2026-11-27 19-31-24): 1945 and 39 stance, 100-101 frames into its animation, 42
     // stamina
     const weapon = getWeapon("Great Stars");
-    const result = getAshAttack(ashes, movesets, weapon, "Prayerful Strike", false);
+    const result = getAshAttack(weapon, "Prayerful Strike", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attackSteps } = optimizeBuild({
       weapon,
@@ -5126,13 +4992,7 @@ describe("Ashes of War", () => {
     // 45 bleed) 54-56 frames into the leap, then 325 and 838 at 46-47 and 72-75, 15 then 30 (10, 20)
     // stamina, and the R2 after it 590 at 40-43, 19 stamina
     const weapon = getWeapon("Beast Claw");
-    const result = getAshAttack(
-      ashes,
-      movesets,
-      weapon,
-      withFollowUp("Raging Beast", " chain"),
-      false,
-    );
+    const result = getAshAttack(weapon, withFollowUp("Raging Beast", " chain"), false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attackSteps } = optimizeBuild({
       weapon,
@@ -5158,7 +5018,7 @@ describe("Ashes of War", () => {
     // press: 937 before the final attack, 1507 after it, and 2299 once the fire runs out (5 ticks
     // of 198)
     const weapon = getWeapon("Great Stars");
-    const result = getAshAttack(ashes, movesets, weapon, "Prelate's Charge", false);
+    const result = getAshAttack(weapon, "Prelate's Charge", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attackSteps, finalValue } = optimizeBuild({
       weapon,
@@ -5208,7 +5068,7 @@ describe("Ashes of War", () => {
     // Tested in game: a Beast Crest Heater Shield +25 with 99 in every stat on the training dummy
     // fires 3 swords of 185 each, 555 in total (the swords' 270 magic doesn't scale), and 9 stance
     const weapon = getWeapon("Beast Crest Heater Shield");
-    const result = getAshAttack(ashes, movesets, weapon, "Carian Retaliation", false);
+    const result = getAshAttack(weapon, "Carian Retaliation", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     // A one-off: each use needs an enemy's attack to parry, so its values per second last until
     // anything can follow it, its R1/R2 cancel 48 frames from the press. A successful parry keeps
@@ -5248,13 +5108,7 @@ describe("Ashes of War", () => {
     // 32 and 30 at 68 (50), and the follow-up 10 FP
     const build = (weaponName: string, defense: number, slashNegation = 0) => {
       const weapon = getWeapon(weaponName);
-      const result = getAshAttack(
-        ashes,
-        movesets,
-        weapon,
-        withFollowUp("Savage Lion's Claw", " chain"),
-        false,
-      );
+      const result = getAshAttack(weapon, withFollowUp("Savage Lion's Claw", " chain"), false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       const { attackSteps } = optimizeBuild({
         weapon,
@@ -5326,13 +5180,13 @@ describe("Ashes of War", () => {
     // 2026-11-26). Its chain throw is 40010, then 40000 again (er-logger 2026-11-29 14-16-16, the
     // Claws of Night): a chain of the two, the same daggers each
     expect(
-      getAshChoices(ashes)
+      getAshChoices()
         .filter(({ value }) => value.startsWith("Scattershot Throw"))
         .map(({ value }) => value),
     ).toEqual([withFollowUp("Scattershot Throw", " chain")]);
     const build = (weaponName: string, defense: number, pierceNegation = 0) => {
       const weapon = getWeapon(weaponName);
-      const result = getAshAttack(ashes, movesets, weapon, "Scattershot Throw", false);
+      const result = getAshAttack(weapon, "Scattershot Throw", false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       const { attackSteps } = optimizeBuild({
         weapon,
@@ -5372,7 +5226,7 @@ describe("Ashes of War", () => {
     // Tested in game on a Blood Brass Shield +25 with 99 in every stat on the training dummy: one hit
     // of 456, with 6.9 stance and 118 blood loss
     const weapon = getWeapon("Blood Brass Shield");
-    const result = getAshAttack(ashes, movesets, weapon, "Shield Bash", false);
+    const result = getAshAttack(weapon, "Shield Bash", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attackSteps } = optimizeBuild({
       weapon,
@@ -5398,20 +5252,12 @@ describe("Ashes of War", () => {
   });
 
   it("matches Shield Crash in game", () => {
-    expect(getAshChoices(ashes).map(({ label }) => label)).toContain(
-      "Shield Crash (Fully charged)",
-    );
+    expect(getAshChoices().map(({ label }) => label)).toContain("Shield Crash (Fully charged)");
     // Tested in game on a Blood Brass Shield +25 with 99 in every stat on the training dummy, fully
     // charged: 192 three times, 192, and 362, with 4.1 stance (6.9 for the last) and 11.8 blood loss
     // (117.7 for the last two)
     const weapon = getWeapon("Blood Brass Shield");
-    const result = getAshAttack(
-      ashes,
-      movesets,
-      weapon,
-      withFollowUp("Shield Crash", "Fully charged"),
-      false,
-    );
+    const result = getAshAttack(weapon, withFollowUp("Shield Crash", "Fully charged"), false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attackSteps } = optimizeBuild({
       weapon,
@@ -5444,7 +5290,7 @@ describe("Ashes of War", () => {
     // Tested in game on a Bloody Spear +25 with 99 in every stat on the training dummy: one hit of
     // 616 with 25 stance, and 677 with the Smithing Talisman (×1.1 for thrown weapon skills)
     const weapon = getWeapon("Bloody Spear");
-    const result = getAshAttack(ashes, movesets, weapon, "Spectral Lance", false);
+    const result = getAshAttack(weapon, "Spectral Lance", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = (buffs: BuffEffect[] = []) =>
       optimizeBuild({
@@ -5469,17 +5315,14 @@ describe("Ashes of War", () => {
       [[616, 25]],
     ]);
     expect(attackNote).toMatch(/head/);
-    const talisman = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.name === "Smithing Talisman");
+    const talisman = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Smithing Talisman");
     expect(build(getBuffEffects(talisman, 3)).attackSteps![0][0].damage).toBe(677);
     // And with er-logger on an Occult Pike +25 on the NG+1 training dummy (144.4 defense, -30%
     // pierce negation; log 2026-11-27 20-50-35): 833 with 25 stance, or 1249 with 37.5 on a headshot (×1.5 both). It
     // takes 28 stamina 70 frames into the animation, lands 75 to 84 in as the lance flies (79 from
     // the press here, HIT_TIME_FITS), and can be used again every 143 frames (144 here)
     const occultPike = getWeapon("Occult Pike");
-    const pikeResult = getAshAttack(ashes, movesets, occultPike, "Spectral Lance", false);
+    const pikeResult = getAshAttack(occultPike, "Spectral Lance", false);
     if (!("attack" in pikeResult)) throw new Error(pikeResult.unavailableReason);
     const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
     expect(pikeResult.attack.stepTimes![0].hitTimes!.map(frames)).toEqual([79]);
@@ -5513,13 +5356,7 @@ describe("Ashes of War", () => {
     // 185 four times and 873, then 185 three times and 957, with 4.2 stance (6 and 14.4)
     const build = (name: string, defense: number) => {
       const weapon = getWeapon(name);
-      const result = getAshAttack(
-        ashes,
-        movesets,
-        weapon,
-        withFollowUp("Spinning Gravity Thrust", " chain"),
-        false,
-      );
+      const result = getAshAttack(weapon, withFollowUp("Spinning Gravity Thrust", " chain"), false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -5574,8 +5411,6 @@ describe("Ashes of War", () => {
     // stamina window (3 a window, the last 17: 29), rolled out of at 242; #2's at 26, 36, 46 and 64
     // (3 a window, the last 22: 31), rolled out of at 108, 2 frames after the earliest roll here
     const result = getAshAttack(
-      ashes,
-      movesets,
       getWeapon("Heavy Greatsword"),
       withFollowUp("Spinning Gravity Thrust", " chain"),
       false,
@@ -5597,13 +5432,7 @@ describe("Ashes of War", () => {
     // all, the same with 10 Intelligence and Faith)
     const build = (name: string) => {
       const weapon = getWeapon(name);
-      const result = getAshAttack(
-        ashes,
-        movesets,
-        weapon,
-        withFollowUp("Spinning Slash", " chain"),
-        false,
-      );
+      const result = getAshAttack(weapon, withFollowUp("Spinning Slash", " chain"), false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -5677,13 +5506,7 @@ describe("Ashes of War", () => {
     },
   ])("matches Spinning Slash on a $name in game", ({ name, stamina, damage }) => {
     const weapon = getWeapon(name);
-    const result = getAshAttack(
-      ashes,
-      movesets,
-      weapon,
-      withFollowUp("Spinning Slash", " chain"),
-      false,
-    );
+    const result = getAshAttack(weapon, withFollowUp("Spinning Slash", " chain"), false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attack } = result;
     const frames = (time: number) => Math.round(time * 60);
@@ -5718,7 +5541,7 @@ describe("Ashes of War", () => {
     // stamina 41 at 45; the next L2's animation 101 frames after the first's (103 here); a roll
     // (B released 74 frames in) started 77 frames in (75 here; the spears' 40300 would be ~86)
     const weapon = getWeapon("Great Épée");
-    const result = getAshAttack(ashes, movesets, weapon, "Impaling Thrust", false);
+    const result = getAshAttack(weapon, "Impaling Thrust", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attack } = result;
     const frames = (time: number) => Math.round(time * 60);
@@ -5771,9 +5594,7 @@ describe("Ashes of War", () => {
 
   it("lists each version of a weapon's fixed skill", () => {
     const variants = (name: string) =>
-      getAshAttacks(ashes, movesets, getWeapon(name), "Lion's Claw", false).map(
-        ({ variant }) => variant?.short,
-      );
+      getAshAttacks(getWeapon(name), "Lion's Claw", false).map(({ variant }) => variant?.short);
     // A stance's follow-ups
     expect(variants("Moonveil")).toEqual(["R1", "R2"]);
     // A fixed skill with one version (the Dragon Halberd's one chain, and the Bloodhound's Fang's:
@@ -5788,16 +5609,12 @@ describe("Ashes of War", () => {
 
   it("makes Moon-and-Fire Stance's R1 a chain", () => {
     // Rellana's Twin Blades' fixed skill: its R1 (three steps) as a chain, and its R2 on its own
-    const variants = getAshAttacks(
-      ashes,
-      movesets,
-      getWeapon("Rellana's Twin Blades"),
-      "Lion's Claw",
-      false,
-    ).map(({ ash, variant }) => {
-      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-      return [variant?.short, ash.attack.steps.map((step) => step.length), !!ash.attack.chain];
-    });
+    const variants = getAshAttacks(getWeapon("Rellana's Twin Blades"), "Lion's Claw", false).map(
+      ({ ash, variant }) => {
+        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+        return [variant?.short, ash.attack.steps.map((step) => step.length), !!ash.attack.chain];
+      },
+    );
     expect(variants).toEqual([
       ["R1 chain", [4, 4, 2], true],
       ["R2", [7], false],
@@ -5808,7 +5625,7 @@ describe("Ashes of War", () => {
     const frames = (seconds: number | undefined) =>
       seconds == null ? null : Math.round(seconds * 60);
     const versions = (weaponName: string, choice: string, limit?: ChainLimit) =>
-      getAshAttacks(ashes, movesets, getWeapon(weaponName), choice, false, 0.5, false, limit).map(
+      getAshAttacks(getWeapon(weaponName), choice, false, 0.5, false, limit).map(
         ({ ash, variant }) =>
           "attack" in ash
             ? {
@@ -5848,7 +5665,7 @@ describe("Ashes of War", () => {
     const weapon = getWeapon("Longsword");
     const chain = withFollowUp("Glintstone Pebble", " chain");
     const weights = (sumChains: boolean) => {
-      const result = getAshAttack(ashes, movesets, weapon, chain, false, 0.5, sumChains);
+      const result = getAshAttack(weapon, chain, false, 0.5, sumChains);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return result.attack.weights;
     };
@@ -5857,8 +5674,6 @@ describe("Ashes of War", () => {
     // A skill with a follow-up counts as a chain too
     const followUp = (sumChains: boolean) => {
       const result = getAshAttack(
-        ashes,
-        movesets,
         weapon,
         withFollowUp("Ghostflame Call", "R2"),
         false,
@@ -5870,7 +5685,7 @@ describe("Ashes of War", () => {
     };
     expect(followUp(false)).toEqual([[2 / 3, 1 / 3], true]);
     expect(followUp(true)).toEqual([[1, 1], true]);
-    const r1 = getAttackData(movesets, weapon, "R1", false, 0.5, true)!;
+    const r1 = getAttackData(weapon, "R1", false, 0.5, true)!;
     expect(r1.weights.every((weight) => weight === 1)).toBe(true);
   });
 
@@ -5880,13 +5695,7 @@ describe("Ashes of War", () => {
     // meeting its 22 Strength requirement; the projectile's physical attack doesn't scale with stats)
     const weapon = getWeapon("Dragon Halberd");
     const damage = (upgradeLevel: number, str: number, dex: number, twoHanding: boolean) => {
-      const result = getAshAttack(
-        ashes,
-        movesets,
-        weapon,
-        withFollowUp("Spinning Slash", " chain"),
-        twoHanding,
-      );
+      const result = getAshAttack(weapon, withFollowUp("Spinning Slash", " chain"), twoHanding);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -5907,15 +5716,7 @@ describe("Ashes of War", () => {
     };
     expect(damage(0, 99, 99, false)).toEqual([[256], [151, 267, 140]]);
     // Stance: 31.75 for the whole chain, the projectile's stance motion value alone (5, not its flat 10)
-    const steps = getAshAttack(
-      ashes,
-      movesets,
-      weapon,
-      withFollowUp("Spinning Slash", " chain"),
-      false,
-      0.5,
-      true,
-    );
+    const steps = getAshAttack(weapon, withFollowUp("Spinning Slash", " chain"), false, 0.5, true);
     if (!("attack" in steps)) throw new Error(steps.unavailableReason);
     const { attackStance } = optimizeBuild({
       weapon,
@@ -5961,13 +5762,7 @@ describe("Ashes of War", () => {
   it("uses each weapon's Spinning Slash", () => {
     const steps = (name: string) => {
       const weapon = getWeapon(name);
-      const result = getAshAttack(
-        ashes,
-        movesets,
-        weapon,
-        withFollowUp("Spinning Slash", " chain"),
-        false,
-      );
+      const result = getAshAttack(weapon, withFollowUp("Spinning Slash", " chain"), false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return result.attack.steps.map((step) => step.length);
     };
@@ -5982,7 +5777,7 @@ describe("Ashes of War", () => {
     // A loop, offered on its own and each follow-up on its own (Ghostflame Call only with its
     // follow-ups)
     expect(
-      getAshChoices(ashes)
+      getAshChoices()
         .map(({ label }) => label)
         .filter((label) => /^(Spinning Strikes|Ghostflame Call)\b/.test(label)),
     ).toEqual([
@@ -5996,7 +5791,7 @@ describe("Ashes of War", () => {
     // 5.6 stance and 55 blood loss, then its R1 481 and 703, or its R2 589 and 1177
     const weapon = getWeapon("Scythe");
     const build = (choice: string) => {
-      const result = getAshAttack(ashes, movesets, weapon, choice, false);
+      const result = getAshAttack(weapon, choice, false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -6041,7 +5836,7 @@ describe("Ashes of War", () => {
     const frames = (seconds: number) => Math.round(seconds * 60);
     const glaive = getWeapon("Glaive");
     const timed = (choice: string) => {
-      const result = getAshAttack(ashes, movesets, glaive, choice, false);
+      const result = getAshAttack(glaive, choice, false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       const { stepTimes, cycleTimes, stamina } = result.attack;
       return {
@@ -6092,7 +5887,7 @@ describe("Ashes of War", () => {
     const frames = (seconds: number) => Math.round(seconds * 60);
     const build = (name: string, ng1 = false) => {
       const weapon = getWeapon(name);
-      const result = getAshAttack(ashes, movesets, weapon, "Spinning Weapon", false);
+      const result = getAshAttack(weapon, "Spinning Weapon", false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       if (ng1) {
         const { stepTimes, cycleTimes, stamina } = result.attack;
@@ -6152,8 +5947,6 @@ describe("Ashes of War", () => {
     const frames = (seconds: number) => Math.round(seconds * 60);
     const timed = (followUp: string) => {
       const result = getAshAttack(
-        ashes,
-        movesets,
         getWeapon("Broadsword"),
         withFollowUp("Square Off", followUp),
         false,
@@ -6169,22 +5962,13 @@ describe("Ashes of War", () => {
     expect(timed("R1")).toEqual({ hits: [32], roll: 76, stamina: [24] });
     expect(timed("R2")).toEqual({ hits: [50], roll: 96, stamina: [41] });
     const cameo = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Rellana's Cameo"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Rellana's Cameo"),
       3,
     );
     // The Broadsword was tested on the dummy with its negations (slash -10, strike -20, pierce -30)
     const build = (followUp: string, buffs: BuffEffect[] = [], name = "Bloody Longsword") => {
       const weapon = getWeapon(name);
-      const result = getAshAttack(
-        ashes,
-        movesets,
-        weapon,
-        withFollowUp("Square Off", followUp),
-        false,
-      );
+      const result = getAshAttack(weapon, withFollowUp("Square Off", followUp), false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -6228,13 +6012,7 @@ describe("Ashes of War", () => {
     // frames into it, 142 pressed late (140 here), and a roll pressed 132 frames in came out at 133
     // (132 here). Rolls buffered in the stamp alone came out 57-58 frames into it, 59-60 after L2 (58
     // here)
-    const upwardCut = getAshAttack(
-      ashes,
-      movesets,
-      getWeapon("Heavy Giant-Crusher"),
-      "Stamp (Upward Cut)",
-      false,
-    );
+    const upwardCut = getAshAttack(getWeapon("Heavy Giant-Crusher"), "Stamp (Upward Cut)", false);
     if (!("attack" in upwardCut)) throw new Error(upwardCut.unavailableReason);
     const frames = (seconds: number) => Math.round(seconds * 60);
     const { stepTimes, cycleTimes, stamina } = upwardCut.attack;
@@ -6246,7 +6024,7 @@ describe("Ashes of War", () => {
     }).toEqual({ hits: [[], [56]], cycles: [22, 142], rolls: [58, 134], stamina: [0, 64] });
     const build = (name: string, ng1 = false) => {
       const weapon = getWeapon(name);
-      const result = getAshAttack(ashes, movesets, weapon, "Stamp (Upward Cut)", false);
+      const result = getAshAttack(weapon, "Stamp (Upward Cut)", false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -6286,13 +6064,7 @@ describe("Ashes of War", () => {
     // hits 76 and 93 after L2 (78 and 94 here). L2 buffered in the sweep (#2) started the stamp 141
     // frames into it (140 here), and a roll 134 (132 here). Rolls from the stamp came out 57-58
     // frames into it (60 after L2), before its roll window (64; 66 after L2 here)
-    const sweep = getAshAttack(
-      ashes,
-      movesets,
-      getWeapon("Heavy Giant-Crusher"),
-      "Stamp (Sweep)",
-      false,
-    );
+    const sweep = getAshAttack(getWeapon("Heavy Giant-Crusher"), "Stamp (Sweep)", false);
     if (!("attack" in sweep)) throw new Error(sweep.unavailableReason);
     const frames = (seconds: number) => Math.round(seconds * 60);
     const { stepTimes, cycleTimes, stamina } = sweep.attack;
@@ -6304,7 +6076,7 @@ describe("Ashes of War", () => {
     }).toEqual({ hits: [[], [40, 56]], cycles: [38, 142], rolls: [66, 134], stamina: [0, 64] });
     const build = (name: string, ng1 = false) => {
       const weapon = getWeapon(name);
-      const result = getAshAttack(ashes, movesets, weapon, "Stamp (Sweep)", false);
+      const result = getAshAttack(weapon, "Stamp (Sweep)", false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -6359,8 +6131,6 @@ describe("Ashes of War", () => {
     // 164 frames after L2 (164 here: its second roll window, CANCEL_FITS), none released at 137 or
     // 150; again in log 2026-11-27 22-14-29: none released at 142 or 152, then 164
     const timing = getAshAttack(
-      ashes,
-      movesets,
       getWeapon("Banished Knight's Quality Halberd"),
       "Storm Assault",
       false,
@@ -6380,7 +6150,7 @@ describe("Ashes of War", () => {
       weapon = getWeapon("Bloody Spear"),
       ng1 = false,
     ) => {
-      const result = getAshAttack(ashes, movesets, weapon, "Storm Assault", twoHanding);
+      const result = getAshAttack(weapon, "Storm Assault", twoHanding);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -6416,10 +6186,7 @@ describe("Ashes of War", () => {
         [1139, 20, 117],
       ],
     ]);
-    const talisman = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.name === "Enraged Divine Beast");
+    const talisman = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Enraged Divine Beast");
     const buffed = build(getBuffEffects(talisman, 3));
     expect(buffed.attackSteps![0][0].damage).toBe(254);
     expect(buffed.finalValue).toBe(1507);
@@ -6445,8 +6212,6 @@ describe("Ashes of War", () => {
     // Longsword's (standard).
     const attackOn = (weaponName: string) => {
       const result = getAshAttack(
-        ashes,
-        movesets,
         getWeapon(weaponName),
         withFollowUp("Storm Blade", " chain"),
         false,
@@ -6454,10 +6219,7 @@ describe("Ashes of War", () => {
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return result.attack;
     };
-    const talisman = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.name === "Enraged Divine Beast");
+    const talisman = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Enraged Divine Beast");
     const build = (buffs: BuffEffect[] = [], weaponName = "Bloody Longsword", defense = 123.2) =>
       optimizeBuild({
         weapon: getWeapon(weaponName),
@@ -6537,7 +6299,7 @@ describe("Ashes of War", () => {
     // Art, whose upgrades and scaling curve differ.
     const total = (name: string) => {
       const weapon = getWeapon(name);
-      const result = getAshAttack(ashes, movesets, weapon, "Prelate's Charge", false);
+      const result = getAshAttack(weapon, "Prelate's Charge", false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -6564,12 +6326,9 @@ describe("Ashes of War", () => {
     // Tested in game on a Bloody Longsword +25 with 99 in every stat on the training dummy: one hit of
     // 216 with 10 stance, 237 with the Enraged Divine Beast talisman
     const weapon = getWeapon("Bloody Longsword");
-    const result = getAshAttack(ashes, movesets, weapon, "Storm Stomp", false);
+    const result = getAshAttack(weapon, "Storm Stomp", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const talisman = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.name === "Enraged Divine Beast");
+    const talisman = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Enraged Divine Beast");
     const build = (buffs: BuffEffect[] = []) =>
       optimizeBuild({
         weapon,
@@ -6595,14 +6354,12 @@ describe("Ashes of War", () => {
   it("splits Stormcaller into weapon and AoE chains", () => {
     // Each swing hits with the weapon or its whirlwind, not both (seen in game)
     expect(
-      getAshChoices(ashes)
+      getAshChoices()
         .map(({ label }) => label)
         .filter((label) => label.startsWith("Stormcaller")),
     ).toEqual(["Stormcaller", "Stormcaller (AoE only chain)"]);
     const steps = (chain: string) => {
       const result = getAshAttack(
-        ashes,
-        movesets,
         getWeapon("Longsword"),
         withFollowUp("Stormcaller", `${chain} chain`),
         false,
@@ -6625,8 +6382,6 @@ describe("Ashes of War", () => {
   it("matches Stormcaller in game", () => {
     const attackOn = (name: string, chain: string) => {
       const result = getAshAttack(
-        ashes,
-        movesets,
         getWeapon(name),
         withFollowUp("Stormcaller", `${chain} chain`),
         false,
@@ -6731,20 +6486,11 @@ describe("Ashes of War", () => {
   it("matches Swift Slash in game", () => {
     const weapon = getWeapon("Blood Backhand Blade");
     const icon = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Godfrey Icon"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Godfrey Icon"),
       3,
     );
     const build = (followUp: string, buffs: BuffEffect[] = [], on = weapon, ng1 = false) => {
-      const result = getAshAttack(
-        ashes,
-        movesets,
-        on,
-        withFollowUp("Swift Slash", followUp),
-        false,
-      );
+      const result = getAshAttack(on, withFollowUp("Swift Slash", followUp), false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon: on,
@@ -6776,10 +6522,7 @@ describe("Ashes of War", () => {
     // loss each; with the Godfrey Icon, charged 692 and 965, and with it and the Shard of Alexander
     // 1760 in all, uncharged 1308 with the Shard (skill buffs don't boost the second slash)
     const shard = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Shard of Alexander"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Shard of Alexander"),
       3,
     );
     const total = (steps: ReturnType<typeof build>) =>
@@ -6807,13 +6550,7 @@ describe("Ashes of War", () => {
     // window opens), and the vacuum 60 and 84 (61 and 84: measured, HIT_TIME_FITS)
     const keen = getWeapon("Keen Backhand Blade");
     const hitFrames = (followUp: string) => {
-      const result = getAshAttack(
-        ashes,
-        movesets,
-        keen,
-        withFollowUp("Swift Slash", followUp),
-        true,
-      );
+      const result = getAshAttack(keen, withFollowUp("Swift Slash", followUp), true);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return result.attack.stepTimes![0].hitTimes!.map((time) => Math.round(time! * 60));
     };
@@ -6843,13 +6580,7 @@ describe("Ashes of War", () => {
       ["Uncharged", 30, [31, 61], 79],
       ["Charged", 50, [58, 84], 112],
     ] as const) {
-      const result = getAshAttack(
-        ashes,
-        movesets,
-        reverse,
-        withFollowUp("Swift Slash", followUp),
-        false,
-      );
+      const result = getAshAttack(reverse, withFollowUp("Swift Slash", followUp), false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       const step = result.attack.stepTimes![0];
       expect({
@@ -6861,20 +6592,14 @@ describe("Ashes of War", () => {
   });
 
   it("matches Sword Dance in game", () => {
-    expect(getAshChoices(ashes).filter(({ label }) => label.startsWith("Sword Dance"))).toEqual([
+    expect(getAshChoices().filter(({ label }) => label.startsWith("Sword Dance"))).toEqual([
       { value: withFollowUp("Sword Dance", " chain"), label: "Sword Dance" },
     ]);
     // A single chain entry. Tested in game on a Bloody Longsword +25 with 99 in every stat on the
     // training dummy: 673 twice with 6 stance, then 861 with 7.5, with 88, 118, and 118 blood loss;
     // with the Shard of Alexander 774 twice, then 991
     const weapon = getWeapon("Bloody Longsword");
-    const result = getAshAttack(
-      ashes,
-      movesets,
-      weapon,
-      withFollowUp("Sword Dance", " chain"),
-      false,
-    );
+    const result = getAshAttack(weapon, withFollowUp("Sword Dance", " chain"), false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = (buffs: BuffEffect[] = []) =>
       optimizeBuild({
@@ -6896,10 +6621,7 @@ describe("Ashes of War", () => {
       });
     const { attackSteps } = build();
     const shard = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Shard of Alexander"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Shard of Alexander"),
       3,
     );
     expect(
@@ -6930,10 +6652,9 @@ describe("Ashes of War", () => {
     // into #2 again, and a buffered one 130 into #1 (128 here)
     const sword = (buffs: readonly Buff[] = []) =>
       onNg1Dummy("Keen Iron Greatsword", withFollowUp("Sword Dance", " chain"), true, buffs);
-    const dancers = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.kind === "armor" && buff.name.startsWith("Dancer's "));
+    const dancers = (gameBuffs() as Buff[]).filter(
+      (buff) => buff.kind === "armor" && buff.name.startsWith("Dancer's "),
+    );
     expect(dancers).toHaveLength(4);
     expect(sword(dancers).build.attackSteps!.map((step) => step.map((hit) => hit.damage))).toEqual([
       [977, 977],
@@ -6970,8 +6691,6 @@ describe("Ashes of War", () => {
     const weapon = getWeapon("Longsword");
     const flower = (target: string, buffs: BuffEffect[] = []) => {
       const result = getAshAttack(
-        ashes,
-        movesets,
         weapon,
         withFollowUp("The Poison Flower Blooms Twice", target),
         false,
@@ -6997,10 +6716,7 @@ describe("Ashes of War", () => {
       });
     };
     const talisman = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Shattered Stone Talisman"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Shattered Stone Talisman"),
       3,
     );
     // With the Shattered Stone Talisman (×1.1 for kicks and stomps): 842 and 330 (tested in game)
@@ -7020,7 +6736,7 @@ describe("Ashes of War", () => {
     expect(bonus.finalValue).toBe(5025);
     expect(bonus.attackStatus?.[AttackPowerType.SCARLET_ROT]).toBeFalsy();
     expect(
-      getAshChoices(ashes)
+      getAshChoices()
         .map(({ label }) => label)
         .filter((label) => label.startsWith("The Poison Flower")),
     ).toEqual([
@@ -7068,13 +6784,10 @@ describe("Ashes of War", () => {
     // Tested in game on a Longsword +25 with 99 in every stat on the training dummy: the bolt 554 with
     // 5 stance, 621 with the Lightning Scorpion Charm (×1.12 lightning)
     const weapon = getWeapon("Longsword");
-    const result = getAshAttack(ashes, movesets, weapon, "Thunderbolt", false);
+    const result = getAshAttack(weapon, "Thunderbolt", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const charm = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Lightning Scorpion Charm"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Lightning Scorpion Charm"),
       3,
     );
     const build = (buffs: BuffEffect[] = []) =>
@@ -7122,18 +6835,12 @@ describe("Ashes of War", () => {
     // counts. Tested in game on Great Stars +25 with 99 in every stat on the training dummy: the roar
     // 953, then the R2's direct hit 1226 (or its shockwave 506).
     expect(
-      getAshChoices(ashes)
+      getAshChoices()
         .map(({ label }) => label)
         .filter((label) => label.startsWith("Troll's Roar")),
     ).toEqual(["Troll's Roar"]);
     const weapon = getWeapon("Great Stars");
-    const result = getAshAttack(
-      ashes,
-      movesets,
-      weapon,
-      withFollowUp("Troll's Roar", " chain"),
-      false,
-    );
+    const result = getAshAttack(weapon, withFollowUp("Troll's Roar", " chain"), false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attackSteps } = optimizeBuild({
       weapon,
@@ -7176,13 +6883,7 @@ describe("Ashes of War", () => {
     // 15 stance, the R2 1430 with 30, and 45 blood loss each
     const weapon = getWeapon("Uchigatana");
     const build = (followUp: string) => {
-      const result = getAshAttack(
-        ashes,
-        movesets,
-        weapon,
-        withFollowUp("Unsheathe", followUp),
-        false,
-      );
+      const result = getAshAttack(weapon, withFollowUp("Unsheathe", followUp), false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -7238,7 +6939,7 @@ describe("Ashes of War", () => {
     // Tested in game on an Uchigatana +25 with 99 in every stat on the training dummy: the slash 385
     // with 7.5 stance and 45 blood loss, and the projectile 1029 with 20 stance
     const weapon = getWeapon("Uchigatana");
-    const result = getAshAttack(ashes, movesets, weapon, "Vacuum Slice", false);
+    const result = getAshAttack(weapon, "Vacuum Slice", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attackSteps } = optimizeBuild({
       weapon,
@@ -7300,13 +7001,7 @@ describe("Ashes of War", () => {
     // seen from a distance, though hard to get to hit)
     const weapon = getWeapon("Firespark Perfume Bottle");
     const build = (label: string) => {
-      const result = getAshAttack(
-        ashes,
-        movesets,
-        weapon,
-        withFollowUp("Wall of Sparks", label),
-        false,
-      );
+      const result = getAshAttack(weapon, withFollowUp("Wall of Sparks", label), false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       const frames = (time: number) => Math.round(time * 60);
       const { attackSteps, finalValue, attackNote } = optimizeBuild({
@@ -7387,18 +7082,12 @@ describe("Ashes of War", () => {
     // One chain entry. Tested in game on Great Stars +25 with 99 in every stat on the training dummy:
     // 822, 352, then the waves' three rings 590 each (2944), then the R2 953
     expect(
-      getAshChoices(ashes)
+      getAshChoices()
         .map(({ label }) => label)
         .filter((label) => label.startsWith("Waves of Darkness")),
     ).toEqual(["Waves of Darkness"]);
     const weapon = getWeapon("Great Stars");
-    const result = getAshAttack(
-      ashes,
-      movesets,
-      weapon,
-      withFollowUp("Waves of Darkness", " chain"),
-      false,
-    );
+    const result = getAshAttack(weapon, withFollowUp("Waves of Darkness", " chain"), false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attackSteps } = optimizeBuild({
       weapon,
@@ -7452,7 +7141,7 @@ describe("Ashes of War", () => {
     for (const name of ["Glintstone Staff", "Finger Seal", "Kite Shield"]) {
       expect(ashes.weapons[name]?.skill).toBe("No Skill");
     }
-    const seal = getAshAttack(ashes, movesets, getWeapon("Finger Seal"), "No Skill", false);
+    const seal = getAshAttack(getWeapon("Finger Seal"), "No Skill", false);
     expect(seal).toEqual({ unavailableReason: "No skill" });
   });
 
@@ -7460,7 +7149,7 @@ describe("Ashes of War", () => {
     // A Longsword needs 10 Strength: a skill can't be used below that (its damage is 0), so the
     // optimizer levels Strength to meet it first
     const longsword = getWeapon("Longsword");
-    const claw = getAshAttack(ashes, movesets, longsword, "Lion's Claw", false);
+    const claw = getAshAttack(longsword, "Lion's Claw", false);
     if (!("attack" in claw)) throw new Error(claw.unavailableReason);
     const build = (maxLevels: number) =>
       optimizeBuild({
@@ -7488,7 +7177,7 @@ describe("Ashes of War", () => {
     // Tested in game with 99 in every stat on the training dummy
     const skillHits = (weaponName: string, skill: string) => {
       const weapon = getWeapon(weaponName);
-      const result = getAshAttack(ashes, movesets, weapon, skill, false);
+      const result = getAshAttack(weapon, skill, false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -7522,19 +7211,13 @@ describe("Ashes of War", () => {
     expect(skillHits("Visage Shield", "Tongues of Fire")).toEqual([[501, 13, {}]]);
     // The Visage Shield's Tongues of Fire, held: a breath every 60.75 frames (measured; its first 87
     // after L2), each pass of its loop starting with one
-    const tongues = getAshAttack(
-      ashes,
-      movesets,
-      getWeapon("Visage Shield"),
-      "Tongues of Fire",
-      false,
-    );
+    const tongues = getAshAttack(getWeapon("Visage Shield"), "Tongues of Fire", false);
     if (!("attack" in tongues)) throw new Error(tongues.unavailableReason);
     expect(tongues.attack.stepTimes![0].hits).toEqual([0]);
     expect(tongues.attack.cycleTimes![0] * 60).toBeCloseTo(60.75, 0);
     // The Shield of Night's Revenge of the Night, and its guard counter on its own, which only does
     // its bigger hit (tested in game: damage and stance right)
-    const night = getAshAttacks(ashes, movesets, getWeapon("Shield of Night"), "", false);
+    const night = getAshAttacks(getWeapon("Shield of Night"), "", false);
     expect(
       night.map(({ ash, variant }) => [
         variant?.label,
@@ -7555,13 +7238,7 @@ describe("Ashes of War", () => {
     // The Erdtree Greatshield's Golden Retaliation (+10) on Rennala's second phase (109.3 defense,
     // 40% holy negation): its projectile's 831; its explosion is shown, not counted
     const retaliationWeapon = getWeapon("Erdtree Greatshield");
-    const retaliation = getAshAttack(
-      ashes,
-      movesets,
-      retaliationWeapon,
-      "Golden Retaliation",
-      false,
-    );
+    const retaliation = getAshAttack(retaliationWeapon, "Golden Retaliation", false);
     if (!("attack" in retaliation)) throw new Error(retaliation.unavailableReason);
     const retaliationHits = optimizeBuild({
       weapon: retaliationWeapon,
@@ -7589,7 +7266,7 @@ describe("Ashes of War", () => {
       [498, "Explosion", true],
     ]);
     // The Verdigris Greatshield's Moore's Charge only does stance damage: 30 charged
-    const moore = getAshAttack(ashes, movesets, getWeapon("Verdigris Greatshield"), "", false);
+    const moore = getAshAttack(getWeapon("Verdigris Greatshield"), "", false);
     if (!("attack" in moore)) throw new Error(moore.unavailableReason);
     expect(
       moore.attack.steps
@@ -7620,7 +7297,7 @@ describe("Ashes of War", () => {
 
   it("has bows' skills, firing their ammunition", () => {
     const steps = (weaponName: string, choice: string) => {
-      const result = getAshAttack(ashes, movesets, getWeapon(weaponName), choice, false);
+      const result = getAshAttack(getWeapon(weaponName), choice, false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return result.attack.steps;
     };
@@ -7644,44 +7321,30 @@ describe("Ashes of War", () => {
         .map((hit) => hit.motionValue),
     ).toEqual(Array(16).fill(36));
     // Its arrows land 168 to 249 frames after the press (measured in game at 60 fps)
-    const radahn = getAshAttack(
-      ashes,
-      movesets,
-      getWeapon("Lion Greatbow"),
-      "Radahn's Rain",
-      false,
-    );
+    const radahn = getAshAttack(getWeapon("Lion Greatbow"), "Radahn's Rain", false);
     if (!("attack" in radahn)) throw new Error(radahn.unavailableReason);
     const landed = radahn.attack.stepTimes![0].hitTimes!.map((time) => Math.round(time! * 60));
     expect([landed[0], landed[15]]).toEqual([168, 249]);
     // Rain of Arrows' land 133 to 176 frames after the press on a Longbow
-    const rain = getAshAttack(ashes, movesets, getWeapon("Longbow"), "Rain of Arrows", false);
+    const rain = getAshAttack(getWeapon("Longbow"), "Rain of Arrows", false);
     if (!("attack" in rain)) throw new Error(rain.unavailableReason);
     const rainHits = rain.attack.stepTimes![0].hitTimes!.map((time) => Math.round(time! * 60));
     expect([rainHits[0], rainHits[11]]).toEqual([133, 176]);
     // It costs 50 stamina on a Longbow, its behavior's (tested in game), but nothing on a Greatbow,
     // whose version's behavior costs 0 (also tested)
     expect(rain.attack.stamina).toEqual([50]);
-    const greatbowRain = getAshAttack(
-      ashes,
-      movesets,
-      getWeapon("Greatbow"),
-      "Rain of Arrows",
-      false,
-    );
+    const greatbowRain = getAshAttack(getWeapon("Greatbow"), "Rain of Arrows", false);
     if (!("attack" in greatbowRain)) throw new Error(greatbowRain.unavailableReason);
     expect(greatbowRain.attack.stamina).toBeUndefined();
     // The Igon's Greatbow's Igon's Drake Hunt with Igon's Harpoons does 1213 to the dummy (tested in
     // game at +25 with 99 in every stat): its 155%, and the bow's ×1.2 physical for the harpoon's
     // category 135
-    const ammo: AmmoGroup[] = JSON.parse(
-      readFileSync(new URL("../../public/ammo.json", import.meta.url), "utf8"),
-    );
+    const ammo: AmmoGroup[] = gameAmmo();
     const igonBow = withAmmo(
       getWeapon("Igon's Greatbow"),
       ammo.find((group) => group.names.includes("Igon's Harpoon"))!,
     );
-    const igon = getAshAttack(ashes, movesets, igonBow, "Igon's Drake Hunt", false);
+    const igon = getAshAttack(igonBow, "Igon's Drake Hunt", false);
     if (!("attack" in igon)) throw new Error(igon.unavailableReason);
     const igonDamage = optimizeBuild({
       weapon: igonBow,
@@ -7707,7 +7370,7 @@ describe("Ashes of War", () => {
         getWeapon("Bone Bow"),
         ammo.find((group) => group.names.includes(arrowName))!,
       );
-      const result = getAshAttack(ashes, movesets, bow, "Rancor Shot", false);
+      const result = getAshAttack(bow, "Rancor Shot", false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return result.attack.steps[0][0].statusMotionValue;
     };
@@ -7717,7 +7380,7 @@ describe("Ashes of War", () => {
       getWeapon("Golem Greatbow"),
       ammo.find((group) => group.names.includes("Great Arrow"))!,
     );
-    const through = getAshAttack(ashes, movesets, golemBow, "Through and Through", false);
+    const through = getAshAttack(golemBow, "Through and Through", false);
     if (!("attack" in through)) throw new Error(through.unavailableReason);
     expect(
       Math.floor(
@@ -7745,7 +7408,7 @@ describe("Ashes of War", () => {
       getWeapon("Albinauric Bow"),
       ammo.find((group) => group.names.includes("Bloodbone Arrow"))!,
     );
-    const enchanted = getAshAttack(ashes, movesets, albinauric, "Enchanted Shot", false);
+    const enchanted = getAshAttack(albinauric, "Enchanted Shot", false);
     if (!("attack" in enchanted)) throw new Error(enchanted.unavailableReason);
     const enchantedHit = optimizeBuild({
       weapon: albinauric,
@@ -7775,13 +7438,7 @@ describe("Ashes of War", () => {
     ).toEqual(Array(12).fill(59));
     // Readied each time: its first bolt 104 frames after L2, its last 186 (measured in game: 104, and
     // 28 to 110 frames after its R1)
-    const repeating = getAshAttack(
-      ashes,
-      movesets,
-      getWeapon("Repeating Crossbow"),
-      "Repeating Fire",
-      false,
-    );
+    const repeating = getAshAttack(getWeapon("Repeating Crossbow"), "Repeating Fire", false);
     if (!("attack" in repeating)) throw new Error(repeating.unavailableReason);
     const bolts = repeating.attack.stepTimes![0].hitTimes ?? repeating.attack.stepTimes![0].hits;
     expect([bolts[0], bolts[11]].map((time) => Math.round(time! * 60))).toEqual([104, 186]);
@@ -7795,7 +7452,7 @@ describe("Ashes of War", () => {
     ).toEqual([80]);
     // The One-Eyed Shield's Flame Spit: raising the shield, then spitting, its hit 122 frames after
     // the press and the next 278 after it (measured in game)
-    const spit = getAshAttack(ashes, movesets, getWeapon("One-Eyed Shield"), "Flame Spit", false);
+    const spit = getAshAttack(getWeapon("One-Eyed Shield"), "Flame Spit", false);
     if (!("attack" in spit)) throw new Error(spit.unavailableReason);
     expect(spit.attack.steps[0]).toHaveLength(1);
     expect(Math.round(spit.attack.stepTimes![0].hits[0] * 60)).toBe(122);
@@ -7810,8 +7467,6 @@ describe("Ashes of War", () => {
     // Golden Crux: #1's spikes 84 frames after L2 (87 in game), then its end, whose L2 cancel goes on
     // to #2 (its hit 181; 184 in footage, 180 with er-logger), then #1 again (365; 368 in footage)
     const crux = getAshAttack(
-      ashes,
-      movesets,
       getWeapon("Greatsword of Damnation"),
       withFollowUp("Golden Crux", " chain"),
       false,
@@ -7827,8 +7482,6 @@ describe("Ashes of War", () => {
     // Phantom Slash's phantom slashes 68 frames after L2 (66 and 70 in game), then its swing at 106
     // (110 in game)
     const phantom = getAshAttack(
-      ashes,
-      movesets,
       getWeapon("Halberd"),
       withFollowUp("Phantom Slash", " chain"),
       false,
@@ -7844,7 +7497,7 @@ describe("Ashes of War", () => {
   it("times skills from their animations", () => {
     // Tested in game on 60 fps recordings, frames from the skill press
     const times = (weaponName: string, choice: string) => {
-      const result = getAshAttack(ashes, movesets, getWeapon(weaponName), choice, false);
+      const result = getAshAttack(getWeapon(weaponName), choice, false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return result.attack;
     };
@@ -7966,7 +7619,7 @@ describe("Ashes of War", () => {
   it("matches Wild Strikes in game", () => {
     // A loop, offered on its own and each follow-up on its own
     expect(
-      getAshChoices(ashes)
+      getAshChoices()
         .map(({ label }) => label)
         .filter((label) => label.startsWith("Wild Strikes")),
     ).toEqual(["Wild Strikes", "Wild Strikes (R1 follow-up)", "Wild Strikes (R2 follow-up)"]);
@@ -7974,8 +7627,6 @@ describe("Ashes of War", () => {
     // swings 666 and 717, the R1 225 and 983, and the R2 219 and 1296
     const build = (followUp: string, weapon = getWeapon("Brick Hammer")) => {
       const result = getAshAttack(
-        ashes,
-        movesets,
         weapon,
         followUp ? withFollowUp("Wild Strikes", followUp) : "Wild Strikes",
         false,
@@ -8064,7 +7715,7 @@ describe("Ashes of War", () => {
     // and a Twinblade's 8 hits 2014 with 20 in all
     const build = (name: string) => {
       const weapon = getWeapon(name);
-      const result = getAshAttack(ashes, movesets, weapon, "Aspects of the Crucible: Wings", false);
+      const result = getAshAttack(weapon, "Aspects of the Crucible: Wings", false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       const steps = optimizeBuild({
         weapon,
@@ -8103,7 +7754,7 @@ describe("Ashes of War", () => {
     // 147-148, 151-152, 167 and 169-170 frames after L2 (112, 118, 132, 136, 148, 152, 166 and 170
     // here). The first hit lands 4-6 frames after its window opens (not asserted), and missed once
     const weapon = getWeapon("Quality Twinned Knight Swords");
-    const result = getAshAttack(ashes, movesets, weapon, "Aspects of the Crucible: Wings", false);
+    const result = getAshAttack(weapon, "Aspects of the Crucible: Wings", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
     const { stepTimes, stamina } = result.attack;
@@ -8140,17 +7791,9 @@ describe("Ashes of War", () => {
     // Tested in game on a Longsword +25 with 99 in every stat on the training dummy: Storm Blade's
     // first hit 1091 with the Divine Beast Head (×1.04 in game, fitted: the data says ×1.05), and
     // with the Enraged Divine Beast too, 1201, then 3622 for all three (the same in vanilla)
-    const allBuffs = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const allBuffs = gameBuffs() as Buff[];
     const weapon = getWeapon("Longsword");
-    const result = getAshAttack(
-      ashes,
-      movesets,
-      weapon,
-      withFollowUp("Storm Blade", " chain"),
-      false,
-    );
+    const result = getAshAttack(weapon, withFollowUp("Storm Blade", " chain"), false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const steps = (names: string[]) =>
       optimizeBuild({
@@ -8182,9 +7825,7 @@ describe("Ashes of War", () => {
   describe("buffs confirmed in game", () => {
     // Confirmed right in game at +25 (+10 somber) with 99 in every stat on the training dummy; the
     // values are the calculator's
-    const allBuffs = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const allBuffs = gameBuffs() as Buff[];
     // Buffs by name, or by prefix for armor sets ("Dancer's *")
     const buffsNamed = (names: string[]) =>
       allBuffs.filter((buff) =>
@@ -8221,9 +7862,9 @@ describe("Ashes of War", () => {
         ...(catalyst && { catalyst: getWeapon(catalyst), catalystUpgradeLevel: 25 }),
       }).attackSteps!.map((step) => step.map((hit) => Math.floor(hit.damage)));
     const moveset = (weaponName: string, attack: AttackChoice, twoHanding = false) =>
-      getAttackData(movesets, getWeapon(weaponName), attack, twoHanding, 0.5)!;
+      getAttackData(getWeapon(weaponName), attack, twoHanding, 0.5)!;
     const skill = (weaponName: string, ash: string, twoHanding = false) => {
-      const result = getAshAttack(ashes, movesets, getWeapon(weaponName), ash, twoHanding);
+      const result = getAshAttack(getWeapon(weaponName), ash, twoHanding);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return result.attack;
     };
@@ -8299,13 +7940,9 @@ describe("Ashes of War", () => {
     it("boosts fixed skills and Ashes of War with armor and off-hand buffs", () => {
       // A fixed skill's version, by its label
       const version = (weaponName: string, label: string) => {
-        const found = getAshAttacks(
-          ashes,
-          movesets,
-          getWeapon(weaponName),
-          "Lion's Claw",
-          false,
-        ).find(({ variant }) => variant?.label === label)!.ash;
+        const found = getAshAttacks(getWeapon(weaponName), "Lion's Claw", false).find(
+          ({ variant }) => variant?.label === label,
+        )!.ash;
         if (!("attack" in found)) throw new Error(found.unavailableReason);
         return found.attack;
       };
@@ -8497,11 +8134,9 @@ describe("Ashes of War", () => {
     // Tested in game on a Lightning Longsword +25 with 99 in every stat on the training dummy, with
     // the Death Knight set (×1.08 for Dragon Cult skills): 1836 in all, and with the Shard of
     // Alexander (×1.15 for skills): 1913, its projectile unboosted both times
-    const allBuffs = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const allBuffs = gameBuffs() as Buff[];
     const weapon = getWeapon("Lightning Longsword");
-    const result = getAshAttack(ashes, movesets, weapon, "Lightning Slash", false);
+    const result = getAshAttack(weapon, "Lightning Slash", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const hits = (names: string[]) =>
       optimizeBuild({
@@ -8534,7 +8169,7 @@ describe("Ashes of War", () => {
     // steps given
     const total = (name: string, ash: string, steps?: number) => {
       const weapon = getWeapon(name);
-      const result = getAshAttack(ashes, movesets, weapon, ash, false);
+      const result = getAshAttack(weapon, ash, false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -8582,20 +8217,14 @@ describe("Ashes of War", () => {
     // R1 (or R2) at its R1 cancel, so the stance comes only before the first, 34 frames from L2 to the
     // R1. Tested in game at 60 fps: R1 pressed at 482, its hits at 518, 534, and 556, then 622, 638,
     // and 661, and 726, 742, and 764 (every 104 frames; the third hit 2 or 3 frames into its window)
-    const r1 = getAshAttack(ashes, movesets, weapon, withFollowUp("Wing Stance", "R1"), false);
+    const r1 = getAshAttack(weapon, withFollowUp("Wing Stance", "R1"), false);
     if (!("attack" in r1)) throw new Error(r1.unavailableReason);
     const frames = (seconds: number) => Math.round(seconds * 60);
     expect(frames(r1.attack.stepTimes![0].opening!)).toBe(34);
     expect(r1.attack.stepTimes![0].hits.map(frames)).toEqual([36, 52, 72]);
     expect(r1.attack.cycleTimes!.map(frames)).toEqual([104]);
     const build = (followUp: string) => {
-      const result = getAshAttack(
-        ashes,
-        movesets,
-        weapon,
-        withFollowUp("Wing Stance", followUp),
-        false,
-      );
+      const result = getAshAttack(weapon, withFollowUp("Wing Stance", followUp), false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -8657,10 +8286,7 @@ describe("Ashes of War", () => {
     // (20382204, 10s from the attack) lasted through four R1 recasts and the R2 after them, 514
     // frames after the first R1, which got it too. No 1s hold, but the earliest R1 and R2 (34 and
     // 36 frames after L2) come before the bonus
-    const cameo = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.name === "Rellana's Cameo");
+    const cameo = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Rellana's Cameo");
     const withCameo = (followUp: string) =>
       onNg1Dummy(
         "Quality Milady",
@@ -8715,14 +8341,11 @@ describe("Ashes of War", () => {
     // charged dart 1352 (×1.15), the rest the same.
     const weapon = getWeapon("Glintstone Kris");
     const icon = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Godfrey Icon"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Godfrey Icon"),
       3,
     );
     const build = (buffs: BuffEffect[] = []) =>
-      getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
         if (!("attack" in ash)) throw new Error(ash.unavailableReason);
         return [
           variant?.short,
@@ -8788,7 +8411,7 @@ describe("Ashes of War", () => {
     // The Blade of Calling's skill. Tested in game on a Blade of Calling +10 with 99 in every stat on
     // the training dummy: one hit of 1226 with 10 stance.
     const weapon = getWeapon("Blade of Calling");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attackSteps } = optimizeBuild({
       weapon,
@@ -8822,7 +8445,7 @@ describe("Ashes of War", () => {
     // Its fixed skill. Tested in game on a Scorpion's Stinger +10 with 99 in every stat on the training
     // dummy: 320, 209, 209, and 320, with 6, 1.2, 1.2, and 2.4 stance and 50, 25, 25, and 50 scarlet rot
     const weapon = getWeapon("Scorpion's Stinger");
-    const result = getAshAttack(ashes, movesets, weapon, "Repeating Thrust", false);
+    const result = getAshAttack(weapon, "Repeating Thrust", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const { attackSteps } = optimizeBuild({
       weapon,
@@ -8879,13 +8502,10 @@ describe("Ashes of War", () => {
     // (74212 HP) with 99 in every stat: 1090 for the projectile and the first tick (1056 and 34), and
     // 2916 in all with the Sacred Scorpion Charm (the projectile 1182, then 51 ticks of 34)
     const weapon = getWeapon("Black Knife");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const charm = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Sacred Scorpion Charm"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Sacred Scorpion Charm"),
       3,
     );
     const build = (buffs: BuffEffect[] = []) =>
@@ -8935,7 +8555,7 @@ describe("Ashes of War", () => {
     // enemy's max HP plus 1 every 0.1s for 2s, 21 ticks of 75 on the training dummy (74212 HP).
     // Tested in game with 99 in every stat: 3062 in all
     const weapon = getWeapon("Gargoyle's Blackblade");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -8981,7 +8601,7 @@ describe("Ashes of War", () => {
     // Helphen's Steeple's skill puts 110 magic and 80 frost a hit on the weapon (1806, 1809), then
     // swings. Tested in game on the training dummy with 99 in every stat: 1003, about 78 frost
     const weapon = getWeapon("Helphen's Steeple");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -9021,13 +8641,11 @@ describe("Ashes of War", () => {
       earliest: [{ attack: "R2", time: 76 }],
     });
     expect(ghostflame.steps[0][0].status).toEqual({ [AttackPowerType.FROST]: 80 });
-    const buffList = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const buffList = gameBuffs() as Buff[];
     const r2s = (names: string[]) => {
       const { attack, build } = onNg1Dummy(
         "Helphen's Steeple",
-        (weapon) => getAttackData(movesets, weapon, "R2", false, 0.5)!,
+        (weapon) => getAttackData(weapon, "R2", false, 0.5)!,
         true,
         // The skill's buff, for this weapon only, as the app passes it (getBuffSelection)
         buffList
@@ -9065,20 +8683,13 @@ describe("Ashes of War", () => {
     // 2082, charged R2 #2 1669. One handed: its two handed R2s have higher motion values
     const weapon = getWeapon("Sword of Milos");
     const debuff = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.kind === "debuff" && buff.name === "Shriek of Milos"),
+      (gameBuffs() as Buff[]).filter(
+        (buff) => buff.kind === "debuff" && buff.name === "Shriek of Milos",
+      ),
       3,
     );
     const hits = (chain: string) => {
-      const result = getAshAttack(
-        ashes,
-        movesets,
-        weapon,
-        withFollowUp("Shriek of Milos", chain),
-        false,
-      );
+      const result = getAshAttack(weapon, withFollowUp("Shriek of Milos", chain), false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -9127,10 +8738,9 @@ describe("Ashes of War", () => {
     // hemorrhage 38326 (15% of the dummy's HP plus 100), 11, 11 and 19 stamina, 102, 133 and 189
     // frames into its animation (100, 132 and 188 here from the press); charged R2 #2 230 frames
     // in (230), 1669 with 33 and 110, 44 stamina, 105 frames in (106)
-    const debuff = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.kind === "debuff" && buff.name === "Shriek of Milos");
+    const debuff = (gameBuffs() as Buff[]).filter(
+      (buff) => buff.kind === "debuff" && buff.name === "Shriek of Milos",
+    );
     const chain = (name: string) => {
       const { attack, build } = onNg1Dummy(
         "Sword of Milos",
@@ -9182,7 +8792,7 @@ describe("Ashes of War", () => {
     // The Ancient Meteoric Ore Greatsword's skill, one chain: the swing, then the projectile. Tested
     // in game at +10 with 99 in every stat on the training dummy (damage and stance)
     const weapon = getWeapon("Ancient Meteoric Ore Greatsword");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -9234,7 +8844,7 @@ describe("Ashes of War", () => {
     // ticks of 75), then the follow-up 3733 with its black flame. With #2 at its earliest, #2's
     // black flame restarts #1's after 16 ticks (tested on the NG+1 dummy, below): 3259 here
     const weapon = getWeapon("Godslayer's Greatsword");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -9309,7 +8919,7 @@ describe("Ashes of War", () => {
     // 2026-11-23 on the training dummy (NG 123.2, NG+1 144.4), each hit's damage in game, and each
     // hit 68-70, 121-122, 184-186, 262-264, and 265-266 frames after L2
     const ironBall = getWeapon("Iron Ball");
-    const [{ ash }] = getAshAttacks(ashes, movesets, ironBall, "Lifesteal Fist", true);
+    const [{ ash }] = getAshAttacks(ironBall, "Lifesteal Fist", true);
     if (!ash || !("attack" in ash)) throw new Error();
     const hits = (
       upgrade: number,
@@ -9326,7 +8936,7 @@ describe("Ashes of War", () => {
         [AttackPowerType.LIGHTNING]: 20,
         [AttackPowerType.HOLY]: 40,
       };
-      const [{ ash: weaponAsh }] = getAshAttacks(ashes, movesets, weapon, "Lifesteal Fist", true);
+      const [{ ash: weaponAsh }] = getAshAttacks(weapon, "Lifesteal Fist", true);
       if (!weaponAsh || !("attack" in weaponAsh)) throw new Error();
       return optimizeBuild({
         weapon,
@@ -9350,10 +8960,7 @@ describe("Ashes of War", () => {
         limits: { ...noLimits, maxLevels: 0 },
         attack: weaponAsh.attack,
         buffs: getBuffEffects(
-          (
-            JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-              .buffs as Buff[]
-          ).filter((buff) => buffs.includes(buff.name)),
+          (gameBuffs() as Buff[]).filter((buff) => buffs.includes(buff.name)),
           3,
         ),
       }).attackSteps![0].map((hit) => Math.floor(hit.damage));
@@ -9411,7 +9018,7 @@ describe("Ashes of War", () => {
       ["Beast Claw", { str: 13, dex: 11, int: 9, fai: 9, arc: 12 }],
     ] as const) {
       const weapon = getWeapon(name);
-      const [{ ash }] = getAshAttacks(ashes, movesets, weapon, "Lifesteal Fist", true);
+      const [{ ash }] = getAshAttacks(weapon, "Lifesteal Fist", true);
       if (!ash || !("attack" in ash)) throw new Error();
       let checked = 0;
       optimizeBuild(
@@ -9450,7 +9057,7 @@ describe("Ashes of War", () => {
     // add fixed flat attack to weapon hits). Tested in game at +10 with 99 in every stat on the
     // training dummy: 829 uncharged, 1147 charged. Its light beams strike at random, so it's noted
     const weapon = getWeapon("Greatsword of Radahn (Light)");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(({ ash }) => {
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash }) => {
       if (!ash || !("attack" in ash)) throw new Error();
       return ash.attack;
     });
@@ -9479,10 +9086,7 @@ describe("Ashes of War", () => {
     // beams (and a 72), and 2690 with the shard is 1319, five 231 beams, and three 72s
     const talisman = (name: string) =>
       getBuffEffects(
-        (
-          JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-            .buffs as Buff[]
-        ).filter((buff) => buff.name === name),
+        (gameBuffs() as Buff[]).filter((buff) => buff.name === name),
         3,
       );
     const chargedWith = (buffs: BuffEffect[]) =>
@@ -9541,7 +9145,7 @@ describe("Ashes of War", () => {
     // well behind the wall clock in these, by up to 45 frames
     const logged = (version: number) => {
       const { attack, build } = onNg1Dummy("Greatsword of Radahn (Light)", (weapon) => {
-        const { ash } = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false)[version];
+        const { ash } = getAshAttacks(weapon, "Lion's Claw", false)[version];
         if (!ash || !("attack" in ash)) throw new Error();
         return ash.attack;
       });
@@ -9586,7 +9190,7 @@ describe("Ashes of War", () => {
     // Its stamina, seen in game: 42, 42, then 48 (#3's two slash windows at once both charged, having
     // different AttackIndex)
     const weapon = getWeapon("Greatsword of Radahn (Lord)");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -9667,7 +9271,7 @@ describe("Ashes of War", () => {
     // every stat on the training dummy (74212 HP): 9509 to 9726, more when the projectiles hit later.
     // Overlapping ticks that land together are added up before rounding down (getStepHpDamages)
     const weapon = getWeapon("Maliketh's Black Blade");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -9735,7 +9339,7 @@ describe("Ashes of War", () => {
   it("matches Tremendous Phalanx in game", () => {
     // Moonrithyll's Knight Sword's skill, one chain: its 3 swords, then its R2
     const weapon = getWeapon("Moonrithyll's Knight Sword");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -9795,7 +9399,7 @@ describe("Ashes of War", () => {
     // The Royal Greatsword's skill. Tested in game at +10 with 99 in every stat on the training dummy
     // (damage, stance, and frost)
     const weapon = getWeapon("Royal Greatsword");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -9834,10 +9438,7 @@ describe("Ashes of War", () => {
     // 153 (154); recast 232 frames in, L2 mashed (232), and rolled out 199 frames in, twice, B
     // mashed (200). The third cast's slam gave Frostbite (25514, a tenth of the dummy's HP plus 30),
     // and its explosion did 1757 with it (×1.2)
-    const frostbite = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.name === "Frostbite");
+    const frostbite = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Frostbite");
     const assault = loggedOnNg1Dummy("Royal Greatsword", "Lion's Claw");
     expect(assault).toMatchObject({
       hits: [
@@ -9862,7 +9463,7 @@ describe("Ashes of War", () => {
     // The Ruins Greatsword's skill. Tested in game at +10 with 99 in every stat on the training dummy
     // (damage and stance)
     const weapon = getWeapon("Ruins Greatsword");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -9899,7 +9500,7 @@ describe("Ashes of War", () => {
     // frames in, B mashed (156)
     const weapon = getWeapon("Ruins Greatsword");
     for (const twoHanding of [false, true]) {
-      const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", twoHanding);
+      const variants = getAshAttacks(weapon, "Lion's Claw", twoHanding);
       const result = variants[0].ash;
       if (!result || !("attack" in result)) throw new Error();
       expect(result.attack.stamina).toEqual([32]);
@@ -9939,7 +9540,7 @@ describe("Ashes of War", () => {
     // for each step, #2's two 15 windows at once both charged (different AttackIndex, unlike
     // Great-Serpent Hunt's)
     const weapon = getWeapon("Starscourge Greatsword");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -9987,7 +9588,7 @@ describe("Ashes of War", () => {
     // Its own version of the skill, a chain like the Ash of War's. Tested in game at +10 with 99 in
     // every stat on the training dummy (damage and stance)
     const weapon = getWeapon("Troll Knight's Sword");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -10014,7 +9615,7 @@ describe("Ashes of War", () => {
     // The Troll's Hammer's, also right in game at +25 with 99 in every stat: 953 with 40 stance, then
     // 1546 with 45
     const hammer = getWeapon("Troll's Hammer");
-    const hammerVariants = getAshAttacks(ashes, movesets, hammer, "Lion's Claw", false);
+    const hammerVariants = getAshAttacks(hammer, "Lion's Claw", false);
     expect(hammerVariants).toHaveLength(1);
     const hammerResult = hammerVariants[0].ash;
     if (!("attack" in hammerResult)) throw new Error(hammerResult.unavailableReason);
@@ -10081,7 +9682,7 @@ describe("Ashes of War", () => {
         [AttackPowerType.PHYSICAL]: { str: true as const, dex: true as const },
       },
     };
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -10118,7 +9719,7 @@ describe("Ashes of War", () => {
       ),
       physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
       limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(movesets, weapon, "R1", false, 0.5),
+      attack: getAttackData(weapon, "R1", false, 0.5),
     });
     expect(Math.floor(r1.attackSteps![0][0].damage)).toBe(345);
     expect(build.menuAttackPower).toBe(false);
@@ -10174,7 +9775,7 @@ describe("Ashes of War", () => {
     };
     const build = optimizeBuild({
       ...options,
-      attack: getAttackData(movesets, weapon, "R1", true, 0.5),
+      attack: getAttackData(weapon, "R1", true, 0.5),
     });
     const physical = build.breakdown!.find((row) => row.damageType === AttackPowerType.PHYSICAL)!;
     const magic = build.breakdown!.find((row) => row.damageType === AttackPowerType.MAGIC)!;
@@ -10186,7 +9787,7 @@ describe("Ashes of War", () => {
       1, 0, 1, 0, 1, 0,
     ]);
 
-    const skill = getAshAttack(ashes, movesets, weapon, "Lion's Claw", true);
+    const skill = getAshAttack(weapon, "Lion's Claw", true);
     if (!("attack" in skill)) throw new Error(skill.unavailableReason);
     expect(
       Math.floor(optimizeBuild({ ...options, attack: skill.attack }).attackSteps![0][0].damage),
@@ -10202,7 +9803,7 @@ describe("Ashes of War", () => {
   it("matches the Frozen Needle's Impaling Thrust in game", () => {
     // Tested in game at +25 with 99 in every stat on the training dummy (damage, stance, and frost)
     const weapon = getWeapon("Frozen Needle");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -10229,7 +9830,7 @@ describe("Ashes of War", () => {
     ).toEqual([[899, 24, 60]]);
     // The Crystal Spear's, also right in game at +25 with 99 in every stat: 1139 with 30 stance
     const crystal = getWeapon("Crystal Spear");
-    const crystalResult = getAshAttack(ashes, movesets, crystal, "Lion's Claw", false);
+    const crystalResult = getAshAttack(crystal, "Lion's Claw", false);
     if (!("attack" in crystalResult)) throw new Error(crystalResult.unavailableReason);
     expect(
       optimizeBuild({
@@ -10259,13 +9860,7 @@ describe("Ashes of War", () => {
     // 142, 299, 483), and two handed 59, 129, 232 (charged 144, 301, 486)
     const frames = (seconds: number) => Math.round(seconds * 60);
     const chain = (version: string, twoHanding: boolean) => {
-      const ash = getAshAttack(
-        ashes,
-        movesets,
-        getWeapon("Greataxe"),
-        withFollowUp("War Cry", version),
-        twoHanding,
-      );
+      const ash = getAshAttack(getWeapon("Greataxe"), withFollowUp("War Cry", version), twoHanding);
       if (!("attack" in ash)) throw new Error(ash.unavailableReason);
       const [first, second] = ash.attack.stepTimes!;
       const [firstCycle, secondCycle] = ash.attack.cycleTimes!;
@@ -10290,8 +9885,6 @@ describe("Ashes of War", () => {
     const frames = (seconds: number) => Math.round(seconds * 60);
     const chain = (version: string, twoHanding: boolean) => {
       const ash = getAshAttack(
-        ashes,
-        movesets,
         getWeapon("Greataxe"),
         withFollowUp("Barbaric Roar", version),
         twoHanding,
@@ -10318,8 +9911,6 @@ describe("Ashes of War", () => {
     // R2 for the next one (not holding it through the cancel) took 9 frames longer
     const frames = (seconds: number) => Math.round(seconds * 60);
     const ash = getAshAttack(
-      ashes,
-      movesets,
       getWeapon("Ornamental Straight Sword"),
       withFollowUp("Golden Tempering", "R2"),
       false,
@@ -10329,8 +9920,6 @@ describe("Ashes of War", () => {
     expect(ash.attack.cycleTimes!.map(frames)).toEqual([69]);
     // Charged, holding R2 down through its R2 cancel: first hits 239 frames apart (3347, 3586)
     const charged = getAshAttack(
-      ashes,
-      movesets,
       getWeapon("Ornamental Straight Sword"),
       withFollowUp("Golden Tempering", "Charged R2"),
       false,
@@ -10343,7 +9932,7 @@ describe("Ashes of War", () => {
     // The Bloody Helice's skill, one chain labeled "Follow-up R2": its thrust, then the follow-up R2.
     // Tested in game at +25 with 99 in every stat on the training dummy (damage, stance, and blood loss)
     const weapon = getWeapon("Bloody Helice");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants.map(({ variant }) => variant)).toEqual([
       { label: "Dynast's Finesse (Follow-up R2)", short: "Follow-up R2" },
     ]);
@@ -10392,9 +9981,7 @@ describe("Ashes of War", () => {
     // Man's Mask ×1.05 and the other pieces ×1.03 added up, ×1.14), each with 33 stance and 104
     // blood loss. The backstep cost 17 stamina and the thrust 29. The thrust hit 81-83 frames after
     // L2 (R2 pressed 34-38 frames after it, buffered until its animation started 55-56 after L2)
-    const allBuffs = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const allBuffs = gameBuffs() as Buff[];
     const armor = (...names: string[]) =>
       allBuffs.filter((buff) => buff.kind === "armor" && names.includes(buff.name));
     const loggedThrust = (buffs: Buff[]) => {
@@ -10462,32 +10049,30 @@ describe("Ashes of War", () => {
     // dummy: uncharged right as it was (its lightning once), charged 2783 and 45 stance in all (its
     // lightning loops 6 times)
     const weapon = getWeapon("Dragon King's Cragblade");
-    const totals = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!ash || !("attack" in ash)) throw new Error();
-        const steps = optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.flat();
-        return [
-          variant?.short,
-          steps.reduce((sum, hit) => sum + Math.floor(hit.damage), 0),
-          steps.reduce((sum, hit) => sum + hit.stance, 0),
-        ];
-      },
-    );
+    const totals = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!ash || !("attack" in ash)) throw new Error();
+      const steps = optimizeBuild({
+        weapon,
+        regularUpgradeLevel: 25,
+        twoHanding: false,
+        startLevel: 9,
+        currentLevel: 9,
+        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+        bonusAttributes: noBonus,
+        objective: "totalAttack",
+        defenses: Object.fromEntries(
+          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+        ),
+        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+        limits: { ...noLimits, maxLevels: 0 },
+        attack: ash.attack,
+      }).attackSteps!.flat();
+      return [
+        variant?.short,
+        steps.reduce((sum, hit) => sum + Math.floor(hit.damage), 0),
+        steps.reduce((sum, hit) => sum + hit.stance, 0),
+      ];
+    });
     expect(totals).toEqual([
       ["Uncharged", 1661, 13],
       ["Charged", 2783, 45],
@@ -10532,7 +10117,7 @@ describe("Ashes of War", () => {
     // at +25 with 99 in every stat on the training dummy: right, varying with how long it's held
     // (the loop cycles while it's held, and can stop early; noted)
     const weapon = getWeapon("Dancing Blade of Ranah");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -10598,7 +10183,7 @@ describe("Ashes of War", () => {
     // The Eclipse Shotel's skill, labeled as a follow-up. Tested in game at +25 with 99 in every stat
     // on the training dummy (damage and stance)
     const weapon = getWeapon("Eclipse Shotel");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants.map(({ variant }) => variant)).toEqual([
       { label: "Death Flare (Follow-up)", short: "Follow-up" },
     ]);
@@ -10648,33 +10233,31 @@ describe("Ashes of War", () => {
     // +25 with 99 in every stat on the training dummy: the slash and R2 right (damage, stance, and
     // blood loss), the charged slash 1327, 15 stance, and 110 blood loss
     const weapon = getWeapon("Falx");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!ash || !("attack" in ash)) throw new Error();
-        const steps = optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!;
-        const total = (step: typeof steps[number]) => [
-          step.reduce((sum, hit) => sum + Math.floor(hit.damage), 0),
-          step.reduce((sum, hit) => sum + hit.stance, 0),
-          step.reduce((sum, hit) => sum + (hit.status[AttackPowerType.BLEED] ?? 0), 0),
-        ];
-        return [variant?.label, ...steps.map(total)];
-      },
-    );
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!ash || !("attack" in ash)) throw new Error();
+      const steps = optimizeBuild({
+        weapon,
+        regularUpgradeLevel: 25,
+        twoHanding: false,
+        startLevel: 9,
+        currentLevel: 9,
+        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+        bonusAttributes: noBonus,
+        objective: "totalAttack",
+        defenses: Object.fromEntries(
+          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+        ),
+        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+        limits: { ...noLimits, maxLevels: 0 },
+        attack: ash.attack,
+      }).attackSteps!;
+      const total = (step: typeof steps[number]) => [
+        step.reduce((sum, hit) => sum + Math.floor(hit.damage), 0),
+        step.reduce((sum, hit) => sum + hit.stance, 0),
+        step.reduce((sum, hit) => sum + (hit.status[AttackPowerType.BLEED] ?? 0), 0),
+      ];
+      return [variant?.label, ...steps.map(total)];
+    });
     expect(results).toEqual([
       ["Revenger's Blade", [1370, 10, 110], [2684, 24.5, 385]],
       ["Revenger's Blade (Charged)", [1327, 15, 110], [2684, 24.5, 385]],
@@ -10730,7 +10313,7 @@ describe("Ashes of War", () => {
     // The Horned Warrior's Sword's skill: its slash and its projectile. Tested in game at +10 with 99
     // in every stat on the training dummy (damage and stance)
     const weapon = getWeapon("Horned Warrior's Sword");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -10785,7 +10368,7 @@ describe("Ashes of War", () => {
     // times, counted at the most seen: 1119 for #1, its 619 slash and 4 hits of 125, and 3239 with #2's
     // 346 and 774 and 8 more
     const weapon = getWeapon("Magma Blade");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -10816,10 +10399,7 @@ describe("Ashes of War", () => {
     expect(total(steps[0]) + total(steps[1])).toBe(3239);
     // With the Talisman of the Dread (×1.15 for its hits, category 123), also right in game
     const dread = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Talisman of the Dread"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Talisman of the Dread"),
       3,
     );
     expect(
@@ -10875,7 +10455,7 @@ describe("Ashes of War", () => {
     // The Nox Flowing Sword's skill. Tested in game at +25 with 99 in every stat on the training dummy
     // (damage and stance)
     const weapon = getWeapon("Nox Flowing Sword");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -10920,14 +10500,14 @@ describe("Ashes of War", () => {
     // Spirit Sword +10 with 99 in every stat on the training dummy: the 5 spirits 995 by themselves,
     // #1 1142, and 2042 with #2 (one spirit missed: 2241 if all hit), and stance right
     for (const name of ["Spirit Sword", "Spirit Glaive"]) {
-      const variants = getAshAttacks(ashes, movesets, getWeapon(name), "Lion's Claw", false);
+      const variants = getAshAttacks(getWeapon(name), "Lion's Claw", false);
       expect(variants).toHaveLength(1);
       const result = variants[0].ash;
       if (!result || !("attack" in result)) throw new Error();
       expect(result.attack.stepLabels).toEqual(["Rancor Slash #1", "#2"]);
     }
     const weapon = getWeapon("Spirit Sword");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const steps = optimizeBuild({
       weapon,
@@ -10952,7 +10532,7 @@ describe("Ashes of War", () => {
     expect(steps[0].reduce((sum, damage) => sum + damage, 0)).toBe(1142);
     // The Spirit Glaive's, also right in game at +10 with 99 in every stat
     const glaive = getWeapon("Spirit Glaive");
-    const glaiveResult = getAshAttack(ashes, movesets, glaive, "Lion's Claw", false);
+    const glaiveResult = getAshAttack(glaive, "Lion's Claw", false);
     if (!("attack" in glaiveResult)) throw new Error(glaiveResult.unavailableReason);
     expect(
       optimizeBuild({
@@ -11033,10 +10613,7 @@ describe("Ashes of War", () => {
         [80, undefined, undefined, undefined],
       ],
     );
-    const frostbite = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.name === "Frostbite");
+    const frostbite = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Frostbite");
     expect(
       onNg1Dummy("Spirit Sword", "Lion's Claw", true, frostbite).build.attackSteps!.map((step) =>
         step.map((hit) => hit.damage),
@@ -11051,7 +10628,7 @@ describe("Ashes of War", () => {
     // Its 11 explosions can each hit, 3 on a human-sized enemy: counted, and noted. Tested in game at
     // +25 with 99 in every stat on the training dummy: 703 and 13 stance each
     const weapon = getWeapon("Wing of Astel");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -11076,7 +10653,7 @@ describe("Ashes of War", () => {
     // The Bastard's Stars' version has its own note: its swing and its projectile, which can hit
     // several times. Tested in game at +10 with 99 in every stat: its numbers right
     const starsWeapon = getWeapon("Bastard's Stars");
-    const stars = getAshAttack(ashes, movesets, starsWeapon, "Lion's Claw", false);
+    const stars = getAshAttack(starsWeapon, "Lion's Claw", false);
     if (!("attack" in stars)) throw new Error(stars.unavailableReason);
     expect(stars.attack.note).toBe("Counts one hit of its projectile, which can hit several times");
     expect(
@@ -11123,7 +10700,7 @@ describe("Ashes of War", () => {
     // The Bloodhound's Fang's skill, one chain: its slash, then its R2. Tested in game at +10 with 99
     // in every stat on the training dummy
     const weapon = getWeapon("Bloodhound's Fang");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -11173,7 +10750,7 @@ describe("Ashes of War", () => {
     // game at +25 with 99 in every stat on the training dummy: 1919 for #1 (with the 131 wind), 3741
     // with #2, and 5597 with #3
     const weapon = getWeapon("Horned Warrior's Greatsword");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -11243,7 +10820,7 @@ describe("Ashes of War", () => {
     // doesn't add to the slash), then its follow-up. Tested in game at +25 with 99 in every stat on
     // the training dummy: 1566 for the slash, 2526 with the lava, 4841 with the follow-up
     const weapon = getWeapon("Magma Wyrm's Scalesword");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -11279,10 +10856,7 @@ describe("Ashes of War", () => {
     expect(build.attackSteps!.flat().some((hit) => hit.tick)).toBe(false);
     // With the Talisman of the Dread (×1.15 for its hits, category 123), also right in game
     const dread = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Talisman of the Dread"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Talisman of the Dread"),
       3,
     );
     expect(
@@ -11349,7 +10923,7 @@ describe("Ashes of War", () => {
     // with 99 in every stat on the training dummy (damage, stance, and blood loss; #1's slash lands
     // 70 frames after L2 and its explosion 107, #2's slash 52)
     const weapon = getWeapon("Morgott's Cursed Sword");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -11415,7 +10989,7 @@ describe("Ashes of War", () => {
     // The Onyx Lord's Greatsword's skill: its swing and one of its three rings. Tested in game at +10
     // with 99 in every stat on the training dummy (damage and stance)
     const weapon = getWeapon("Onyx Lord's Greatsword");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -11487,7 +11061,7 @@ describe("Ashes of War", () => {
     // without its lingering frost. Tested in game at +25 with 99 in every stat on the training dummy:
     // 2075 and about 770 frost
     const weapon = getWeapon("Zamor Curved Sword");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -11547,10 +11121,7 @@ describe("Ashes of War", () => {
       "Zamor Curved Sword",
       "Lion's Claw",
       true,
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Frostbite"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Frostbite"),
     );
     expect(frostbite.build.attackSteps![0].map((hit) => hit.damage)).toEqual([
       486, 409, 409, 409, 409, 409,
@@ -11561,7 +11132,7 @@ describe("Ashes of War", () => {
     // Curseblade's Cirque's skill, one chain: its dance, then its follow-up. Tested in game at +25 with
     // 99 in every stat on the training dummy (damage, stance, and blood loss)
     const weapon = getWeapon("Curseblade's Cirque");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -11624,7 +11195,7 @@ describe("Ashes of War", () => {
     // lightning 167, scaled by the blade's lightning curve 4, not its physical curve 0), about 148
     // frost (its slash's own 70 and the buff's), and stance right
     const weapon = getWeapon("Dragonscale Blade");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -11675,7 +11246,7 @@ describe("Ashes of War", () => {
     // Tested in game at +10 with 99 in every stat on the training dummy (damage, stance, and status)
     const steps = (name: string) => {
       const weapon = getWeapon(name);
-      const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+      const variants = getAshAttacks(weapon, "Lion's Claw", false);
       expect(variants).toHaveLength(1);
       const result = variants[0].ash;
       if (!result || !("attack" in result)) throw new Error();
@@ -11807,34 +11378,32 @@ describe("Ashes of War", () => {
     // Moonveil's skill, its R1 and R2 versions: the slash and its projectile. Tested in game at +10
     // with 99 in every stat on the training dummy (damage, stance, and blood loss)
     const weapon = getWeapon("Moonveil");
-    const versions = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!ash || !("attack" in ash)) throw new Error();
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps![0].map((hit) => [
-            Math.floor(hit.damage),
-            hit.stance,
-            hit.status[AttackPowerType.BLEED],
-          ]),
-        ];
-      },
-    );
+    const versions = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!ash || !("attack" in ash)) throw new Error();
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+          ),
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps![0].map((hit) => [
+          Math.floor(hit.damage),
+          hit.stance,
+          hit.status[AttackPowerType.BLEED],
+        ]),
+      ];
+    });
     expect(versions).toEqual([
       [
         "R1",
@@ -11898,10 +11467,7 @@ describe("Ashes of War", () => {
     // didn't get it (the numbers above), even 4s after one that did (the R2 that went back through
     // the stance). The hold's 20382201 is in the stance from 48 frames, which ends at 50, so the
     // calculator starts its attacks 56 frames after L2 (4 frames after the hold starts)
-    const cameo = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.name === "Rellana's Cameo");
+    const cameo = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Rellana's Cameo");
     const withCameo = (version: string) => {
       const { build } = onNg1Dummy(
         "Moonveil",
@@ -11924,7 +11490,7 @@ describe("Ashes of War", () => {
     // 99 in every stat on the training dummy: damage and stance right, the first slash about 77 blood
     // loss (about 600 for the chain)
     const weapon = getWeapon("Rivers of Blood");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -11995,13 +11561,7 @@ describe("Ashes of War", () => {
   it("matches Onze's Line of Stars in game", () => {
     // The Star-Lined Sword's skill, one chain of its three steps. Tested in game at +25 with 99 in
     // every stat on the training dummy (damage, stance, and blood loss)
-    const variants = getAshAttacks(
-      ashes,
-      movesets,
-      getWeapon("Star-Lined Sword"),
-      "Lion's Claw",
-      false,
-    );
+    const variants = getAshAttacks(getWeapon("Star-Lined Sword"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -12086,7 +11646,7 @@ describe("Ashes of War", () => {
     // Its fixed skill, the Double Slash chain. Tested in game at +25 with 99 in every stat on the
     // training dummy (damage, stance, and poison)
     const weapon = getWeapon("Serpentbone Blade");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -12248,14 +11808,11 @@ describe("Ashes of War", () => {
     // boosts the charged one
     const weapon = getWeapon("Sword of Night");
     const icon = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Godfrey Icon"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Godfrey Icon"),
       3,
     );
     const versions = (buffs: BuffEffect[]) =>
-      getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
         if (!ash || !("attack" in ash)) throw new Error();
         return [
           variant?.short,
@@ -12355,43 +11912,38 @@ describe("Ashes of War", () => {
     // Tested in game at +25 with 99 in every stat on the training dummy, Dragonwound Slash with the
     // Godfrey Icon too (which only boosts the charged one)
     const icon = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Godfrey Icon"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Godfrey Icon"),
       3,
     );
     const versions = (name: string, buffs: BuffEffect[] = []) => {
       const weapon = getWeapon(name);
-      return getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-        ({ ash, variant }) => {
-          if (!ash || !("attack" in ash)) throw new Error();
-          return [
-            variant?.short,
-            optimizeBuild({
-              weapon,
-              regularUpgradeLevel: 25,
-              twoHanding: false,
-              startLevel: 9,
-              currentLevel: 9,
-              attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-              bonusAttributes: noBonus,
-              objective: "totalAttack",
-              defenses: Object.fromEntries(
-                allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-              ),
-              physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-              limits: { ...noLimits, maxLevels: 0 },
-              attack: ash.attack,
-              buffs,
-            }).attackSteps![0].map((hit) => [
-              Math.floor(hit.damage),
-              hit.stance,
-              hit.status[AttackPowerType.BLEED],
-            ]),
-          ];
-        },
-      );
+      return getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+        if (!ash || !("attack" in ash)) throw new Error();
+        return [
+          variant?.short,
+          optimizeBuild({
+            weapon,
+            regularUpgradeLevel: 25,
+            twoHanding: false,
+            startLevel: 9,
+            currentLevel: 9,
+            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+            bonusAttributes: noBonus,
+            objective: "totalAttack",
+            defenses: Object.fromEntries(
+              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+            ),
+            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+            limits: { ...noLimits, maxLevels: 0 },
+            attack: ash.attack,
+            buffs,
+          }).attackSteps![0].map((hit) => [
+            Math.floor(hit.damage),
+            hit.stance,
+            hit.status[AttackPowerType.BLEED],
+          ]),
+        ];
+      });
     };
     // The Dragon-Hunter's Great Katana's Dragonwound Slash: its slash, or charged its slash and wave
     expect(versions("Dragon-Hunter's Great Katana")).toEqual([
@@ -12518,7 +12070,7 @@ describe("Ashes of War", () => {
     // as soon as possible, its first hits 177 frames apart (the calculator's 176)
     const weapon = getWeapon("Euporia");
     const versions = (attributes: Attributes, regularUpgradeLevel = 25) =>
-      getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
         if (!ash || !("attack" in ash)) throw new Error();
         const hits = optimizeBuild({
           weapon,
@@ -12558,7 +12110,7 @@ describe("Ashes of War", () => {
     // The Luster Tiers use up the luster, so they can't be used again right away: their values per
     // second last until anything can follow them (Tier 1 an R2, Tier 2 a roll), while the plain skill
     // repeats with its L2
-    const cycles = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(({ ash }) => {
+    const cycles = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash }) => {
       if (!ash || !("attack" in ash)) throw new Error();
       const last = ash.attack.stepTimes!.at(-1)!;
       return [Math.round(last.cycle! * 60), !!last.cutShort];
@@ -12570,7 +12122,7 @@ describe("Ashes of War", () => {
     ]);
     // Tier 2's early roll-out, fitted: in game at +0 with 99 in every stat, rolling as soon as
     // possible left 375, the roll visibly starting 180 frames after the press (see CANCEL_FITS)
-    const tier2 = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false)[2].ash;
+    const tier2 = getAshAttacks(weapon, "Lion's Claw", false)[2].ash;
     if (!tier2 || !("attack" in tier2)) throw new Error();
     const tier2Times = tier2.attack.stepTimes![0];
     const earlyRoll = tier2Times.earlyRolls![0];
@@ -12584,7 +12136,7 @@ describe("Ashes of War", () => {
         .reduce((sum, damage) => sum + damage, 0),
     ).toBe(375);
     // The skill has its own luster, so the luster buffs aren't added to it
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(result.attack.ownWeaponBuff).toBe(true);
   });
@@ -12592,9 +12144,7 @@ describe("Ashes of War", () => {
   it("lists weapons' own skills' buffs by the skill's name", () => {
     // Each skill a weapon can't change is its own weapon buff, for the weapons with it, shown only
     // when one of them is picked; one that's also an Ash of War's buff (Sacred Blade) is that buff
-    const allBuffs = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const allBuffs = gameBuffs() as Buff[];
     const find = (name: string) => allBuffs.find((buff) => buff.name === name)!;
     expect(allBuffs.some((buff) => buff.name === "Activate unique skills")).toBe(false);
     const goldenTempering = find("Golden Tempering");
@@ -12641,9 +12191,7 @@ describe("Ashes of War", () => {
     // Its luster tier buffs, 95 and 120 holy for it only. Tested in game at +25 with 99 in every stat on
     // the training dummy: its first one handed R1 637, 733 with Tier 1, and 759 with Tier 2
     const weapon = getWeapon("Euporia");
-    const allBuffs = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const allBuffs = gameBuffs() as Buff[];
     const tier = (name: string) => {
       const buff = allBuffs.find((candidate) => candidate.name === name)!;
       expect(buff.exclusive).toEqual(["luster"]);
@@ -12665,7 +12213,7 @@ describe("Ashes of War", () => {
           ),
           physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
           limits: { ...noLimits, maxLevels: 0 },
-          attack: getAttackData(movesets, weapon, "R1", false, 0.5),
+          attack: getAttackData(weapon, "R1", false, 0.5),
           buffs,
         }).attackSteps![0][0].damage,
       );
@@ -12681,8 +12229,7 @@ describe("Ashes of War", () => {
         "Euporia",
         (euporia) =>
           withOffhandRows(
-            getAttackData(movesets, euporia, "Powerstance L1", false, 0.5)!,
-            movesets,
+            getAttackData(euporia, "Powerstance L1", false, 0.5)!,
             euporia.weaponName,
             euporia.weaponName,
           ),
@@ -12774,13 +12321,11 @@ describe("Ashes of War", () => {
     expect(tier2.stamina).toEqual([110]);
     expect([tier2.hitFrames[0], tier2.hitFrames.at(-1)]).toEqual([88, 250]);
 
-    const allBuffs = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const allBuffs = gameBuffs() as Buff[];
     const r1s = (name?: string) => {
       const { attack, build } = onNg1Dummy(
         "Euporia",
-        (weapon) => getAttackData(movesets, weapon, "R1", false, 0.5)!,
+        (weapon) => getAttackData(weapon, "R1", false, 0.5)!,
         true,
         allBuffs
           .filter((buff) => buff.name === name)
@@ -12807,7 +12352,7 @@ describe("Ashes of War", () => {
     // Piler's. Tested in game at +25 with 99 in every stat on the training dummy: 1949 and about 350
     // blood loss for #1, and the follow-up
     const weapon = getWeapon("Eleonora's Poleblade");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -12886,7 +12431,7 @@ describe("Ashes of War", () => {
     // Its fixed skill, the Spinning Slash chain (its Var1 follow-up). Tested in game at +25 with 99 in
     // every stat on the training dummy
     const weapon = getWeapon("Gargoyle's Black Blades");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -12918,7 +12463,7 @@ describe("Ashes of War", () => {
     // The Gargoyle's Black Halberd's, also right in game at +25 with 99 in every stat: 797, then 395
     // and 845
     const halberd = getWeapon("Gargoyle's Black Halberd");
-    const halberdResult = getAshAttack(ashes, movesets, halberd, "Lion's Claw", false);
+    const halberdResult = getAshAttack(halberd, "Lion's Claw", false);
     if (!("attack" in halberdResult)) throw new Error(halberdResult.unavailableReason);
     expect(
       optimizeBuild({
@@ -12973,7 +12518,7 @@ describe("Ashes of War", () => {
     // The Death Knight's Twin Axes' skill, one chain: its blink's lightning, then its R2. Tested in
     // game at +10 with 99 in every stat on the training dummy
     const weapon = getWeapon("Death Knight's Twin Axes");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -13005,7 +12550,7 @@ describe("Ashes of War", () => {
     // ground fire, which only burns where the stream hits the ground, so it's shown but not counted.
     // Tested in game at +25 with 99 in every stat on the training dummy
     const weapon = getWeapon("Forked-Tongue Hatchet");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -13035,7 +12580,7 @@ describe("Ashes of War", () => {
     // Its fixed skill: the ice spikes and the shatter. Tested in game at +25 with 99 in every stat on
     // the training dummy (damage, stance, and frost)
     const weapon = getWeapon("Icerind Hatchet");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(
       optimizeBuild({
@@ -13105,9 +12650,7 @@ describe("Ashes of War", () => {
     // 30 stamina at 42. Recast 109 frames in (L2 pressed once, at 50), and both its hits landed
     // (unlike the Icerind Hatchet's at 109): its spikes 48 frames in, its shatter 104 by the logger's
     // count, 118 by wall clock, with the dummy frostbitten (25514) by it
-    const buffList = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const buffList = gameBuffs() as Buff[];
     const kicks = ["Shattered Stone Talisman", "Divine Bird Warrior Greaves"].map(
       (name) => buffList.find((buff) => buff.name === name)!,
     );
@@ -13127,13 +12670,10 @@ describe("Ashes of War", () => {
     // defense target with Fire Grease: 659, then 338 and 695
     const weapon = getWeapon("Ripple Crescent Halberd");
     const grease = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Fire Grease"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Fire Grease"),
       3,
     );
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(
       optimizeBuild({
@@ -13169,14 +12709,11 @@ describe("Ashes of War", () => {
     // training dummy, and with Fire Grease
     const weapon = getWeapon("Ripple Blade");
     const grease = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Fire Grease"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Fire Grease"),
       3,
     );
     const versions = (buffs: BuffEffect[]) =>
-      getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
         if (!ash || !("attack" in ash)) throw new Error();
         return [
           variant?.short,
@@ -13256,7 +12793,7 @@ describe("Ashes of War", () => {
     // Rosus' Axe's skill: its 3 summoned spirits and its swing. Tested in game at +10 with 99 in every
     // stat on the training dummy
     const weapon = getWeapon("Rosus' Axe");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(
       optimizeBuild({
@@ -13289,7 +12826,7 @@ describe("Ashes of War", () => {
     // dummy: 1470, 2632, and 3882 for the chain with 99 in every stat (#1's strikes 443, 482, 545;
     // 28.5 stance), and 883 for #1 at 20 Strength and 15 Dexterity
     const weapon = getWeapon("Stormhawk Axe");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -13331,7 +12868,7 @@ describe("Ashes of War", () => {
     // so its shockwaves are counted (less point blank, noted). Tested in game at +25 with 99 in every
     // stat on the training dummy: #1 1663 at most, 16.5 stance
     const weapon = getWeapon("Axe of Godrick");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -13375,7 +12912,7 @@ describe("Ashes of War", () => {
     // The Death Knight's Longhaft Axe's skill, one chain: its blink's lightning, then its R2. Tested
     // in game at +10 with 99 in every stat on the training dummy
     const weapon = getWeapon("Death Knight's Longhaft Axe");
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
@@ -13411,7 +12948,7 @@ describe("Ashes of War", () => {
     // Its fixed skill, War Cry's R2 and charged R2 chains with its buff, which are its R2s with the
     // buff picked. Tested in game two handed at +10 with 99 in every stat on the training dummy
     const weapon = getWeapon("Gargoyle's Black Axe");
-    expect(getAshAttacks(ashes, movesets, weapon, "Lion's Claw", true)).toEqual([
+    expect(getAshAttacks(weapon, "Lion's Claw", true)).toEqual([
       {
         ash: {
           unavailableReason: "War Cry does no damage itself: pick its buff for its R2s",
@@ -13420,7 +12957,7 @@ describe("Ashes of War", () => {
       },
     ]);
     const versions = ["R2 chain", "Charged R2 chain"].map((chain) => {
-      const ash = getAshAttack(ashes, movesets, weapon, withFollowUp("War Cry", chain), true);
+      const ash = getAshAttack(weapon, withFollowUp("War Cry", chain), true);
       if (!("attack" in ash)) throw new Error(ash.unavailableReason);
       return [
         chain,
@@ -13465,16 +13002,7 @@ describe("Ashes of War", () => {
     const frames = (seconds: number | undefined) =>
       seconds == null ? null : Math.round(seconds * 60);
     const warCry = (limit?: ChainLimit) =>
-      getAshAttack(
-        ashes,
-        movesets,
-        weapon,
-        withFollowUp("War Cry", "R2 chain"),
-        true,
-        0.5,
-        false,
-        limit,
-      );
+      getAshAttack(weapon, withFollowUp("War Cry", "R2 chain"), true, 0.5, false, limit);
     const timing = (limit?: ChainLimit) => {
       const result = warCry(limit);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
@@ -13502,34 +13030,32 @@ describe("Ashes of War", () => {
     // The Putrescence Cleaver's skill, and its L2 (repeatable) and R2 follow-ups on their own. Tested in
     // game at +25 with 99 in every stat on the training dummy (damage, stance, and status)
     const weapon = getWeapon("Putrescence Cleaver");
-    const versions = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!ash || !("attack" in ash)) throw new Error();
-        return [
-          variant?.label,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps![0].map((hit) => [
-            Math.floor(hit.damage),
-            hit.stance,
-            hit.status[AttackPowerType.FROST],
-          ]),
-        ];
-      },
-    );
+    const versions = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!ash || !("attack" in ash)) throw new Error();
+      return [
+        variant?.label,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+          ),
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps![0].map((hit) => [
+          Math.floor(hit.damage),
+          hit.stance,
+          hit.status[AttackPowerType.FROST],
+        ]),
+      ];
+    });
     expect(versions).toEqual([
       ["Spinning Guillotine", [[1478, 16.5, 55]]],
       [
@@ -13555,7 +13081,7 @@ describe("Ashes of War", () => {
     // Its fixed skill hits with its bubble or its burst, not both; recast, the same bubble (a chain,
     // as on the NG+1 dummy, below). Tested in game at +10 with 99 in every stat on the training dummy
     const weapon = getWeapon("Envoy's Horn");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -13577,21 +13103,12 @@ describe("Ashes of War", () => {
       build.attackSteps!.map((step) => step.map((hit) => [Math.floor(hit.damage), hit.stance])),
     ).toEqual([[[639, 5.2]], [[639, 5.2]], [[639, 5.2]]]);
     // The Envoy's Greathorn's Great Oracular Bubble too (tested in game)
-    const great = getAshAttack(
-      ashes,
-      movesets,
-      getWeapon("Envoy's Greathorn"),
-      "Lion's Claw",
-      false,
-    );
+    const great = getAshAttack(getWeapon("Envoy's Greathorn"), "Lion's Claw", false);
     if (!("attack" in great)) throw new Error(great.unavailableReason);
     expect(great.attack.steps.map((step) => step.length)).toEqual([1]);
     // With the Envoy Crown (×1.15 for horns' attacks), also right in game
     const crown = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Envoy Crown"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Envoy Crown"),
       3,
     );
     expect(
@@ -13622,14 +13139,11 @@ describe("Ashes of War", () => {
     // stat on the training dummy, and with the Godfrey Icon (which only boosts the charged one)
     const weapon = getWeapon("Flowerstone Gavel");
     const icon = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Godfrey Icon"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Godfrey Icon"),
       3,
     );
     const versions = (buffs: BuffEffect[]) =>
-      getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
         if (!ash || !("attack" in ash)) throw new Error();
         return [
           variant?.short,
@@ -13667,7 +13181,7 @@ describe("Ashes of War", () => {
     // Ringed Finger at +10). Claw Flick's first hit only does stance damage (13)
     const hits = (name: string) => {
       const weapon = getWeapon(name);
-      const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+      const result = getAshAttack(weapon, "Lion's Claw", false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -13966,9 +13480,7 @@ describe("Ashes of War", () => {
       cycles: [178],
       rolls: [136],
     });
-    const buffList = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const buffList = gameBuffs() as Buff[];
     const debuffed = (version: string, debuff: string) =>
       onNg1Dummy(
         "Flowerstone Gavel",
@@ -14195,9 +13707,7 @@ describe("Ashes of War", () => {
       cycles: [253],
       rolls: [181],
     });
-    const allBuffs = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const allBuffs = gameBuffs() as Buff[];
     const regalRoar = allBuffs.find((buff) => buff.name === "Regal Roar")!;
     const buffed = [{ ...regalRoar, effects: regalRoar.weapons!["Axe of Godfrey"] }];
     expect(
@@ -14205,7 +13715,7 @@ describe("Ashes of War", () => {
     ).toBe(1946);
     const rolling = onNg1Dummy(
       "Axe of Godfrey",
-      (weapon) => getAttackData(movesets, weapon, "Rolling R1", false, 0.5)!,
+      (weapon) => getAttackData(weapon, "Rolling R1", false, 0.5)!,
       true,
       buffed,
     );
@@ -15041,10 +14551,9 @@ describe("Ashes of War", () => {
       rolls: [100],
     });
     expect(Math.floor(254846 * 0.0014 + 14)).toBe(370);
-    const poisonedHand = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.kind === "weaponEffect" && buff.name === "Poisoned Hand");
+    const poisonedHand = (gameBuffs() as Buff[]).filter(
+      (buff) => buff.kind === "weaponEffect" && buff.name === "Poisoned Hand",
+    );
     expect(poisonedHand).toHaveLength(1);
     const { build } = onNg1Dummy("Poisoned Hand", "Lion's Claw", true, poisonedHand);
     expect(build.attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance])).toEqual([
@@ -15078,13 +14587,9 @@ describe("Ashes of War", () => {
       cycles: [113],
       rolls: [91],
     });
-    const asleep = getAshAttacks(
-      ashes,
-      movesets,
-      getWeapon("Thiollier's Hidden Needle"),
-      "Lion's Claw",
-      false,
-    ).find(({ variant }) => variant?.short === "Sleeping target")!.ash;
+    const asleep = getAshAttacks(getWeapon("Thiollier's Hidden Needle"), "Lion's Claw", false).find(
+      ({ variant }) => variant?.short === "Sleeping target",
+    )!.ash;
     if (!("attack" in asleep)) throw new Error(asleep.unavailableReason);
     expect(onNg1Dummy("Thiollier's Hidden Needle", () => asleep.attack).build.finalValue).toBe(
       844 + 16864,
@@ -15639,8 +15144,7 @@ describe("Ashes of War", () => {
       "Quality Falchion",
       (weapon) =>
         withOffhandRows(
-          getAttackData(movesets, weapon, "Powerstance Jumping L1", false, 0.5)!,
-          movesets,
+          getAttackData(weapon, "Powerstance Jumping L1", false, 0.5)!,
           weapon.weaponName,
           "Flowing Curved Sword",
         ),
@@ -16056,12 +15560,7 @@ describe("Ashes of War", () => {
       loggedOnNg1Dummy(
         "Short Spear",
         (weapon) =>
-          withOffhandRows(
-            getAttackData(movesets, weapon, attack, false, 0.5)!,
-            movesets,
-            weapon.weaponName,
-            "Spear",
-          ),
+          withOffhandRows(getAttackData(weapon, attack, false, 0.5)!, weapon.weaponName, "Spear"),
         { offhand: "Spear" },
       );
     expect(shortSpear("Powerstance Jumping L1")).toMatchObject({
@@ -16376,20 +15875,15 @@ describe("Ashes of War", () => {
   it("matches Knowledge Above All and Varré's Bouquet's Blood Tax in game", () => {
     // The Scepter of the All-Knowing's skill does no damage (tested in game; the sheet gives it Helphen's
     // Steeple's swing, which still has it)
-    expect(
-      getAshAttack(ashes, movesets, getWeapon("Scepter of the All-Knowing"), "Lion's Claw", false),
-    ).toEqual({ unavailableReason: "Knowledge Above All does no damage", shown: true });
-    const steeple = getAshAttack(
-      ashes,
-      movesets,
-      getWeapon("Helphen's Steeple"),
-      "Lion's Claw",
-      false,
-    );
+    expect(getAshAttack(getWeapon("Scepter of the All-Knowing"), "Lion's Claw", false)).toEqual({
+      unavailableReason: "Knowledge Above All does no damage",
+      shown: true,
+    });
+    const steeple = getAshAttack(getWeapon("Helphen's Steeple"), "Lion's Claw", false);
     expect("attack" in steeple).toBe(true);
     // Varré's Bouquet's Blood Tax. Tested in game at +25 with 99 in every stat on the training dummy
     const weapon = getWeapon("Varré's Bouquet");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const hits = optimizeBuild({
       weapon,
@@ -16420,7 +15914,7 @@ describe("Ashes of War", () => {
     // The Family Heads' skill: 1 large skull, 2 medium, and 4 small. Tested in game at +25 with 99 in
     // every stat on the training dummy: 1417 and 19.8 stance. It costs no stamina (in game too)
     const weapon = getWeapon("Family Heads");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(result.attack.stamina).toBeUndefined();
     const hits = optimizeBuild({
@@ -16468,7 +15962,7 @@ describe("Ashes of War", () => {
       defenses: Parameters<typeof optimizeBuild>[0]["defenses"],
       physicalNegation: Parameters<typeof optimizeBuild>[0]["physicalNegation"],
     ) =>
-      getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
         if (!ash || !("attack" in ash)) throw new Error();
         return [
           variant?.label,
@@ -16525,7 +16019,7 @@ describe("Ashes of War", () => {
     // (L2 2391, hit 2591) and Tier 3's 199 (L2 1556, hit 1755); their rolls assumed the same as Tier 1's
     const frames = (time: number) => Math.round(time * 60);
     expect(
-      getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(({ ash }) => {
+      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash }) => {
         if (!ash || !("attack" in ash)) throw new Error();
         const [step] = ash.attack.stepTimes!;
         expect(step.cutShort).toBe(true);
@@ -16564,14 +16058,12 @@ describe("Ashes of War", () => {
     const all99 = { str: 99, dex: 99, int: 99, fai: 99, arc: 99 };
     const low = { str: 10, dex: 99, int: 10, fai: 21, arc: 10 };
     const normal = (attack: "R1" | "R2", attributes: Attributes) =>
-      Math.floor(
-        firstHit(getAttackData(movesets, weapon, attack, false, 0.5)!, attributes)[0].damage,
-      );
+      Math.floor(firstHit(getAttackData(weapon, attack, false, 0.5)!, attributes)[0].damage);
     expect([normal("R1", all99), normal("R2", all99)]).toEqual([644, 811]);
     expect([normal("R1", low), normal("R2", low)]).toEqual([493, 618]);
     // Its buff (picked in the Buffs panel) adds an explosion to some of the flail's attacks, so it has
     // no entries of its own: with it, those are the flail's own with the buff and the explosion
-    const own = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const own = getAshAttack(weapon, "Lion's Claw", false);
     expect(own).toEqual({
       unavailableReason:
         "Flare, O Serpent does no damage itself: pick its buff for the attacks it changes",
@@ -16579,8 +16071,6 @@ describe("Ashes of War", () => {
     });
     const changed = (attack: string) => {
       const result = getAshAttack(
-        ashes,
-        movesets,
         weapon,
         withFollowUp("Flare, O Serpent", `${attack} chain`),
         false,
@@ -16610,8 +16100,6 @@ describe("Ashes of War", () => {
     expect(r2.cycleTimes!.map(frames)).toEqual([149]);
     const cycle = (attack: string, twoHanding: boolean) => {
       const result = getAshAttack(
-        ashes,
-        movesets,
         weapon,
         withFollowUp("Flare, O Serpent", `${attack} chain`),
         twoHanding,
@@ -16660,8 +16148,6 @@ describe("Ashes of War", () => {
     ).toEqual([776, 776, 550, 550]);
     // Cut short like the flail's own chains
     const cutL1 = getAshAttack(
-      ashes,
-      movesets,
       weapon,
       withFollowUp("Flare, O Serpent", "Powerstance L1 chain"),
       false,
@@ -16683,8 +16169,6 @@ describe("Ashes of War", () => {
     // first in #1 and #4, and each hit's sweet spot its own)
     const withFlail = (attack: string) => {
       const result = getAshAttack(
-        ashes,
-        movesets,
         weapon,
         withFollowUp("Flare, O Serpent", `${attack} chain`),
         false,
@@ -16718,17 +16202,17 @@ describe("Ashes of War", () => {
     expect(
       kinds(changed("Powerstance Running L1"))[0].filter((kind) => kind.startsWith("Explosion")),
     ).toEqual(["Explosion"]);
-    expect(
-      getAshAttack(ashes, movesets, weapon, withFollowUp("Flare, O Serpent", "R1 chain"), false),
-    ).toEqual({ unavailableReason: "Flare, O Serpent doesn't change the R1" });
+    expect(getAshAttack(weapon, withFollowUp("Flare, O Serpent", "R1 chain"), false)).toEqual({
+      unavailableReason: "Flare, O Serpent doesn't change the R1",
+    });
     // Its other attacks cast it again when it runs out: 62 frames every 30 seconds
-    expect(getSkillUpkeep(ashes, "Serpent Flail", "Flare, O Serpent")).toEqual({
+    expect(getSkillUpkeep("Serpent Flail", "Flare, O Serpent")).toEqual({
       cast: 1.033,
       duration: 30,
       quickL2: true,
     });
     const r1 = {
-      ...getAttackData(movesets, weapon, "R1", false, 0.5)!,
+      ...getAttackData(weapon, "R1", false, 0.5)!,
       upkeep: { cast: 1.033, duration: 30 },
     };
     const dps = (attack: AttackData) =>
@@ -16751,19 +16235,17 @@ describe("Ashes of War", () => {
     // Tested in game on a Longsword's one handed R1, its stamina used (with the hitbox) 121 frames
     // after the cast press at 10 Dex (120 here), 111 at 40 Dex (110 here), and 100 and 101 at 99
     // Dex (100 here)
-    const spell = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).find((candidate) => candidate.name === "Black Flame Blade")!;
+    const spell = (gameBuffs() as Buff[]).find(
+      (candidate) => candidate.name === "Black Flame Blade",
+    )!;
     expect(spell.upkeep).toEqual({ cast: 1.533, duration: 7, fastCast: 1.2, castDex: [10, 70] });
     expect(frames(r1.stepTimes![0].hits[0])).toBe(28);
     expect(dps({ ...r1, buffUpkeep: spell.upkeep }) / dps(r1)).toBeCloseTo((7 - 1.2) / 7, 6);
     expect(getUpkeepAtDex(spell.upkeep!, 10).cast).toBe(1.533);
     expect(getUpkeepAtDex(spell.upkeep!, 40).cast).toBeCloseTo((1.533 + 1.2) / 2, 6);
-    const buff = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).find((candidate) => candidate.name === "Flare, O Serpent")!;
+    const buff = (gameBuffs() as Buff[]).find(
+      (candidate) => candidate.name === "Flare, O Serpent",
+    )!;
     expect(buff.weapons).toEqual({ "Serpent Flail": [{ flat: [0, 0, 90, 0, 0], group: 162 }] });
   });
 
@@ -16771,10 +16253,7 @@ describe("Ashes of War", () => {
     // Enemies' attack animations apply SpEffect 31 (×1.3), the player's 45 (×1.15). Tested in game: a
     // Magic Carian Thrusting Shield +25's mounted R2 tap does 751 to Tree Sentinel during its attack
     // (689 otherwise; ×1.15 would be 720)
-    const counter = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).find((candidate) => candidate.kind === "counter")!;
+    const counter = (gameBuffs() as Buff[]).find((candidate) => candidate.kind === "counter")!;
     expect(counter.effects).toEqual([
       { damageRates: [1.3, 1, 1, 1, 1], physicalTypes: ["pierce"] },
     ]);
@@ -16791,7 +16270,7 @@ describe("Ashes of War", () => {
     // 20, sweet spot 21-23) are without it
     const weapon = getWeapon("Flail");
     const rates = (attack: AttackChoice) =>
-      getAttackData(movesets, weapon, attack, false, 0.5)!
+      getAttackData(weapon, attack, false, 0.5)!
         .steps.flat()
         .map((hit) => hit.damageRates);
     const sweetSpot = allDamageTypes.map(() => 1.125);
@@ -16799,7 +16278,7 @@ describe("Ashes of War", () => {
     // Two handed, its R1s land late enough to be in it (HIT_DELAYS) and its R2s too early: tested
     // in game with a Serpent Flail +10 (er-logger, 2026-11-27), 754, 763, 772 and 848, then 856 twice
     const twoHanded = (attack: AttackChoice) =>
-      getAttackData(movesets, weapon, attack, true, 0.5)!
+      getAttackData(weapon, attack, true, 0.5)!
         .steps.flat()
         .map((hit) => hit.damageRates);
     expect(twoHanded("R1")).toEqual([sweetSpot, sweetSpot, sweetSpot, sweetSpot]);
@@ -16818,7 +16297,7 @@ describe("Ashes of War", () => {
       sweetSpot,
     ]);
     expect(rates("Backstab")).toEqual([undefined, undefined]);
-    const spin = getAshAttack(ashes, movesets, weapon, "Spinning Chain", false);
+    const spin = getAshAttack(weapon, "Spinning Chain", false);
     if (!("attack" in spin)) throw new Error(spin.unavailableReason);
     const damage = (attack: AttackData) =>
       optimizeBuild({
@@ -16840,19 +16319,13 @@ describe("Ashes of War", () => {
         .attackSteps!.flat()
         .map((hit) => Math.floor(hit.damage));
     expect(damage(spin.attack)[0]).toBe(419);
-    expect(damage(getAttackData(movesets, weapon, "Backstab", false, 0.5)!)).toEqual([241, 1057]);
+    expect(damage(getAttackData(weapon, "Backstab", false, 0.5)!)).toEqual([241, 1057]);
     // Its R1 and R2 follow-ups on their own, also tested in game: their two hits after the spin
     for (const [label, hits] of [
       ["R1", [450, 641]],
       ["R2", [577, 765]],
     ] as const) {
-      const followUp = getAshAttack(
-        ashes,
-        movesets,
-        weapon,
-        withFollowUp("Spinning Chain", label),
-        false,
-      );
+      const followUp = getAshAttack(weapon, withFollowUp("Spinning Chain", label), false);
       if (!("attack" in followUp)) throw new Error(followUp.unavailableReason);
       expect(damage(followUp.attack)).toEqual(hits);
     }
@@ -16862,19 +16335,17 @@ describe("Ashes of War", () => {
     // It's the shield's R1 chain: tested in game two handed with 99 in every stat, with the two handed
     // R1s' stance: the Carian Thrusting Shield +25's total 2768, and the Heater Shield +25's hits with
     // the Two-Handed Sword Talisman (×1.15 for two handed attacks)
-    const allBuffs = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const allBuffs = gameBuffs() as Buff[];
     const talisman = getBuffEffects(
       allBuffs.filter((buff) => buff.name === "Two-Handed Sword Talisman"),
       3,
     );
     const hits = (name: string, twoHanding: boolean, buffs: BuffEffect[] = []) => {
       const weapon = getWeapon(name);
-      const result = getAshAttack(ashes, movesets, weapon, "Shield Strike", twoHanding, 0.5, true);
+      const result = getAshAttack(weapon, "Shield Strike", twoHanding, 0.5, true);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       expect(result.attack.steps).toEqual(
-        getAttackData(movesets, weapon, "R1", twoHanding, 0.5, true)!.steps,
+        getAttackData(weapon, "R1", twoHanding, 0.5, true)!.steps,
       );
       return optimizeBuild({
         weapon,
@@ -16910,7 +16381,7 @@ describe("Ashes of War", () => {
     // Flails' Spinning Chain comes with weapons that take Ashes of War, so it's in the picker, for
     // those weapons only, in alphabetical order with the Ashes of War. It's a loop, so the spin and
     // each of its R1 and R2 follow-ups (tested in game: their numbers match) are offered on their own.
-    const choices = getAshChoices(ashes).map(({ value }) => value);
+    const choices = getAshChoices().map(({ value }) => value);
     const spin = choices.indexOf("Spinning Chain");
     expect(choices[spin + 1]).toBe(withFollowUp("Spinning Chain", "R1"));
     expect(choices[spin + 2]).toBe(withFollowUp("Spinning Chain", "R2"));
@@ -16919,40 +16390,28 @@ describe("Ashes of War", () => {
     // Shield Strike is an Ash of War whose skill row is named by another's (SwordArtsParam textId),
     // so any shield can take it. Its follow-ups continue it, so it's one chain entry.
     expect(
-      getAshChoices(ashes)
+      getAshChoices()
         .filter(({ value }) => value.startsWith("Shield Strike"))
         .map(({ label }) => label),
     ).toEqual(["Shield Strike"]);
     expect(ashes.ashes.map(({ name }) => name)).toContain("Shield Strike");
     for (const name of ["Flail", "Nightrider Flail", "Chainlink Flail"]) {
-      expect(
-        "attack" in getAshAttack(ashes, movesets, getWeapon(name), "Spinning Chain", false),
-      ).toBe(true);
+      expect("attack" in getAshAttack(getWeapon(name), "Spinning Chain", false)).toBe(true);
     }
     // Other affinities come from an Ash of War, which replaces it
-    expect(
-      getAshAttack(ashes, movesets, getWeapon("Heavy Flail"), "Spinning Chain", false),
-    ).toEqual({ unavailableReason: "Only Standard has Spinning Chain" });
-    expect(
-      getAshAttack(
-        ashes,
-        movesets,
-        getWeapon("Heavy Flail"),
-        withFollowUp("Spinning Chain", "R1"),
-        false,
-      ),
-    ).toEqual({ unavailableReason: "Only Standard has Spinning Chain" });
-    expect(getAshAttack(ashes, movesets, getWeapon("Longsword"), "Spinning Chain", false)).toEqual({
-      unavailableReason: "Can't take Spinning Chain",
+    expect(getAshAttack(getWeapon("Heavy Flail"), "Spinning Chain", false)).toEqual({
+      unavailableReason: "Only Standard has Spinning Chain",
     });
     expect(
-      "attack" in getAshAttack(ashes, movesets, getWeapon("Heater Shield"), "Shield Strike", false),
-    ).toBe(true);
+      getAshAttack(getWeapon("Heavy Flail"), withFollowUp("Spinning Chain", "R1"), false),
+    ).toEqual({ unavailableReason: "Only Standard has Spinning Chain" });
+    expect(getAshAttack(getWeapon("Longsword"), "Spinning Chain", false)).toEqual({
+      unavailableReason: "Can't take Spinning Chain",
+    });
+    expect("attack" in getAshAttack(getWeapon("Heater Shield"), "Shield Strike", false)).toBe(true);
     // The sheet names the staves' shared Erdtree Slam together; each staff has it
     for (const name of ["Staff of the Avatar", "Rotten Staff"]) {
-      expect("attack" in getAshAttack(ashes, movesets, getWeapon(name), "Lion's Claw", false)).toBe(
-        true,
-      );
+      expect("attack" in getAshAttack(getWeapon(name), "Lion's Claw", false)).toBe(true);
     }
   });
 
@@ -16960,32 +16419,30 @@ describe("Ashes of War", () => {
     // The Beastclaw Greathammer's fixed skill: its swing and its claw projectile. Tested in game at
     // +10 with 99 in every stat on a 123.2 defense target: 588 with 7 stance, then 1946 with 20
     const weapon = getWeapon("Beastclaw Greathammer");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) =>
-            step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
           ),
-        ];
-      },
-    );
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) =>
+          step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
+        ),
+      ];
+    });
     expect(results).toEqual([
       [
         undefined,
@@ -17005,7 +16462,7 @@ describe("Ashes of War", () => {
     // explosion 1647 with 10.5, and its random small projectiles 336 with 4.9 each (at least 10 hit),
     // left out of the total
     const weapon = getWeapon("Cranial Vessel Candlestand");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false, 0.5, true);
+    const result = getAshAttack(weapon, "Lion's Claw", false, 0.5, true);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -17043,7 +16500,7 @@ describe("Ashes of War", () => {
     // The Devourer's Scepter's fixed skill, its fire projectile. Tested in game at +10 with 99 in every
     // stat on a 123.2 defense target: 463 with 12.9 stance
     const weapon = getWeapon("Devourer's Scepter");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(
       optimizeBuild({
@@ -17072,7 +16529,7 @@ describe("Ashes of War", () => {
     // most 17 seen on Dragonlord Placidusax). Tested in game at +10 with 99 in every stat on a 123.2
     // defense target: 182 damage and 1.9 stance each, 1092 for the usual 6
     const weapon = getWeapon("Envoy's Long Horn");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(
       optimizeBuild({
@@ -17103,7 +16560,7 @@ describe("Ashes of War", () => {
     // The Anvil Hammer's fixed skill: its slam, then its spears and their second hit. Tested in game at
     // +10 with 99 in every stat on a 123.2 defense target: 964 with 15 stance, 1404 with 30, and 455
     const weapon = getWeapon("Anvil Hammer");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(
       optimizeBuild({
@@ -17139,15 +16596,13 @@ describe("Ashes of War", () => {
     // Tested in game at +10 with 99 in every stat on a 123.2 defense target: the roar 3 stance, the
     // shockwave 1774 with 18, and 1946 roaring again
     const weapon = getWeapon("Axe of Godfrey");
-    const allBuffs = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const allBuffs = gameBuffs() as Buff[];
     const regalRoar = allBuffs.find((buff) => buff.name === "Regal Roar")!;
     const buff = getBuffEffects(
       [{ ...regalRoar, effects: regalRoar.weapons!["Axe of Godfrey"] }],
       3,
     );
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false);
+    const results = getAshAttacks(weapon, "Lion's Claw", false);
     expect(results.map(({ variant }) => variant)).toEqual([undefined]);
     const { ash } = results[0];
     if (!("attack" in ash)) throw new Error(ash.unavailableReason);
@@ -17184,7 +16639,7 @@ describe("Ashes of War", () => {
       ["R2 chain", ["Regal Roar R2 #1", "R2 #2"]],
       ["Charged R2 chain", ["Regal Roar Charged R2 #1", "Charged R2 #2"]],
     ] as const) {
-      const r2 = getAshAttack(ashes, movesets, weapon, withFollowUp("Regal Roar", chain), false);
+      const r2 = getAshAttack(weapon, withFollowUp("Regal Roar", chain), false);
       if (!("attack" in r2)) throw new Error(r2.unavailableReason);
       expect(r2.attack.stepLabels).toEqual(labels);
       expect(r2.attack.ownWeaponBuff).toBeUndefined();
@@ -17199,7 +16654,7 @@ describe("Ashes of War", () => {
     // floors them, 2263)
     const weapon = getWeapon("Devonia's Hammer");
     const results = Object.fromEntries(
-      getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
         if (!("attack" in ash)) throw new Error(ash.unavailableReason);
         const hits = optimizeBuild({
           weapon,
@@ -17235,10 +16690,9 @@ describe("Ashes of War", () => {
     // 15-26-21): the swing 711, the vortex 600 twice and its explosion 2292, with 7.5, 7.5, 7.5 and
     // 30 stance, for 71 stamina; the hits 209, 221, 239 and 247 frames after L2 (206, 220, 238 and
     // 247 here: the swing lands 3 frames into its window); it rolled 254 frames after L2
-    const crucible = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.kind === "armor" && buff.name.startsWith("Crucible"));
+    const crucible = (gameBuffs() as Buff[]).filter(
+      (buff) => buff.kind === "armor" && buff.name.startsWith("Crucible"),
+    );
     expect(crucible).toHaveLength(4);
     const { attack, build } = onNg1Dummy(
       "Devonia's Hammer",
@@ -17262,7 +16716,7 @@ describe("Ashes of War", () => {
     // The Fallingstar Beast Jaw's fixed skill, one bolt a cast: it can be chain cast, but one cast is
     // counted. Tested in game at +10 with 99 in every stat on a 123.2 defense target: 1054 and 7 stance
     const weapon = getWeapon("Fallingstar Beast Jaw");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(
       optimizeBuild({
@@ -17290,38 +16744,36 @@ describe("Ashes of War", () => {
     // The Gazing Finger's fixed skill: a swing, then a second swing and its projectile, released early
     // (uncharged) or not. Tested in game at +10 with 99 in every stat on a 123.2 defense target
     const weapon = getWeapon("Gazing Finger");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        const hits = optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.flat();
-        return [
-          variant?.short,
-          hits.reduce((sum, hit) => sum + Math.floor(hit.damage), 0),
-          hits.reduce((sum, hit) => sum + hit.stance, 0),
-        ];
-      },
-    );
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      const hits = optimizeBuild({
+        weapon,
+        regularUpgradeLevel: 25,
+        twoHanding: false,
+        startLevel: 9,
+        currentLevel: 9,
+        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+        bonusAttributes: noBonus,
+        objective: "totalAttack",
+        defenses: Object.fromEntries(
+          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+        ),
+        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+        limits: { ...noLimits, maxLevels: 0 },
+        attack: ash.attack,
+      }).attackSteps!.flat();
+      return [
+        variant?.short,
+        hits.reduce((sum, hit) => sum + Math.floor(hit.damage), 0),
+        hits.reduce((sum, hit) => sum + hit.stance, 0),
+      ];
+    });
     expect(results).toEqual([
       ["Uncharged", 2091, 22.5],
       ["Charged", 2724, 22.5],
     ]);
     // Its charged version isn't a charged skill: the Godfrey Icon doesn't boost it (tested in game)
-    const charged = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false)[1].ash;
+    const charged = getAshAttacks(weapon, "Lion's Claw", false)[1].ash;
     if (!("attack" in charged)) throw new Error(charged.unavailableReason);
     expect(charged.attack.steps.flat().some((hit) => hit.categories?.includes(111))).toBe(false);
   });
@@ -17330,7 +16782,7 @@ describe("Ashes of War", () => {
     // Held, Flail +25 on the training dummy (log 2026-11-25 00-53-07): L2 starts its opening at
     // once, which hits at 47 for 6 stamina, then its loop from 67, a pass every 24 frames, each a
     // hit a frame in for 6 stamina (opening's stamina: log 2026-11-25 18-31-44)
-    const result = getAshAttack(ashes, movesets, getWeapon("Flail"), "Spinning Chain", false);
+    const result = getAshAttack(getWeapon("Flail"), "Spinning Chain", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const frames = (time: number) => Math.round(time * 60);
     const [opening, pass] = result.attack.stepTimes!;
@@ -17351,7 +16803,7 @@ describe("Ashes of War", () => {
     // soon as possible, the roll visibly started 83 frames after the downswing: its window opens 76
     // after it here (a roll shows a few frames after it takes effect, as for Euporia Vortex)
     const weapon = getWeapon("Ghiza's Wheel");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -17395,7 +16847,7 @@ describe("Ashes of War", () => {
     // The Shadow Sunflower Blossom's fixed skill, a chain of three headbutts (two hits in #2), each
     // hitting with its head or the AoE around it, not both (tested in game: damage and stance right)
     const weapon = getWeapon("Shadow Sunflower Blossom");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(result.attack.steps.map((step) => step.map((hit) => hit.motionValue))).toEqual([
       [201],
@@ -17443,7 +16895,7 @@ describe("Ashes of War", () => {
   it("fires 8 bullets with Sorcery of the Crozier", () => {
     // The Watchdog's Staff's fixed skill: 8 bullets (tested in game)
     const weapon = getWeapon("Watchdog's Staff");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(result.attack.steps).toEqual([Array(8).fill(result.attack.steps[0][0])]);
   });
@@ -17452,32 +16904,30 @@ describe("Ashes of War", () => {
     // The Bolt of Gransax's fixed skill, uncharged and charged. Tested in game at +10 with 99 in every
     // stat on a 123.2 defense target: 1061 and 1459, each with 7.5 stance
     const weapon = getWeapon("Bolt of Gransax");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) =>
-            step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
           ),
-        ];
-      },
-    );
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) =>
+          step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
+        ),
+      ];
+    });
     expect(results).toEqual([
       ["Uncharged", [[[1061, 7.5]]]],
       ["Charged", [[[1459, 7.5]]]],
@@ -17488,7 +16938,7 @@ describe("Ashes of War", () => {
     // The Cleanrot Spear's fixed skill: its thrust and its holy spears. Tested in game at +25 with 99 in
     // every stat on a 123.2 defense target: 911 and 1055, each with 10 stance
     const weapon = getWeapon("Cleanrot Spear");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(
       optimizeBuild({
@@ -17522,7 +16972,7 @@ describe("Ashes of War", () => {
     // counted, as hit the NG+1 dummy (see below). Tested in game at +25 with 99 in every stat on a 123.2
     // defense target: 305 each
     const weapon = getWeapon("Death Ritual Spear");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(
       optimizeBuild({
@@ -17552,7 +17002,7 @@ describe("Ashes of War", () => {
     // 123.2 defense target (damage and stance)
     const hits = (name: string) => {
       const weapon = getWeapon(name);
-      const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+      const result = getAshAttack(weapon, "Lion's Claw", false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -17585,7 +17035,7 @@ describe("Ashes of War", () => {
     // The Barbed Staff-Spear's fixed skill only hits with its bullet, 5 times. Tested in game at +25
     // with 99 in every stat on a 123.2 defense target: 2300, 15 stance, and about 130 blood loss
     const weapon = getWeapon("Barbed Staff-Spear");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const hits = optimizeBuild({
       weapon,
@@ -17618,7 +17068,7 @@ describe("Ashes of War", () => {
     // damage, 3 stance, and about 71 blood loss each
     const weapon = getWeapon("Bloodfiend's Sacred Spear");
     expect(
-      getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(({ ash }) =>
+      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash }) =>
         "attack" in ash
           ? [ash.attack.stepLabels, ash.attack.steps.map((step) => step.length)]
           : ash,
@@ -17629,7 +17079,7 @@ describe("Ashes of War", () => {
         [2, 2, 5],
       ],
     ]);
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(result.attack.note).toBe(
       "Counts its AoEs' hits on a human-sized enemy, 2, 2, and 5: reportedly they can hit up to 4, 4, and 8 times",
@@ -17662,7 +17112,7 @@ describe("Ashes of War", () => {
     // fourth time if not followed by #2), its first with 100 fire (592) and the rest 65 (346). Tested
     // in game at +25 with 99 in every stat on a 123.2 defense target: 1284 for #1 and #2, and 3014 for #3
     const weapon = getWeapon("Mohgwyn's Sacred Spear");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(
       optimizeBuild({
@@ -17702,10 +17152,9 @@ describe("Ashes of War", () => {
     }).attackSteps!.map((step) => step[0].status[AttackPowerType.BLEED]);
     expect(bleed).toEqual([37, 47, 56]);
     // Its weapon buff, 30 fire for 20 seconds, which the game's scripts apply
-    const buff = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).find((candidate) => candidate.name === "Bloodboon Ritual")!;
+    const buff = (gameBuffs() as Buff[]).find(
+      (candidate) => candidate.name === "Bloodboon Ritual",
+    )!;
     expect(buff.weapons).toEqual({
       "Mohgwyn's Sacred Spear": [{ flat: [0, 0, 30, 0, 0], group: 162 }],
     });
@@ -17718,13 +17167,7 @@ describe("Ashes of War", () => {
     // Seen in game on Loretta's War Sickle: its slashes' 15 and 20 stamina at the weapon's 1.1 take
     // 16 and 22 (16.5, rounded down), 38 in all; its hits 44 and 99 frames after the L2, the next
     // one's first hit 164 after the first (44, 98, and 162 here)
-    const result = getAshAttack(
-      ashes,
-      movesets,
-      getWeapon("Loretta's War Sickle"),
-      "Loretta's Slash",
-      false,
-    );
+    const result = getAshAttack(getWeapon("Loretta's War Sickle"), "Loretta's Slash", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(result.attack.stamina).toEqual([38]);
     const frames = (time: number) => Math.round(time * 60);
@@ -17739,7 +17182,7 @@ describe("Ashes of War", () => {
     // Its stamina, seen in game: 77 for the chain, each thrust's 30 and 40 once at the weapon's 1.12
     // rate, each rounded down (33 and 44), not again for the "?" rows' windows alongside them
     const weapon = getWeapon("Serpent-Hunter");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const frames = (time: number) => Math.round(time * 60);
     expect(
@@ -17771,32 +17214,30 @@ describe("Ashes of War", () => {
     // Siluria's Tree's fixed skill: its thrust and its bullet, uncharged or charged. Tested in game at
     // +25 with 99 in every stat on a 123.2 defense target: uncharged right, charged one 2225 bullet
     const weapon = getWeapon("Siluria's Tree");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) =>
-            step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
           ),
-        ];
-      },
-    );
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) =>
+          step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
+        ),
+      ];
+    });
     expect(results).toEqual([
       [
         "Uncharged",
@@ -17823,7 +17264,7 @@ describe("Ashes of War", () => {
     // The Spear of the Impaler's fixed skill, a chain of three. Tested in game at +25 with 99 in every
     // stat on a 123.2 defense target
     const weapon = getWeapon("Spear of the Impaler");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(
       optimizeBuild({
@@ -17867,7 +17308,7 @@ describe("Ashes of War", () => {
     // ticks either way. Tested in game at +25 with 99 in every stat on a 123.2 defense target: 1909
     // from a slight distance (959 and 5 ticks of 190), 1469 point blank (the thrust's 519 instead)
     const weapon = getWeapon("Vyke's War Spear");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -17896,7 +17337,7 @@ describe("Ashes of War", () => {
     // Tested in game at +25 with 99 in every stat on a 123.2 defense target: 1799 (3 bullet hits) and
     // about 160 scarlet rot
     const weapon = getWeapon("Poleblade of the Bud");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const hits = optimizeBuild({
       weapon,
@@ -17927,32 +17368,30 @@ describe("Ashes of War", () => {
     // The Halo Scythe's fixed skill: its swing and its ring of light, then its recasts (#2 and #3, the
     // same). Tested in game at +25 with 99 in every stat on a 123.2 defense target: 316 and 830
     const weapon = getWeapon("Halo Scythe");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) =>
-            step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
           ),
-        ];
-      },
-    );
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) =>
+          step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
+        ),
+      ];
+    });
     const cast = [
       [316, 2.8],
       [830, 3],
@@ -17962,13 +17401,7 @@ describe("Ashes of War", () => {
 
   it("matches Dynastic Sickleplay in game", () => {
     // The Obsidian Lamina's fixed skill, one chain labeled "R2 follow-up" (the sheet's "R2 #1" and "#2")
-    const variants = getAshAttacks(
-      ashes,
-      movesets,
-      getWeapon("Obsidian Lamina"),
-      "Lion's Claw",
-      false,
-    );
+    const variants = getAshAttacks(getWeapon("Obsidian Lamina"), "Lion's Claw", false);
     expect(variants.map(({ variant }) => variant)).toEqual([
       { label: "Dynastic Sickleplay (R2 follow-up)", short: "R2 follow-up" },
     ]);
@@ -18012,32 +17445,30 @@ describe("Ashes of War", () => {
     // The Winged Scythe's fixed skill. Tested in game at +25 with 99 in every stat on a 123.2 defense
     // target: 548 with 10 stance, and 1211 with 19.5
     const weapon = getWeapon("Winged Scythe");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) =>
-            step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
           ),
-        ];
-      },
-    );
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) =>
+          step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
+        ),
+      ];
+    });
     expect(results).toEqual([
       [
         undefined,
@@ -18055,32 +17486,30 @@ describe("Ashes of War", () => {
     // The Giant's Red Braid's fixed skill: 4 spins, then its last. Tested in game at +25 with 99 in every
     // stat on a 123.2 defense target: 447 each, then 627, each with 4 stance
     const weapon = getWeapon("Giant's Red Braid");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) =>
-            step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
           ),
-        ];
-      },
-    );
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) =>
+          step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
+        ),
+      ];
+    });
     expect(results).toEqual([[undefined, [[...Array(4).fill([447, 4]), [627, 4]]]]]);
     // er-logger 2026-11-23 (+10, NG+1 dummy at 144.4): 421 each, then 599, stance 4 each, as
     // calculated. Stamina 20, 10, 10, 10, 20 at each hit's window (70). Hits landed 76-78, 115-117,
@@ -18089,7 +17518,7 @@ describe("Ashes of War", () => {
     // out 105 and 106 after L2 (before the 2nd spin), 199 to 200 (before the last; 5 tries, one 204),
     // and 276 after it
     const frames = (seconds: number) => Math.round(seconds * 60);
-    const flameDance = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const flameDance = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in flameDance)) throw new Error(flameDance.unavailableReason);
     const step = flameDance.attack.stepTimes![0];
     expect(step.hitTimes!.map((time) => frames(time!))).toEqual([78, 116, 149, 180, 210]);
@@ -18103,7 +17532,7 @@ describe("Ashes of War", () => {
     // +25 with 99 in every stat on a 123.2 defense target: 2195 and 8 stance (sometimes 2538, a 4th tick),
     // 2989 with a loop, and 3783 with two
     const weapon = getWeapon("Magma Whip Candlestick");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const hits = optimizeBuild({
       weapon,
@@ -18136,32 +17565,30 @@ describe("Ashes of War", () => {
     // The Tooth Whip's fixed skill. Tested in game at +25 with 99 in every stat on a 123.2 defense
     // target: 320, 320, then 690
     const weapon = getWeapon("Tooth Whip");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) =>
-            step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
           ),
-        ];
-      },
-    );
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) =>
+          step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
+        ),
+      ];
+    });
     expect(results).toEqual([
       [
         undefined,
@@ -18181,7 +17608,7 @@ describe("Ashes of War", () => {
     // noted. Tested in game at +25 with 99 in every stat on a 123.2 defense target: 1282 and 10 stance;
     // up close its windup's weapon hit (238) and the fire twice, 442
     const weapon = getWeapon("Grafted Dragon");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -18221,7 +17648,7 @@ describe("Ashes of War", () => {
     // of the training dummy's 74212 HP plus 14, 117) on top of the hit's 616
     const hit = (name: string) => {
       const weapon = getWeapon(name);
-      const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+      const result = getAshAttack(weapon, "Lion's Claw", false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -18250,7 +17677,7 @@ describe("Ashes of War", () => {
     // The Ash of War on a Fire Knight's Greatsword (Colossal Sword) with the Fire affinity. Tested in
     // game at +25 with 99 in every stat on the training dummy: 988 with 10 stance
     const weapon = getWeapon("Fire Knight's Fire Greatsword");
-    const result = getAshAttack(ashes, movesets, weapon, "Flame of the Redmanes", false);
+    const result = getAshAttack(weapon, "Flame of the Redmanes", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const steps = optimizeBuild({
       weapon,
@@ -18291,29 +17718,27 @@ describe("Ashes of War", () => {
     // does 6.5% of the target's max HP plus 300. Tested in game at +25 with 99 in every stat on a 123.2
     // defense target: 714 and 15 stance, and its sleep; 5837 on the sleeping training dummy
     const weapon = getWeapon("Thiollier's Hidden Needle");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        const build = optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-          enemyHp: 74212,
-        });
-        return [variant?.short, build.finalValue, build.attackSteps![0][0].stance];
-      },
-    );
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      const build = optimizeBuild({
+        weapon,
+        regularUpgradeLevel: 25,
+        twoHanding: false,
+        startLevel: 9,
+        currentLevel: 9,
+        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+        bonusAttributes: noBonus,
+        objective: "totalAttack",
+        defenses: Object.fromEntries(
+          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+        ),
+        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+        limits: { ...noLimits, maxLevels: 0 },
+        attack: ash.attack,
+        enemyHp: 74212,
+      });
+      return [variant?.short, build.finalValue, build.attackSteps![0][0].stance];
+    });
     expect(results).toEqual([
       ["Awake target", 714, 15],
       // 6.5% of the training dummy's 74212 HP plus 300, 5123, more
@@ -18326,7 +17751,7 @@ describe("Ashes of War", () => {
     // at +10 with 99 in every stat on a 123.2 defense target: 1006 and 10 stance, then 1506 and 25 (its
     // wind and the R2's lightning not hitting)
     const weapon = getWeapon("Veteran's Prosthesis");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(result.attack.stepLabels).toEqual(["Storm Kick #1", "#2"]);
     const steps = optimizeBuild({
@@ -18359,7 +17784,7 @@ describe("Ashes of War", () => {
     // game at +25 with 99 in every stat on a 123.2 defense target: 1296, 11.2 stance, and about 124
     // blood loss
     const weapon = getWeapon("Claws of Night");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const hits = optimizeBuild({
       weapon,
@@ -18390,7 +17815,7 @@ describe("Ashes of War", () => {
     // The Red Bear's Claw's fixed skill, a chain of three swipes, each bullet hitting twice. Tested in
     // game at +25 with 99 in every stat on a 123.2 defense target: 1229 for #1, and 3655 in all
     const weapon = getWeapon("Red Bear's Claw");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false, 0.5, true);
+    const result = getAshAttack(weapon, "Lion's Claw", false, 0.5, true);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const steps = optimizeBuild({
       weapon,
@@ -18431,7 +17856,7 @@ describe("Ashes of War", () => {
     // used again 147 frames after the first (146 here), but clouds don't stack, so per second it's
     // used again once the cloud's last tick lands (447). At +0 with 99 Arcane: 106 a tick, topping out at about 2440
     const weapon = getWeapon("Deadly Poison Perfume Bottle");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const getHits = (regularUpgradeLevel: number) =>
       optimizeBuild({
@@ -18470,32 +17895,30 @@ describe("Ashes of War", () => {
     // Nanaya's Torch's fixed skill. Tested in game at +25 with 99 in every stat on a 123.2 defense
     // target: 80 with 1 stance
     const weapon = getWeapon("Nanaya's Torch");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) =>
-            step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
           ),
-        ];
-      },
-    );
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) =>
+          step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
+        ),
+      ];
+    });
     expect(results).toEqual([
       [
         undefined,
@@ -18512,7 +17935,7 @@ describe("Ashes of War", () => {
     // frames after L2, then its stream from 73, two hits a pass (2 and 15-16 frames in) every 77
     // frames; 10 stamina for the start, 10 when the stream starts, then 40 a pass
     const frames = (time: number) => Math.round(time * 60);
-    const ash = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const ash = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in ash)) throw new Error(ash.unavailableReason);
     expect(ash.attack.stepTimes!.map((step) => step.hits.map(frames))).toEqual([[54], [2, 15]]);
     expect(ash.attack.cycleTimes!.map(frames)).toEqual([73, 77]);
@@ -18524,7 +17947,7 @@ describe("Ashes of War", () => {
     // hits the ground, so it's shown but not counted. Tested in game at +25 with 99 in every stat on a
     // 123.2 defense target: 561, and 307 for the ground fire
     const weapon = getWeapon("Steel-Wire Torch");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -18558,7 +17981,7 @@ describe("Ashes of War", () => {
     // fire's ticks of 20, shown but not counted (tested in game on the training dummy: the fire's 3
     // hits 61, 86, and 142 frames after L2, the ground fire's 16, every 25 frames from 86)
     const weapon = getWeapon("St. Trina's Torch");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false);
+    const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const hits = optimizeBuild({
       weapon,
@@ -18624,13 +18047,7 @@ describe("Ashes of War", () => {
       cycles: [50, 56],
     });
     expect(
-      getAshAttack(
-        ashes,
-        movesets,
-        getWeapon("Torch"),
-        withFollowUp("Torch Attack", "Charged chain"),
-        true,
-      ),
+      getAshAttack(getWeapon("Torch"), withFollowUp("Torch Attack", "Charged chain"), true),
     ).toEqual({ unavailableReason: "Can't charge Torch Attack two handed" });
   });
 
@@ -18638,7 +18055,7 @@ describe("Ashes of War", () => {
     // Only the left hand can use it (SwordArtsParam 117), with its own animations and hits
     // (build_ash_data.py): 120 tapped, 150 charged. The tapped #1 tested in game (above, a
     // Beast-Repellent Torch's)
-    expect(getAshChoices(ashes).map(({ value }) => value)).toContain(
+    expect(getAshChoices().map(({ value }) => value)).toContain(
       withFollowUp("Torch Attack", "Uncharged chain"),
     );
     for (const name of ["Torch", "Sentry's Torch"]) {
@@ -18647,13 +18064,7 @@ describe("Ashes of War", () => {
         ["Uncharged chain", 120],
         ["Charged chain", 150],
       ] as const) {
-        const result = getAshAttack(
-          ashes,
-          movesets,
-          weapon,
-          withFollowUp("Torch Attack", chain),
-          false,
-        );
+        const result = getAshAttack(weapon, withFollowUp("Torch Attack", chain), false);
         if (!("attack" in result)) throw new Error(result.unavailableReason);
         expect(result.attack.steps.map((step) => step.map((hit) => hit.motionValue))).toEqual([
           [motionValue],
@@ -18661,7 +18072,7 @@ describe("Ashes of War", () => {
         ]);
       }
     }
-    expect(getAshAttack(ashes, movesets, getWeapon("Longsword"), "Torch Attack", false)).toEqual({
+    expect(getAshAttack(getWeapon("Longsword"), "Torch Attack", false)).toEqual({
       unavailableReason: "Can't take Torch Attack",
     });
   });
@@ -18670,32 +18081,30 @@ describe("Ashes of War", () => {
     // Its fixed skill. Tested in game on a Reduvia +25 with 99 in every stat on the training dummy: the
     // slash 208 with 1.65 stance and 209 blood loss, and the projectile 683 with 3 stance and 179
     const weapon = getWeapon("Reduvia");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) =>
-            step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
           ),
-        ];
-      },
-    );
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) =>
+          step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
+        ),
+      ];
+    });
     // Each cast (the first, then its recasts, #2 and #3) the same
     expect(results).toEqual([
       [
@@ -18739,7 +18148,7 @@ describe("Ashes of War", () => {
     // 2026-11-22 23-02-22 and 2026-11-28 19-59-10), not the 49.5 (3) counted by eye before
     const weapon = getWeapon("Sword of Night and Flame");
     const getAsh = (followUp: string) => {
-      const { ash } = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).find(
+      const { ash } = getAshAttacks(weapon, "Lion's Claw", false).find(
         ({ variant }) => variant?.short === followUp,
       )!;
       if (!("attack" in ash)) throw new Error(ash.unavailableReason);
@@ -18820,7 +18229,7 @@ describe("Ashes of War", () => {
     // final hits, 641 each)
     const weapon = getWeapon("Ornamental Straight Sword");
     const results = Object.fromEntries(
-      getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
         if (!("attack" in ash)) throw new Error(ash.unavailableReason);
         const build = optimizeBuild({
           weapon,
@@ -18908,7 +18317,7 @@ describe("Ashes of War", () => {
     // are each 129.976, rounded down, where the game shows 130)
     const weapon = getWeapon("Regalia of Eochaid");
     const results = Object.fromEntries(
-      getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
         if (!("attack" in ash)) throw new Error(ash.unavailableReason);
         const build = optimizeBuild({
           weapon,
@@ -18937,7 +18346,7 @@ describe("Ashes of War", () => {
     // each and 434 and 532, stance 15, 0.75 ×6, 2, 2; 10 stamina at 26 and 10 at 120; rolled out
     // early 94 into it (112-114 after L2, 111 here; buffered from as early as 76), skipping the last
     // hit, and after the last hit 178 after L2 (pressed at 170; 173 here)
-    const uncharged = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).find(
+    const uncharged = getAshAttacks(weapon, "Lion's Claw", false).find(
       ({ variant }) => variant!.short === "Uncharged",
     )!.ash;
     if (!("attack" in uncharged)) throw new Error(uncharged.unavailableReason);
@@ -18954,7 +18363,7 @@ describe("Ashes of War", () => {
     // each and 570, 570, stance 15, 1.5 ×10, 2, 5 (the first and last landed 2-3 frames into
     // their windows); 12 stamina at 91 and 12 at 203; rolled out early 179 into it (pressed 176
     // after L2, buffered), skipping the last hit, and after the last hit 243 into it (pressed 237)
-    const charged = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).find(
+    const charged = getAshAttacks(weapon, "Lion's Claw", false).find(
       ({ variant }) => variant!.short === "Charged",
     )!.ash;
     if (!("attack" in charged)) throw new Error(charged.unavailableReason);
@@ -18990,15 +18399,12 @@ describe("Ashes of War", () => {
     // with the Godfrey Icon only level 3 changes, 2401
     const weapon = getWeapon("Carian Knight's Sword");
     const icon = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Godfrey Icon"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Godfrey Icon"),
       3,
     );
     const build = (buffs: BuffEffect[] = []) =>
       Object.fromEntries(
-        getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+        getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
           if (!("attack" in ash)) throw new Error(ash.unavailableReason);
           return [
             variant!.short,
@@ -19044,13 +18450,7 @@ describe("Ashes of War", () => {
     const build = (buffs: BuffEffect[] = []) =>
       Object.fromEntries(
         ["R2 chain", "Charged R2 chain"].map((chain) => {
-          const ash = getAshAttack(
-            ashes,
-            movesets,
-            weapon,
-            withFollowUp("Moonlight Greatsword", chain),
-            false,
-          );
+          const ash = getAshAttack(weapon, withFollowUp("Moonlight Greatsword", chain), false);
           if (!("attack" in ash)) throw new Error(ash.unavailableReason);
           return [
             chain,
@@ -19083,10 +18483,7 @@ describe("Ashes of War", () => {
     expect(versions["R2 chain"]).toEqual([r2, r2]);
     expect(Object.keys(versions)).toEqual(["R2 chain", "Charged R2 chain"]);
     const icon = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Godfrey Icon"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Godfrey Icon"),
       3,
     );
     const charged = [
@@ -19116,10 +18513,7 @@ describe("Ashes of War", () => {
     // 81-82 frames in (82 and 84 here), 44 stamina; charged R2 #2 121 frames in (124 here), 2046,
     // 81 frames in (82, 84), 44 stamina; charged R2 #1 141 frames into it (144), 2046. Its roll at
     // 166 was held up by stamina (none left)
-    const frostbite = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.name === "Frostbite");
+    const frostbite = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Frostbite");
     const chain = (name: string, buffs: Buff[] = []) => {
       const { attack, build } = onNg1Dummy(
         "Dark Moon Greatsword",
@@ -19185,7 +18579,7 @@ describe("Ashes of War", () => {
     const weapon = getWeapon("Leontiel's Greatsword");
     // Its R2 #2 chains back to R2 #1 with R2 (tested in game), so the stance comes only before the
     // first: the R2 chain's R2 pressed 22 frames after L2, then each step at its R2 cancel
-    const r2Chain = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).find(
+    const r2Chain = getAshAttacks(weapon, "Lion's Claw", false).find(
       ({ variant }) => variant?.short === "R2 chain",
     )!.ash;
     if (!("attack" in r2Chain)) throw new Error(r2Chain.unavailableReason);
@@ -19200,31 +18594,29 @@ describe("Ashes of War", () => {
     expect(frames(firstCycle + secondCycle)).toBe(220);
     const build = (buffs: BuffEffect[] = []) =>
       Object.fromEntries(
-        getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false, 0.5, true).map(
-          ({ ash, variant }) => {
-            if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-            return [
-              variant!.short,
-              optimizeBuild({
-                weapon,
-                regularUpgradeLevel: 25,
-                twoHanding: false,
-                startLevel: 9,
-                currentLevel: 9,
-                attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-                bonusAttributes: noBonus,
-                objective: "totalAttack",
-                defenses: Object.fromEntries(
-                  allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-                ),
-                physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-                limits: { ...noLimits, maxLevels: 0 },
-                attack: ash.attack,
-                buffs,
-              }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-            ];
-          },
-        ),
+        getAshAttacks(weapon, "Lion's Claw", false, 0.5, true).map(({ ash, variant }) => {
+          if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+          return [
+            variant!.short,
+            optimizeBuild({
+              weapon,
+              regularUpgradeLevel: 25,
+              twoHanding: false,
+              startLevel: 9,
+              currentLevel: 9,
+              attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+              bonusAttributes: noBonus,
+              objective: "totalAttack",
+              defenses: Object.fromEntries(
+                allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+              ),
+              physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+              limits: { ...noLimits, maxLevels: 0 },
+              attack: ash.attack,
+              buffs,
+            }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
+          ];
+        }),
       );
     expect(build()).toEqual({
       "R2 chain": [[[1353, 12.1]], [[1511, 12.1]]],
@@ -19275,10 +18667,7 @@ describe("Ashes of War", () => {
       hitFrames: [[138], [54]],
       cycles: [174, 112],
     });
-    const cameo = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.name === "Rellana's Cameo");
+    const cameo = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Rellana's Cameo");
     const withCameo = (version: string) => {
       const { build } = onNg1Dummy(
         "Leontiel's Greatsword",
@@ -19305,15 +18694,12 @@ describe("Ashes of War", () => {
     // Dread (×1.15 for its category 123 hits) the flames 1916
     const weapon = getWeapon("Blasphemous Blade");
     const icon = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Talisman of the Dread"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Talisman of the Dread"),
       3,
     );
     const build = (buffs: BuffEffect[] = []) =>
       Object.fromEntries(
-        getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+        getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
           if (!("attack" in ash)) throw new Error(ash.unavailableReason);
           return [
             variant?.short ?? "main",
@@ -19380,7 +18766,7 @@ describe("Ashes of War", () => {
     const weapon = getWeapon("Ordovis's Greatsword");
     const build = (buffs: BuffEffect[] = []) =>
       Object.fromEntries(
-        getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+        getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
           if (!("attack" in ash)) throw new Error(ash.unavailableReason);
           return [
             variant!.short,
@@ -19475,15 +18861,12 @@ describe("Ashes of War", () => {
     // changes)
     const weapon = getWeapon("Marais Executioner's Sword");
     const icon = getBuffEffects(
-      (
-        JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-          .buffs as Buff[]
-      ).filter((buff) => buff.name === "Godfrey Icon"),
+      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Godfrey Icon"),
       3,
     );
     const build = (buffs: BuffEffect[] = []) =>
       Object.fromEntries(
-        getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+        getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
           if (!("attack" in ash)) throw new Error(ash.unavailableReason);
           return [
             variant!.short,
@@ -19583,30 +18966,28 @@ describe("Ashes of War", () => {
     // Its fixed Spinning Slash chain. Tested in game on a Crystal Sword +10 with 99 in every stat on
     // the training dummy: 681 with 14.5 stance, then 337 with 4.5 and 719 with 14.5
     const weapon = getWeapon("Crystal Sword");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-        ];
-      },
-    );
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+          ),
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
+      ];
+    });
     expect(results).toEqual([
       [
         undefined,
@@ -19625,30 +19006,28 @@ describe("Ashes of War", () => {
     // The Greatsword of Solitude's fixed skill, a chain. Tested in game on a +10 with 99 in every stat
     // on the training dummy: 324 and 993, then 1299 (its startup stagger adds stance, 5.5 here)
     const weapon = getWeapon("Greatsword of Solitude");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-        ];
-      },
-    );
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+          ),
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
+      ];
+    });
     expect(results).toEqual([
       [
         undefined,
@@ -19699,30 +19078,28 @@ describe("Ashes of War", () => {
     // Its fixed skill hits with the thrust and one of its rings (the outer one). Tested in game on a
     // +10 with 99 in every stat on the training dummy: 1726 with 25.5 stance.
     const weapon = getWeapon("Alabaster Lord's Sword");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-        ];
-      },
-    );
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+          ),
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
+      ];
+    });
     expect(results).toEqual([
       [
         undefined,
@@ -19762,10 +19139,9 @@ describe("Ashes of War", () => {
     // explosion 816 with 4; the R1 follow-up's swing and explosion 1789 together with 10.5 (88 into
     // the skill's animation), its ground fire 284 ten times from 89 every ~31; the R2's explosion
     // 1231 with 11 (its swing does no damage). Stamina 14, then 9 for either follow-up
-    const frostbite = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.kind === "debuff" && buff.name === "Frostbite");
+    const frostbite = (gameBuffs() as Buff[]).filter(
+      (buff) => buff.kind === "debuff" && buff.name === "Frostbite",
+    );
     const hits = (followUp: string, buffs: Buff[]) => {
       const { attack, build } = onNg1Dummy(
         "Death's Poker",
@@ -19816,7 +19192,7 @@ describe("Ashes of War", () => {
     // stat on the training dummy: 1504 (4 ticks of 209 and the explosion 668), 15.5 stance (the thrust
     // 5.5), and about 660 frost (665 here: the thrust's 65, 120 a tick, and 120)
     const weapon = getWeapon("Death's Poker");
-    const result = getAshAttack(ashes, movesets, weapon, "Lion's Claw", false, 0.5, true);
+    const result = getAshAttack(weapon, "Lion's Claw", false, 0.5, true);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -19837,7 +19213,7 @@ describe("Ashes of War", () => {
     expect(build.finalValue).toBe(1504);
     expect(build.attackStance).toBe(15.5);
     expect(build.attackStatus![AttackPowerType.FROST]).toBe(665);
-    const variants = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false, 0.5, true);
+    const variants = getAshAttacks(weapon, "Lion's Claw", false, 0.5, true);
     // Offered only with its follow-ups
     expect(variants.map(({ variant }) => variant?.short)).toEqual([
       "with R1 follow-up",
@@ -19903,30 +19279,28 @@ describe("Ashes of War", () => {
     // The Sacred Relic Sword's fixed skill hits once. Tested in game on a +10 with 99 in every stat on
     // the training dummy: 1483 with 6 stance.
     const weapon = getWeapon("Sacred Relic Sword");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-        ];
-      },
-    );
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+          ),
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
+      ];
+    });
     expect(results).toEqual([[undefined, [[[1483, 6]]]]]);
   });
 
@@ -19952,7 +19326,7 @@ describe("Ashes of War", () => {
     // on the training dummy: 977, then 531 and one holy bullet of 1466 (of three alternatives), 2974 in
     // all
     const weapon = getWeapon("Golden Order Greatsword");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false, 0.5, true).map(
+    const results = getAshAttacks(weapon, "Lion's Claw", false, 0.5, true).map(
       ({ ash, variant }) => {
         if (!("attack" in ash)) throw new Error(ash.unavailableReason);
         return [
@@ -20017,30 +19391,28 @@ describe("Ashes of War", () => {
     // Leda's Sword's fixed skill. Tested in game on a +10 with 99 in every stat on the training dummy:
     // the thrust 448, then 10 needles, all of which can hit, 157 each (1570 with 11 stance)
     const weapon = getWeapon("Leda's Sword");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-        ];
-      },
-    );
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+          ),
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
+      ];
+    });
     const [[, [hits]]] = results as [unknown, number[][][]][];
     expect(hits).toEqual([[448, 8.25], ...Array(10).fill([157, 1.1])]);
 
@@ -20063,30 +19435,28 @@ describe("Ashes of War", () => {
     // player. Tested in game on a Sword of Light +10 with 99 in every stat on the training dummy: 298 a
     // bolt.
     const weapon = getWeapon("Sword of Light");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-        ];
-      },
-    );
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+          ),
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
+      ];
+    });
     expect(results).toEqual([
       [undefined, [[298, 298, 298, 298, 298].map((damage) => [damage, 5])]],
     ]);
@@ -20097,10 +19467,9 @@ describe("Ashes of War", () => {
     // the bolts 50, 93, 97 and 105 frames into the animation, then 59, 92, 98, 102 and 105 (fitted:
     // one from the first volley, the rest from the second); recast 260 frames after the last with L2
     // mashed (fitted: its L2 cancel says 271), and a roll 199 frames in with B mashed (fitted: 209)
-    const darkness = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.kind === "debuff" && buff.name === "Darkness");
+    const darkness = (gameBuffs() as Buff[]).filter(
+      (buff) => buff.kind === "debuff" && buff.name === "Darkness",
+    );
     const { attack, build } = onNg1Dummy("Sword of Light", "Light", true, darkness);
     expect(build.attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance]))).toEqual([
       Array(5).fill([468, 5]),
@@ -20118,32 +19487,30 @@ describe("Ashes of War", () => {
     // with 99 in every stat on the training dummy: 907 with 6.5 stance, and about 241 sleep at once: the
     // swing's 86 (its own 66 and the buff's 20) and its cloud's 156 (90 and the sword's 66), 242 here
     const weapon = getWeapon("Sword of St. Trina");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) =>
-            step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.SLEEP]]),
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
           ),
-        ];
-      },
-    );
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) =>
+          step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.SLEEP]]),
+        ),
+      ];
+    });
     expect(results).toEqual([
       [
         undefined,
@@ -20182,32 +19549,30 @@ describe("Ashes of War", () => {
     // cloud. Tested in game on a +10 with 99 in every stat on the training dummy: the swing 863 with 6.5
     // stance, and the cloud 112 sleep (70 and the sword's own 42)
     const weapon = getWeapon("Velvet Sword of St. Trina");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) =>
-            step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.SLEEP]]),
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
           ),
-        ];
-      },
-    );
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) =>
+          step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.SLEEP]]),
+        ),
+      ];
+    });
     expect(results).toEqual([
       [
         undefined,
@@ -20247,30 +19612,28 @@ describe("Ashes of War", () => {
     // Its fixed Square Off. Tested in game on a Stone-Sheathed Sword +25 with 99 in every stat on the
     // training dummy: the R1 1032 with 30 stance, the R2 1239 with 40
     const weapon = getWeapon("Stone-Sheathed Sword");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-        ];
-      },
-    );
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+          ),
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
+      ];
+    });
     expect(results).toEqual([
       ["R1", [[[1032, 30]]]],
       ["R2", [[[1239, 40]]]],
@@ -20281,34 +19644,32 @@ describe("Ashes of War", () => {
     // The Coded Sword's fixed skill. Tested in game on a Coded Sword (fully upgraded) with 99 in every
     // stat on the training dummy: one hit of 1269 with 30 stance
     const weapon = getWeapon("Coded Sword");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-        ];
-      },
-    );
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+          ),
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
+      ];
+    });
     expect(results).toEqual([[undefined, [[[1269, 30]]]]]);
     // The Cipher Pata's, also right in game fully upgraded with 99 in every stat: 1358 with 30 stance
     const pata = getWeapon("Cipher Pata");
-    const pataResult = getAshAttack(ashes, movesets, pata, "Lion's Claw", false);
+    const pataResult = getAshAttack(pata, "Lion's Claw", false);
     if (!("attack" in pataResult)) throw new Error(pataResult.unavailableReason);
     expect(
       optimizeBuild({
@@ -20349,30 +19710,28 @@ describe("Ashes of War", () => {
     // the training dummy: the slash 394 with 5 stance (with the skill's 90 holy buff), the projectile
     // 939 with 13
     const weapon = getWeapon("Miquellan Knight's Sword");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-        ];
-      },
-    );
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+          ),
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
+      ];
+    });
     expect(results).toEqual([
       [
         undefined,
@@ -20390,30 +19749,28 @@ describe("Ashes of War", () => {
     // Its fixed Darkness. Tested in game on a Sword of Darkness +10 with 99 in every stat on the
     // training dummy: one hit of 1578 with 20 stance
     const weapon = getWeapon("Sword of Darkness");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-        ];
-      },
-    );
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+          ),
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
+      ];
+    });
     expect(results).toEqual([[undefined, [[[1578, 20]]]]]);
 
     // Retested on a +10, one handed, on the NG+1 dummy (log 2026-11-28 19-55-04, three casts): 2130
@@ -20429,10 +19786,9 @@ describe("Ashes of War", () => {
       cycles: [260],
       rolls: [199],
     });
-    const darkness = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).filter((buff) => buff.kind === "debuff" && buff.name === "Darkness");
+    const darkness = (gameBuffs() as Buff[]).filter(
+      (buff) => buff.kind === "debuff" && buff.name === "Darkness",
+    );
     expect(darkness).toHaveLength(1);
     expect(
       onNg1Dummy("Sword of Darkness", "Darkness", true, darkness).build.attackSteps![0][0].damage,
@@ -20444,32 +19800,30 @@ describe("Ashes of War", () => {
     // stat on the training dummy: 647, then 319 and 683, with 14.5, 4.5, and 14.5 stance and 32.5, 25,
     // and 35 scarlet rot
     const weapon = getWeapon("Rotten Crystal Sword");
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) =>
-            step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.SCARLET_ROT]]),
+    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
+      return [
+        variant?.short,
+        optimizeBuild({
+          weapon,
+          regularUpgradeLevel: 25,
+          twoHanding: false,
+          startLevel: 9,
+          currentLevel: 9,
+          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+          bonusAttributes: noBonus,
+          objective: "totalAttack",
+          defenses: Object.fromEntries(
+            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
           ),
-        ];
-      },
-    );
+          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+          limits: { ...noLimits, maxLevels: 0 },
+          attack: ash.attack,
+        }).attackSteps!.map((step) =>
+          step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.SCARLET_ROT]]),
+        ),
+      ];
+    });
     expect(results).toEqual([
       [
         undefined,
@@ -20492,7 +19846,7 @@ describe("Ashes of War", () => {
     const weapon = getWeapon("Rellana's Twin Blades");
     // Its R1 chain chained as fast as possible (60 fps): first hits at 1526, 1585, 1672, then 1801
     // (each step at its R1 cancel, then L2 and the stance's R1 again; the repeat 3 frames sooner)
-    const r1Chain = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).find(
+    const r1Chain = getAshAttacks(weapon, "Lion's Claw", false).find(
       ({ variant }) => variant?.short === "R1 chain",
     )!.ash;
     if (!("attack" in r1Chain)) throw new Error(r1Chain.unavailableReason);
@@ -20503,7 +19857,7 @@ describe("Ashes of War", () => {
       r1Cycles.slice(0, i).reduce((sum, time) => sum + time, 0) + r1Steps[i].hits[0];
     expect([1, 2].map((i) => frames(firstHit(i) - firstHit(0)))).toEqual([58, 146]);
     expect(frames(r1Cycles.reduce((sum, time) => sum + time, 0))).toBe(278);
-    const results = getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false, 0.5, true).map(
+    const results = getAshAttacks(weapon, "Lion's Claw", false, 0.5, true).map(
       ({ ash, variant }) => {
         if (!("attack" in ash)) throw new Error(ash.unavailableReason);
         const build = optimizeBuild({
@@ -20616,10 +19970,9 @@ describe("Ashes of War", () => {
     // ×1.2 not modeled), hitting 189 and 190 frames after L2 (wall clock), L2 again 446 frames after
     // the last L2's animation started
     const weapon = getWeapon("Greatsword of Damnation");
-    const daggerTalisman = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as { name: string; effects: BuffEffect[] }[]
-    ).find((buff) => buff.name === "Dagger Talisman")!.effects;
+    const daggerTalisman = (gameBuffs() as { name: string; effects: BuffEffect[] }[]).find(
+      (buff) => buff.name === "Dagger Talisman",
+    )!.effects;
     // Gideon's defense in NG, or NG+1
     const build = (
       attack: AttackData,
@@ -20657,7 +20010,7 @@ describe("Ashes of War", () => {
       }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance]));
     };
     const versions = Object.fromEntries(
-      getAshAttacks(ashes, movesets, weapon, "Lion's Claw", false).map(({ ash, variant }) => {
+      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
         if (!("attack" in ash)) throw new Error(ash.unavailableReason);
         return [variant!.short, ash.attack];
       }),
@@ -20699,7 +20052,7 @@ describe("Ashes of War", () => {
     // dummy took slash ×1.1 by then (its negations were set in the mod on 2026-11-26)
     const build = (weaponName: string, defense: number, slashNegation = 0) => {
       const weapon = getWeapon(weaponName);
-      const result = getAshAttack(ashes, movesets, weapon, "Savage Claws", false);
+      const result = getAshAttack(weapon, "Savage Claws", false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       const { attackSteps } = optimizeBuild({
         weapon,
@@ -20758,7 +20111,7 @@ describe("Ashes of War", () => {
     // hits 47 frames after its window opens at point blank, during the next cast: 125, 97, and 109
     // after its press. The swing is logged 4-5, 0-1 and 2 frames after its window (70, 42, 54 here)
     const weapon = getWeapon("Scythe");
-    const result = getAshAttack(ashes, movesets, weapon, "Sacred Ring of Light", false);
+    const result = getAshAttack(weapon, "Sacred Ring of Light", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(result.attack.repeatFrom).toBe(1);
     expect(result.attack.cycleTimes!.map((time) => Math.round(time * 60))).toEqual([80, 52, 64]);
@@ -20800,7 +20153,7 @@ describe("Ashes of War", () => {
     // weapon buff, added to the hit's holy attack before defenses.
     const sacredBladeBuild = (name: string) => {
       const weapon = getWeapon(name);
-      const result = getAshAttack(ashes, movesets, weapon, "Sacred Blade", false);
+      const result = getAshAttack(weapon, "Sacred Blade", false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -20839,19 +20192,13 @@ describe("Ashes of War", () => {
     expect(inseparable.attackStance).toBe(18.5);
     // Mashed on a Sacred Uchigatana +25 (er-logger): each recast's animation starts 145-147 frames
     // after the last one's
-    const uchigatana = getAshAttack(
-      ashes,
-      movesets,
-      getWeapon("Sacred Uchigatana"),
-      "Sacred Blade",
-      false,
-    );
+    const uchigatana = getAshAttack(getWeapon("Sacred Uchigatana"), "Sacred Blade", false);
     if (!("attack" in uchigatana)) throw new Error(uchigatana.unavailableReason);
     expect(Math.round(uchigatana.attack.cycleTimes![0] * 60)).toBe(147);
 
     // The optimizer agrees with brute force when hits' attack is added up before defenses
     const weapon = getWeapon("Sacred Longsword");
-    const attack = getAshAttack(ashes, movesets, weapon, "Sacred Blade", false);
+    const attack = getAshAttack(weapon, "Sacred Blade", false);
     if (!("attack" in attack)) throw new Error(attack.unavailableReason);
     const options: OptimizeOptions = {
       weapon,
@@ -20903,11 +20250,11 @@ describe("Ashes of War", () => {
     // Tested in game: a Standard Longsword +25's Ghostflame Call does 794 and with its R2 follow-up
     // 1533 with 99 in every stat on the training dummy. With the R2 chosen, both count.
     const longsword = getWeapon("Longsword");
-    expect(getAshChoices(ashes).map(({ label }) => label)).toContain(
+    expect(getAshChoices().map(({ label }) => label)).toContain(
       "Ghostflame Call with R2 follow-up",
     );
     const build = (choice: string, attributes: Attributes) => {
-      const result = getAshAttack(ashes, movesets, longsword, choice, false, 0.5, true);
+      const result = getAshAttack(longsword, choice, false, 0.5, true);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return optimizeBuild({
         weapon: longsword,
@@ -20936,13 +20283,13 @@ describe("Ashes of War", () => {
     expect(withR2.finalValue).toBe(1533);
 
     // A weapon's version of a skill without the follow-up says so
-    expect(
-      getAshAttack(ashes, movesets, longsword, withFollowUp("Lion's Claw", "R2"), false, 0.5, true),
-    ).toEqual({ unavailableReason: "No R2 follow-up to Lion's Claw" });
+    expect(getAshAttack(longsword, withFollowUp("Lion's Claw", "R2"), false, 0.5, true)).toEqual({
+      unavailableReason: "No R2 follow-up to Lion's Claw",
+    });
   });
 
   it("splits stances into their attacks", () => {
-    const labels = getAshChoices(ashes).map(({ label }) => label);
+    const labels = getAshChoices().map(({ label }) => label);
     expect(labels).toContain("Unsheathe (R1)");
     expect(labels).toContain("Unsheathe (R2)");
     expect(labels).not.toContain("Unsheathe");
@@ -20950,8 +20297,6 @@ describe("Ashes of War", () => {
     expect(labels).toContain("Overhead Stance (R1)");
     expect(labels).toContain("Overhead Stance (R2)");
     const overhead = getAshAttack(
-      ashes,
-      movesets,
       getWeapon("Great Katana"),
       withFollowUp("Overhead Stance", "R2"),
       false,
@@ -20959,17 +20304,17 @@ describe("Ashes of War", () => {
     if (!("attack" in overhead)) throw new Error(overhead.unavailableReason);
     expect(overhead.attack.steps[0]).toHaveLength(3);
     const katana = getWeapon("Uchigatana");
-    const r2 = getAshAttack(ashes, movesets, katana, withFollowUp("Unsheathe", "R2"), false);
+    const r2 = getAshAttack(katana, withFollowUp("Unsheathe", "R2"), false);
     if (!("attack" in r2)) throw new Error(r2.unavailableReason);
     expect(r2.attack.stepLabels).toEqual(["Unsheathe R2"]);
     // Stances without a chosen attack (e.g. a fixed skill) use their first
-    const squareOff = getAshAttack(ashes, movesets, getWeapon("Longsword"), "Square Off", false);
+    const squareOff = getAshAttack(getWeapon("Longsword"), "Square Off", false);
     if (!("attack" in squareOff)) throw new Error(squareOff.unavailableReason);
     expect(squareOff.attack.stepLabels).toEqual(["Square Off R1"]);
   });
 
   it("only offers Ashes of War that do damage", () => {
-    const labels = getAshChoices(ashes).map(({ label }) => label);
+    const labels = getAshChoices().map(({ label }) => label);
     expect(labels).not.toContain("Assassin's Gambit");
     expect(labels).not.toContain("Parry");
     expect(labels).toContain("Lion's Claw");
@@ -20982,7 +20327,7 @@ describe("Ashes of War", () => {
   });
 
   it("counts Black Flame Tornado's black flame with the enemy's HP", () => {
-    const labels = getAshChoices(ashes).map(({ label }) => label);
+    const labels = getAshChoices().map(({ label }) => label);
     expect(labels).toContain("Black Flame Tornado (Tap)");
     expect(labels).toContain("Black Flame Tornado (Fully charged)");
     // Tested in game: a Standard Twinblade +25 with 99 in every stat does 2881 tapped (two swings,
@@ -20992,13 +20337,7 @@ describe("Ashes of War", () => {
     // together; in game some land a frame apart)
     const weapon = getWeapon("Twinblade");
     const build = (followUp: string, enemyHp?: number) => {
-      const attack = getAshAttack(
-        ashes,
-        movesets,
-        weapon,
-        withFollowUp("Black Flame Tornado", followUp),
-        false,
-      );
+      const attack = getAshAttack(weapon, withFollowUp("Black Flame Tornado", followUp), false);
       if (!("attack" in attack)) throw new Error(attack.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -21051,13 +20390,7 @@ describe("Ashes of War", () => {
     // ticks lined up (in game some land a frame apart)
     const weapon = getWeapon("Halberd");
     const build = (followUp: string) => {
-      const attack = getAshAttack(
-        ashes,
-        movesets,
-        weapon,
-        withFollowUp("Black Flame Tornado", followUp),
-        false,
-      );
+      const attack = getAshAttack(weapon, withFollowUp("Black Flame Tornado", followUp), false);
       if (!("attack" in attack)) throw new Error(attack.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -21093,7 +20426,7 @@ describe("Ashes of War", () => {
     // Tested in game: a Quality Longsword +25 with 99 in every stat does 542 with the bullet on the
     // training dummy (or 363 with the AoE, never both)
     const weapon = getWeapon("Quality Longsword");
-    const attack = getAshAttack(ashes, movesets, weapon, "Beast's Roar", false);
+    const attack = getAshAttack(weapon, "Beast's Roar", false);
     if (!("attack" in attack)) throw new Error(attack.unavailableReason);
     const build = optimizeBuild({
       weapon,
@@ -21133,9 +20466,7 @@ describe("Ashes of War", () => {
     // four Rakshasa pieces, exact: atkEnemyDmgCorrectRate, not attackRates); with four
     // Rakshasa pieces and the Highland Axe in the left hand, 799 and 920 on the dagger. Not asserted: the hit, 43-51 frames into the
     // animation as it travels (42 here)
-    const allBuffs = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const allBuffs = gameBuffs() as Buff[];
     const named = (...names: string[]) =>
       getBuffEffects(
         allBuffs.filter(
@@ -21152,7 +20483,7 @@ describe("Ashes of War", () => {
     );
     const build = (weaponName: string, buffs: BuffEffect[] = []) => {
       const weapon = getWeapon(weaponName);
-      const result = getAshAttack(ashes, movesets, weapon, "Beast's Roar", false);
+      const result = getAshAttack(weapon, "Beast's Roar", false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       const [[hit]] = optimizeBuild({
         weapon,
@@ -21205,14 +20536,12 @@ describe("Ashes of War", () => {
   });
 
   it("treats War Cry's and Barbaric Roar's R2s as chains", () => {
-    const labels = getAshChoices(ashes).map(({ label }) => label);
+    const labels = getAshChoices().map(({ label }) => label);
     // They're the weapon's R2s with the buff picked, not offered on their own
     for (const skill of ["War Cry", "Barbaric Roar"]) {
       expect(labels.filter((label) => label.startsWith(skill))).toEqual([]);
     }
     const result = getAshAttack(
-      ashes,
-      movesets,
       getWeapon("Longsword"),
       withFollowUp("War Cry", "Charged R2 chain"),
       false,
@@ -21232,7 +20561,7 @@ describe("Ashes of War", () => {
     // the training dummy.
     const heavy = getWeapon("Heavy Longsword");
     const firstHit = (chain: string, skill = "War Cry", twoHanding = false, weapon = heavy) => {
-      const attack = getAshAttack(ashes, movesets, weapon, withFollowUp(skill, chain), twoHanding);
+      const attack = getAshAttack(weapon, withFollowUp(skill, chain), twoHanding);
       if (!("attack" in attack)) throw new Error(attack.unavailableReason);
       const steps = optimizeBuild({
         weapon,
@@ -21266,31 +20595,23 @@ describe("Ashes of War", () => {
     // bonus: 875 and 1116 (charged) in game
     expect(firstHit("R2 chain", "Braggart's Roar", true)).toBe(875);
     expect(firstHit("Charged R2 chain", "Braggart's Roar", true)).toBe(1116);
-    expect(
-      getAshAttack(ashes, movesets, heavy, withFollowUp("Braggart's Roar", "R2 chain"), false),
-    ).toEqual({ unavailableReason: "Two handed only" });
+    expect(getAshAttack(heavy, withFollowUp("Braggart's Roar", "R2 chain"), false)).toEqual({
+      unavailableReason: "Two handed only",
+    });
 
     // Barbaric Roar's Fist and Hand-to-Hand versions, two handed with the Roar Medallion (×1.15 for
     // roar attacks): its charged R2 #1 does 1875 with 27 stance on a Golem Fist, 1668 on an Iron Ball,
     // and 1497 with 21.6 stance with Dryleaf Arts in game, each of its three hits the same (fitted: the
     // data's third hit is higher). The Claw version's third hit is higher, as the data says (tested
     // on the Hookclaws, 505, 505, and 598)
-    const buffList = JSON.parse(
-      readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-    ).buffs as Buff[];
+    const buffList = gameBuffs() as Buff[];
     const roarMedallion = getBuffEffects(
       [buffList.find((buff) => buff.name === "Roar Medallion")!],
       1,
     );
     const fistFirstHit = (name: string) => {
       const weapon = getWeapon(name);
-      const attack = getAshAttack(
-        ashes,
-        movesets,
-        weapon,
-        withFollowUp("Barbaric Roar", "Charged R2 chain"),
-        true,
-      );
+      const attack = getAshAttack(weapon, withFollowUp("Barbaric Roar", "Charged R2 chain"), true);
       if (!("attack" in attack)) throw new Error(attack.unavailableReason);
       return optimizeBuild({
         weapon,
@@ -21324,12 +20645,11 @@ describe("Ashes of War", () => {
     expect(fistFirstHit("Hookclaws").map(([damage]) => damage)).toEqual([505, 505, 598]);
 
     // Chosen as a weapon buff, War Cry gives the weapon's own attacks the same Strength scaling
-    const warCry = (
-      JSON.parse(readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"))
-        .buffs as Buff[]
-    ).find((buff) => buff.kind === "skill" && buff.name === "War Cry")!;
+    const warCry = (gameBuffs() as Buff[]).find(
+      (buff) => buff.kind === "skill" && buff.name === "War Cry",
+    )!;
     expect(describeBuff(warCry)).toBe("×1.075 physical attack, +5 STR scaling");
-    const r2 = getAttackData(movesets, heavy, "R2", false, 0.5)!;
+    const r2 = getAttackData(heavy, "R2", false, 0.5)!;
     const r2Damage = (attack: AttackData, buffs: BuffEffect[]) =>
       optimizeBuild({
         weapon: heavy,
@@ -21358,7 +20678,7 @@ describe("Ashes of War", () => {
   it("adds skills' flat stance damage", () => {
     // Tested in game: Sacred Blade's projectile does 13 stance damage from a Longsword +25
     const longsword = getWeapon("Longsword");
-    const result = getAshAttack(ashes, movesets, longsword, "Sacred Blade", false);
+    const result = getAshAttack(longsword, "Sacred Blade", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     const build = optimizeBuild({
       weapon: longsword,
@@ -21377,7 +20697,7 @@ describe("Ashes of War", () => {
 
   it("counts only the main attack, and gives the ticks' interval", () => {
     const club = getWeapon("Large Club");
-    const result = getAshAttack(ashes, movesets, club, "Eruption", false);
+    const result = getAshAttack(club, "Eruption", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(result.skill).toBe("Eruption");
     expect(result.attack.weights[0]).toBe(1);
@@ -21412,7 +20732,7 @@ describe("Ashes of War", () => {
     ) => {
       const { hits, stamina } = loggedOnNg1Dummy(
         weaponName,
-        (weapon) => getAttackData(movesets, weapon, attack, !!options.twoHanding, 0.5)!,
+        (weapon) => getAttackData(weapon, attack, !!options.twoHanding, 0.5)!,
         options,
       );
       return { hits, stamina };
@@ -21473,15 +20793,8 @@ describe("Ashes of War", () => {
 });
 
 describe("enemy types", () => {
-  const allBuffs = JSON.parse(
-    readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-  ).buffs as Buff[];
-  const ammo: AmmoGroup[] = JSON.parse(
-    readFileSync(new URL("../../public/ammo.json", import.meta.url), "utf8"),
-  );
-  const movesets = expandMovesets(
-    JSON.parse(readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8")),
-  );
+  const allBuffs = gameBuffs() as Buff[];
+  const ammo: AmmoGroup[] = gameAmmo();
   const damage = (
     weapon: Weapon,
     enemyTypes: BuildRequest["enemyTypes"],
@@ -21500,8 +20813,7 @@ describe("enemy types", () => {
       physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
       limits: { ...noLimits, maxLevels: 0 },
       // Buffs' damage multipliers only apply to an attack's hits
-      attack:
-        getAttackData(movesets, weapon, "Standard Shot", true, 0.5) ?? plainHit(movesets, weapon),
+      attack: getAttackData(weapon, "Standard Shot", true, 0.5) ?? plainHit(weapon),
       enemyTypes,
       buffs,
     }).curve.values[0];
@@ -21546,12 +20858,7 @@ describe("enemy types", () => {
 });
 
 describe("powerstance off hand weapons", () => {
-  const movesets = expandMovesets(
-    JSON.parse(readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8")),
-  );
-  const allBuffs = JSON.parse(
-    readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-  ).buffs as Buff[];
+  const allBuffs = gameBuffs() as Buff[];
   const grease = (name: string, hand: "main" | "off") =>
     getBuffEffects(
       allBuffs.filter((buff) => buff.name === name),
@@ -21577,7 +20884,7 @@ describe("powerstance off hand weapons", () => {
       ),
       physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
       limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(movesets, weapon, "Powerstance L1", false, 0.5),
+      attack: getAttackData(weapon, "Powerstance L1", false, 0.5),
       buffs,
       ...(offhand && {
         offhand: {
@@ -21591,7 +20898,7 @@ describe("powerstance off hand weapons", () => {
 
   it("marks the left hand's hits", () => {
     // From the animations (AttackBehavior Source): the Longsword's first powerstance L1's second hit
-    const attack = getAttackData(movesets, getWeapon("Longsword"), "Powerstance L1", false, 0.5)!;
+    const attack = getAttackData(getWeapon("Longsword"), "Powerstance L1", false, 0.5)!;
     expect(attack.steps[0].map((hit) => !!hit.leftHand)).toEqual([false, true]);
   });
 
@@ -21616,8 +20923,7 @@ describe("powerstance off hand weapons", () => {
     const weapon = getWeapon("Uchigatana");
     const wakizashi = getWeapon("Wakizashi");
     const attack = withOffhandRows(
-      getAttackData(movesets, weapon, "Powerstance L1", false, 0.5)!,
-      movesets,
+      getAttackData(weapon, "Powerstance L1", false, 0.5)!,
       "Uchigatana",
       "Wakizashi",
     );
@@ -21672,8 +20978,7 @@ describe("powerstance off hand weapons", () => {
         stanceBase: movesets["Main-gauche"]!.stance,
       },
       attack: withOffhandRows(
-        getAttackData(movesets, getWeapon("Rapier"), "Powerstance L1", false, 0.5)!,
-        movesets,
+        getAttackData(getWeapon("Rapier"), "Powerstance L1", false, 0.5)!,
         "Rapier",
         "Main-gauche",
       ),
@@ -21710,14 +21015,8 @@ describe("powerstance off hand weapons", () => {
     ]);
     // Weapons of the same class share rows, so only the stamina changes: a Broadsword's swings cost
     // its own 12 (12.36 at its staminaConsumptionRate, rounded down)
-    const longsword = getAttackData(
-      movesets,
-      getWeapon("Longsword"),
-      "Powerstance L1",
-      false,
-      0.5,
-    )!;
-    const withBroadsword = withOffhandRows(longsword, movesets, "Longsword", "Broadsword");
+    const longsword = getAttackData(getWeapon("Longsword"), "Powerstance L1", false, 0.5)!;
+    const withBroadsword = withOffhandRows(longsword, "Longsword", "Broadsword");
     expect(withBroadsword.steps).toEqual(longsword.steps);
     expect(withBroadsword.hitStamina![0]).toEqual([12, 12]);
   });
@@ -21726,14 +21025,14 @@ describe("powerstance off hand weapons", () => {
     // The Broadsword's R2 2 can be cancelled into an R1 or an R2 at 0.933s (2 frames early, see
     // check_animations.py's EARLY_JUMP_TABLE_EVENT; the earliest next attack is the R1), and has no
     // "R1/R2" cancel: 0.933s after it starts, 0.433s after the press
-    const r2 = getAttackData(movesets, getWeapon("Broadsword"), "R2", false, 0.5)!;
+    const r2 = getAttackData(getWeapon("Broadsword"), "R2", false, 0.5)!;
     expect(r2.cycleTimes).toHaveLength(2);
     expect(r2.cycleTimes![1]).toBeCloseTo(1.366);
-    const charged = getAttackData(movesets, getWeapon("Broadsword"), "Charged R2", false, 0.5)!;
+    const charged = getAttackData(getWeapon("Broadsword"), "Charged R2", false, 0.5)!;
     expect(charged.cycleTimes).toHaveLength(2);
     // The Backhand Blade's one handed R2 2 has no R2 or right hand attack cancel, so it's repeated when the
     // animation ends (57 frames, 1.9s, read in DS Anim Studio), 0.333s after the press
-    const backhand = getAttackData(movesets, getWeapon("Backhand Blade"), "R2", false, 0.5)!;
+    const backhand = getAttackData(getWeapon("Backhand Blade"), "R2", false, 0.5)!;
     expect(backhand.cycleTimes![1]).toBeCloseTo(2.233);
   });
 
@@ -21742,7 +21041,7 @@ describe("powerstance off hand weapons", () => {
     // early window, about 43s, and a Longsword's one handed, whose don't, 41.5s; each step starts a
     // frame after its cancel (recordings)
     const chain = (weapon: string, twoHanding: boolean) =>
-      getAttackData(movesets, getWeapon(weapon), "R1", twoHanding, 0.5)!.cycleTimes!.reduce(
+      getAttackData(getWeapon(weapon), "R1", twoHanding, 0.5)!.cycleTimes!.reduce(
         (sum, time) => sum + time,
         0,
       );
@@ -21755,7 +21054,7 @@ describe("powerstance off hand weapons", () => {
     // the Giant-Crusher's two handed R1 chain 257 (its R1 1 plays at x1.23 and x1.3 in parts), and
     // a Dagger's powerstance L1 chain 192 and 194 (it continues on flag 16, with no L1 flag)
     const chainFrames = (weapon: string, attack: AttackChoice, twoHanding: boolean) =>
-      getAttackData(movesets, getWeapon(weapon), attack, twoHanding, 0.5)!.cycleTimes!.reduce(
+      getAttackData(getWeapon(weapon), attack, twoHanding, 0.5)!.cycleTimes!.reduce(
         (sum, time) => sum + time,
         0,
       ) * 60;
@@ -21775,7 +21074,7 @@ describe("powerstance off hand weapons", () => {
     // 143, 238, 321 (#1's R2 cancel 156 frames in, right hand attack cancel 54), and the Death Knight's Twin Axes'
     // two handed R1 chain (no R1 cancels) 35, 56, 102, 125, 172, 175, 222, 258, 260, then 329
     const hitFrames = (weapon: string, attack: AttackChoice, loops = 1) => {
-      const data = getAttackData(movesets, getWeapon(weapon), attack, true, 0.5)!;
+      const data = getAttackData(getWeapon(weapon), attack, true, 0.5)!;
       const frames: number[] = [];
       let start = 0;
       for (let loop = 0; loop < loops; loop++) {
@@ -21802,7 +21101,7 @@ describe("powerstance off hand weapons", () => {
     // animation started (about 115 frames into a138 30515, no cancel either, its end 162), 221-224
     // apart (CANCEL_FITS in check_animations.py)
     const cycle = (weapon: string) =>
-      getAttackData(movesets, getWeapon(weapon), "R2", false, 0.5)!.cycleTimes!.map((time) =>
+      getAttackData(getWeapon(weapon), "R2", false, 0.5)!.cycleTimes!.map((time) =>
         Math.round(time * 60),
       );
     expect(cycle("Backhand Blade")).toEqual([56, 134]);
@@ -21813,7 +21112,7 @@ describe("powerstance off hand weapons", () => {
     // In game (one handed), with Torrent standing still: hits 27, 67, and 105 frames after the
     // press, as its R1 cancels (0.633s, 0.6s) say. Logged moving, at both speeds, its steps start as
     // far apart as standing still (see attackTimingNotes' comment), so no note
-    const data = getAttackData(movesets, getWeapon("Longsword"), "Mounted R1/L1", false, 0.5)!;
+    const data = getAttackData(getWeapon("Longsword"), "Mounted R1/L1", false, 0.5)!;
     const frames: number[] = [];
     let start = 0;
     for (let loop = 0; loop < 2; loop++) {
@@ -21850,16 +21149,10 @@ describe("powerstance off hand weapons", () => {
     // plus 2 frames), then its R2 cancel at 1s, before its right hand attack cancel at 1.1s. In game:
     // hits 63, 164, and 258 frames after the first press standing still, 65, 160, and 255 running
     // (64, 160, 256 here); its running charged R2 hit 133 (132 here)
-    const r2 = getAttackData(movesets, getWeapon("Uchigatana"), "Mounted R2/L2", false, 0.5)!;
+    const r2 = getAttackData(getWeapon("Uchigatana"), "Mounted R2/L2", false, 0.5)!;
     expect(r2.stepTimes![0].hits[0] * 60).toBeCloseTo(64, 0);
     expect(r2.cycleTimes![0]).toBeCloseTo(0.6 + 1);
-    const charged = getAttackData(
-      movesets,
-      getWeapon("Uchigatana"),
-      "Mounted Charged R2/L2",
-      false,
-      0.5,
-    )!;
+    const charged = getAttackData(getWeapon("Uchigatana"), "Mounted Charged R2/L2", false, 0.5)!;
     // (its charging hit, a hit while it charges, isn't in the moveset)
     expect(charged.stepTimes![0].hits).toHaveLength(1);
     expect(charged.stepTimes![0].hits[0] * 60).toBeCloseTo(132, 0);
@@ -21872,30 +21165,30 @@ describe("powerstance off hand weapons", () => {
   it("makes a catalyst's mounted melee strikes its mounted R2, since its mounted R1 casts", () => {
     for (const name of ["Meteorite Staff", "Finger Seal"]) {
       const weapon = getWeapon(name);
-      expect(getAttackData(movesets, weapon, "Mounted R1/L1", false, 0.5)).toBeUndefined();
-      expect(getAttackData(movesets, weapon, "Mounted R2/L2", false, 0.5)).toBeDefined();
+      expect(getAttackData(weapon, "Mounted R1/L1", false, 0.5)).toBeUndefined();
+      expect(getAttackData(weapon, "Mounted R2/L2", false, 0.5)).toBeDefined();
     }
     // The Carian Sorcery Sword (a thrusting sword that casts) keeps its sword's mounted attacks
     const sword = getWeapon("Carian Sorcery Sword");
     for (const attack of ["Mounted R1/L1", "Mounted R2/L2"] as const) {
-      expect(getAttackData(movesets, sword, attack, false, 0.5)).toBeDefined();
+      expect(getAttackData(sword, attack, false, 0.5)).toBeDefined();
     }
   });
 
   it("labels a catalyst's melee chain's cancels with R2, the button that plays it", () => {
     const staff = getWeapon("Gelmir Glintstone Staff");
-    const r2 = getAttackData(movesets, staff, "R2", false, 0.5)!;
+    const r2 = getAttackData(staff, "R2", false, 0.5)!;
     expect(r2.stepTimes!.map((step) => step.earliest?.attack)).toEqual(["R2", "R2", "R2/L1"]);
-    const mounted = getAttackData(movesets, staff, "Mounted R2/L2", false, 0.5)!;
+    const mounted = getAttackData(staff, "Mounted R2/L2", false, 0.5)!;
     for (const step of mounted.stepTimes!) expect(step.earliest?.attack).toBe("R2/L2");
-    const jumping = getAttackData(movesets, staff, "Jumping R2", false, 0.5)!;
+    const jumping = getAttackData(staff, "Jumping R2", false, 0.5)!;
     expect(jumping.stepTimes![0].earliest?.attack).toBe("R2");
   });
 
   it("leaves rolling, blocking, and moving out of mounted attacks' timing", () => {
     for (const attack of ["Mounted R1/L1", "Mounted R2/L2", "Mounted Charged R2/L2"] as const) {
       for (const weapon of ["Uchigatana", "Greatsword", "Short Spear"]) {
-        const data = getAttackData(movesets, getWeapon(weapon), attack, false, 0.5)!;
+        const data = getAttackData(getWeapon(weapon), attack, false, 0.5)!;
         for (const step of data.stepTimes!) {
           expect(step.roll).toBeUndefined();
           expect(step.block).toBeUndefined();
@@ -21907,7 +21200,7 @@ describe("powerstance off hand weapons", () => {
 
   it("times each step's hits and cancels, and cuts chains short", () => {
     const longsword = getWeapon("Longsword");
-    const r1 = getAttackData(movesets, longsword, "R1", false, 0.5)!;
+    const r1 = getAttackData(longsword, "R1", false, 0.5)!;
     // From the R1 1's press (the step start delay, then its animation): its hit at 0.433s, its R1
     // cancel at 0.567s, a roll at 0.8s, blocking at 0.9s, and moving at 0.967s
     const first = r1.stepTimes![0];
@@ -21924,37 +21217,35 @@ describe("powerstance off hand weapons", () => {
     });
 
     // Cut to two steps
-    const two = getAttackData(movesets, longsword, "R1", false, 0.5, false, { steps: 2 })!;
+    const two = getAttackData(longsword, "R1", false, 0.5, false, { steps: 2 })!;
     expect(two.steps).toHaveLength(2);
     expect(two.weights[0] + two.weights[1]).toBeCloseTo(1);
     // It doesn't start again: its last step lasts until anything but an attack can follow it, its
     // roll at 0.733s (before a jump at 0.767s, blocking at 0.833s, or moving at 0.933s)
     expect(two.cycleTimes![1]).toBeCloseTo(1 / 30 + 0.733);
     // Cut at the whole chain's length, it doesn't start again either; longer, it repeats as usual
-    const five = getAttackData(movesets, longsword, "R1", false, 0.5, false, { steps: 5 })!;
+    const five = getAttackData(longsword, "R1", false, 0.5, false, { steps: 5 })!;
     expect(five.stepTimes![4].cutShort).toBe(true);
     expect(five.cycleTimes![4]).toBeLessThan(r1.cycleTimes![4]);
-    const six = getAttackData(movesets, longsword, "R1", false, 0.5, false, { steps: 6 })!;
+    const six = getAttackData(longsword, "R1", false, 0.5, false, { steps: 6 })!;
     expect(six.cycleTimes).toEqual(r1.cycleTimes);
     expect(six.stepTimes![4].cutShort).toBeUndefined();
     // Or the steps that fit a time to dodge, from the first attack until a roll can start after
     // them: the second step's roll is at 1.37s, the third's at 2.03s
-    const dodge = getAttackData(movesets, longsword, "R1", false, 0.5, false, { seconds: 1.6 })!;
+    const dodge = getAttackData(longsword, "R1", false, 0.5, false, { seconds: 1.6 })!;
     expect(dodge.steps).toHaveLength(2);
     // Its last step lasts until the roll
     expect(dodge.cycleTimes![1]).toBeCloseTo(1 / 30 + 0.733);
-    expect(
-      getAttackData(movesets, longsword, "R1", false, 0.5, false, { seconds: 2.1 })!.steps,
-    ).toHaveLength(3);
+    expect(getAttackData(longsword, "R1", false, 0.5, false, { seconds: 2.1 })!.steps).toHaveLength(
+      3,
+    );
     // None if it can't roll in time after the first step
-    expect(
-      getAttackData(movesets, longsword, "R1", false, 0.5, false, { seconds: 0.1 }),
-    ).toBeUndefined();
+    expect(getAttackData(longsword, "R1", false, 0.5, false, { seconds: 0.1 })).toBeUndefined();
     // Mounted chains can't roll, so a time to dodge doesn't limit them
-    const mounted = getAttackData(movesets, longsword, "Mounted R1/L1", false, 0.5)!;
-    expect(
-      getAttackData(movesets, longsword, "Mounted R1/L1", false, 0.5, false, { seconds: 0.1 })!,
-    ).toEqual(mounted);
+    const mounted = getAttackData(longsword, "Mounted R1/L1", false, 0.5)!;
+    expect(getAttackData(longsword, "Mounted R1/L1", false, 0.5, false, { seconds: 0.1 })!).toEqual(
+      mounted,
+    );
 
     // Stamina per second: the chain's 60 over its 3.967s
     const result = optimizeBuild({
@@ -21976,7 +21267,7 @@ describe("powerstance off hand weapons", () => {
     // Tested in game on 60 fps recordings: a Rapier's one handed jumping R1 hits 36-37 frames after
     // the jump (however early it's pressed) and lands at 53; its light landing can be rolled out of 8 frames (30 fps)
     // later, and jumped out of (flag 32) 12
-    const jump = getAttackData(movesets, getWeapon("Rapier"), "Jumping R1", false, 0.5)!;
+    const jump = getAttackData(getWeapon("Rapier"), "Jumping R1", false, 0.5)!;
     const [times] = jump.stepTimes!;
     expect(times.hits[0] * 60).toBeCloseTo(36, 0);
     expect(times.roll! * 60).toBeCloseTo(53 + 16, 0);
@@ -21991,9 +21282,7 @@ describe("powerstance off hand weapons", () => {
       weapon: string,
       attack: "Jumping R1" | "Jumping R2",
       twoHanding: boolean,
-    ) =>
-      getAttackData(movesets, getWeapon(weapon), attack, twoHanding, 0.5)!.stepTimes![0].hits[0] *
-      60;
+    ) => getAttackData(getWeapon(weapon), attack, twoHanding, 0.5)!.stepTimes![0].hits[0] * 60;
     expect(windowFrame("Rellana's Twin Blades", "Jumping R1", false)).toBeCloseTo(42, 0);
     expect(windowFrame("Rellana's Twin Blades", "Jumping R2", true)).toBeCloseTo(42, 0);
     expect(windowFrame("Rapier", "Jumping R2", false)).toBeCloseTo(50, 0);
@@ -22002,7 +21291,7 @@ describe("powerstance off hand weapons", () => {
   it("gives status buildup per second like DPS", () => {
     // The whole chain's buildup (each step's, not weighted) over the time it takes
     const weapon = getWeapon("Bloody Longsword");
-    const attack = getAttackData(movesets, weapon, "R1", false, 0.5)!;
+    const attack = getAttackData(weapon, "R1", false, 0.5)!;
     const result = optimizeBuild({
       weapon,
       regularUpgradeLevel: 25,
@@ -22040,7 +21329,7 @@ describe("powerstance off hand weapons", () => {
       bonusAttributes: noBonus,
       objective: "totalAttack",
       limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(movesets, weapon, "R1", false, 0.5)!,
+      attack: getAttackData(weapon, "R1", false, 0.5)!,
     });
     const { arcane, buildup, perSecond } = result.statusByArcane!;
     expect(arcane).toEqual([7, 25, 45, 60, 99]);
@@ -22070,7 +21359,7 @@ describe("powerstance off hand weapons", () => {
       ),
       physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
       limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(movesets, weapon, "Powerstance L1", false, 0.5),
+      attack: getAttackData(weapon, "Powerstance L1", false, 0.5),
     }).attackSteps!;
     expect(steps[0].map((hit) => hit.stamina)).toEqual([12, 12]);
   });
@@ -22099,14 +21388,8 @@ describe("powerstance off hand weapons", () => {
 });
 
 describe("timing coverage", () => {
-  const movesets = expandMovesets(
-    JSON.parse(readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8")),
-  );
-  const ashes: Ashes = JSON.parse(
-    readFileSync(new URL("../../public/ashes.json", import.meta.url), "utf8"),
-  );
   const ashAttack = (weapon: string, choice: string, twoHanding = false) => {
-    const result = getAshAttack(ashes, movesets, getWeapon(weapon), choice, twoHanding);
+    const result = getAshAttack(getWeapon(weapon), choice, twoHanding);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
     return result.attack;
   };
@@ -22139,7 +21422,7 @@ describe("timing coverage", () => {
     // hit 33 after the press, the next R1's (#2) 111 (about 32.6 and 108.6 from the animations).
     // Crouching R1, crouch, crouching R1 (L3 2209, hits 2260, 2348, 2435, 2523): 88, 87, 88 apart; its
     // crouch cancel (flag 32) is at 70.6, and the next one starts 15 into the crouch (fitted), 88
-    const rolling = getAttackData(movesets, getWeapon("Greatsword"), "Rolling R1", true, 0.5)!;
+    const rolling = getAttackData(getWeapon("Greatsword"), "Rolling R1", true, 0.5)!;
     // (Timed from the roll press: the roll starts 2 frames after it, the attack is pressed 40 into
     // the roll, and its animation starts 2 frames after that, 44 before the attack's own times)
     expect(rolling.stepTimes![0].hits[0] * 60).toBeCloseTo(30 + 42, 0);
@@ -22149,13 +21432,7 @@ describe("timing coverage", () => {
     // frames apart; here it rolls at 44 and attacks from the roll at its left hand attack cancel, 40
     // frames into the medium roll, 86 (84 from the light roll's 38, which this was probably at). (b to
     // the first, 68 here 64, includes waiting for B's release.)
-    const paired = getAttackData(
-      movesets,
-      getWeapon("Dagger"),
-      "Powerstance Rolling L1",
-      false,
-      0.5,
-    )!;
+    const paired = getAttackData(getWeapon("Dagger"), "Powerstance Rolling L1", false, 0.5)!;
     expect(paired.stepTimes![0].hits[0] * 60).toBeCloseTo(64, 0);
     expect(paired.cycleTimes![0] * 60).toBeCloseTo(86, 0);
     // One handed Dagger, rolling R1, roll, rolling R1, stamina taken (roll, attack, roll, attack):
@@ -22164,24 +21441,17 @@ describe("timing coverage", () => {
     // roll cancel 0.567 s in, 0.5 s in real time: the animation plays at 1.25x
     // until 0.333 s). A roll also takes its stamina as it starts. Holding B first gave 1320, 1376,
     // 1395, 1450: the roll 19 after, as a roll waits for B's release
-    const dagger1h = getAttackData(movesets, getWeapon("Dagger"), "Rolling R1", false, 0.5)!;
+    const dagger1h = getAttackData(getWeapon("Dagger"), "Rolling R1", false, 0.5)!;
     expect(dagger1h.stepTimes![0].hits[0] * 60).toBeCloseTo(18 + 42, 0);
     expect(dagger1h.stepTimes![0].roll! * 60).toBeCloseTo(32 + 42, 0);
     expect(dagger1h.cycleTimes![0] * 60).toBeCloseTo(74, 0);
     // One handed Queelign's Greatsword (presser.exe): the backstep (027010) starts 2 frames after the
     // button's release, the backstep R1 (030400, window at 30) 20 frames into it, and backstepping
     // again from its roll cancel (56) the next backstep R1 starts 78 frames after the first
-    const backstep = getAttackData(
-      movesets,
-      getWeapon("Queelign's Greatsword"),
-      "Backstep R1",
-      false,
-      0.5,
-    )!;
+    const backstep = getAttackData(getWeapon("Queelign's Greatsword"), "Backstep R1", false, 0.5)!;
     expect(backstep.stepTimes![0].hits[0] * 60).toBeCloseTo(2 + 20 + 30, 0);
     expect(backstep.cycleTimes![0] * 60).toBeCloseTo(78, 0);
     const queelignRoll = getAttackData(
-      movesets,
       getWeapon("Queelign's Greatsword"),
       "Rolling R1",
       false,
@@ -22201,26 +21471,20 @@ describe("timing coverage", () => {
     // (move cancel 84, early window 80). The running R2 (030210) the same from the press; the next
     // 91-93 after (move cancel 92, early window 88)
     const queelignRunning = (attack: "Running R1" | "Running R2") =>
-      getAttackData(movesets, getWeapon("Queelign's Greatsword"), attack, false, 0.5)!;
+      getAttackData(getWeapon("Queelign's Greatsword"), attack, false, 0.5)!;
     expect(queelignRunning("Running R1").stepTimes![0].lead * 60).toBeCloseTo(26, 0);
     expect(queelignRunning("Running R1").stepTimes![0].hits[0] * 60).toBeCloseTo(60, 0);
     expect(queelignRunning("Running R1").cycleTimes![0] * 60).toBeCloseTo(82, 0);
     expect(queelignRunning("Running R2").stepTimes![0].hits[0] * 60).toBeCloseTo(60, 0);
     expect(queelignRunning("Running R2").cycleTimes![0] * 60).toBeCloseTo(90, 0);
-    const crouching = getAttackData(movesets, getWeapon("Greatsword"), "Crouching R1", true, 0.5)!;
+    const crouching = getAttackData(getWeapon("Greatsword"), "Crouching R1", true, 0.5)!;
     expect(crouching.steps).toEqual(rolling.steps);
     // (from the crouch press: 51 frames in game, from standing; 88 apart. A frame later here, from
     // the crouch's attack flag at 16, which presser.exe confirmed on a one handed Queelign's
     // Greatsword: the crouch 2 frames after the press, the attack 18 into it, every 81)
     expect(crouching.stepTimes![0].hits[0] * 60).toBeCloseTo(34.6 + 18, 0);
     expect(crouching.cycleTimes![0] * 60).toBeCloseTo(88.6, 0);
-    const queelign = getAttackData(
-      movesets,
-      getWeapon("Queelign's Greatsword"),
-      "Crouching R1",
-      false,
-      0.5,
-    )!;
+    const queelign = getAttackData(getWeapon("Queelign's Greatsword"), "Crouching R1", false, 0.5)!;
     expect(queelign.stepTimes![0].lead * 60).toBeCloseTo(2 + 18, 0);
     expect(queelign.cycleTimes![0] * 60).toBeCloseTo(80.6, 0);
     // Weapons without a crouching animation of their own (most) are assumed to play the rolling one.
@@ -22230,7 +21494,7 @@ describe("timing coverage", () => {
     // 368, stamina taken 385, hit 387): 19 after the press, 19 here; at +25 with 99 in every stat on
     // the training dummy, 297 damage and 3 stance, as its rolling R1 here
     const dagger = (attack: AttackChoice) =>
-      getAttackData(movesets, getWeapon("Dagger"), attack, false, 0.5)!.stepTimes![0].hits;
+      getAttackData(getWeapon("Dagger"), attack, false, 0.5)!.stepTimes![0].hits;
     // (the same hits after their animations start, after the crouch or roll)
     expect(dagger("Crouching R1").map((time) => Math.round((time - 18 / 60) * 6000))).toEqual(
       dagger("Rolling R1").map((time) => Math.round((time - 42 / 60) * 6000)),
@@ -22250,20 +21514,20 @@ describe("timing coverage", () => {
       ),
       physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
       limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(movesets, getWeapon("Dagger"), "Crouching R1", false, 0.5)!,
+      attack: getAttackData(getWeapon("Dagger"), "Crouching R1", false, 0.5)!,
     });
     expect(daggerBuild.attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance])).toEqual([
       [297, 3],
     ]);
     expect(
-      getAttackData(movesets, getWeapon("Dagger"), "Crouching R1", false, 0.5)!.cycleTimes![0] * 60,
+      getAttackData(getWeapon("Dagger"), "Crouching R1", false, 0.5)!.cycleTimes![0] * 60,
     ).toBeCloseTo(56, 0);
     // One handed Longsword, its own crouching animation (030310): crouching R1, crouch, crouching R1
     // (press 942, stamina taken 966 and 1037): the hit 24 after the press, as here, and the next one
     // 71 after the first; here it crouches at its flag 32, 52 after the press, and attacks 16 into
     // the crouch, 70 (1 early). At +25 with 99 in every stat on the training dummy,
     // 429 damage and 5 stance, as here
-    const longsword = getAttackData(movesets, getWeapon("Longsword"), "Crouching R1", false, 0.5)!;
+    const longsword = getAttackData(getWeapon("Longsword"), "Crouching R1", false, 0.5)!;
     expect(longsword.stepTimes![0].hits[0] * 60).toBeCloseTo(24 + 18, 0);
     expect(longsword.cycleTimes![0] * 60).toBeCloseTo(70, 0);
     const longswordBuild = optimizeBuild({
@@ -22290,7 +21554,6 @@ describe("timing coverage", () => {
     // the crouch's flag 16, which presser.exe confirmed for the crouching R1; its rolling L1's hits). At +25 (both) with 99 in every stat on the training dummy, 544 damage and 3.6 stance, the
     // two daggers' 272 and 1.8 each here
     const pairedCrouching = getAttackData(
-      movesets,
       getWeapon("Dagger"),
       "Powerstance Crouching L1",
       false,
@@ -22336,7 +21599,7 @@ describe("timing coverage", () => {
       powerstance = false,
     ) => {
       const weapon = getWeapon(name);
-      const attack = getAttackData(movesets, weapon, attackName, twoHanding, 0.5)!;
+      const attack = getAttackData(weapon, attackName, twoHanding, 0.5)!;
       return optimizeBuild({
         weapon,
         regularUpgradeLevel: 25,
@@ -22386,28 +21649,20 @@ describe("timing coverage", () => {
     // taken 815): 19 after the press, 20 here, and 76 apart; here it crouches at its flag 32, 56
     // after the press, and attacks 16 into the crouch, 74 (2 early; maybe pressed late: the window
     // is tight, as too early cancels the crouch)
-    const broadsword = getAttackData(
-      movesets,
-      getWeapon("Broadsword"),
-      "Crouching R1",
-      false,
-      0.5,
-    )!;
+    const broadsword = getAttackData(getWeapon("Broadsword"), "Crouching R1", false, 0.5)!;
     expect(broadsword.stepTimes![0].hits[0] * 60).toBeCloseTo(20 + 18, 0);
     expect(broadsword.cycleTimes![0] * 60).toBeCloseTo(74, 0);
   });
 
   it("leaves out catalysts' jumping R1s (a jumping cast)", () => {
-    expect(
-      getAttackData(movesets, getWeapon("Glintstone Staff"), "Jumping R1", false, 0.5),
-    ).toBeUndefined();
+    expect(getAttackData(getWeapon("Glintstone Staff"), "Jumping R1", false, 0.5)).toBeUndefined();
   });
 
   it("costs a rolling attack's roll's stamina, but not a crouching attack's", () => {
     // Tested in game: a roll costs 12
     const weapon = getWeapon("Dagger");
-    const rolling = getAttackData(movesets, weapon, "Rolling R1", false, 0.5)!;
-    const crouching = getAttackData(movesets, weapon, "Crouching R1", false, 0.5)!;
+    const rolling = getAttackData(weapon, "Rolling R1", false, 0.5)!;
+    const crouching = getAttackData(weapon, "Crouching R1", false, 0.5)!;
     expect(rolling.moveStamina).toEqual({ action: "roll", stamina: 12 });
     expect(rolling.stamina![0]).toBe(crouching.stamina![0]! + 12);
     expect(crouching.moveStamina).toBeUndefined();
@@ -22415,7 +21670,7 @@ describe("timing coverage", () => {
 
   it("costs a backstep attack's backstep's stamina", () => {
     // Tested in game: a backstep costs 8
-    const backstep = getAttackData(movesets, getWeapon("Dagger"), "Backstep R1", false, 0.5)!;
+    const backstep = getAttackData(getWeapon("Dagger"), "Backstep R1", false, 0.5)!;
     expect(backstep.moveStamina).toEqual({ action: "backstep", stamina: 8 });
   });
 
@@ -22423,7 +21678,7 @@ describe("timing coverage", () => {
     // Tested in game: the Backhand Blade's one handed jumping R2 costs 22, and its jump 10. Its hit's
     // behavior (judge 161) costs none, its 160 22, and its landing's (550) 19
     const weapon = getWeapon("Backhand Blade");
-    const jumping = getAttackData(movesets, weapon, "Jumping R2", false, 0.5)!;
+    const jumping = getAttackData(weapon, "Jumping R2", false, 0.5)!;
     expect(jumping.stamina).toEqual([32]);
     expect(jumping.moveStamina).toEqual({ action: "jump", stamina: 10 });
     const steps = optimizeBuild({
@@ -22454,22 +21709,14 @@ describe("timing coverage", () => {
     // R2 costs only its jump's 10, four times. Its hits' behaviors (judges 163 and 164) cost
     // none in its own variation (6701), though the shared twinblades' (6700) cost 10, so its 160's
     // 10 isn't taken as on the Backhand Blade
-    const jumping = getAttackData(
-      movesets,
-      getWeapon("Rellana's Twin Blades"),
-      "Jumping R2",
-      false,
-      0.5,
-    )!;
+    const jumping = getAttackData(getWeapon("Rellana's Twin Blades"), "Jumping R2", false, 0.5)!;
     expect(jumping.stamina).toEqual([10]);
     expect(jumping.moveStamina).toEqual({ action: "jump", stamina: 10 });
   });
 });
 
 describe("NG+ enemy stats", () => {
-  const areas: EnemyArea[] = JSON.parse(
-    readFileSync(new URL("../../public/enemies.json", import.meta.url), "utf8"),
-  ).areas;
+  const areas: EnemyArea[] = gameEnemyAreas();
   const findEnemy = (npcParamId: number) =>
     areas.flatMap((area) => area.enemies).find((enemy) => enemy.npcParamIds.includes(npcParamId))!;
 
@@ -22551,15 +21798,8 @@ describe("NG+ enemy stats", () => {
 // stance, as calculated, two during 3003010; R1s, rolling R1s and R2s matched again, as did a
 // jumping R2 (96 / 4.4 on the horse) and a Small Riposte on the thrown rider (407)
 describe("Night's Cavalry and human enemies in game", () => {
-  const areas: EnemyArea[] = JSON.parse(
-    readFileSync(new URL("../../public/enemies.json", import.meta.url), "utf8"),
-  ).areas;
-  const movesets = expandMovesets(
-    JSON.parse(readFileSync(new URL("../../public/movesets.json", import.meta.url), "utf8")),
-  );
-  const allBuffs: Buff[] = JSON.parse(
-    readFileSync(new URL("../../public/buffs.json", import.meta.url), "utf8"),
-  ).buffs;
+  const areas: EnemyArea[] = gameEnemyAreas();
+  const allBuffs: Buff[] = gameBuffs();
   // name picks one of several entries sharing an NpcParam row (e.g. Fia's Champions)
   const findEnemy = (npcParamId: number, name?: string) =>
     areas
@@ -22607,7 +21847,7 @@ describe("Night's Cavalry and human enemies in game", () => {
       stanceDamageRate: enemy.stanceDamageRate,
       criticalEffects: enemy.criticalEffects,
       limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(movesets, weapon, attackName, twoHanding, 0.5, true)!,
+      attack: getAttackData(weapon, attackName, twoHanding, 0.5, true)!,
     });
     return result.attackSteps!.map((step) =>
       // (a hit taking a percentage of max HP, e.g. a riposted dragon's, as its damage)
