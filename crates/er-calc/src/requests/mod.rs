@@ -3,6 +3,7 @@
 //! ([`RequestState`]) worked out into requests ([`RequestBuilder`]).
 
 pub mod ammo;
+pub mod archive_file;
 pub mod ashes;
 pub mod buffs;
 pub mod data;

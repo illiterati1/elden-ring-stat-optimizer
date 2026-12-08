@@ -58,8 +58,8 @@ pub struct GameData {
     /// The affinity ids (-1 for unique weapons) each weapon can be buffed in, by weapon name
     pub buffable: IndexMap<String, Vec<i8>>,
     pub enemies: EnemiesFile,
-    /// Index in `weapons` by name (names are unique; lookups only)
-    weapon_index: HashMap<String, usize>,
+    /// Index in `weapons` by name (names are unique; in `weapons` order, so equal data prints equal)
+    weapon_index: IndexMap<String, usize>,
 }
 
 impl GameData {
@@ -72,27 +72,44 @@ impl GameData {
             buffs: Vec<Buff>,
         }
         let regulation: EncodedRegulationData = parse("regulation data", &files.regulation)?;
+        let calc_correct_graphs = calc_correct_stages(&regulation)?;
         let weapons: Vec<Arc<Weapon>> = decode_regulation_data(&regulation, false)?
             .into_iter()
             .map(Arc::new)
             .collect();
-        let mut weapon_index = HashMap::with_capacity(weapons.len());
+        // Set each weapon's graph id set index as the archive does, so both loads are the same
+        let weapons = WeaponsFile::new(calc_correct_graphs.clone(), weapons)?.weapons;
+        GameData::from_parts(
+            weapons,
+            calc_correct_graphs,
+            parse("movesets.json", &files.movesets)?,
+            parse::<BuffsFile>("buffs.json", &files.buffs)?.buffs,
+            parse("ammo.json", &files.ammo)?,
+            parse("ashes.json", &files.ashes)?,
+            js::js_property_order(parse("buffable.json", &files.buffable)?),
+            parse("enemies.json", &files.enemies)?,
+        )
+    }
+
+    /// The game data from its loaded parts, refusing two weapons with the same name
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn from_parts(
+        weapons: Vec<Arc<Weapon>>,
+        calc_correct_graphs: BTreeMap<u8, Vec<CalcCorrectStage>>,
+        movesets: MovesetsFile,
+        buffs: Vec<Buff>,
+        ammo: Vec<AmmoGroup>,
+        ashes: Ashes,
+        buffable: IndexMap<String, Vec<i8>>,
+        enemies: EnemiesFile,
+    ) -> Result<GameData, CalcError> {
+        let mut weapon_index = IndexMap::with_capacity(weapons.len());
         for (i, weapon) in weapons.iter().enumerate() {
             if weapon_index.insert(weapon.name.clone(), i).is_some() {
                 return Err(CalcError(format!("Two weapons named {}", weapon.name)));
             }
         }
-        Ok(GameData {
-            weapons,
-            calc_correct_graphs: calc_correct_stages(&regulation)?,
-            movesets: parse("movesets.json", &files.movesets)?,
-            buffs: parse::<BuffsFile>("buffs.json", &files.buffs)?.buffs,
-            ammo: parse("ammo.json", &files.ammo)?,
-            ashes: parse("ashes.json", &files.ashes)?,
-            buffable: js::js_property_order(parse("buffable.json", &files.buffable)?),
-            enemies: parse("enemies.json", &files.enemies)?,
-            weapon_index,
-        })
+        Ok(GameData { weapons, calc_correct_graphs, movesets, buffs, ammo, ashes, buffable, enemies, weapon_index })
     }
 
     /// The weapon with this (full) name
