@@ -21,34 +21,31 @@ use super::defense::{ByPhysicalType, Defenses};
 use super::limits::{apply_limits, LimitReason, Limits, PotentialRange};
 use super::runes::{get_cumulative_level_up_costs, MAX_CHARACTER_LEVEL};
 use super::{
-    evaluate_objective, get_attack_scaling, get_breakdown, get_effective_attributes,
-    get_hit_damage, AttackHit, BreakdownRow, Objective, OptimizationCurve, OptimizeOptions,
-    ScalingSource, MAX_ATTRIBUTE_VALUE,
+    evaluate_objective, get_attack_scaling, get_breakdown, get_effective_attributes, get_hit_damage, AttackHit,
+    BreakdownRow, Objective, OptimizationCurve, OptimizeOptions, ScalingSource, MAX_ATTRIBUTE_VALUE,
 };
 use crate::attack_power::{AttackPowerType, ByType, ALL_DAMAGE_TYPES, ALL_STATUS_TYPES};
 use crate::attributes::{Attribute, Attributes, ByAttribute};
 use crate::calculator::{
-    adjust_attributes_for_two_handing, get_weapon_attack, CalcError, WeaponAttackOptions,
-    WeaponAttackResult,
+    adjust_attributes_for_two_handing, get_weapon_attack, CalcError, WeaponAttackOptions, WeaponAttackResult,
 };
 use crate::js::{self, js_max, js_min, js_number_string, js_round};
 use crate::weapon::{get_enemy_type_rate, weapon_type, EnemyType, Weapon};
 
 use attack::{
     add_status, apply_critical_effects, get_attack_dps, get_attack_hp_damage, get_attack_stamina,
-    get_attack_stamina_per_second, get_attack_stance, get_attack_stance_per_second,
-    get_attack_status, get_attack_status_per_second, get_attack_steps, get_repeated_steps_with,
-    get_status_buildup, get_tick_count, get_upkeep_at_dex, truthy, with_first_step_marked,
-    with_stance_hold, AttackData, AttackDataHit, AttackResultHit, CriticalEffects, HitHpDamage,
-    HpDamage, StatusBuildup, StepTimes, TypeArray, STANCE_ATTACK_CATEGORY,
+    get_attack_stamina_per_second, get_attack_stance, get_attack_stance_per_second, get_attack_status,
+    get_attack_status_per_second, get_attack_steps, get_repeated_steps_with, get_status_buildup, get_tick_count,
+    get_upkeep_at_dex, truthy, with_first_step_marked, with_stance_hold, AttackData, AttackDataHit, AttackResultHit,
+    CriticalEffects, HitHpDamage, HpDamage, StatusBuildup, StepTimes, TypeArray, STANCE_ATTACK_CATEGORY,
 };
 use buffs::{
-    apply_enemy_types, apply_equip_weight, apply_hp_damage_buffs, apply_stance_buffs,
-    buff_applies_to, get_active_buff_names, get_attack_rates, BuffEffect, Hand,
+    apply_enemy_types, apply_equip_weight, apply_hp_damage_buffs, apply_stance_buffs, buff_applies_to,
+    get_active_buff_names, get_attack_rates, BuffEffect, Hand,
 };
 use weapons::{
-    align_weapon, get_base_attack_rate, get_level_scalings, get_spell_buff_weapon,
-    get_weapon_upgrade_level, with_buff_status, with_scaling_bonus, MAX_REGULAR_UPGRADE_LEVEL,
+    align_weapon, get_base_attack_rate, get_level_scalings, get_spell_buff_weapon, get_weapon_upgrade_level,
+    with_buff_status, with_scaling_bonus, MAX_REGULAR_UPGRADE_LEVEL,
 };
 
 /// `values?.[i]` of an array by attack power type
@@ -72,8 +69,7 @@ pub(crate) fn js_max2(a: f64, b: f64) -> f64 {
 }
 
 /// Finds the best attributes at every level, e.g. optimize_attributes or a cached version of it
-pub type CurveFinder<'a> =
-    &'a mut dyn FnMut(&OptimizeOptions) -> Result<Option<OptimizationCurve>, CalcError>;
+pub type CurveFinder<'a> = &'a mut dyn FnMut(&OptimizeOptions) -> Result<Option<OptimizationCurve>, CalcError>;
 
 /// A weapon named by its full name (Weapon `name`), written as the bare name: request building's
 /// requests name their weapons, and the page joins them with its own weapon objects
@@ -390,12 +386,11 @@ fn get_status_by_arcane(
     let max = MAX_ATTRIBUTE_VALUE as f64;
     // Requirements and the curves count bonus Arcane
     let from = js_max(
-        std::iter::once(class_arcane).chain(weapons.iter().map(|weapon| {
-            weapon
-                .requirements
-                .requirement(Attribute::Arc)
-                - bonus_arcane
-        })),
+        std::iter::once(class_arcane).chain(
+            weapons
+                .iter()
+                .map(|weapon| weapon.requirements.requirement(Attribute::Arc) - bonus_arcane),
+        ),
     );
     if from >= max {
         return Ok(None);
@@ -418,9 +413,7 @@ fn get_status_by_arcane(
         for &status_type in buildup_types.iter().chain(&per_second_types) {
             let graph = weapon.calc_correct_graphs.0[status_type]
                 .as_ref()
-                .ok_or_else(|| {
-                    CalcError(format!("{} has no curve for {status_type}", weapon.name))
-                })?;
+                .ok_or_else(|| CalcError(format!("{} has no curve for {status_type}", weapon.name)))?;
             breakpoints.extend(
                 get_graph_breakpoints(&graph.0)
                     .into_iter()
@@ -430,11 +423,7 @@ fn get_status_by_arcane(
     }
     let mut arcane: Vec<f64> = Vec::new();
     for value in std::iter::once(from)
-        .chain(
-            breakpoints
-                .into_iter()
-                .filter(|&value| value > from && value < max),
-        )
+        .chain(breakpoints.into_iter().filter(|&value| value > from && value < max))
         .chain(std::iter::once(max))
     {
         if !arcane.contains(&value) {
@@ -460,11 +449,7 @@ fn get_status_by_arcane(
     let values = |per_second: bool, types: &[AttackPowerType]| {
         let mut out = ByType::default();
         for &t in types {
-            out.0[t] = Some(
-                (0..arcane.len())
-                    .map(|i| status(i).get(per_second, t))
-                    .collect(),
-            );
+            out.0[t] = Some((0..arcane.len()).map(|i| status(i).get(per_second, t)).collect());
         }
         out
     };
@@ -495,10 +480,7 @@ pub fn get_error_result(request: &BuildRequest, error: &CalcError) -> BuildResul
             unavailable_reason: Some(format!("Calculation error: {error}")),
             levels: 0.0,
             runes: 0.0,
-            scaling: get_level_scalings(
-                weapon,
-                get_weapon_upgrade_level(weapon, request.regular_upgrade_level),
-            ),
+            scaling: get_level_scalings(weapon, get_weapon_upgrade_level(weapon, request.regular_upgrade_level)),
             status_buildup: StatusBuildup::default(),
         },
     )
@@ -506,11 +488,7 @@ pub fn get_error_result(request: &BuildRequest, error: &CalcError) -> BuildResul
 
 /// A not applicable result with no curve, for the given weapon (which can differ from the
 /// request's)
-fn get_not_applicable_result(
-    request: &BuildRequest,
-    weapon: &Weapon,
-    fields: NotApplicableFields,
-) -> BuildResult {
+fn get_not_applicable_result(request: &BuildRequest, weapon: &Weapon, fields: NotApplicableFields) -> BuildResult {
     BuildResult {
         weapon_name: weapon.name.clone(),
         url: Some(weapon.wiki_url()),
@@ -570,10 +548,7 @@ fn get_not_applicable_result(
 ///
 /// @param requested_find_curve the expensive part of the calculation, which doesn't depend on the
 /// limits, so it can be cached (TS default: optimize_attributes)
-pub fn optimize_build(
-    request: &BuildRequest,
-    requested_find_curve: CurveFinder,
-) -> Result<BuildResult, CalcError> {
+pub fn optimize_build(request: &BuildRequest, requested_find_curve: CurveFinder) -> Result<BuildResult, CalcError> {
     let requested_weapon = &request.weapon;
     let two_handing = request.two_handing;
     let start_level = request.start_level;
@@ -582,9 +557,7 @@ pub fn optimize_build(
     let objective = request.objective;
     let spell_scaling_objective = objective == Objective::SpellScaling;
     let fixed_attributes = is(request.fixed_attributes);
-    let catalyst_upgrade_level = request
-        .catalyst_upgrade_level
-        .unwrap_or(MAX_REGULAR_UPGRADE_LEVEL);
+    let catalyst_upgrade_level = request.catalyst_upgrade_level.unwrap_or(MAX_REGULAR_UPGRADE_LEVEL);
     let stance_damage_rate = request.stance_damage_rate.unwrap_or(1.0);
     let hp_burn_damage_rate = request.hp_burn_damage_rate.unwrap_or(1.0);
     let enemy_types: &[EnemyType] = request.enemy_types.as_deref().unwrap_or(&[]);
@@ -606,12 +579,12 @@ pub fn optimize_build(
     // The weapons held count towards equip weight
     let total_equip_weight = request.equip_weight.unwrap_or(0.0)
         + requested_weapon.weight.get()
-        + request.offhand.as_ref().map_or(0.0, |offhand| offhand.weapon.weight.get());
+        + request
+            .offhand
+            .as_ref()
+            .map_or(0.0, |offhand| offhand.weapon.weight.get());
     let buffs = apply_enemy_types(
-        apply_equip_weight(
-            request.buffs.clone().unwrap_or_default(),
-            total_equip_weight,
-        ),
+        apply_equip_weight(request.buffs.clone().unwrap_or_default(), total_equip_weight),
         enemy_types,
     );
     let requested_attack = request.attack.as_ref();
@@ -622,9 +595,10 @@ pub fn optimize_build(
         paired_weapon.paired = Some(false);
     }
     // A powerstance attack with an off hand weapon uses it for its left hand's hits
-    let offhand = request.offhand.as_ref().filter(|_| {
-        requested_attack.is_some_and(|attack| attack.hits().any(AttackDataHit::left_hand))
-    });
+    let offhand = request
+        .offhand
+        .as_ref()
+        .filter(|_| requested_attack.is_some_and(|attack| attack.hits().any(AttackDataHit::left_hand)));
     // A buff's scaling bonus (the chosen attack's chain buff, or a chosen weapon buff's) is added
     // to the weapon's own at its upgrade level
     let get_scaling_bonus = |hand: Hand| -> Option<ByAttribute<f64>> {
@@ -635,9 +609,10 @@ pub fn optimize_build(
             .iter()
             .filter(|effect| effect.hand != Some(hand.other()))
             .filter_map(|effect| effect.scaling_bonus.as_ref());
-        attack_bonus.into_iter().chain(buff_bonuses).fold(
-            None,
-            |total: Option<ByAttribute<f64>>, bonus| {
+        attack_bonus
+            .into_iter()
+            .chain(buff_bonuses)
+            .fold(None, |total: Option<ByAttribute<f64>>, bonus| {
                 let mut sum = ByAttribute::default();
                 for attribute in Attribute::ALL {
                     sum.0[attribute as usize] = Some(
@@ -649,8 +624,7 @@ pub fn optimize_build(
                     );
                 }
                 Some(sum)
-            },
-        )
+            })
     };
     // Both weapons need their requirements met: they share the higher of each
     let requirements = match offhand {
@@ -670,11 +644,7 @@ pub fn optimize_build(
     };
     let weapon = Arc::new(Weapon {
         requirements: requirements.clone(),
-        ..with_scaling_bonus(
-            &paired_weapon,
-            upgrade_level,
-            get_scaling_bonus(Hand::Main).as_ref(),
-        )
+        ..with_scaling_bonus(&paired_weapon, upgrade_level, get_scaling_bonus(Hand::Main).as_ref())
     });
     let offhand_upgrade_level = offhand.map_or(0, |offhand| {
         get_weapon_upgrade_level(&offhand.weapon, offhand.regular_upgrade_level)
@@ -758,9 +728,7 @@ pub fn optimize_build(
                     (applied
                         .iter()
                         .filter(|effect| effect.spell_scaling.is_some() == scaled)
-                        .fold(0.0, |sum, effect| {
-                            sum + at(&effect.flat, damage_type).unwrap_or(0.0)
-                        })
+                        .fold(0.0, |sum, effect| sum + at(&effect.flat, damage_type).unwrap_or(0.0))
                         * hit.buff_motion_value.unwrap_or(100.0))
                         / 100.0
                 } else {
@@ -771,29 +739,18 @@ pub fn optimize_build(
         let buff_flat = get_buff_flat(false);
         let spell_buff_flat = get_buff_flat(true);
         let has_rates = attack_power_rates.iter().any(|&rate| rate != 1.0);
-        let buff_attack =
-            (hit.buff_attack.is_some() || buff_flat.iter().any(|&f| truthy(f))).then(|| {
-                ALL_DAMAGE_TYPES
-                    .iter()
-                    .map(|&t| {
-                        Some(
-                            (at(&hit.buff_attack, t).unwrap_or(0.0) + buff_flat[t])
-                                * attack_power_rates[t],
-                        )
-                    })
-                    .collect()
-            });
+        let buff_attack = (hit.buff_attack.is_some() || buff_flat.iter().any(|&f| truthy(f))).then(|| {
+            ALL_DAMAGE_TYPES
+                .iter()
+                .map(|&t| Some((at(&hit.buff_attack, t).unwrap_or(0.0) + buff_flat[t]) * attack_power_rates[t]))
+                .collect()
+        });
         // Attack power multipliers are the same as multiplying motion values and flat attack
         let motion_values: TypeArray = if has_rates {
             Some(
                 ALL_DAMAGE_TYPES
                     .iter()
-                    .map(|&t| {
-                        Some(
-                            at(&hit.motion_values, t).unwrap_or(hit.motion_value)
-                                * attack_power_rates[t],
-                        )
-                    })
+                    .map(|&t| Some(at(&hit.motion_values, t).unwrap_or(hit.motion_value) * attack_power_rates[t]))
                     .collect(),
             )
         } else {
@@ -857,9 +814,8 @@ pub fn optimize_build(
     let required_levels = Attribute::ALL.iter().fold(0.0, |sum, &attribute| {
         sum + required_attributes.get(attribute) - attributes.get(attribute)
     });
-    let required_runes =
-        get_cumulative_level_up_costs(start_level, required_levels as usize, Some(current_level))
-            [required_levels as usize];
+    let required_runes = get_cumulative_level_up_costs(start_level, required_levels as usize, Some(current_level))
+        [required_levels as usize];
 
     // Runes for the planned stats beyond the current level count towards the budget too
     let owned_runes = |levels: f64| {
@@ -877,10 +833,7 @@ pub fn optimize_build(
             .map(|budget| js_max2(0.0, budget - planned_runes - required_runes)),
         ..limits.clone()
     };
-    let curve_length = js_max2(
-        1.0,
-        MAX_CHARACTER_LEVEL - start_level - required_levels + 1.0,
-    ) as usize;
+    let curve_length = js_max2(1.0, MAX_CHARACTER_LEVEL - start_level - required_levels + 1.0) as usize;
     // Fast mode only optimizes the level that the level and rune limits stop at
     let fast_limit = fast.then(|| {
         let levels: Vec<f64> = (0..curve_length).map(|n| n as f64).collect();
@@ -960,8 +913,7 @@ pub fn optimize_build(
         },
         only_levels: fast_limit.map(|limit| limit.levels as f64),
         physical_negation: request.physical_negation,
-        needs_requirements: (attack.as_ref().is_some_and(AttackData::needs_requirements)
-            && !spell_scaling_objective)
+        needs_requirements: (attack.as_ref().is_some_and(AttackData::needs_requirements) && !spell_scaling_objective)
             .then_some(true),
         spell_buff_weapon: spell_buff_weapon.clone(),
         offhand_weapon: offhand_weapon.clone(),
@@ -1037,8 +989,7 @@ pub fn optimize_build(
     };
     // Unrounded like the curve, for the potential limits
     let potential_range = if fast_limit.is_none()
-        && (level_limits.target_potential.is_some()
-            || level_limits.min_potential_per_remaining_level.is_some())
+        && (level_limits.target_potential.is_some() || level_limits.min_potential_per_remaining_level.is_some())
     {
         Some(PotentialRange {
             min: evaluate(&min_potential_attributes)?,
@@ -1074,16 +1025,11 @@ pub fn optimize_build(
             (limit.levels as f64, limit.runes, limit.reason)
         }
     };
-    let curve_index = if curve.levels.is_some() {
-        0
-    } else {
-        levels as usize
-    };
+    let curve_index = if curve.levels.is_some() { 0 } else { levels as usize };
     let final_attributes = get_allocation(&curve.allocations, curve_index)?;
     let hp_damage = get_attack_hp_damage(attack.as_ref(), request.enemy_hp, hp_burn_damage_rate);
 
-    let effective_attributes =
-        adjust_attributes_for_two_handing(&weapon, &effective(&final_attributes), two_handing);
+    let effective_attributes = adjust_attributes_for_two_handing(&weapon, &effective(&final_attributes), two_handing);
     // The catalyst is held one handed, so only bonuses count towards casting the buff spell
     let casting_attributes = effective(&final_attributes);
     let meets_casting_requirements = Attribute::ALL.iter().all(|&attribute| {
@@ -1101,8 +1047,7 @@ pub fn optimize_build(
     let main_attack = weapon_attack(&weapon, &final_attributes, Some(two_handing), None)?;
     let ineffective_attributes = main_attack.ineffective_attributes;
     // Status buildup including the buffs'
-    let status_attack_power =
-        weapon_attack(&status_weapon, &final_attributes, Some(two_handing), None)?.attack_power;
+    let status_attack_power = weapon_attack(&status_weapon, &final_attributes, Some(two_handing), None)?.attack_power;
     let mut attack_power = main_attack.attack_power;
     for status_type in ALL_STATUS_TYPES {
         attack_power.0[status_type] = status_attack_power.0[status_type];
@@ -1121,23 +1066,19 @@ pub fn optimize_build(
         for status_type in ALL_STATUS_TYPES {
             ones.0[status_type] = Some(1.0);
         }
-        let status_correction =
-            weapon_attack(&weapon, leveled, Some(two_handing), Some(ones))?.attack_power;
+        let status_correction = weapon_attack(&weapon, leveled, Some(two_handing), Some(ones))?.attack_power;
         let buffs = &buffs;
         let attack = attack.as_ref();
         Ok(Box::new(move |hit: &AttackDataHit| {
             let mut scaled = StatusBuildup::default();
             for (status_type, &buildup) in hit.scaled_status.iter().flat_map(|s| s.entries()) {
                 // Rounded down on its own, apart from the weapon's
-                scaled.0[status_type] =
-                    Some((buildup * status_correction.0[status_type].unwrap_or(1.0)).floor());
+                scaled.0[status_type] = Some((buildup * status_correction.0[status_type].unwrap_or(1.0)).floor());
             }
             let buff_status = buffs
                 .iter()
                 .filter(|effect| {
-                    effect.hit_status.is_some()
-                        && hit.motion_value > 0.0
-                        && buff_applies_to(effect, hit, attack)
+                    effect.hit_status.is_some() && hit.motion_value > 0.0 && buff_applies_to(effect, hit, attack)
                 })
                 .filter_map(|effect| effect.hit_status.as_ref());
             add_status(
@@ -1152,9 +1093,7 @@ pub fn optimize_build(
         Some(offhand_weapon) => Some(with_buff_status(
             offhand_weapon,
             upgrade_level,
-            buffs
-                .iter()
-                .filter(|effect| effect.hand != Some(Hand::Main)),
+            buffs.iter().filter(|effect| effect.hand != Some(Hand::Main)),
         )?),
         None => None,
     };
@@ -1182,8 +1121,7 @@ pub fn optimize_build(
         else {
             return Ok(cast_attack.clone());
         };
-        let offhand_status_power =
-            weapon_attack(offhand_status_weapon, leveled, None, None)?.attack_power;
+        let offhand_status_power = weapon_attack(offhand_status_weapon, leveled, None, None)?.attack_power;
         let steps = cast_attack
             .steps
             .iter()
@@ -1212,10 +1150,7 @@ pub fn optimize_build(
     // Weapon buffs' attack power, as the game's menu shows it: the skill's own and the chosen
     // ones' flat attack, and spells' times the catalyst's spell scaling
     let mut buff_attack_power: ByType<f64> = ByType::default();
-    if let Some(skill_buff) = attack
-        .as_ref()
-        .and_then(|attack| attack.skill_buff.as_ref())
-    {
+    if let Some(skill_buff) = attack.as_ref().and_then(|attack| attack.skill_buff.as_ref()) {
         for (damage_type, flat) in skill_buff.iter().enumerate() {
             if let Some(flat) = flat.filter(|&flat| truthy(flat)) {
                 buff_attack_power.0[damage_type] = Some(flat);
@@ -1231,20 +1166,14 @@ pub fn optimize_build(
                 (Some(spell_buff_weapon), Some(_)) => {
                     let mut base_attack = ByType::default();
                     base_attack.0[damage_type] = Some(flat);
-                    weapon_attack(
-                        spell_buff_weapon,
-                        &final_attributes,
-                        None,
-                        Some(base_attack),
-                    )?
-                    .attack_power
-                    .0[damage_type]
+                    weapon_attack(spell_buff_weapon, &final_attributes, None, Some(base_attack))?
+                        .attack_power
+                        .0[damage_type]
                         .unwrap_or(flat)
                 }
                 _ => flat,
             };
-            buff_attack_power.0[damage_type] =
-                Some(buff_attack_power.0[damage_type].unwrap_or(0.0) + attack_power);
+            buff_attack_power.0[damage_type] = Some(buff_attack_power.0[damage_type].unwrap_or(0.0) + attack_power);
         }
     }
     // Damage is rounded down for each hit, like the game. The optimizer works with unrounded
@@ -1334,13 +1263,8 @@ pub fn optimize_build(
         {
             return Ok(Some(0.0));
         }
-        let buff_upkeep = match attack
-            .as_ref()
-            .and_then(|attack| attack.buff_upkeep.as_ref())
-        {
-            Some(upkeep) if upkeep.fast_cast.is_some() => {
-                Some(get_upkeep_at_dex(upkeep, effective(leveled).dex))
-            }
+        let buff_upkeep = match attack.as_ref().and_then(|attack| attack.buff_upkeep.as_ref()) {
+            Some(upkeep) if upkeep.fast_cast.is_some() => Some(get_upkeep_at_dex(upkeep, effective(leveled).dex)),
             _ => result_attack.buff_upkeep.clone(),
         };
         let Some(repeated) = get_repeated_steps_with(result_attack, buff_upkeep.as_ref()) else {
@@ -1411,59 +1335,36 @@ pub fn optimize_build(
         evaluate(attributes)?
     }) + hp_damage;
     let scaling = get_attack_scaling(&options)?;
-    let breakdown = add_buff_attack(
-        get_breakdown(&options, &final_attributes)?,
-        &buff_attack_power,
-    );
+    let breakdown = add_buff_attack(get_breakdown(&options, &final_attributes)?, &buff_attack_power);
     let status_weapons: Vec<&Weapon> = std::iter::once(&status_weapon)
         .chain(offhand_status_weapon.as_ref())
         .collect();
     let status_by_arcane = get_status_by_arcane(
         &status_weapons,
-        request
-            .class_attributes
-            .as_ref()
-            .map_or(1.0, |class| class.arc),
+        request.class_attributes.as_ref().map_or(1.0, |class| class.arc),
         bonus_attributes.arc,
         &|arc| {
             let leveled = Attributes {
                 arc,
                 ..final_attributes.clone()
             };
-            let power =
-                weapon_attack(&status_weapon, &leveled, Some(two_handing), None)?.attack_power;
+            let power = weapon_attack(&status_weapon, &leveled, Some(two_handing), None)?.attack_power;
             let Some(leveled_attack) = get_result_attack(&leveled)? else {
                 return Ok(StatusAtArcane {
-                    buildup: get_status_buildup(&add_status(
-                        &power,
-                        buffs_hit_status.iter().copied(),
-                    )),
+                    buildup: get_status_buildup(&add_status(&power, buffs_hit_status.iter().copied())),
                     per_second: None,
                 });
             };
             let hit_status = get_hit_status_of(&leveled)?;
             Ok(StatusAtArcane {
-                buildup: get_attack_status(
-                    &leveled_attack,
-                    &|i| leveled_attack.weight(i),
-                    &power,
-                    &*hit_status,
-                ),
+                buildup: get_attack_status(&leveled_attack, &|i| leveled_attack.weight(i), &power, &*hit_status),
                 per_second: get_attack_status_per_second(&leveled_attack, &power, &*hit_status),
             })
         },
     )?;
-    let first_hp_damage = || {
-        attack
-            .as_ref()?
-            .hits()
-            .find_map(|hit| hit.hp_damage.as_ref())
-    };
-    let buff_note_shown = request
-        .buff_note
-        .as_deref()
-        .is_some_and(|note| !note.is_empty())
-        || !meets_casting_requirements;
+    let first_hp_damage = || attack.as_ref()?.hits().find_map(|hit| hit.hp_damage.as_ref());
+    let buff_note_shown =
+        request.buff_note.as_deref().is_some_and(|note| !note.is_empty()) || !meets_casting_requirements;
 
     Ok(BuildResult {
         weapon_name: weapon.name.clone(),
@@ -1495,11 +1396,7 @@ pub fn optimize_build(
         levels: start_level + required_levels + levels - current_level,
         final_level: start_level + required_levels + levels,
         runes: planned_runes + required_runes + runes,
-        reason: if fixed_attributes {
-            LimitReason::Assumed
-        } else {
-            reason
-        },
+        reason: if fixed_attributes { LimitReason::Assumed } else { reason },
         attributes: final_attributes,
         effective_attributes,
         scaling: scaling.scaling,
@@ -1509,8 +1406,7 @@ pub fn optimize_build(
         // Only staves and seals: the Carian Sorcery Sword is a catalyst too, but its melee hits use
         // its own scaling
         menu_attack_power: Some(
-            (weapon.weapon_type == weapon_type::GLINTSTONE_STAFF
-                || weapon.weapon_type == weapon_type::SACRED_SEAL)
+            (weapon.weapon_type == weapon_type::GLINTSTONE_STAFF || weapon.weapon_type == weapon_type::SACRED_SEAL)
                 && !spell_scaling_objective
                 && !options
                     .hits
@@ -1519,10 +1415,7 @@ pub fn optimize_build(
                     .any(|hit| hit.attack_element_correct.is_some()),
         ),
         // Buffs' unscaled buildup for each hit counts like the weapon's own
-        status_buildup: get_status_buildup(&add_status(
-            &attack_power,
-            buffs_hit_status.iter().copied(),
-        )),
+        status_buildup: get_status_buildup(&add_status(&attack_power, buffs_hit_status.iter().copied())),
         attack_steps: attack_steps.clone(),
         active_buffs: active_buffs.filter(|names| !names.is_empty()),
         // A skill whose weapon's requirements aren't met can't be used
@@ -1543,9 +1436,7 @@ pub fn optimize_build(
                 None => note.clone(),
             })
         }),
-        fixed_skill: attack
-            .as_ref()
-            .and_then(|attack| attack.fixed_skill.clone()),
+        fixed_skill: attack.as_ref().and_then(|attack| attack.fixed_skill.clone()),
         skill_variant: request.skill_variant.clone(),
         attack_stance: result_attack
             .as_ref()
@@ -1562,19 +1453,15 @@ pub fn optimize_build(
         attack_stance_per_second: result_attack
             .as_ref()
             .and_then(|attack| get_attack_stance_per_second(attack, stance_damage_rate)),
-        attack_stamina_per_second: result_attack
-            .as_ref()
-            .and_then(get_attack_stamina_per_second),
-        attack_step_times: result_attack
-            .as_ref()
-            .and_then(|attack| attack.step_times.clone()),
+        attack_stamina_per_second: result_attack.as_ref().and_then(get_attack_stamina_per_second),
+        attack_step_times: result_attack.as_ref().and_then(|attack| attack.step_times.clone()),
         attack_repeat_from: result_attack
             .as_ref()
             .and_then(|attack| attack.repeat_from)
             .filter(|&from| truthy(from)),
-        attack_status_per_second: result_attack.as_ref().and_then(|attack| {
-            get_attack_status_per_second(attack, &attack_power, &*hit_status_of)
-        }),
+        attack_status_per_second: result_attack
+            .as_ref()
+            .and_then(|attack| get_attack_status_per_second(attack, &attack_power, &*hit_status_of)),
         attack_status: result_attack.as_ref().map(|result_attack| {
             get_attack_status(
                 result_attack,

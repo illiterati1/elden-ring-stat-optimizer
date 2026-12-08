@@ -7,9 +7,7 @@ mod non_finite;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use er_calc::optimizer::build::{
-    get_error_result, optimize_build, BuildRequest, BuildResult, WeaponRef,
-};
+use er_calc::optimizer::build::{get_error_result, optimize_build, BuildRequest, BuildResult, WeaponRef};
 use er_calc::optimizer::curve_cache::CurveCache;
 use er_calc::optimizer::{get_breakdown, optimize_attributes, OptimizeOptions};
 use er_calc::requests::ammo::{get_ammo_key, with_ammo};
@@ -21,8 +19,7 @@ use er_calc::requests::enemies::{get_area_settings, get_enemy_key, get_enemy_set
 use er_calc::requests::movesets::{can_two_hand, get_attack_data, ChainLimit};
 use er_calc::requests::weapon_requests::RowChoice;
 use er_calc::requests::{
-    get_attack_choices, get_usable_ash_choices, GameData, GameDataFiles, RequestBuilder,
-    RequestState,
+    get_attack_choices, get_usable_ash_choices, GameData, GameDataFiles, RequestBuilder, RequestState,
 };
 use er_calc::{get_weapon_attack, Attributes, Weapon, WeaponAttackOptions};
 use js_sys::{Array, Float64Array, Reflect};
@@ -96,11 +93,7 @@ pub fn get_attack_data_js(
 }
 
 /// The weapon with this name, firing the ammunition with this key (getAmmoKey) if given
-fn find_weapon(
-    data: &GameData,
-    weapon_name: &str,
-    ammo_key: Option<&str>,
-) -> Result<std::sync::Arc<Weapon>, JsError> {
+fn find_weapon(data: &GameData, weapon_name: &str, ammo_key: Option<&str>) -> Result<std::sync::Arc<Weapon>, JsError> {
     let weapon = data
         .weapon(weapon_name)
         .ok_or_else(|| JsError::new(&format!("no weapon named {weapon_name}")))?;
@@ -184,11 +177,7 @@ pub fn get_ash_choices_js() -> Result<JsValue, JsError> {
 
 /// getBuffEffects for the buffs with these keys (getBuffKey), in this order (for tests)
 #[wasm_bindgen(js_name = getBuffEffects)]
-pub fn get_buff_effects_js(
-    buff_keys: Vec<String>,
-    stack_tier: u8,
-    health: f64,
-) -> Result<JsValue, JsError> {
+pub fn get_buff_effects_js(buff_keys: Vec<String>, stack_tier: u8, health: f64) -> Result<JsValue, JsError> {
     let data = game_data()?;
     let mut buffs: Vec<&Buff> = Vec::new();
     for key in &buff_keys {
@@ -340,28 +329,17 @@ impl RequestBuilderJs {
         // order), and is only lent out for as long as `self` (`builder()`), so the borrow never
         // outlives the data.
         let borrowed: &'static GameData = unsafe { &*Rc::as_ptr(&data) };
-        let builder =
-            RequestBuilder::new(borrowed, &state).map_err(|error| JsError::new(&error.0))?;
-        Ok(RequestBuilderJs {
-            builder,
-            _data: data,
-        })
+        let builder = RequestBuilder::new(borrowed, &state).map_err(|error| JsError::new(&error.0))?;
+        Ok(RequestBuilderJs { builder, _data: data })
     }
 
     /// The table's requests (TS getAppRequests): `{requests, nonFinite, derivedWeapons?,
     /// movesetsMissing, plan}`, the requests as JSON strings (see requests_to_js)
     #[wasm_bindgen(js_name = appRequests)]
     pub fn app_requests(&self) -> Result<JsValue, JsError> {
-        let requests = self
-            .builder()
-            .app_requests()
-            .map_err(|error| JsError::new(&error.0))?;
+        let requests = self.builder().app_requests().map_err(|error| JsError::new(&error.0))?;
         let object = requests_to_js(&requests.requests, &requests.derived_weapons)?;
-        set(
-            &object,
-            "movesetsMissing",
-            &requests.movesets_missing.into(),
-        )?;
+        set(&object, "movesetsMissing", &requests.movesets_missing.into())?;
         set(&object, "plan", &to_js(&requests.plan)?)?;
         Ok(object.into())
     }
@@ -410,8 +388,8 @@ fn requests_to_js<D: Serialize>(
     let mut attacks = interned::Attacks::default();
     let mut attack_ids = Vec::with_capacity(requests.len());
     for (i, request) in requests.iter().enumerate() {
-        let (json, attack) = interned::to_json(request, &mut attacks)
-            .map_err(|error| JsError::new(&error.to_string()))?;
+        let (json, attack) =
+            interned::to_json(request, &mut attacks).map_err(|error| JsError::new(&error.to_string()))?;
         attack_ids.push(attack.map_or(-1, |index| index as i32));
         strings.set(i as u32, JsValue::from_str(&json));
         if non_finite::has_non_finite(request) {
@@ -425,11 +403,7 @@ fn requests_to_js<D: Serialize>(
         attack_strings.set(i as u32, JsValue::from_str(json));
     }
     set(&object, "attacks", &attack_strings)?;
-    set(
-        &object,
-        "attackIds",
-        &js_sys::Int32Array::from(&attack_ids[..]),
-    )?;
+    set(&object, "attackIds", &js_sys::Int32Array::from(&attack_ids[..]))?;
     set(&object, "nonFinite", &non_finite)?;
     let derived = to_js(derived_weapons)?;
     // (left out when there are none, as the derived weapons are an empty map then)
@@ -502,14 +476,10 @@ pub fn optimize_build_js(request: JsValue) -> Result<JsValue, JsError> {
 #[wasm_bindgen(js_name = optimizeBuildCached)]
 pub fn optimize_build_cached(request: JsValue) -> Result<JsValue, JsError> {
     let request: BuildRequest = serde_wasm_bindgen::from_value(request)?;
-    let result = CURVE_CACHE.with_borrow_mut(|cache| {
-        optimize_build(&request, &mut |options| cache.find_curve(options))
-    });
+    let result =
+        CURVE_CACHE.with_borrow_mut(|cache| optimize_build(&request, &mut |options| cache.find_curve(options)));
     let result = result.unwrap_or_else(|error| {
-        console_error(&format!(
-            "Calculating {} failed: {error}",
-            request.weapon.name
-        ));
+        console_error(&format!("Calculating {} failed: {error}", request.weapon.name));
         get_error_result(&request, &error)
     });
     result_to_js(result)
@@ -543,14 +513,10 @@ pub fn dps_curves(requests: JsValue) -> Result<Array, JsError> {
     for mut request in requests {
         request.fast = Some(false);
         request.dps_curve = Some(true);
-        let result = CURVE_CACHE.with_borrow_mut(|cache| {
-            optimize_build(&request, &mut |options| cache.find_curve(options))
-        });
+        let result =
+            CURVE_CACHE.with_borrow_mut(|cache| optimize_build(&request, &mut |options| cache.find_curve(options)));
         let curve = match result {
-            Ok(result) => result
-                .curve
-                .dps
-                .map(|dps| Float64Array::from(&dps[..]).into()),
+            Ok(result) => result.curve.dps.map(|dps| Float64Array::from(&dps[..]).into()),
             Err(error) => {
                 console_error(&format!(
                     "Calculating {}'s DPS curve failed: {error}",

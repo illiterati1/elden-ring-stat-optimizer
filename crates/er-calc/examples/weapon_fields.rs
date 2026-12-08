@@ -48,18 +48,54 @@ fn main() {
             })*
         };
     }
-    fields!(name, name_parts, weapon_name, affinity_id, weapon_type, requirements,
-        max_upgrade_level, unupgraded_attack, unupgraded_scaling, reinforce, status_attack,
-        attack_additions, level_overrides, fixed_scaling, attack_element_correct,
-        attack_element_influence, calc_correct_graph_ids, calc_correct_graph_set, calc_correct_graphs, paired, damage_multipliers,
-        ammo_offhand_multipliers, enemy_type_rates, weight, ammo_stance, ammo_stamina, ammo_names,
-        ammo_shots, ammo_physical_type, sorcery_tool, incantation_tool, scaling_tiers, dlc);
+    fields!(
+        name,
+        name_parts,
+        weapon_name,
+        affinity_id,
+        weapon_type,
+        requirements,
+        max_upgrade_level,
+        unupgraded_attack,
+        unupgraded_scaling,
+        reinforce,
+        status_attack,
+        attack_additions,
+        level_overrides,
+        fixed_scaling,
+        attack_element_correct,
+        attack_element_influence,
+        calc_correct_graph_ids,
+        calc_correct_graph_set,
+        calc_correct_graphs,
+        paired,
+        damage_multipliers,
+        ammo_offhand_multipliers,
+        enemy_type_rates,
+        weight,
+        ammo_stance,
+        ammo_stamina,
+        ammo_names,
+        ammo_shots,
+        ammo_physical_type,
+        sorcery_tool,
+        incantation_tool,
+        scaling_tiers,
+        dlc
+    );
     rows.sort_by_key(|r| std::cmp::Reverse(r.1 * n + r.2));
-    println!("weapons.rkyv {total} B, {n} weapons, archived Weapon {} B\n", size_of::<ArchivedWeapon>());
+    println!(
+        "weapons.rkyv {total} B, {n} weapons, archived Weapon {} B\n",
+        size_of::<ArchivedWeapon>()
+    );
     println!("| field | set | inline B (each) | inline total | out of line | total | % |");
     println!("|---|---|---|---|---|---|---|");
     for (f, slot, out, set) in rows {
         let t = slot * n + out;
-        println!("| {f} | {set} | {slot} | {} | {out} | {t} | {:.1}% |", slot * n, t as f64 * 100.0 / total as f64);
+        println!(
+            "| {f} | {set} | {slot} | {} | {out} | {t} | {:.1}% |",
+            slot * n,
+            t as f64 * 100.0 / total as f64
+        );
     }
 }

@@ -3,8 +3,8 @@
 //! request can be handed to either. `fixtures/` holds the TS engine's outputs; `tests/golden.rs`
 //! checks this crate against them.
 
-mod keyed;
 pub mod archive;
+mod keyed;
 
 pub mod attack_power;
 pub mod attributes;

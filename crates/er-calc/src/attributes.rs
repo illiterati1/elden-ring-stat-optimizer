@@ -4,7 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::keyed::keyed_array;
 
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum Attribute {
     Str,
@@ -49,7 +51,8 @@ impl<T> ByAttribute<T> {
 impl ByAttribute<std::num::NonZeroU8> {
     /// The attribute's requirement, 0 if none
     pub fn requirement(&self, attribute: Attribute) -> f64 {
-        self.get(attribute).map_or(0.0, |requirement| f64::from(requirement.get()))
+        self.get(attribute)
+            .map_or(0.0, |requirement| f64::from(requirement.get()))
     }
 }
 

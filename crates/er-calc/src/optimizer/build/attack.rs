@@ -438,8 +438,7 @@ pub fn apply_critical_effects(attack: AttackData, effects: Option<&CriticalEffec
                     || match frame {
                         None => effect.from.is_none() && effect.to.is_none(),
                         Some(frame) => {
-                            frame >= effect.from.unwrap_or(0.0)
-                                && frame <= effect.to.unwrap_or(f64::INFINITY)
+                            frame >= effect.from.unwrap_or(0.0) && frame <= effect.to.unwrap_or(f64::INFINITY)
                         }
                     };
                 if !in_window {
@@ -528,11 +527,7 @@ pub fn truthy(value: f64) -> bool {
 /// @returns a tick of a percentage of max HP damage plus its flat damage, unrounded
 fn get_tick_damage(hp_damage: &HpDamage, enemy_hp: f64, hp_burn_damage_rate: f64) -> f64 {
     (hp_damage.rate * enemy_hp + hp_damage.flat.unwrap_or(0.0))
-        * if is(hp_damage.burn) {
-            hp_burn_damage_rate
-        } else {
-            1.0
-        }
+        * if is(hp_damage.burn) { hp_burn_damage_rate } else { 1.0 }
 }
 
 /// @returns the total damage of a percentage of max HP damage over time, each tick rounded down
@@ -591,9 +586,7 @@ fn get_step_hp_damages(
             let (Some(time), Some(interval)) = (time, interval) else {
                 return get_hp_damage(hp_damage, ticks, enemy_hp, hp_burn_damage_rate);
             };
-            let counts = ticks_by_effect
-                .entry(get_hp_damage_key(hp_damage))
-                .or_default();
+            let counts = ticks_by_effect.entry(get_hp_damage_key(hp_damage)).or_default();
             let tick_damage = get_tick_damage(hp_damage, enemy_hp, hp_burn_damage_rate);
             let first = js_round(time / interval);
             let mut added = 0.0;
@@ -601,8 +594,7 @@ fn get_step_hp_damages(
             while tick < first + ticks {
                 let count = counts.get(&number_key(tick)).copied().unwrap_or(0.0);
                 // (with a little leeway for floating point, e.g. 2 × 8.813)
-                added += ((count + 1.0) * tick_damage + 1e-9).floor()
-                    - (count * tick_damage + 1e-9).floor();
+                added += ((count + 1.0) * tick_damage + 1e-9).floor() - (count * tick_damage + 1e-9).floor();
                 counts.insert(number_key(tick), count + 1.0);
                 tick += 1.0;
             }
@@ -612,10 +604,7 @@ fn get_step_hp_damages(
 }
 
 /// @returns each of a step's hits' times, from its press, if known for every hit
-fn get_step_hit_times(
-    step: &[AttackDataHit],
-    times: Option<&StepTimes>,
-) -> Option<Vec<Option<f64>>> {
+fn get_step_hit_times(step: &[AttackDataHit], times: Option<&StepTimes>) -> Option<Vec<Option<f64>>> {
     let times = times?;
     if let Some(hit_times) = times.hit_times.as_ref().filter(|t| t.len() == step.len()) {
         return Some(hit_times.clone());
@@ -661,61 +650,38 @@ fn get_restart_tick_limits(attack: &AttackData) -> Vec<Vec<Option<f64>>> {
             });
         }
     }
-    let mut limits: Vec<Vec<Option<f64>>> = attack
-        .steps
-        .iter()
-        .map(|step| vec![None; step.len()])
-        .collect();
+    let mut limits: Vec<Vec<Option<f64>>> = attack.steps.iter().map(|step| vec![None; step.len()]).collect();
     for hit in &applied {
         let next = applied
             .iter()
             .filter(|other| other.key == hit.key && other.time > hit.time)
-            .fold(f64::INFINITY, |earliest, other| {
-                js_min2(earliest, other.time)
-            });
+            .fold(f64::INFINITY, |earliest, other| js_min2(earliest, other.time));
         let interval = attack.steps[hit.step_index][hit.hit_index]
             .hp_damage
             .as_ref()
             .and_then(|h| h.interval)
             .filter(|&interval| truthy(interval));
         if let (true, Some(interval)) = (next < f64::INFINITY, interval) {
-            limits[hit.step_index][hit.hit_index] =
-                Some(((next - hit.time) / interval + 1e-9).floor());
+            limits[hit.step_index][hit.hit_index] = Some(((next - hit.time) / interval + 1e-9).floor());
         }
     }
     limits
 }
 
 /// @returns each step's hits' percentage of max HP damage (get_step_hp_damages), across the chain
-fn get_attack_step_hp_damages(
-    attack: &AttackData,
-    enemy_hp: f64,
-    hp_burn_damage_rate: f64,
-) -> Vec<Vec<f64>> {
+fn get_attack_step_hp_damages(attack: &AttackData, enemy_hp: f64, hp_burn_damage_rate: f64) -> Vec<Vec<f64>> {
     let limits = get_restart_tick_limits(attack);
     attack
         .steps
         .iter()
         .enumerate()
-        .map(|(i, step)| {
-            get_step_hp_damages(
-                step,
-                attack.times(i),
-                enemy_hp,
-                hp_burn_damage_rate,
-                Some(&limits[i]),
-            )
-        })
+        .map(|(i, step)| get_step_hp_damages(step, attack.times(i), enemy_hp, hp_burn_damage_rate, Some(&limits[i])))
         .collect()
 }
 
 /// @returns the damage of hits that do a percentage of the enemy's max HP, weighted across a chain
 /// the same way as damage
-pub fn get_attack_hp_damage(
-    attack: Option<&AttackData>,
-    enemy_hp: Option<f64>,
-    hp_burn_damage_rate: f64,
-) -> f64 {
+pub fn get_attack_hp_damage(attack: Option<&AttackData>, enemy_hp: Option<f64>, hp_burn_damage_rate: f64) -> f64 {
     let (Some(attack), Some(enemy_hp)) = (attack, enemy_hp) else {
         return 0.0;
     };
@@ -808,12 +774,10 @@ pub fn with_stance_hold(attack: &AttackData, has_stance_buff: bool) -> AttackDat
             }),
             None => attack.stance_upkeep.clone(),
         },
-        cycle_times: attack.cycle_times.as_ref().map(|_| {
-            step_times
-                .iter()
-                .map(|step| step.cycle.unwrap_or(f64::NAN))
-                .collect()
-        }),
+        cycle_times: attack
+            .cycle_times
+            .as_ref()
+            .map(|_| step_times.iter().map(|step| step.cycle.unwrap_or(f64::NAN)).collect()),
         step_times: Some(step_times),
         ..attack.clone()
     }
@@ -848,10 +812,7 @@ pub fn get_repeated_steps(attack: &AttackData) -> Option<Repeated> {
 }
 
 /// get_repeated_steps with another buff upkeep (TS `{ ...attack, buffUpkeep }`)
-pub fn get_repeated_steps_with(
-    attack: &AttackData,
-    buff_upkeep: Option<&SkillUpkeep>,
-) -> Option<Repeated> {
+pub fn get_repeated_steps_with(attack: &AttackData, buff_upkeep: Option<&SkillUpkeep>) -> Option<Repeated> {
     let cycle_times = attack.cycle_times.as_ref()?;
     let from = attack.repeat_from.unwrap_or(0.0) as usize;
     let steps = cycle_times
@@ -859,18 +820,14 @@ pub fn get_repeated_steps_with(
         .skip(from)
         .fold(0.0, |sum, step_time| sum + step_time);
     // With a buff cast again whenever it runs out, the steps only take up the time it's on
-    let time = [
-        attack.upkeep.as_ref(),
-        buff_upkeep,
-        attack.stance_upkeep.as_ref(),
-    ]
-    .into_iter()
-    .fold(steps, |total, upkeep| match upkeep {
-        Some(upkeep) if upkeep.duration > upkeep.cast => {
-            (total * upkeep.duration) / (upkeep.duration - upkeep.cast)
-        }
-        _ => total,
-    });
+    let time = [attack.upkeep.as_ref(), buff_upkeep, attack.stance_upkeep.as_ref()]
+        .into_iter()
+        .fold(steps, |total, upkeep| match upkeep {
+            Some(upkeep) if upkeep.duration > upkeep.cast => {
+                (total * upkeep.duration) / (upkeep.duration - upkeep.cast)
+            }
+            _ => total,
+        });
     (time > 0.0).then_some(Repeated { from, time })
 }
 
@@ -881,9 +838,7 @@ pub fn get_attack_dps(attack: &AttackData, steps: &[Vec<AttackResultHit>]) -> Op
         .iter()
         .skip(repeated.from)
         .flatten()
-        .fold(0.0, |sum, hit| {
-            sum + if is(hit.not_counted) { 0.0 } else { hit.damage }
-        });
+        .fold(0.0, |sum, hit| sum + if is(hit.not_counted) { 0.0 } else { hit.damage });
     Some(damage / repeated.time)
 }
 
@@ -910,19 +865,15 @@ fn get_ticks(hit: &AttackDataHit) -> Option<f64> {
 pub type HitStatusOf<'a> = &'a dyn Fn(&AttackDataHit) -> StatusBuildup;
 
 /// One hit's status buildup: the status attack power times its status motion value, plus its own
-fn get_hit_status(
-    hit: &AttackDataHit,
-    attack_power: &ByType<f64>,
-    hit_status_of: HitStatusOf,
-) -> StatusBuildup {
+fn get_hit_status(hit: &AttackDataHit, attack_power: &ByType<f64>, hit_status_of: HitStatusOf) -> StatusBuildup {
     let mut status = StatusBuildup::default();
     let hit_status = hit_status_of(hit);
     let power = hit.status_attack_power.as_ref().unwrap_or(attack_power);
     // The game multiplies in 32-bit floats by the rate as a fraction, then rounds down
     let rate = fround(hit.status_motion_value * fround(0.01));
     for status_type in ALL_STATUS_TYPES {
-        let buildup = fround(power.0[status_type].unwrap_or(0.0) * rate).floor()
-            + hit_status.0[status_type].unwrap_or(0.0);
+        let buildup =
+            fround(power.0[status_type].unwrap_or(0.0) * rate).floor() + hit_status.0[status_type].unwrap_or(0.0);
         if truthy(buildup) {
             status.0[status_type] = Some(buildup);
         }
@@ -940,13 +891,9 @@ pub fn get_attack_status(
     let mut status = StatusBuildup::default();
     for (i, step) in attack.steps.iter().enumerate() {
         for hit in step {
-            for (status_type, &buildup) in
-                get_hit_status(hit, attack_power, hit_status_of).entries()
-            {
-                status.0[status_type] = Some(
-                    status.0[status_type].unwrap_or(0.0)
-                        + weights(i) * buildup * get_tick_count(hit),
-                );
+            for (status_type, &buildup) in get_hit_status(hit, attack_power, hit_status_of).entries() {
+                status.0[status_type] =
+                    Some(status.0[status_type].unwrap_or(0.0) + weights(i) * buildup * get_tick_count(hit));
             }
         }
     }
@@ -977,17 +924,13 @@ pub fn get_attack_status_per_second(
 /// An attack's stance damage: each step's hits added up, weighted by step
 pub fn get_attack_stance(attack: &AttackData, stance_damage_rate: f64) -> f64 {
     stance_damage_rate
-        * attack
-            .steps
-            .iter()
-            .enumerate()
-            .fold(0.0, |total, (i, step)| {
-                total
-                    + attack.weight(i)
-                        * step.iter().fold(0.0, |sum, hit| {
-                            sum + hit.stance(attack) * get_tick_count(hit)
-                        })
-            })
+        * attack.steps.iter().enumerate().fold(0.0, |total, (i, step)| {
+            total
+                + attack.weight(i)
+                    * step
+                        .iter()
+                        .fold(0.0, |sum, hit| sum + hit.stance(attack) * get_tick_count(hit))
+        })
 }
 
 /// An attack's stance damage per second repeated as fast as possible, like get_attack_dps
@@ -998,9 +941,7 @@ pub fn get_attack_stance_per_second(attack: &AttackData, stance_damage_rate: f64
         .iter()
         .skip(repeated.from)
         .flatten()
-        .fold(0.0, |sum, hit| {
-            sum + hit.stance(attack) * get_tick_count(hit)
-        });
+        .fold(0.0, |sum, hit| sum + hit.stance(attack) * get_tick_count(hit));
     Some((stance_damage_rate * stance) / repeated.time)
 }
 
@@ -1011,12 +952,7 @@ fn step_stamina(attack: &AttackData, step: usize) -> Option<f64> {
 
 /// @returns the stamina a hit shows: its own (hitStamina) if known, or else its step's on its first
 /// hit, or for a powerstance attack whose left hand hits cost some of it, each hand's on its first
-fn get_hit_stamina(
-    attack: &AttackData,
-    step: &[AttackDataHit],
-    step_index: usize,
-    hit_index: usize,
-) -> Option<f64> {
+fn get_hit_stamina(attack: &AttackData, step: &[AttackDataHit], step_index: usize, hit_index: usize) -> Option<f64> {
     let total = step_stamina(attack, step_index)?;
     // Each hit's own cost, where known
     if let Some(costs) = attack
@@ -1034,10 +970,7 @@ fn get_hit_stamina(
         .and_then(|left| left.get(step_index).copied())
         .unwrap_or(0.0);
     let hit = &step[hit_index];
-    let first_of_hand = step
-        .iter()
-        .position(|other| other.left_hand() == hit.left_hand())
-        == Some(hit_index);
+    let first_of_hand = step.iter().position(|other| other.left_hand() == hit.left_hand()) == Some(hit_index);
     if !truthy(left) || !step.iter().any(AttackDataHit::left_hand) {
         return (hit_index == 0).then_some(total);
     }
@@ -1083,8 +1016,7 @@ pub fn get_attack_steps(
     stance_damage_rate: f64,
     hp_burn_damage_rate: f64,
 ) -> Vec<Vec<AttackResultHit>> {
-    let step_hp_damages =
-        enemy_hp.map(|enemy_hp| get_attack_step_hp_damages(attack, enemy_hp, hp_burn_damage_rate));
+    let step_hp_damages = enemy_hp.map(|enemy_hp| get_attack_step_hp_damages(attack, enemy_hp, hp_burn_damage_rate));
     let first_left_stamina = attack
         .left_stamina
         .as_ref()
@@ -1101,15 +1033,12 @@ pub fn get_attack_steps(
                 .map(|(hit_index, hit)| {
                     let ticked = hit.tick_interval.is_some();
                     // Physical damage from the weapon's attack, flat attack, or a buff
-                    let physical = at(&hit.motion_values, PHYSICAL).unwrap_or(hit.motion_value)
-                        > 0.0
+                    let physical = at(&hit.motion_values, PHYSICAL).unwrap_or(hit.motion_value) > 0.0
                         || at(&hit.flat_attack, PHYSICAL).unwrap_or(0.0) > 0.0
                         || at(&hit.buff_attack, PHYSICAL).unwrap_or(0.0) > 0.0;
                     let move_stamina = attack.move_stamina.as_ref().filter(|_| {
                         step_index == 0
-                            && step
-                                .iter()
-                                .position(|other| !other.left_hand() || !first_left_stamina)
+                            && step.iter().position(|other| !other.left_hand() || !first_left_stamina)
                                 == Some(hit_index)
                     });
                     AttackResultHit {
@@ -1140,10 +1069,7 @@ pub fn get_attack_steps(
 }
 
 /// @returns the status buildup with others' added
-pub fn add_status<'a>(
-    status: &StatusBuildup,
-    others: impl IntoIterator<Item = &'a StatusBuildup>,
-) -> StatusBuildup {
+pub fn add_status<'a>(status: &StatusBuildup, others: impl IntoIterator<Item = &'a StatusBuildup>) -> StatusBuildup {
     let mut result = status.clone();
     for other in others {
         for (status_type, &buildup) in other.entries() {

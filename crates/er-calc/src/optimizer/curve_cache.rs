@@ -94,10 +94,7 @@ impl CurveCache {
 
     /// The curve for some options, found by optimize_attributes unless it's cached. A curve that
     /// fails isn't cached, as in the TS (where it throws).
-    pub fn find_curve(
-        &mut self,
-        options: &OptimizeOptions,
-    ) -> Result<Option<OptimizationCurve>, CalcError> {
+    pub fn find_curve(&mut self, options: &OptimizeOptions) -> Result<Option<OptimizationCurve>, CalcError> {
         self.find_curve_with(options, &mut optimize_attributes)
     }
 
@@ -110,10 +107,7 @@ impl CurveCache {
         let key = get_cache_key(options);
         self.clock += 1;
         if let Some((used, curve)) = self.curves.get_mut(key.as_str()) {
-            let key = self
-                .by_use
-                .remove(used)
-                .expect("every cached key has a use time");
+            let key = self.by_use.remove(used).expect("every cached key has a use time");
             *used = self.clock;
             self.by_use.insert(self.clock, key);
             return Ok(curve.clone());

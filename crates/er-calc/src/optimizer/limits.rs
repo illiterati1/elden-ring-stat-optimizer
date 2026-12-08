@@ -129,10 +129,7 @@ pub fn apply_limits(
 ) -> LimitResult {
     let last = values.len() - 1;
 
-    let mut stop = f64::max(
-        0.0,
-        f64::min(last as f64, MAX_CHARACTER_LEVEL - start_level),
-    ) as usize;
+    let mut stop = f64::max(0.0, f64::min(last as f64, MAX_CHARACTER_LEVEL - start_level)) as usize;
     let mut reason = LimitReason::MaxedOut;
     if let Some(max_levels) = limits.max_levels {
         if max_levels < stop as f64 {
@@ -148,8 +145,7 @@ pub fn apply_limits(
         .filter(|range| range.max - range.min > EPSILON)
         .map(|range| (range.max - range.min) / 100.0);
     let target_potential = potential_percent.and(limits.target_potential);
-    let min_potential_per_remaining_level =
-        potential_percent.and(limits.min_potential_per_remaining_level);
+    let min_potential_per_remaining_level = potential_percent.and(limits.min_potential_per_remaining_level);
 
     if let Some(rune_budget) = limits.rune_budget {
         let mut affordable = stop;
@@ -163,17 +159,14 @@ pub fn apply_limits(
     }
 
     if let Some(target_value) = limits.target_value {
-        let reached = values
-            .iter()
-            .position(|&value| value >= target_value - EPSILON);
+        let reached = values.iter().position(|&value| value >= target_value - EPSILON);
         if let Some(reached) = reached.filter(|&reached| reached < stop) {
             stop = reached;
             reason = LimitReason::TargetValue;
         }
     }
 
-    if let (Some(target_potential), Some(range), Some(percent)) =
-        (target_potential, potential_range, potential_percent)
+    if let (Some(target_potential), Some(range), Some(percent)) = (target_potential, potential_range, potential_percent)
     {
         let target = range.min + target_potential * percent;
         let reached = values.iter().position(|&value| value >= target - EPSILON);
@@ -215,9 +208,9 @@ pub fn apply_limits(
             if min_gain_per_level.is_some_and(|minimum| gain_per_level < minimum) {
                 return Some(LimitReason::MinGainPerLevel);
             }
-            if min_relative_gain_per_level.is_some_and(|minimum| {
-                values[p] > 0.0 && (100.0 * gain_per_level) / values[p] < minimum
-            }) {
+            if min_relative_gain_per_level
+                .is_some_and(|minimum| values[p] > 0.0 && (100.0 * gain_per_level) / values[p] < minimum)
+            {
                 return Some(LimitReason::MinRelativeGainPerLevel);
             }
             None

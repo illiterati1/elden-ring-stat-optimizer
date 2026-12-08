@@ -22,14 +22,12 @@ use std::sync::Arc;
 use serde::de::{self, Deserializer, Visitor};
 use serde::{Deserialize, Serialize, Serializer};
 
-use crate::attack_power::{
-    AttackPowerType, ByType, ALL_DAMAGE_TYPES, ATTACK_POWER_TYPE_COUNT, HOLY, MAGIC, PHYSICAL,
-};
+use crate::attack_power::{AttackPowerType, ByType, ALL_DAMAGE_TYPES, ATTACK_POWER_TYPE_COUNT, HOLY, MAGIC, PHYSICAL};
 use crate::attributes::{Attribute, Attributes, ByAttribute};
 use crate::calculator::{
-    adjust_attributes_for_two_handing, combine_influenced_multipliers, get_attribute_bonus,
-    get_attribute_scaling, get_influenced_multiplier, get_weapon_attack, gets_two_hand_bonus,
-    CalcError, WeaponAttackOptions, INEFFECTIVE_PENALTY_MULTIPLIER,
+    adjust_attributes_for_two_handing, combine_influenced_multipliers, get_attribute_bonus, get_attribute_scaling,
+    get_influenced_multiplier, get_weapon_attack, gets_two_hand_bonus, CalcError, WeaponAttackOptions,
+    INEFFECTIVE_PENALTY_MULTIPLIER,
 };
 use crate::js::{self, js_max, js_round};
 use crate::weapon::{get_level_attack, get_level_scaling, Correct, Curve, Weapon};
@@ -295,11 +293,7 @@ impl TermHit {
 
 /// Each of the hits as a term's hit, if there are hits
 fn all_term_hits(hits: Option<&[AttackHit]>) -> Option<Vec<TermHit>> {
-    hits.map(|hits| {
-        (0..hits.len())
-            .map(|hit| TermHit { hit, flat: false })
-            .collect()
-    })
+    hits.map(|hits| (0..hits.len()).map(|hit| TermHit { hit, flat: false }).collect())
 }
 
 /// The options getDamage and the damage plans use (TS `DamageOptions`)
@@ -357,11 +351,7 @@ fn split_hits_by_two_hand_bonus(
 ) -> bool {
     two_handing
         && weapon.paired != Some(true)
-        && term_hits.is_some_and(|term_hits| {
-            term_hits
-                .iter()
-                .any(|term_hit| hits[term_hit.hit].no_two_hand_bonus())
-        })
+        && term_hits.is_some_and(|term_hits| term_hits.iter().any(|term_hit| hits[term_hit.hit].no_two_hand_bonus()))
 }
 
 /// The objective's value for one damage type with the given attack power: the attack power itself,
@@ -374,10 +364,7 @@ pub fn get_damage(
     damage_options: &DamageOptions,
 ) -> f64 {
     let term = Term::new(damage_type, attack_power, defense);
-    get_plan_damage(
-        &build_damage_plan(&[term], damage_options, false),
-        &[attack_power],
-    )
+    get_plan_damage(&build_damage_plan(&[term], damage_options, false), &[attack_power])
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -448,10 +435,7 @@ fn get_attack(
 
 /// @returns the value of the objective for a weapon with the given leveled attributes, or None if
 /// the objective doesn't apply to this weapon (e.g. spell scaling on a sword)
-pub fn evaluate_objective(
-    options: &OptimizeOptions,
-    leveled: &Attributes,
-) -> Result<Option<f64>, CalcError> {
+pub fn evaluate_objective(options: &OptimizeOptions, leveled: &Attributes) -> Result<Option<f64>, CalcError> {
     let weapon = &*options.weapon;
     if options.objective == Objective::SpellScaling {
         let effective = get_effective_attributes(leveled, &options.bonus_attributes);
@@ -466,8 +450,7 @@ pub fn evaluate_objective(
         return Ok((!values.is_empty()).then(|| js_max(values)));
     }
 
-    let Some(terms) = get_term_groups(options, true)?.and_then(|groups| groups.into_iter().next())
-    else {
+    let Some(terms) = get_term_groups(options, true)?.and_then(|groups| groups.into_iter().next()) else {
         return Ok(None);
     };
     // An attack that needs the requirements does nothing while any is unmet
@@ -494,11 +477,7 @@ pub fn evaluate_objective(
 
 /// A term's attack power with the given leveled attributes, using the regular calculator
 /// (including the penalty for unmet requirements)
-fn get_term_attack_power(
-    options: &OptimizeOptions,
-    term: &Term,
-    leveled: &Attributes,
-) -> Result<f64, CalcError> {
+fn get_term_attack_power(options: &OptimizeOptions, term: &Term, leveled: &Attributes) -> Result<f64, CalcError> {
     let term_weapon = term.weapon.as_deref().unwrap_or(&options.weapon);
     let mut base_attack = ByType::default();
     base_attack.0[term.damage_type] = Some(term.base);
@@ -576,22 +555,18 @@ fn needs_combining(terms: &[Term], options: &OptimizeOptions) -> bool {
 ///
 /// @param combine whether a hit's attack of the same damage type from several terms is added up
 /// before defenses (see needs_combining)
-fn get_terms_damage(
-    terms: &[Term],
-    attack_powers: &[f64],
-    damage_options: &DamageOptions,
-    combine: bool,
-) -> f64 {
-    get_plan_damage(
-        &build_damage_plan(terms, damage_options, combine),
-        attack_powers,
-    )
+fn get_terms_damage(terms: &[Term], attack_powers: &[f64], damage_options: &DamageOptions, combine: bool) -> f64 {
+    get_plan_damage(&build_damage_plan(terms, damage_options, combine), attack_powers)
 }
 
 /// The weapon with a hit's own scaling (overwriteAttackElementCorrectId)
 fn get_hit_scaling_weapon(weapon: &Weapon, hit: &AttackHit) -> Arc<Weapon> {
     Arc::new(Weapon {
-        attack_element_correct: Arc::new(crate::weapon::CorrectTable(hit.attack_element_correct.clone().expect("only for hits with their own scaling"))),
+        attack_element_correct: Arc::new(crate::weapon::CorrectTable(
+            hit.attack_element_correct
+                .clone()
+                .expect("only for hits with their own scaling"),
+        )),
         attack_element_influence: hit.attack_element_influence.clone(),
         ..weapon.clone()
     })
@@ -654,11 +629,7 @@ fn get_hit_groups(
 }
 
 /// The damage of one hit with the given leveled attributes, including its flat attack
-pub fn get_hit_damage(
-    options: &OptimizeOptions,
-    hit: &AttackHit,
-    leveled: &Attributes,
-) -> Result<f64, CalcError> {
+pub fn get_hit_damage(options: &OptimizeOptions, hit: &AttackHit, leveled: &Attributes) -> Result<f64, CalcError> {
     let hit = AttackHit {
         weight: 1.0,
         ..hit.clone()
@@ -676,9 +647,8 @@ fn get_flat_terms(options: &OptimizeOptions, damage_types: &[AttackPowerType]) -
         return Vec::new();
     };
     let all_hits = all_term_hits(Some(hits));
-    let split =
-        split_hits_by_two_hand_bonus(weapon, options.two_handing, hits, all_hits.as_deref())
-            || (options.two_handing && weapon.paired != Some(true));
+    let split = split_hits_by_two_hand_bonus(weapon, options.two_handing, hits, all_hits.as_deref())
+        || (options.two_handing && weapon.paired != Some(true));
     let mut terms = Vec::new();
     // Keeps the weapon's Influence*CorrectRate, like the TS's `{ ...weapon, attackElementCorrect: {} }`
     let mut unscaled_weapon: Option<Arc<Weapon>> = None;
@@ -706,9 +676,7 @@ fn get_flat_terms(options: &OptimizeOptions, damage_types: &[AttackPowerType]) -
             let Some(attack) = attack else { continue };
             let scaling_weapon = match part {
                 0 if hit.fixed_flat_attack == Some(true) => unscaled(),
-                0 if hit.attack_element_correct.is_some() => {
-                    get_hit_scaling_weapon(hit_weapon, hit)
-                }
+                0 if hit.attack_element_correct.is_some() => get_hit_scaling_weapon(hit_weapon, hit),
                 0 => hit_weapon.clone(),
                 1 => unscaled(),
                 _ => match &options.spell_buff_weapon {
@@ -717,22 +685,14 @@ fn get_flat_terms(options: &OptimizeOptions, damage_types: &[AttackPowerType]) -
                 },
             };
             for &damage_type in damage_types {
-                let Some(base) = attack
-                    .get(damage_type)
-                    .copied()
-                    .flatten()
-                    .filter(|&b| truthy(b))
-                else {
+                let Some(base) = attack.get(damage_type).copied().flatten().filter(|&b| truthy(b)) else {
                     continue;
                 };
                 terms.push(Term {
                     damage_type,
                     base,
                     defense: options.defenses.as_ref().and_then(|d| d.0[damage_type]),
-                    hits: Some(vec![TermHit {
-                        hit: index,
-                        flat: true,
-                    }]),
+                    hits: Some(vec![TermHit { hit: index, flat: true }]),
                     no_two_hand_bonus: split && hit.no_two_hand_bonus(),
                     weapon: Some(scaling_weapon.clone()),
                     flat: true,
@@ -746,10 +706,7 @@ fn get_flat_terms(options: &OptimizeOptions, damage_types: &[AttackPowerType]) -
 
 /// @returns alternative groups of terms to maximize (the objective is the best group), or None if
 /// the objective doesn't apply to this weapon
-pub fn get_term_groups(
-    options: &OptimizeOptions,
-    split_hits: bool,
-) -> Result<Option<Vec<Vec<Term>>>, CalcError> {
+pub fn get_term_groups(options: &OptimizeOptions, split_hits: bool) -> Result<Option<Vec<Vec<Term>>>, CalcError> {
     let weapon = &options.weapon;
     let damage_types: &[AttackPowerType] = match &options.objective {
         Objective::SpellScaling => {
@@ -773,12 +730,7 @@ pub fn get_term_groups(
         .offhand_weapon
         .as_ref()
         .and(all_hits.as_ref())
-        .map(|all| {
-            all.iter()
-                .copied()
-                .filter(|h| hits.unwrap()[h.hit].offhand())
-                .collect()
-        });
+        .map(|all| all.iter().copied().filter(|h| hits.unwrap()[h.hit].offhand()).collect());
     let has_offhand_hits = offhand_hits.as_ref().is_some_and(|h| !h.is_empty());
     // TS mainOptions.hits: the other hits if any are off hand, otherwise all
     let main_hits: Option<Vec<TermHit>> = if has_offhand_hits {
@@ -887,33 +839,25 @@ pub struct ScalingSource {
 
 /// @returns each attribute's nonzero scaling values for an attack's damage (each term whose hits
 /// have a motion value for it), or None if there are no hits (so the weapon's own scaling applies)
-fn get_scaling_sources(
-    options: &OptimizeOptions,
-) -> Result<Option<ByAttribute<Vec<ScalingSource>>>, CalcError> {
+fn get_scaling_sources(options: &OptimizeOptions) -> Result<Option<ByAttribute<Vec<ScalingSource>>>, CalcError> {
     let Some(hits) = options.hits.as_deref().filter(|hits| !hits.is_empty()) else {
         return Ok(None);
     };
-    let Some(terms) = get_term_groups(options, true)?.and_then(|groups| groups.into_iter().next())
-    else {
+    let Some(terms) = get_term_groups(options, true)?.and_then(|groups| groups.into_iter().next()) else {
         return Ok(None);
     };
     let all_hits = all_term_hits(Some(hits)).unwrap_or_default();
     let mut sources: ByAttribute<Vec<ScalingSource>> = ByAttribute::default();
     for term in &terms {
         let term_hits = term.hits.as_deref().unwrap_or(&all_hits);
-        if !term_hits
-            .iter()
-            .any(|h| h.motion_value(hits, term.damage_type) > 0.0)
-        {
+        if !term_hits.iter().any(|h| h.motion_value(hits, term.damage_type) > 0.0) {
             continue;
         }
         let kind = if term.no_requirements {
             Some(ScalingKind::SpellBuff)
         } else if term.flat {
             Some(ScalingKind::Flat)
-        } else if term_hits.iter().all(|h| hits[h.hit].offhand())
-            && options.offhand_weapon.is_some()
-        {
+        } else if term_hits.iter().all(|h| hits[h.hit].offhand()) && options.offhand_weapon.is_some() {
             Some(ScalingKind::Offhand)
         } else {
             None
@@ -929,11 +873,10 @@ fn get_scaling_sources(
                 continue;
             }
             let list = sources.0[attribute as usize].get_or_insert_with(Vec::new);
-            if !list.iter().any(|source| {
-                source.value == value
-                    && source.damage_type == term.damage_type
-                    && source.kind == kind
-            }) {
+            if !list
+                .iter()
+                .any(|source| source.value == value && source.damage_type == term.damage_type && source.kind == kind)
+            {
                 list.push(ScalingSource {
                     value,
                     damage_type: term.damage_type,
@@ -965,8 +908,7 @@ pub fn get_attack_scaling(options: &OptimizeOptions) -> Result<AttackScaling, Ca
     let Some(sources) = get_scaling_sources(options)? else {
         let mut scaling = ByAttribute::default();
         for attribute in Attribute::ALL {
-            scaling.0[attribute as usize] =
-                get_level_scaling(&options.weapon, options.upgrade_level, attribute);
+            scaling.0[attribute as usize] = get_level_scaling(&options.weapon, options.upgrade_level, attribute);
         }
         return Ok(AttackScaling {
             scaling,
@@ -1097,51 +1039,43 @@ fn build_damage_plan(terms: &[Term], damage_options: &DamageOptions, combine: bo
     }
     let mut entries: Vec<Entry> = Vec::new();
     let mut entry_ids: HashMap<Vec<u64>, usize> = HashMap::new();
-    let mut add_entry = |parts: Vec<(usize, f64)>,
-                         damage_type: AttackPowerType,
-                         defense: Option<Defense>,
-                         factor: f64| {
-        let entry_factor = damage_multipliers
-            .and_then(|m| m.0[damage_type])
-            .unwrap_or(1.0)
-            * factor
-            * defense.map_or(1.0, |d| (100.0 - d.negation) / 100.0);
-        let entry_defense = defense.map_or(-1.0, |d| d.defense);
-        let mut key = vec![key_bits(entry_defense)];
-        for &(t, coefficient) in &parts {
-            key.push(t as u64);
-            key.push(key_bits(coefficient));
-        }
-        match entry_ids.get(&key) {
-            Some(&id) => entries[id].factor += entry_factor,
-            None => {
-                entry_ids.insert(key, entries.len());
-                entries.push(Entry {
-                    parts,
-                    defense: entry_defense,
-                    factor: entry_factor,
-                });
+    let mut add_entry =
+        |parts: Vec<(usize, f64)>, damage_type: AttackPowerType, defense: Option<Defense>, factor: f64| {
+            let entry_factor = damage_multipliers.and_then(|m| m.0[damage_type]).unwrap_or(1.0)
+                * factor
+                * defense.map_or(1.0, |d| (100.0 - d.negation) / 100.0);
+            let entry_defense = defense.map_or(-1.0, |d| d.defense);
+            let mut key = vec![key_bits(entry_defense)];
+            for &(t, coefficient) in &parts {
+                key.push(t as u64);
+                key.push(key_bits(coefficient));
             }
-        }
-    };
+            match entry_ids.get(&key) {
+                Some(&id) => entries[id].factor += entry_factor,
+                None => {
+                    entry_ids.insert(key, entries.len());
+                    entries.push(Entry {
+                        parts,
+                        defense: entry_defense,
+                        factor: entry_factor,
+                    });
+                }
+            }
+        };
     // Physical damage uses each hit's own negation for its physical type
-    let get_hit_defense = |damage_type: AttackPowerType,
-                           hit: &AttackHit,
-                           defense: Option<Defense>| {
-        match (defense, physical_negation) {
+    let get_hit_defense =
+        |damage_type: AttackPowerType, hit: &AttackHit, defense: Option<Defense>| match (defense, physical_negation) {
             (Some(defense), Some(negation)) if damage_type == PHYSICAL => Some(Defense {
                 negation: negation.get(hit.physical_type),
                 ..defense
             }),
             _ => defense,
-        }
-    };
+        };
     let all_hits = damage_options.hits.unwrap_or(&[]);
 
     if combine {
         // Each hit's attack of each damage type, added up across terms like the game
-        let mut defenses: [Option<Defense>; ATTACK_POWER_TYPE_COUNT] =
-            [None; ATTACK_POWER_TYPE_COUNT];
+        let mut defenses: [Option<Defense>; ATTACK_POWER_TYPE_COUNT] = [None; ATTACK_POWER_TYPE_COUNT];
         // Each source hit, with its parts by damage type
         type Parts = Vec<(usize, f64)>;
         let mut combined: Vec<(usize, Vec<Parts>)> = Vec::new();
@@ -1302,12 +1236,7 @@ fn get_plan_damage(plan: &DamagePlan, attack_powers: &[f64]) -> f64 {
         for e in 0..factor.len() {
             let attack = coefficient[e] * attack_powers[term_index[e]];
             let d = defense[e];
-            total += factor[e]
-                * if d < 0.0 {
-                    attack
-                } else {
-                    apply_defense(attack, d)
-                };
+            total += factor[e] * if d < 0.0 { attack } else { apply_defense(attack, d) };
         }
         return total;
     }
@@ -1324,12 +1253,7 @@ fn get_entry_damage(plan: &DamagePlan, attack_powers: &[f64], e: usize) -> f64 {
         attack += plan.coefficient[j] * attack_powers[plan.term_index[j]];
     }
     let d = plan.defense[e];
-    plan.factor[e]
-        * if d < 0.0 {
-            attack
-        } else {
-            apply_defense(attack, d)
-        }
+    plan.factor[e] * if d < 0.0 { attack } else { apply_defense(attack, d) }
 }
 
 /// How much each term's attack power is worth without defenses: e.g. its motion values and damage
@@ -1364,7 +1288,7 @@ fn curve_at(curve: &Curve, value: f64) -> f64 {
 
 /// True if the weapon's attack element correction scales the damage type with the attribute
 fn scales_with(weapon: &Weapon, damage_type: AttackPowerType, attribute: Attribute) -> bool {
-    weapon.attack_element_correct.0.0[damage_type]
+    weapon.attack_element_correct.0 .0[damage_type]
         .as_ref()
         .and_then(|correct| correct.get(attribute))
         .is_some_and(Correct::applies)
@@ -1392,10 +1316,8 @@ fn build_model<'a>(options: &'a OptimizeOptions, terms: Vec<Term>) -> Result<Mod
                 continue;
             }
             // Attributes with no scaling only matter if they can incur a requirement penalty
-            matters =
-                get_attribute_scaling(term_weapon, upgrade_level, term.damage_type, attribute)?
-                    > 0.0
-                    || has_requirement(attribute);
+            matters = get_attribute_scaling(term_weapon, upgrade_level, term.damage_type, attribute)? > 0.0
+                || has_requirement(attribute);
         }
         if matters {
             attribute_set.push(attribute);
@@ -1418,13 +1340,9 @@ fn build_model<'a>(options: &'a OptimizeOptions, terms: Vec<Term>) -> Result<Mod
                 .enumerate()
                 .filter(|&(_, &attribute)| {
                     if needs_requirements {
-                        weapon
-                            .requirements
-                            .get(attribute)
-                            .is_some()
+                        weapon.requirements.get(attribute).is_some()
                     } else {
-                        !term.no_requirements
-                            && scales_with(term_weapon, term.damage_type, attribute)
+                        !term.no_requirements && scales_with(term_weapon, term.damage_type, attribute)
                     }
                 })
                 .fold(0, |mask, (i, _)| mask | (1 << i))
@@ -1441,14 +1359,7 @@ fn build_model<'a>(options: &'a OptimizeOptions, terms: Vec<Term>) -> Result<Mod
         // Each term's scaling with the attribute and its curve (as get_attribute_bonus reads them)
         let term_scalings = terms
             .iter()
-            .map(|term| {
-                get_attribute_scaling(
-                    term.weapon(weapon),
-                    upgrade_level,
-                    term.damage_type,
-                    attribute,
-                )
-            })
+            .map(|term| get_attribute_scaling(term.weapon(weapon), upgrade_level, term.damage_type, attribute))
             .collect::<Result<Vec<_>, _>>()?;
         let term_graphs: Vec<Option<&Curve>> = terms
             .iter()
@@ -1519,14 +1430,8 @@ fn build_model<'a>(options: &'a OptimizeOptions, terms: Vec<Term>) -> Result<Mod
                 term.damage_type,
                 attribute,
                 term_influence.get(attribute).copied().unwrap_or(1.0),
-                if term.no_two_hand_bonus {
-                    &effective
-                } else {
-                    &adjusted
-                }
-                .get(attribute),
-                adjusted.get(attribute)
-                    < weapon.requirements.requirement(attribute),
+                if term.no_two_hand_bonus { &effective } else { &adjusted }.get(attribute),
+                adjusted.get(attribute) < weapon.requirements.requirement(attribute),
             )
         };
         let scaling: Vec<Attribute> = Attribute::ALL
@@ -1673,8 +1578,7 @@ fn get_candidate_values(model: &Model) -> Vec<Vec<usize>> {
         .map(|i| {
             let min = model.min[i];
             let range = min..=MAX_ATTRIBUTE_VALUE;
-            if (0..model.terms.len()).any(|t| model.contributions(i, t).iter().any(|&c| truthy(c)))
-            {
+            if (0..model.terms.len()).any(|t| model.contributions(i, t).iter().any(|&c| truthy(c))) {
                 return range.collect();
             }
             match range.into_iter().find(|&value| !model.unmet[i][value]) {
@@ -1708,21 +1612,20 @@ fn optimize_brute_force(model: &Model, max_levels: usize) -> Allocations {
     let mut rest = vec![0.0; term_count];
     let mut rest_unmet = 0u32;
     let mut rest_cost = 0;
-    let update_rest =
-        |values: &[usize], rest: &mut [f64], rest_unmet: &mut u32, rest_cost: &mut usize| {
-            *rest_unmet = 0;
-            *rest_cost = 0;
-            rest.fill(0.0);
-            for i in 1..k {
-                if model.unmet[i][values[i]] {
-                    *rest_unmet |= 1 << i;
-                }
-                *rest_cost += values[i] - model.min[i];
-                for (t, rest) in rest.iter_mut().enumerate() {
-                    *rest += model.contribution(i, t, values[i]);
-                }
+    let update_rest = |values: &[usize], rest: &mut [f64], rest_unmet: &mut u32, rest_cost: &mut usize| {
+        *rest_unmet = 0;
+        *rest_cost = 0;
+        rest.fill(0.0);
+        for i in 1..k {
+            if model.unmet[i][values[i]] {
+                *rest_unmet |= 1 << i;
             }
-        };
+            *rest_cost += values[i] - model.min[i];
+            for (t, rest) in rest.iter_mut().enumerate() {
+                *rest += model.contribution(i, t, values[i]);
+            }
+        }
+    };
     update_rest(&values, &mut rest, &mut rest_unmet, &mut rest_cost);
     let influenced = model.influence.iter().any(Option::is_some);
 
@@ -1799,12 +1702,7 @@ struct Component {
 /// plan entries
 ///
 /// @param penalized which terms' attack power is constant, since a requirement is assumed unmet
-fn get_components(
-    model: &Model,
-    dependencies: &[u32],
-    free: u32,
-    penalized: Option<&[bool]>,
-) -> Vec<Component> {
+fn get_components(model: &Model, dependencies: &[u32], free: u32, penalized: Option<&[bool]>) -> Vec<Component> {
     let plan = &model.plan;
     let term_count = dependencies.len();
     let mut parent: Vec<usize> = (0..term_count).collect();
@@ -1825,11 +1723,7 @@ fn get_components(
     let entry_count = plan.entry_start.len() - 1;
     for e in 0..entry_count {
         for j in plan.entry_start[e] + 1..plan.entry_start[e + 1] {
-            union(
-                &mut parent,
-                plan.term_index[j],
-                plan.term_index[plan.entry_start[e]],
-            );
+            union(&mut parent, plan.term_index[j], plan.term_index[plan.entry_start[e]]);
         }
     }
     let scales = |t: usize| {
@@ -1880,11 +1774,7 @@ fn get_components(
         }
     }
     for e in 0..entry_count {
-        let c = get_component(
-            &mut parent,
-            plan.term_index[plan.entry_start[e]],
-            &mut components,
-        );
+        let c = get_component(&mut parent, plan.term_index[plan.entry_start[e]], &mut components);
         components[c].entries.push(e);
     }
     components
@@ -1956,14 +1846,8 @@ fn choose_fixed_attributes(model: &Model, dependencies: &[u32]) -> Option<Separa
         }
         let free = ((1 << k) - 1) & !fixed;
         let components = get_components(model, dependencies, free, None);
-        if components
-            .iter()
-            .all(|component| is_solvable(model, component))
-        {
-            best = Some(Separation {
-                fixed,
-                combinations,
-            });
+        if components.iter().all(|component| is_solvable(model, component)) {
+            best = Some(Separation { fixed, combinations });
         }
     }
     best
@@ -2004,12 +1888,7 @@ fn get_initially_unmet(model: &Model) -> u32 {
 
 /// @returns roughly how many evaluations optimize_separable takes, comparable to the number of
 /// combinations an exhaustive search tries
-fn get_separable_work(
-    model: &Model,
-    dependencies: &[u32],
-    separation: Separation,
-    max_levels: usize,
-) -> f64 {
+fn get_separable_work(model: &Model, dependencies: &[u32], separation: Separation, max_levels: usize) -> f64 {
     let k = model.attributes.len();
     let free = ((1 << k) - 1) & !separation.fixed;
     let mut per_value = 0;
@@ -2034,9 +1913,7 @@ fn get_separable_work(
             levels + 1
         };
     }
-    f64::from(1u32 << get_initially_unmet(model).count_ones())
-        * separation.combinations
-        * per_value as f64
+    f64::from(1u32 << get_initially_unmet(model).count_ones()) * separation.combinations * per_value as f64
 }
 
 /// For each number of a component's extra levels (above each attribute's lower bound), the values
@@ -2052,21 +1929,11 @@ struct ComponentChoices {
 /// The knapsack-style dynamic program of optimize_linear for one component's attributes,
 /// maximizing the attack power they add (to any of its terms, since they all rise together). With
 /// one attribute, every value is a choice.
-fn get_component_choices(
-    model: &Model,
-    component: &Component,
-    lower: &[usize],
-    max_levels: usize,
-) -> ComponentChoices {
+fn get_component_choices(model: &Model, component: &Component, lower: &[usize], max_levels: usize) -> ComponentChoices {
     let attributes: Vec<usize> = (0..model.attributes.len())
         .filter(|&i| component.attributes & (1 << i) != 0)
         .collect();
-    let levels = max_levels.min(
-        attributes
-            .iter()
-            .map(|&i| MAX_ATTRIBUTE_VALUE - lower[i])
-            .sum(),
-    );
+    let levels = max_levels.min(attributes.iter().map(|&i| MAX_ATTRIBUTE_VALUE - lower[i]).sum());
     let mut values = vec![0; (levels + 1) * attributes.len()];
     if attributes.len() == 1 {
         for (m, value) in values.iter_mut().enumerate() {
@@ -2200,16 +2067,11 @@ fn optimize_separable(model: &Model, max_levels: usize, fixed: u32) -> Allocatio
         let components = get_components(model, &dependencies, free, Some(&penalized));
         let choices: Vec<ComponentChoices> = components
             .iter()
-            .map(|component| {
-                get_component_choices(model, component, &lower, max_levels - forced_levels)
-            })
+            .map(|component| get_component_choices(model, component, &lower, max_levels - forced_levels))
             .collect();
         // Buffers for each component's curve, and for the curves combined up to it and their
         // splits
-        let mut component_curves: Vec<Vec<f64>> = choices
-            .iter()
-            .map(|choice| vec![0.0; choice.levels + 1])
-            .collect();
+        let mut component_curves: Vec<Vec<f64>> = choices.iter().map(|choice| vec![0.0; choice.levels + 1]).collect();
         let mut combined_curves: Vec<Vec<f64>> = choices
             .iter()
             .map(|_| vec![0.0; max_levels - forced_levels + 1])
@@ -2224,11 +2086,7 @@ fn optimize_separable(model: &Model, max_levels: usize, fixed: u32) -> Allocatio
         // lower bound.
         let mut values = lower.clone();
         loop {
-            let fixed_levels = forced_levels
-                + fixed_attributes
-                    .iter()
-                    .map(|&i| values[i] - lower[i])
-                    .sum::<usize>();
+            let fixed_levels = forced_levels + fixed_attributes.iter().map(|&i| values[i] - lower[i]).sum::<usize>();
             if fixed_levels <= max_levels {
                 for t in 0..term_count {
                     let mut attack_power = plan.base[t];
@@ -2255,11 +2113,8 @@ fn optimize_separable(model: &Model, max_levels: usize, fixed: u32) -> Allocatio
                             let mut attack_power = fixed_attack_powers[t];
                             if !penalized[t] {
                                 for j in 0..count {
-                                    attack_power += model.contribution(
-                                        choice.attributes[j],
-                                        t,
-                                        choice.values[m * count + j],
-                                    );
+                                    attack_power +=
+                                        model.contribution(choice.attributes[j], t, choice.values[m * count + j]);
                                 }
                             }
                             attack_powers[t] = attack_power;
@@ -2274,11 +2129,7 @@ fn optimize_separable(model: &Model, max_levels: usize, fixed: u32) -> Allocatio
                         total_length = curve_length;
                     } else {
                         let (before, after) = combined_curves.split_at_mut(c);
-                        let total: &[f64] = if c == 1 {
-                            &component_curves[0]
-                        } else {
-                            &before[c - 1]
-                        };
+                        let total: &[f64] = if c == 1 { &component_curves[0] } else { &before[c - 1] };
                         total_length = combine_curves(
                             total,
                             total_length,
@@ -2307,11 +2158,7 @@ fn optimize_separable(model: &Model, max_levels: usize, fixed: u32) -> Allocatio
                     let mut allocation = values.clone();
                     let mut remaining = r;
                     for c in (0..components.len()).rev() {
-                        let m = if c > 0 {
-                            splits[c][remaining]
-                        } else {
-                            remaining
-                        };
+                        let m = if c > 0 { splits[c][remaining] } else { remaining };
                         remaining -= m;
                         let choice = &choices[c];
                         let count = choice.attributes.len();
@@ -2344,11 +2191,7 @@ fn optimize_separable(model: &Model, max_levels: usize, fixed: u32) -> Allocatio
 /// Approximate optimization for objectives that can't be optimized exactly in a reasonable time,
 /// starting from the exact attack power optimum and improving it by moving levels between
 /// attributes
-fn optimize_local_search(
-    model: &Model,
-    max_levels: usize,
-    only_last: bool,
-) -> Result<Allocations, CalcError> {
+fn optimize_local_search(model: &Model, max_levels: usize, only_last: bool) -> Result<Allocations, CalcError> {
     let k = model.attributes.len();
     let seeds = optimize_linear(model, max_levels);
     const STEPS: [usize; 6] = [1, 2, 3, 5, 10, 20];
@@ -2394,9 +2237,7 @@ fn optimize_local_search(
                         continue;
                     }
                     for step in STEPS {
-                        if current[from] < model.min[from] + step
-                            || current[to] + step > MAX_ATTRIBUTE_VALUE
-                        {
+                        if current[from] < model.min[from] + step || current[to] + step > MAX_ATTRIBUTE_VALUE {
                             continue;
                         }
                         let mut candidate = current.clone();
@@ -2423,9 +2264,7 @@ fn optimize_local_search(
 /// Find the best attribute allocation for every number of levels gained
 ///
 /// @returns None if the objective doesn't apply to this weapon
-pub fn optimize_attributes(
-    options: &OptimizeOptions,
-) -> Result<Option<OptimizationCurve>, CalcError> {
+pub fn optimize_attributes(options: &OptimizeOptions) -> Result<Option<OptimizationCurve>, CalcError> {
     let Some(term_groups) = get_term_groups(options, true)? else {
         return Ok(None);
     };
@@ -2435,10 +2274,7 @@ pub fn optimize_attributes(
     let mut curves: Vec<Vec<(Attributes, f64)>> = Vec::with_capacity(term_groups.len());
     for terms in term_groups {
         let model = build_model(options, terms)?;
-        let max_levels = f64::min(
-            get_max_levels(&model) as f64,
-            only_levels.unwrap_or(f64::INFINITY),
-        );
+        let max_levels = f64::min(get_max_levels(&model) as f64, only_levels.unwrap_or(f64::INFINITY));
         if !(max_levels >= 0.0) {
             return Err(CalcError(format!("Can't optimize for {max_levels} levels")));
         }
@@ -2447,8 +2283,7 @@ pub fn optimize_attributes(
         // Influenced terms' attack power doesn't add up, so only exhaustive and local searches
         // work
         let additive = model.influence.iter().all(Option::is_none);
-        let linear = additive
-            && (model.terms.len() == 1 || model.terms.iter().all(|term| term.defense.is_none()));
+        let linear = additive && (model.terms.len() == 1 || model.terms.iter().all(|term| term.defense.is_none()));
         let allocations = if linear {
             optimize_linear(&model, max_levels)
         } else {
@@ -2467,9 +2302,7 @@ pub fn optimize_attributes(
             };
             match separation {
                 Some(separation)
-                    if additive
-                        && get_separable_work(&model, &dependencies, separation, max_levels)
-                            <= work_limit =>
+                    if additive && get_separable_work(&model, &dependencies, separation, max_levels) <= work_limit =>
                 {
                     optimize_separable(&model, max_levels, separation.fixed)
                 }
@@ -2500,10 +2333,7 @@ pub fn optimize_attributes(
                 }
                 // The model's value is the regular calculator's (the tests check that), only much
                 // quicker
-                Ok((
-                    attributes,
-                    evaluate_model(&model, values, &mut attack_powers),
-                ))
+                Ok((attributes, evaluate_model(&model, values, &mut attack_powers)))
             })
             .collect::<Result<Vec<_>, CalcError>>()?;
         if curve.is_empty() {
@@ -2541,11 +2371,7 @@ pub fn optimize_attributes(
     let mut values: Vec<f64> = Vec::with_capacity(length);
     let mut allocations: Vec<Attributes> = Vec::with_capacity(length);
     for n in 0..length {
-        let mut best_value = if n > 0 {
-            values[n - 1]
-        } else {
-            f64::NEG_INFINITY
-        };
+        let mut best_value = if n > 0 { values[n - 1] } else { f64::NEG_INFINITY };
         let mut best_allocation = if n > 0 {
             &allocations[n - 1]
         } else {
@@ -2610,17 +2436,12 @@ pub struct BreakdownRow {
 
 /// Break down where the objective value comes from for the given leveled attributes. When
 /// maximizing a single damage type, every damage type the weapon deals is still included.
-pub fn get_breakdown(
-    options: &OptimizeOptions,
-    leveled: &Attributes,
-) -> Result<Vec<BreakdownRow>, CalcError> {
+pub fn get_breakdown(options: &OptimizeOptions, leveled: &Attributes) -> Result<Vec<BreakdownRow>, CalcError> {
     let weapon = &*options.weapon;
     let upgrade_level = options.upgrade_level;
     let attributes = get_effective_attributes(leveled, &options.bonus_attributes);
-    let adjusted_attributes =
-        adjust_attributes_for_two_handing(weapon, &attributes, options.two_handing);
-    let ineffective_attributes =
-        get_attack(options, weapon, attributes, false, None)?.ineffective_attributes;
+    let adjusted_attributes = adjust_attributes_for_two_handing(weapon, &attributes, options.two_handing);
+    let ineffective_attributes = get_attack(options, weapon, attributes, false, None)?.ineffective_attributes;
 
     let objective = options.objective;
     let single_damage_type = matches!(objective, Objective::DamageType(_));
@@ -2631,15 +2452,13 @@ pub fn get_breakdown(
     } else {
         options
     };
-    let is_maximized =
-        |damage_type: AttackPowerType| objective == Objective::DamageType(damage_type);
+    let is_maximized = |damage_type: AttackPowerType| objective == Objective::DamageType(damage_type);
     let terms = get_term_groups(total_options, false)?;
     // Damage by damage type, from every term including those for hits that scale differently and
     // flat attack
     let damage_options = DamageOptions::from_options(options);
     let mut damage_by_type: Vec<(AttackPowerType, f64)> = Vec::new();
-    if options.hits.is_some() || options.defenses.is_some() || options.damage_multipliers.is_some()
-    {
+    if options.hits.is_some() || options.defenses.is_some() || options.damage_multipliers.is_some() {
         let all_terms = get_term_groups(total_options, true)?
             .and_then(|groups| groups.into_iter().next())
             .unwrap_or_default();

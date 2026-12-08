@@ -53,9 +53,7 @@ fn type_value(values: &Option<Vec<Option<f64>>>, attack_power_type: AttackPowerT
 
 /// `values?.[type] ?? 0` of a ByType
 fn by_type_value(values: Option<&ByType<f64>>, attack_power_type: AttackPowerType) -> f64 {
-    values
-        .and_then(|values| values.0[attack_power_type])
-        .unwrap_or(0.0)
+    values.and_then(|values| values.0[attack_power_type]).unwrap_or(0.0)
 }
 
 /// The base attacks, counted hits (if an attack is chosen), and buffs a request's damage comes from
@@ -68,11 +66,7 @@ struct RequestSources<'a> {
 /// The weapon's base attack at the request's upgrade level (an error, as the TS throws, only for a
 /// weapon without reinforce tables, which request building never has)
 fn base_attack(weapon: &Weapon, regular_upgrade_level: u8) -> ByType<f64> {
-    get_level_attack(
-        weapon,
-        get_weapon_upgrade_level(weapon, regular_upgrade_level),
-    )
-    .unwrap_or_default()
+    get_level_attack(weapon, get_weapon_upgrade_level(weapon, regular_upgrade_level)).unwrap_or_default()
 }
 
 fn get_request_sources<'a>(
@@ -102,12 +96,7 @@ fn get_request_sources<'a>(
 
 /// @returns whether a hit deals a damage type: from the base attack (in_base) by its motion value,
 /// its own flat attack or buff attack, or a weapon buff's flat attack (from_buff)
-fn hit_deals(
-    hit: &AttackDataHit,
-    attack_power_type: AttackPowerType,
-    in_base: bool,
-    from_buff: bool,
-) -> bool {
+fn hit_deals(hit: &AttackDataHit, attack_power_type: AttackPowerType, in_base: bool, from_buff: bool) -> bool {
     let motion_value = hit
         .motion_values
         .as_ref()
@@ -121,20 +110,14 @@ fn hit_deals(
 
 /// @returns the damage types and statuses a request's attack can deal or build up, before any
 /// stats (TS `getRequestTypes`), in the TS's order
-pub fn get_request_types(
-    request: &BuildRequest<WeaponRef>,
-    weapon: &Weapon,
-    data: &GameData,
-) -> Vec<AttackPowerType> {
+pub fn get_request_types(request: &BuildRequest<WeaponRef>, weapon: &Weapon, data: &GameData) -> Vec<AttackPowerType> {
     let RequestSources { bases, hits, buffs } = get_request_sources(request, weapon, data);
     let mut types = Vec::new();
     for attack_power_type in ALL_DAMAGE_TYPES {
         let in_base = bases
             .iter()
             .any(|base| by_type_value(Some(base), attack_power_type) > 0.0);
-        let from_buff = buffs
-            .iter()
-            .any(|buff| type_value(&buff.flat, attack_power_type) > 0.0);
+        let from_buff = buffs.iter().any(|buff| type_value(&buff.flat, attack_power_type) > 0.0);
         let dealt = match &hits {
             None => in_base || from_buff,
             Some(hits) => hits
@@ -179,12 +162,8 @@ pub fn get_request_physical_types(
     let Some(hits) = hits else {
         return get_weapon_physical_type(weapon, data).into_iter().collect();
     };
-    let in_base = bases
-        .iter()
-        .any(|base| by_type_value(Some(base), PHYSICAL) > 0.0);
-    let from_buff = buffs
-        .iter()
-        .any(|buff| type_value(&buff.flat, PHYSICAL) > 0.0);
+    let in_base = bases.iter().any(|base| by_type_value(Some(base), PHYSICAL) > 0.0);
+    let from_buff = buffs.iter().any(|buff| type_value(&buff.flat, PHYSICAL) > 0.0);
     let mut types = Vec::new();
     for hit in hits {
         if hit_deals(hit, PHYSICAL, in_base, from_buff) && !types.contains(&hit.physical_type) {
@@ -230,8 +209,7 @@ pub fn passes_filters(
             .chain(offhand.map(|weapon| &**weapon))
             .any(|weapon| {
                 Attribute::ALL.iter().any(|&attribute| {
-                    weapon.requirements.requirement(attribute)
-                        > filters.max_requirements.value.get(attribute)
+                    weapon.requirements.requirement(attribute) > filters.max_requirements.value.get(attribute)
                 })
             });
         if too_high {
@@ -240,9 +218,10 @@ pub fn passes_filters(
     }
     if !filters.scales_with.is_empty() {
         let upgrade_level = get_weapon_upgrade_level(weapon, request.regular_upgrade_level);
-        let scales = filters.scales_with.iter().all(|&attribute| {
-            get_level_scaling(weapon, upgrade_level, attribute).unwrap_or(0.0) > 0.0
-        });
+        let scales = filters
+            .scales_with
+            .iter()
+            .all(|&attribute| get_level_scaling(weapon, upgrade_level, attribute).unwrap_or(0.0) > 0.0);
         if !scales {
             return false;
         }

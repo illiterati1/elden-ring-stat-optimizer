@@ -12,7 +12,9 @@ use crate::optimizer::defense::PhysicalType;
 use crate::weapon::{get_enemy_type_rate, EnemyType, EnemyTypeRates};
 
 /// Which hand's weapon a weapon buff is on
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(
+    rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum Hand {
     Main,
@@ -163,17 +165,11 @@ pub fn get_attack_rates(effects: &[&BuffEffect]) -> [f64; 5] {
 }
 
 /// @returns true if a buff effect applies to a hit of an attack
-pub fn buff_applies_to(
-    effect: &BuffEffect,
-    hit: &AttackDataHit,
-    attack: Option<&AttackData>,
-) -> bool {
+pub fn buff_applies_to(effect: &BuffEffect, hit: &AttackDataHit, attack: Option<&AttackData>) -> bool {
     let attack_critical = attack
         .and_then(|attack| attack.critical.as_deref())
         .is_some_and(|critical| !critical.is_empty());
-    effect
-        .hand
-        .is_none_or(|hand| (hand == Hand::Off) == hit.left_hand())
+    effect.hand.is_none_or(|hand| (hand == Hand::Off) == hit.left_hand())
         && effect.categories.as_ref().is_none_or(|categories| {
             categories.iter().any(|category| {
                 hit.categories
@@ -204,8 +200,7 @@ pub fn get_active_buff_names(buffs: &[BuffEffect], attack: &AttackData) -> Vec<S
                         && (effect.status.is_some()
                             || effect.hit_status.is_some()
                             || effect.hp_damage.is_some()
-                            || (effect.flat.is_some()
-                                && hit.buff_motion_value.unwrap_or(100.0) > 0.0))))
+                            || (effect.flat.is_some() && hit.buff_motion_value.unwrap_or(100.0) > 0.0))))
         });
         if active {
             for source in effect.sources.iter().flatten() {
@@ -233,9 +228,9 @@ pub fn apply_hp_damage_buffs(attack: AttackData, buffs: &[BuffEffect]) -> Attack
                     if hit.hp_damage.is_some() || !(hit.motion_value > 0.0) {
                         return hit.clone();
                     }
-                    let effect = buffs.iter().find(|effect| {
-                        effect.hp_damage.is_some() && buff_applies_to(effect, hit, Some(&attack))
-                    });
+                    let effect = buffs
+                        .iter()
+                        .find(|effect| effect.hp_damage.is_some() && buff_applies_to(effect, hit, Some(&attack)));
                     match effect {
                         Some(effect) => AttackDataHit {
                             hp_damage: effect.hp_damage.clone(),
@@ -252,10 +247,7 @@ pub fn apply_hp_damage_buffs(attack: AttackData, buffs: &[BuffEffect]) -> Attack
 
 /// @returns the attack with buffs' stance damage multipliers applied to its hits
 pub fn apply_stance_buffs(attack: AttackData, buffs: &[BuffEffect]) -> AttackData {
-    if !buffs
-        .iter()
-        .any(|effect| effect.stance_rate.is_some_and(truthy))
-    {
+    if !buffs.iter().any(|effect| effect.stance_rate.is_some_and(truthy)) {
         return attack;
     }
     let steps = attack
@@ -267,8 +259,7 @@ pub fn apply_stance_buffs(attack: AttackData, buffs: &[BuffEffect]) -> AttackDat
                     let rate = buffs
                         .iter()
                         .filter(|effect| {
-                            effect.stance_rate.is_some_and(truthy)
-                                && buff_applies_to(effect, hit, Some(&attack))
+                            effect.stance_rate.is_some_and(truthy) && buff_applies_to(effect, hit, Some(&attack))
                         })
                         .fold(1.0, |product, effect| product * effect.stance_rate.unwrap());
                     if rate == 1.0 {

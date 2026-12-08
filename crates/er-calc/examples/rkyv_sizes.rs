@@ -41,7 +41,18 @@ where
     }
     println!(
         "{name:10} rkyv {:>9} B, gz {:>8} B | json {:>9} B, gz {:>8} B | validate {:>7.2} ms | round trip {}",
-        bytes.len(), gz(&bytes), jr, jg, access.as_secs_f64() * 1000.0, if same { "same" } else if name == "weapons" { "(names rebuilt at load: see below)" } else { "DIFFERENT" }
+        bytes.len(),
+        gz(&bytes),
+        jr,
+        jg,
+        access.as_secs_f64() * 1000.0,
+        if same {
+            "same"
+        } else if name == "weapons" {
+            "(names rebuilt at load: see below)"
+        } else {
+            "DIFFERENT"
+        }
     );
 }
 
@@ -61,18 +72,14 @@ fn main() {
     println!("from_json (native): {:.1} ms", t.elapsed().as_secs_f64() * 1000.0);
     let out = std::env::args().nth(1).unwrap_or("/tmp/rkyv-spike".into());
     fs::create_dir_all(&out).unwrap();
-    let weapons_file = er_calc::requests::data::WeaponsFile::new(
-        data.calc_correct_graphs.clone(),
-        data.weapons.clone(),
-    )
-    .unwrap();
+    let weapons_file =
+        er_calc::requests::data::WeaponsFile::new(data.calc_correct_graphs.clone(), data.weapons.clone()).unwrap();
     archive("weapons", &weapons_file, &["regulation-vanilla-v1.17.js"], &out);
     {
         // The archive skips the curves: check them attached again at load
         let bytes = fs::read(format!("{out}/weapons.rkyv")).unwrap();
         let t = Instant::now();
-        let file: er_calc::requests::data::WeaponsFile =
-            rkyv::from_bytes::<_, rkyv::rancor::Error>(&bytes).unwrap();
+        let file: er_calc::requests::data::WeaponsFile = rkyv::from_bytes::<_, rkyv::rancor::Error>(&bytes).unwrap();
         let deserialized = t.elapsed().as_secs_f64() * 1000.0;
         let t = Instant::now();
         let loaded = file.into_weapons().unwrap();
@@ -104,7 +111,12 @@ pub fn field_sizes(data: &GameData) {
         ($name:expr, $f:expr) => {{
             let v: Vec<_> = data.weapons.iter().map($f).collect();
             let b = rkyv::to_bytes::<rkyv::rancor::Error>(&v).unwrap();
-            println!("  weapons.{:28} {:>9} B  ({} per weapon)", $name, b.len(), b.len() / v.len());
+            println!(
+                "  weapons.{:28} {:>9} B  ({} per weapon)",
+                $name,
+                b.len(),
+                b.len() / v.len()
+            );
         }};
     }
     println!("{} weapons", data.weapons.len());
@@ -133,52 +145,140 @@ pub fn distinct(data: &GameData) {
             println!("  distinct {:28} {}", $name, s.len());
         }};
     }
-    d!("attack_element_correct", |w: &std::sync::Arc<er_calc::weapon::Weapon>| w.attack_element_correct.clone());
-    d!("attack_element_influence", |w: &std::sync::Arc<er_calc::weapon::Weapon>| w.attack_element_influence.clone());
-    d!("damage_multipliers", |w: &std::sync::Arc<er_calc::weapon::Weapon>| w.damage_multipliers.clone());
-    d!("requirements", |w: &std::sync::Arc<er_calc::weapon::Weapon>| w.requirements.clone());
-    d!("enemy_type_rates", |w: &std::sync::Arc<er_calc::weapon::Weapon>| w.enemy_type_rates.clone());
+    d!("attack_element_correct", |w: &std::sync::Arc<
+        er_calc::weapon::Weapon,
+    >| w.attack_element_correct.clone());
+    d!("attack_element_influence", |w: &std::sync::Arc<
+        er_calc::weapon::Weapon,
+    >| w.attack_element_influence.clone());
+    d!("damage_multipliers", |w: &std::sync::Arc<er_calc::weapon::Weapon>| w
+        .damage_multipliers
+        .clone());
+    d!("requirements", |w: &std::sync::Arc<er_calc::weapon::Weapon>| w
+        .requirements
+        .clone());
+    d!("enemy_type_rates", |w: &std::sync::Arc<er_calc::weapon::Weapon>| w
+        .enemy_type_rates
+        .clone());
     let m = &data.movesets;
-    let filled: usize = m.steps.iter().map(|s| {
-        let (roll, move_, jump, _) = s.recovery.parts();
-        [s.start(), s.stamina, s.left_stamina, s.end(), s.right_hand_attack, s.left_hand_attack, s.quick_l2, s.l2, roll, s.block, move_, jump]
-            .iter().filter(|o| o.is_some()).count()
-    }).sum();
-    println!("  moveset timing steps {}, {:.1} of 12 Option<f64> fields set on average; hits {}", m.steps.len(), filled as f64 / m.steps.len() as f64, m.hits.len());
+    let filled: usize = m
+        .steps
+        .iter()
+        .map(|s| {
+            let (roll, move_, jump, _) = s.recovery.parts();
+            [
+                s.start(),
+                s.stamina,
+                s.left_stamina,
+                s.end(),
+                s.right_hand_attack,
+                s.left_hand_attack,
+                s.quick_l2,
+                s.l2,
+                roll,
+                s.block,
+                move_,
+                jump,
+            ]
+            .iter()
+            .filter(|o| o.is_some())
+            .count()
+        })
+        .sum();
+    println!(
+        "  moveset timing steps {}, {:.1} of 12 Option<f64> fields set on average; hits {}",
+        m.steps.len(),
+        filled as f64 / m.steps.len() as f64,
+        m.hits.len()
+    );
 }
 
 pub fn record_sizes(data: &GameData) {
     use er_calc::requests::data::*;
     use std::mem::size_of;
     macro_rules! s { ($($t:ty),*) => {$(println!("  {:40} {:>4} B", stringify!($t), size_of::<rkyv::Archived<$t>>());)*} }
-    s!(er_calc::weapon::Weapon, MovesetHit, er_calc::archive::StoredStepTiming, PooledMoveset, HitOwnAttack, Skill, SkillHits, AshWeapon, Buff, Enemy, AmmoGroup);
-    println!("  movesets: {} weapons, {} attack names", data.movesets.weapons.len(), data.movesets.attack_names.len());
+    s!(
+        er_calc::weapon::Weapon,
+        MovesetHit,
+        er_calc::archive::StoredStepTiming,
+        PooledMoveset,
+        HitOwnAttack,
+        Skill,
+        SkillHits,
+        AshWeapon,
+        Buff,
+        Enemy,
+        AmmoGroup
+    );
+    println!(
+        "  movesets: {} weapons, {} attack names",
+        data.movesets.weapons.len(),
+        data.movesets.attack_names.len()
+    );
 }
 
 pub fn arc_counts(data: &GameData) {
     use std::collections::HashSet;
-    let ptrs: HashSet<_> = data.weapons.iter().map(|w| std::sync::Arc::as_ptr(&w.reinforce)).collect();
+    let ptrs: HashSet<_> = data
+        .weapons
+        .iter()
+        .map(|w| std::sync::Arc::as_ptr(&w.reinforce))
+        .collect();
     let levels: usize = ptrs.iter().map(|&p| unsafe { &*p }.scaling_rates.len()).sum();
     let rates: usize = ptrs.iter().map(|&p| unsafe { &*p }.attack_rates.len()).sum();
-    println!("distinct reinforce Arcs {}, levels {levels}, attack rates {rates}", ptrs.len());
+    println!(
+        "distinct reinforce Arcs {}, levels {levels}, attack rates {rates}",
+        ptrs.len()
+    );
 }
 
 pub fn arc_dupes(data: &GameData) {
     use std::collections::HashSet;
-    macro_rules! d { ($name:expr, $f:expr) => {{
-        let ptrs: HashSet<usize> = data.weapons.iter().filter_map($f).collect();
-        let contents: HashSet<String> = data.weapons.iter().filter_map(|w| { let p: Option<usize> = ($f)(w); p.map(|_| w) }).map(|w| format!("{:?}", ($f)(w).map(|_| ()))).collect();
-        let _ = contents;
-        println!("  {:24} distinct pointers {}", $name, ptrs.len());
-    }}}
-    d!("reinforce", |w: &std::sync::Arc<er_calc::weapon::Weapon>| Some(std::sync::Arc::as_ptr(&w.reinforce) as usize));
-    d!("status_attack", |w: &std::sync::Arc<er_calc::weapon::Weapon>| w.status_attack.as_ref().map(|a| std::sync::Arc::as_ptr(a) as usize));
-    d!("calc_correct_graphs", |w: &std::sync::Arc<er_calc::weapon::Weapon>| Some(std::sync::Arc::as_ptr(&w.calc_correct_graphs) as usize));
-    d!("attack_element_correct", |w: &std::sync::Arc<er_calc::weapon::Weapon>| Some(std::sync::Arc::as_ptr(&w.attack_element_correct) as usize));
-    d!("scaling_tiers", |w: &std::sync::Arc<er_calc::weapon::Weapon>| Some(std::sync::Arc::as_ptr(&w.scaling_tiers) as usize));
-    let c: HashSet<String> = data.weapons.iter().map(|w| format!("{:?}", w.calc_correct_graphs)).collect();
+    macro_rules! d {
+        ($name:expr, $f:expr) => {{
+            let ptrs: HashSet<usize> = data.weapons.iter().filter_map($f).collect();
+            let contents: HashSet<String> = data
+                .weapons
+                .iter()
+                .filter_map(|w| {
+                    let p: Option<usize> = ($f)(w);
+                    p.map(|_| w)
+                })
+                .map(|w| format!("{:?}", ($f)(w).map(|_| ())))
+                .collect();
+            let _ = contents;
+            println!("  {:24} distinct pointers {}", $name, ptrs.len());
+        }};
+    }
+    d!("reinforce", |w: &std::sync::Arc<er_calc::weapon::Weapon>| Some(
+        std::sync::Arc::as_ptr(&w.reinforce) as usize
+    ));
+    d!("status_attack", |w: &std::sync::Arc<er_calc::weapon::Weapon>| w
+        .status_attack
+        .as_ref()
+        .map(|a| std::sync::Arc::as_ptr(a) as usize));
+    d!("calc_correct_graphs", |w: &std::sync::Arc<er_calc::weapon::Weapon>| {
+        Some(std::sync::Arc::as_ptr(&w.calc_correct_graphs) as usize)
+    });
+    d!("attack_element_correct", |w: &std::sync::Arc<
+        er_calc::weapon::Weapon,
+    >| Some(
+        std::sync::Arc::as_ptr(&w.attack_element_correct) as usize
+    ));
+    d!("scaling_tiers", |w: &std::sync::Arc<er_calc::weapon::Weapon>| Some(
+        std::sync::Arc::as_ptr(&w.scaling_tiers) as usize
+    ));
+    let c: HashSet<String> = data
+        .weapons
+        .iter()
+        .map(|w| format!("{:?}", w.calc_correct_graphs))
+        .collect();
     let s: HashSet<String> = data.weapons.iter().map(|w| format!("{:?}", w.status_attack)).collect();
-    println!("  distinct contents: calc_correct_graphs {}, status_attack {}", c.len(), s.len());
+    println!(
+        "  distinct contents: calc_correct_graphs {}, status_attack {}",
+        c.len(),
+        s.len()
+    );
 }
 
 /// Movesets: load time vs JSON, the archive gives back the JSON-decoded file, and what it refuses
@@ -212,7 +312,9 @@ fn ash_checks(data: &GameData, json: &str, out: &str) {
     println!("ashes load: JSON {json_ms:.2} ms, rkyv validate + deserialize + index check {rkyv_ms:.2} ms; same as from JSON: {}",
         loaded == from_json && loaded == data.ashes);
     // Shared correct tables stay shared
-    let corrects: std::collections::HashSet<_> = loaded.hits.iter()
+    let corrects: std::collections::HashSet<_> = loaded
+        .hits
+        .iter()
         .filter_map(|hit| hit.rare().correct.as_ref().map(std::sync::Arc::as_ptr))
         .collect();
     println!("  distinct correct tables after load: {}", corrects.len());

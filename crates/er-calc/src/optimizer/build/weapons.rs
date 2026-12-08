@@ -7,8 +7,7 @@ use crate::attack_power::{ByType, ALL_DAMAGE_TYPES, HOLY, MAGIC};
 use crate::attributes::{Attribute, ByAttribute};
 use crate::calculator::{get_attribute_scaling, CalcError};
 use crate::weapon::{
-    get_level_attack, get_level_scaling, get_level_scaling_rates, Correct, Weapon,
-    WeaponLevelOverride,
+    get_level_attack, get_level_scaling, get_level_scaling_rates, Correct, Weapon, WeaponLevelOverride,
 };
 
 pub const MAX_REGULAR_UPGRADE_LEVEL: u8 = 25;
@@ -17,8 +16,7 @@ pub const MAX_SPECIAL_UPGRADE_LEVEL: u8 = 10;
 /// @returns the upgrade level for a somber weapon corresponding to a regular weapon's
 pub fn to_special_upgrade_level(regular_upgrade_level: u8) -> u8 {
     // For in between levels with no exact equivalent, round down
-    ((regular_upgrade_level as f64 + 0.5)
-        * (MAX_SPECIAL_UPGRADE_LEVEL as f64 / MAX_REGULAR_UPGRADE_LEVEL as f64))
+    ((regular_upgrade_level as f64 + 0.5) * (MAX_SPECIAL_UPGRADE_LEVEL as f64 / MAX_REGULAR_UPGRADE_LEVEL as f64))
         .floor() as u8
 }
 
@@ -118,11 +116,7 @@ pub fn with_buff_status<'a>(
     upgrade_level: u8,
     buffs: impl IntoIterator<Item = &'a BuffEffect> + Clone,
 ) -> Result<Weapon, CalcError> {
-    if !buffs
-        .clone()
-        .into_iter()
-        .any(|effect| effect.status.is_some())
-    {
+    if !buffs.clone().into_iter().any(|effect| effect.status.is_some()) {
         return Ok(weapon.clone());
     }
     let mut attack = get_level_attack(weapon, upgrade_level)?;
@@ -137,21 +131,15 @@ pub fn with_buff_status<'a>(
 }
 
 /// @returns the weapon with a buff's scaling bonus added to its scaling at its upgrade level
-pub fn with_scaling_bonus(
-    weapon: &Weapon,
-    upgrade_level: u8,
-    bonus: Option<&ByAttribute<f64>>,
-) -> Weapon {
+pub fn with_scaling_bonus(weapon: &Weapon, upgrade_level: u8, bonus: Option<&ByAttribute<f64>>) -> Weapon {
     let Some(bonus) = bonus else {
         return weapon.clone();
     };
     let scaling = get_level_scalings(weapon, upgrade_level);
     let mut attribute_scaling = ByAttribute::default();
     for attribute in Attribute::ALL {
-        attribute_scaling.0[attribute as usize] = Some(
-            scaling.get(attribute).copied().unwrap_or(0.0)
-                + bonus.get(attribute).copied().unwrap_or(0.0),
-        );
+        attribute_scaling.0[attribute as usize] =
+            Some(scaling.get(attribute).copied().unwrap_or(0.0) + bonus.get(attribute).copied().unwrap_or(0.0));
     }
     let mut weapon = weapon.clone();
     level_override(&mut weapon, upgrade_level).attribute_scaling = Some(attribute_scaling);

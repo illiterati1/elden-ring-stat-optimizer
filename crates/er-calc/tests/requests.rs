@@ -3,9 +3,7 @@
 
 mod common;
 
-use common::{
-    assert_no_differences, encode, game_data, game_data_files, request_fixtures, strict_differences,
-};
+use common::{assert_no_differences, encode, game_data, game_data_files, request_fixtures, strict_differences};
 use er_calc::requests::ammo::{get_ammo_key, with_ammo};
 use er_calc::requests::ashes::{
     get_ash_attack, get_ash_attacks, get_ash_choices, parse_ash_choice, FIXED_SKILLS_CHOICE,
@@ -22,25 +20,16 @@ use std::sync::Arc;
 
 /// The records of one kind
 fn records(kind: &'static str) -> impl Iterator<Item = &'static Value> {
-    request_fixtures()
-        .iter()
-        .filter(move |record| record["kind"] == kind)
+    request_fixtures().iter().filter(move |record| record["kind"] == kind)
 }
 
 #[test]
 fn decoded_weapon_names_match() {
     let record = records("weapons").next().expect("a weapons record");
-    let names: Vec<&str> = game_data()
-        .weapons
-        .iter()
-        .map(|weapon| weapon.name.as_str())
-        .collect();
+    let names: Vec<&str> = game_data().weapons.iter().map(|weapon| weapon.name.as_str()).collect();
     assert_eq!(encode(&names), record["output"]);
     for name in names {
-        assert_eq!(
-            game_data().weapon(name).map(|w| w.name.as_str()),
-            Some(name)
-        );
+        assert_eq!(game_data().weapon(name).map(|w| w.name.as_str()), Some(name));
     }
     assert!(game_data().weapon("Not a weapon").is_none());
 }
@@ -59,11 +48,7 @@ fn data_files_round_trip() {
         ("ammo", parse(&files.ammo), encode(&data.ammo)),
         ("ashes", parse(&files.ashes), encode(&data.ashes)),
         ("buffable", parse(&files.buffable), encode(&data.buffable)),
-        (
-            "enemies",
-            enemies,
-            encode(&data.enemies),
-        ),
+        ("enemies", enemies, encode(&data.enemies)),
     ];
     assert_no_differences(
         checks
@@ -84,15 +69,10 @@ fn ammo_group(key: &str) -> &'static AmmoGroup {
 /// A weapon input: by name, with ammunition (`ammo`, its key) fired by with_ammo
 fn input_weapon(input: &Value) -> Arc<Weapon> {
     let name = input["weapon"].as_str().expect("weapon name");
-    let weapon = game_data()
-        .weapon(name)
-        .unwrap_or_else(|| panic!("no weapon {name}"));
+    let weapon = game_data().weapon(name).unwrap_or_else(|| panic!("no weapon {name}"));
     match input.get("ammo") {
         None => weapon.clone(),
-        Some(ammo) => Arc::new(with_ammo(
-            weapon,
-            ammo_group(ammo.as_str().expect("ammo key")),
-        )),
+        Some(ammo) => Arc::new(with_ammo(weapon, ammo_group(ammo.as_str().expect("ammo key")))),
     }
 }
 
@@ -104,9 +84,7 @@ fn ammo_weapons_match() {
     for record in records("ammoWeapon") {
         count += 1;
         let input = &record["input"];
-        let weapon = game_data()
-            .weapon(input["weapon"].as_str().unwrap())
-            .expect("weapon");
+        let weapon = game_data().weapon(input["weapon"].as_str().unwrap()).expect("weapon");
         let group = ammo_group(input["ammo"].as_str().unwrap());
         let actual = encode(&with_ammo(weapon, group));
         found.extend(strict_differences(
@@ -203,8 +181,7 @@ fn compare_records(kind: &'static str, run: impl Fn(&Value) -> Value) -> usize {
     for record in records(kind) {
         count += 1;
         let label = record["label"].as_str().unwrap_or_default();
-        let record_differences =
-            strict_differences(&record["output"], &run(&record["input"]), label);
+        let record_differences = strict_differences(&record["output"], &run(&record["input"]), label);
         differing += usize::from(!record_differences.is_empty());
         found.extend(record_differences);
     }
@@ -252,9 +229,7 @@ fn ash_attack_matches() {
             input["chainWeight"].as_f64().expect("chainWeight"),
             input["sumChains"].as_bool().expect("sumChains"),
             limit.as_ref(),
-            input
-                .get("offhandName")
-                .map(|name| name.as_str().expect("offhandName")),
+            input.get("offhandName").map(|name| name.as_str().expect("offhandName")),
         );
         match actual {
             Ok(attack) => encode(&attack),
@@ -271,12 +246,7 @@ fn ash_attack_matches() {
 fn ash_choices_match_fixture_inputs() {
     let choices = get_ash_choices(game_data());
     let mut expected: Vec<&str> = records("ashAttacks")
-        .filter(|record| {
-            record["label"]
-                .as_str()
-                .unwrap_or_default()
-                .starts_with("ashAttacks ")
-        })
+        .filter(|record| record["label"].as_str().unwrap_or_default().starts_with("ashAttacks "))
         .map(|record| record["input"]["choice"].as_str().unwrap())
         .filter(|&choice| choice != FIXED_SKILLS_CHOICE)
         .collect();
@@ -286,10 +256,7 @@ fn ash_choices_match_fixture_inputs() {
     actual.sort_unstable();
     assert_eq!(actual.len(), choices.len(), "no choice twice");
     assert_eq!(actual, expected);
-    assert_eq!(
-        parse_ash_choice("Unsheathe + R1"),
-        ("Unsheathe", Some("R1"))
-    );
+    assert_eq!(parse_ash_choice("Unsheathe + R1"), ("Unsheathe", Some("R1")));
     assert_eq!(parse_ash_choice("Lion's Claw"), ("Lion's Claw", None));
 }
 
@@ -431,15 +398,9 @@ fn fractional_and_negative_chain_steps() {
     assert!(states.len() >= 12);
     let requests = |state: &Value, mode: &str, steps: f64, seconds: f64| {
         let mut state = state.clone();
-        state["chainLimit"] =
-            serde_json::json!({ "mode": mode, "steps": steps, "seconds": seconds });
+        state["chainLimit"] = serde_json::json!({ "mode": mode, "steps": steps, "seconds": seconds });
         let state: RequestState = serde_json::from_value(state).expect("state reads");
-        encode(
-            &RequestBuilder::new(data, &state)
-                .unwrap()
-                .app_requests()
-                .unwrap(),
-        )
+        encode(&RequestBuilder::new(data, &state).unwrap().app_requests().unwrap())
     };
     let mut compared = 0;
     for state in &states {

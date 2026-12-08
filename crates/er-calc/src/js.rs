@@ -121,9 +121,7 @@ pub fn opt_number<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<f
 
 /// `deserialize_with` for an optional array of numbers by attack power type, which can have holes
 /// (null) and infinite values (use with `#[serde(default)]`)
-pub fn opt_numbers<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<Vec<Option<f64>>>, D::Error> {
+pub fn opt_numbers<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Vec<Option<f64>>>, D::Error> {
     let values = Option::<Vec<Option<Number>>>::deserialize(deserializer)?;
     Ok(values.map(|values| values.into_iter().map(|v| v.map(|n| n.0)).collect()))
 }
@@ -146,9 +144,7 @@ pub fn js_property_order<V>(map: IndexMap<String, V>) -> IndexMap<String, V> {
     if !map.keys().any(|key| array_index(key).is_some()) {
         return map;
     }
-    let (mut indices, others): (Vec<_>, Vec<_>) = map
-        .into_iter()
-        .partition(|(key, _)| array_index(key).is_some());
+    let (mut indices, others): (Vec<_>, Vec<_>) = map.into_iter().partition(|(key, _)| array_index(key).is_some());
     indices.sort_by_key(|(key, _)| array_index(key));
     indices.into_iter().chain(others).collect()
 }
@@ -212,8 +208,7 @@ mod tests {
     #[test]
     fn objects_read_in_js_property_order() {
         let read = |json: &str| -> Vec<String> {
-            let map: IndexMap<String, i32> =
-                js_object(&mut serde_json::Deserializer::from_str(json)).unwrap();
+            let map: IndexMap<String, i32> = js_object(&mut serde_json::Deserializer::from_str(json)).unwrap();
             map.into_keys().collect()
         };
         // Array indices first, lowest first; then the rest as written ("01", "-1", "1.5" and
@@ -222,28 +217,12 @@ mod tests {
             read(
                 r#"{"b": 1, "10": 2, "a": 3, "2": 4, "01": 5, "-1": 6, "1.5": 7, "0": 8, "4294967295": 9, "4294967294": 10}"#
             ),
-            [
-                "0",
-                "2",
-                "10",
-                "4294967294",
-                "b",
-                "a",
-                "01",
-                "-1",
-                "1.5",
-                "4294967295"
-            ]
+            ["0", "2", "10", "4294967294", "b", "a", "01", "-1", "1.5", "4294967295"]
         );
         assert_eq!(read(r#"{"z": 1, "y": 2}"#), ["z", "y"]);
         // A key written twice keeps its first place and its last value, as JSON.parse does
-        let map: IndexMap<String, i32> = js_object(&mut serde_json::Deserializer::from_str(
-            r#"{"a": 1, "b": 2, "a": 3}"#,
-        ))
-        .unwrap();
-        assert_eq!(
-            map.into_iter().collect::<Vec<_>>(),
-            [("a".into(), 3), ("b".into(), 2)]
-        );
+        let map: IndexMap<String, i32> =
+            js_object(&mut serde_json::Deserializer::from_str(r#"{"a": 1, "b": 2, "a": 3}"#)).unwrap();
+        assert_eq!(map.into_iter().collect::<Vec<_>>(), [("a".into(), 3), ("b".into(), 2)]);
     }
 }

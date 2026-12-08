@@ -94,10 +94,9 @@ fn bow_shot(weapon_name: &str) -> Option<BowShot> {
         return Some(SHORTBOW_SHOT);
     }
     Some(match weapon_name {
-        "Longbow" | "Horn Bow" | "Erdtree Bow" | "Serpent Bow" | "Pulley Bow"
-        | "Albinauric Bow" | "Black Bow" | "Ansbach's Longbow" => LONGBOW_SHOT,
-        "Lion Greatbow" | "Golem Greatbow" | "Erdtree Greatbow" | "Greatbow"
-        | "Igon's Greatbow" => GREATBOW_SHOT,
+        "Longbow" | "Horn Bow" | "Erdtree Bow" | "Serpent Bow" | "Pulley Bow" | "Albinauric Bow" | "Black Bow"
+        | "Ansbach's Longbow" => LONGBOW_SHOT,
+        "Lion Greatbow" | "Golem Greatbow" | "Erdtree Greatbow" | "Greatbow" | "Igon's Greatbow" => GREATBOW_SHOT,
         "Soldier's Crossbow"
         | "Light Crossbow"
         | "Heavy Crossbow"
@@ -119,19 +118,13 @@ pub fn get_bow_shot_times(weapon: &Weapon, count: usize) -> Option<StepTimes> {
     let shot = bow_shot(&weapon.weapon_name)?;
     let lead = STEP_START_DELAY;
     let hits: Vec<f64> = match shot.spacing {
-        Some(spacing) => (0..count)
-            .map(|i| lead + shot.release + i as f64 * spacing)
-            .collect(),
+        Some(spacing) => (0..count).map(|i| lead + shot.release + i as f64 * spacing).collect(),
         None => vec![lead + shot.release],
     };
     Some(StepTimes {
         lead,
-        hit_times: shot
-            .approximate
-            .then(|| hits.iter().map(|&time| Some(time)).collect()),
-        approximate: shot
-            .approximate
-            .then(|| hits.iter().map(|_| true).collect()),
+        hit_times: shot.approximate.then(|| hits.iter().map(|&time| Some(time)).collect()),
+        approximate: shot.approximate.then(|| hits.iter().map(|_| true).collect()),
         hits,
         earliest: Some(EarliestAttack {
             attack: "R1/R2".into(),
@@ -153,9 +146,7 @@ const LANDING_SHOT_DELAY: f64 = 56.5 / 60.0;
 /// Bows with light bows' moveset, which can do a jump shot and landing shot (TS
 /// `jumpLandingShotWeapons`)
 pub fn is_jump_landing_shot_weapon(weapon_name: &str) -> bool {
-    SHORTBOW_WEAPONS.contains(&weapon_name)
-        || weapon_name == "Black Bow"
-        || weapon_name == "Ansbach's Longbow"
+    SHORTBOW_WEAPONS.contains(&weapon_name) || weapon_name == "Black Bow" || weapon_name == "Ansbach's Longbow"
 }
 
 /// TS `getJumpLandingShotTimes`
@@ -238,8 +229,7 @@ fn jump_shot(weapon_name: &str) -> Option<JumpShot> {
             cycle: 74.0 / 60.0,
             ..LIGHT_BOW_JUMP_SHOT
         },
-        "Longbow" | "Horn Bow" | "Erdtree Bow" | "Serpent Bow" | "Pulley Bow"
-        | "Albinauric Bow" => BOW_JUMP_SHOT,
+        "Longbow" | "Horn Bow" | "Erdtree Bow" | "Serpent Bow" | "Pulley Bow" | "Albinauric Bow" => BOW_JUMP_SHOT,
         "Soldier's Crossbow"
         | "Light Crossbow"
         | "Heavy Crossbow"

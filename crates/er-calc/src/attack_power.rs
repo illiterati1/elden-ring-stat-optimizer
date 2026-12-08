@@ -22,15 +22,7 @@ pub const DEATH_BLIGHT: AttackPowerType = 11;
 pub const ATTACK_POWER_TYPE_COUNT: usize = 12;
 
 pub const ALL_DAMAGE_TYPES: [AttackPowerType; 5] = [PHYSICAL, MAGIC, FIRE, LIGHTNING, HOLY];
-pub const ALL_STATUS_TYPES: [AttackPowerType; 7] = [
-    POISON,
-    SCARLET_ROT,
-    BLEED,
-    FROST,
-    SLEEP,
-    MADNESS,
-    DEATH_BLIGHT,
-];
+pub const ALL_STATUS_TYPES: [AttackPowerType; 7] = [POISON, SCARLET_ROT, BLEED, FROST, SLEEP, MADNESS, DEATH_BLIGHT];
 
 pub fn is_damage_type(attack_power_type: AttackPowerType) -> bool {
     attack_power_type < ALL_DAMAGE_TYPES.len()
@@ -41,8 +33,5 @@ keyed_array!(
     ByType,
     ATTACK_POWER_TYPE_COUNT,
     |i: usize| i.to_string(),
-    |key: &str| key
-        .parse::<usize>()
-        .ok()
-        .filter(|&i| i < ATTACK_POWER_TYPE_COUNT)
+    |key: &str| key.parse::<usize>().ok().filter(|&i| i < ATTACK_POWER_TYPE_COUNT)
 );

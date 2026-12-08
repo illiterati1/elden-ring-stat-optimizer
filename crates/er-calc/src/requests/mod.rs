@@ -14,8 +14,8 @@ pub mod ranged;
 pub mod regulation;
 pub mod weapon_requests;
 
-use std::num::NonZeroU8;
 use std::collections::{HashMap, HashSet};
+use std::num::NonZeroU8;
 use std::sync::Arc;
 
 use indexmap::IndexMap;
@@ -41,16 +41,15 @@ use crate::weapon::{weapon_type, EnemyType, Weapon};
 use ammo::{get_ammo_label, weapon_type_ammo_class, with_ammo};
 use ashes::{get_ash_choices, parse_ash_choice, Choice, FIXED_SKILLS_CHOICE};
 use buffs::{
-    get_buff_effects, get_buff_key, get_buff_stats, get_spell_scaling_attribute, is_buffable,
-    is_weapon_only_buff,
+    get_buff_effects, get_buff_key, get_buff_stats, get_spell_scaling_attribute, is_buffable, is_weapon_only_buff,
 };
 use data::{Buff, BuffKind, BuffType};
 use enemies::get_ng_plus_stance_rate;
 use filters::{passes_filters, Toggled, WeaponFilters};
 use movesets::{get_attack_data, is_riposte_attack, ChainLimit, ALL_ATTACKS};
 use weapon_requests::{
-    get_attributes, get_buff_selection, get_enabled_limits, get_table_requests, RowChoice,
-    TableRequestInput, WeaponInput, WeaponRequestContext, WorkingRequest,
+    get_attributes, get_buff_selection, get_enabled_limits, get_table_requests, RowChoice, TableRequestInput,
+    WeaponInput, WeaponRequestContext, WorkingRequest,
 };
 
 /// One handed or two handed (TS `Grip`)
@@ -199,8 +198,8 @@ pub struct RequestState {
 /// The Scadutree Blessing's damage multiplier against enemies by level (TS
 /// `scadutreeBlessingRates`)
 pub const SCADUTREE_BLESSING_RATES: [f64; 21] = [
-    1.0, 1.1, 1.2, 1.25, 1.3, 1.35, 1.425, 1.5, 1.55, 1.6, 1.65, 1.75, 1.85, 1.875, 1.9, 1.925,
-    1.95, 1.975, 2.0, 2.025, 2.05,
+    1.0, 1.1, 1.2, 1.25, 1.3, 1.35, 1.425, 1.5, 1.55, 1.6, 1.65, 1.75, 1.85, 1.875, 1.9, 1.925, 1.95, 1.975, 2.0,
+    2.025, 2.05,
 ];
 
 /// Whether the Scadutree Blessing applies: a picked enemy decides (TS `getScadutreeBlessing`)
@@ -216,18 +215,12 @@ pub fn get_scadutree_blessing_rate(applies: bool, level: f64) -> f64 {
     if !applies || level.fract() != 0.0 || level < 0.0 {
         return 1.0;
     }
-    SCADUTREE_BLESSING_RATES
-        .get(level as usize)
-        .copied()
-        .unwrap_or(1.0)
+    SCADUTREE_BLESSING_RATES.get(level as usize).copied().unwrap_or(1.0)
 }
 
 /// The picked buffs, in the data's order (TS `getSelectedBuffs`)
 pub fn get_selected_buffs<'a>(buffs: &'a [Buff], keys: &[String]) -> Vec<&'a Buff> {
-    buffs
-        .iter()
-        .filter(|buff| keys.contains(&get_buff_key(buff)))
-        .collect()
+    buffs.iter().filter(|buff| keys.contains(&get_buff_key(buff))).collect()
 }
 
 /// Weapons' passives, by weapon name; the last of a name wins (TS `getPassives`)
@@ -272,9 +265,7 @@ pub fn get_casting(
     let mut casting_requirements: ByAttribute<NonZeroU8> = ByAttribute::default();
     let none = ByAttribute::default();
     for requirements in [
-        catalyst
-            .as_ref()
-            .map_or(&none, |catalyst| &catalyst.requirements),
+        catalyst.as_ref().map_or(&none, |catalyst| &catalyst.requirements),
         weapon_buff.requirements.as_ref().unwrap_or(&none),
     ] {
         for (index, &value) in requirements.entries() {
@@ -286,11 +277,7 @@ pub fn get_casting(
 
 /// The picked weapon names that exist (TS `getValidSelectedWeapons`)
 pub fn get_valid_selected_weapons(data: &GameData, selected: &[String]) -> Vec<String> {
-    let names: HashSet<&str> = data
-        .weapons
-        .iter()
-        .map(|weapon| weapon.weapon_name.as_ref())
-        .collect();
+    let names: HashSet<&str> = data.weapons.iter().map(|weapon| weapon.weapon_name.as_ref()).collect();
     selected
         .iter()
         .filter(|name| names.contains(name.as_str()))
@@ -318,9 +305,7 @@ pub fn get_picked_weapon_list<'a>(
     let mut seen: HashSet<&str> = HashSet::new();
     data.weapons
         .iter()
-        .filter(|weapon| {
-            picked.contains(weapon.weapon_name.as_ref()) && seen.insert(weapon.weapon_name.as_ref())
-        })
+        .filter(|weapon| picked.contains(weapon.weapon_name.as_ref()) && seen.insert(weapon.weapon_name.as_ref()))
         .collect()
 }
 
@@ -334,13 +319,13 @@ fn attack_choices(
     ALL_ATTACKS
         .iter()
         .filter(|&&attack| {
-            enemy_ripostes.is_none_or(|ripostes| {
-                !is_riposte_attack(attack) || ripostes.iter().any(|riposte| riposte == attack)
-            }) && (picked_weapon_list.is_empty()
-                || picked_weapon_list.iter().any(|weapon| {
-                    get_attack_data(data, weapon, attack, false, 0.5, false, None).is_some()
-                        || get_attack_data(data, weapon, attack, true, 0.5, false, None).is_some()
-                }))
+            enemy_ripostes
+                .is_none_or(|ripostes| !is_riposte_attack(attack) || ripostes.iter().any(|riposte| riposte == attack))
+                && (picked_weapon_list.is_empty()
+                    || picked_weapon_list.iter().any(|weapon| {
+                        get_attack_data(data, weapon, attack, false, 0.5, false, None).is_some()
+                            || get_attack_data(data, weapon, attack, true, 0.5, false, None).is_some()
+                    }))
         })
         .map(|&attack| attack.to_owned())
         .collect()
@@ -400,9 +385,7 @@ pub fn get_chosen_attacks(saved_attacks: &[String], attack_choices: &[String]) -
         let picked: Option<&String> = if attack_choices.contains(attack) {
             Some(attack)
         } else if is_riposte_attack(attack) {
-            attack_choices
-                .iter()
-                .find(|choice| is_riposte_attack(choice))
+            attack_choices.iter().find(|choice| is_riposte_attack(choice))
         } else {
             None
         };
@@ -419,9 +402,7 @@ pub fn get_chosen_attacks(saved_attacks: &[String], attack_choices: &[String]) -
 pub fn get_chosen_ashes(saved_ashes_of_war: &[String], ash_choices: &[Choice]) -> Vec<String> {
     saved_ashes_of_war
         .iter()
-        .filter(|&choice| {
-            choice == FIXED_SKILLS_CHOICE || ash_choices.iter().any(|ash| &ash.value == choice)
-        })
+        .filter(|&choice| choice == FIXED_SKILLS_CHOICE || ash_choices.iter().any(|ash| &ash.value == choice))
         .cloned()
         .collect()
 }
@@ -443,9 +424,9 @@ pub fn get_upgrade_levels(saved_upgrade_levels: &[u8]) -> Vec<u8> {
 /// `getEnemyDefenses`)
 pub fn get_enemy_defenses(state: &RequestState) -> Result<Defenses, CalcError> {
     let mut defenses = state.defenses.clone();
-    let physical = defenses.0[PHYSICAL].as_ref().ok_or_else(|| {
-        CalcError("Cannot read properties of undefined (reading 'defense')".to_owned())
-    })?;
+    let physical = defenses.0[PHYSICAL]
+        .as_ref()
+        .ok_or_else(|| CalcError("Cannot read properties of undefined (reading 'defense')".to_owned()))?;
     defenses.0[PHYSICAL] = Some(Defense {
         defense: physical.defense,
         negation: state.physical_negation.standard,
@@ -455,11 +436,7 @@ pub fn get_enemy_defenses(state: &RequestState) -> Result<Defenses, CalcError> {
 
 /// The stats the optimizer starts from: the planned ones (TS `getPlan`)
 pub fn get_plan(state: &RequestState) -> Stats {
-    get_planned_stats(
-        &state.stats,
-        &state.planned_stats,
-        &state.starting_class.stats(),
-    )
+    get_planned_stats(&state.stats, &state.planned_stats, &state.starting_class.stats())
 }
 
 /// The powerstance off hand weapon picked, in its affinity (or another if it has none) (TS
@@ -484,10 +461,7 @@ pub fn get_offhand_weapon_data(
 }
 
 /// Weapon buffs the off hand weapon can take (TS `getOffhandBuffChoices`)
-pub fn get_offhand_buff_choices<'a>(
-    data: &'a GameData,
-    offhand_weapon_data: Option<&Weapon>,
-) -> Vec<&'a Buff> {
+pub fn get_offhand_buff_choices<'a>(data: &'a GameData, offhand_weapon_data: Option<&Weapon>) -> Vec<&'a Buff> {
     let Some(offhand) = offhand_weapon_data else {
         return Vec::new();
     };
@@ -506,8 +480,7 @@ pub fn get_offhand_buff_choices<'a>(
                 .get(&*offhand.weapon_name)
                 .is_some_and(|info| info.can_change)
                 && ash.is_some_and(|ash| {
-                    ash.mounts.contains(&offhand.weapon_type)
-                        && ash.affinities.contains(&offhand.affinity_id)
+                    ash.mounts.contains(&offhand.weapon_type) && ash.affinities.contains(&offhand.affinity_id)
                 })
         })
         .collect()
@@ -564,9 +537,7 @@ pub struct WeaponRequests {
 
 /// The requests and the derived weapons they name (TS test/requestFixtures.ts `named`: a weapon
 /// written twice under one name keeps its first place and its last value)
-fn split_derived(
-    requests: Vec<WorkingRequest>,
-) -> (Vec<BuildRequest<WeaponRef>>, IndexMap<String, Arc<Weapon>>) {
+fn split_derived(requests: Vec<WorkingRequest>) -> (Vec<BuildRequest<WeaponRef>>, IndexMap<String, Arc<Weapon>>) {
     let mut derived = IndexMap::new();
     let requests = requests
         .into_iter()
@@ -617,20 +588,15 @@ impl<'a> RequestBuilder<'a> {
         let selected_buffs = get_selected_buffs(&data.buffs, &state.buffs);
         let buff_selection = get_buff_selection(&selected_buffs, state.stack_tier, state.health);
         let valid_selected_weapons = get_valid_selected_weapons(data, &state.selected_weapons);
-        let picked_weapon_list =
-            get_picked_weapon_list(data, &valid_selected_weapons, &state.weapon_types);
-        let attack_choices =
-            attack_choices(data, state.enemy_ripostes.as_deref(), &picked_weapon_list);
+        let picked_weapon_list = get_picked_weapon_list(data, &valid_selected_weapons, &state.weapon_types);
+        let attack_choices = attack_choices(data, state.enemy_ripostes.as_deref(), &picked_weapon_list);
         let ash_choices = usable_ash_choices(data, get_ash_choices(data), &picked_weapon_list);
         let attacks = get_chosen_attacks(&state.attacks, &attack_choices);
         let ashes_of_war = get_chosen_ashes(&state.ashes_of_war, &ash_choices);
         let attack_active = state.objective != Objective::SpellScaling;
         let plan = get_plan(state);
-        let offhand_weapon_data = get_offhand_weapon_data(
-            data,
-            state.offhand_weapon.as_deref(),
-            state.offhand_affinity_id,
-        );
+        let offhand_weapon_data =
+            get_offhand_weapon_data(data, state.offhand_weapon.as_deref(), state.offhand_affinity_id);
         let (catalyst, casting_requirements) = match get_casting(
             &get_catalysts(&data.weapons),
             &state.catalyst,
@@ -641,10 +607,8 @@ impl<'a> RequestBuilder<'a> {
         };
         let plan_level = get_character_level(&plan);
         let start_level = get_character_level(&state.stats);
-        let offhand_buff_effects = get_offhand_buff_effects(
-            &get_offhand_buff_choices(data, offhand_weapon_data.as_deref()),
-            state,
-        );
+        let offhand_buff_effects =
+            get_offhand_buff_effects(&get_offhand_buff_choices(data, offhand_weapon_data.as_deref()), state);
         let context = WeaponRequestContext {
             data,
             chain_weight: state.chain_weight,
@@ -724,14 +688,7 @@ impl<'a> RequestBuilder<'a> {
         let requests: Vec<WorkingRequest> = table
             .unfiltered_requests
             .into_iter()
-            .filter(|working| {
-                passes_filters(
-                    &working.request,
-                    &working.weapon,
-                    &state.weapon_filters,
-                    self.data,
-                )
-            })
+            .filter(|working| passes_filters(&working.request, &working.weapon, &state.weapon_filters, self.data))
             .collect();
         let (requests, derived_weapons) = split_derived(requests);
         Ok(AppRequests {
@@ -752,8 +709,8 @@ impl<'a> RequestBuilder<'a> {
         unavailable_reason: Option<&str>,
         choice: &RowChoice,
     ) -> Result<WeaponRequests, CalcError> {
-        let weapon = find_weapon(self.data, weapon_name)
-            .ok_or_else(|| CalcError(format!("no weapon named {weapon_name}")))?;
+        let weapon =
+            find_weapon(self.data, weapon_name).ok_or_else(|| CalcError(format!("no weapon named {weapon_name}")))?;
         let requests = self.context.build(&weapon, unavailable_reason, choice)?;
         let (requests, derived_weapons) = split_derived(requests);
         Ok(WeaponRequests {

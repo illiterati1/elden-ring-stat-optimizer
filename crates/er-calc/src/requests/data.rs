@@ -2,8 +2,8 @@
 //! type serializes back to the file's JSON (fields a file leaves out are left out), and object maps
 //! keep the file's order (IndexMap).
 
-use std::num::NonZeroU8;
 use std::collections::{BTreeMap, HashMap};
+use std::num::NonZeroU8;
 use std::sync::Arc;
 
 use indexmap::IndexMap;
@@ -12,8 +12,7 @@ use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
 
 use super::regulation::{
-    attach_calc_correct_graphs, calc_correct_stages, decode_regulation_data, CalcCorrectStage,
-    EncodedRegulationData,
+    attach_calc_correct_graphs, calc_correct_stages, decode_regulation_data, CalcCorrectStage, EncodedRegulationData,
 };
 use crate::attack_power::ByType;
 use crate::attributes::ByAttribute;
@@ -109,7 +108,17 @@ impl GameData {
                 return Err(CalcError(format!("Two weapons named {}", weapon.name)));
             }
         }
-        Ok(GameData { weapons, calc_correct_graphs, movesets, buffs, ammo, ashes, buffable, enemies, weapon_index })
+        Ok(GameData {
+            weapons,
+            calc_correct_graphs,
+            movesets,
+            buffs,
+            ammo,
+            ashes,
+            buffable,
+            enemies,
+            weapon_index,
+        })
     }
 
     /// The weapon with this (full) name
@@ -206,7 +215,9 @@ pub enum SweetSpot {
 }
 
 /// When a step can be cancelled into each of R1, R2 and L1 that it can
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[derive(
+    rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize,
+)]
 pub struct Cancels {
     #[serde(rename = "R1", skip_serializing_if = "Option::is_none")]
     #[rkyv(with = crate::archive::OptMillis)]
@@ -226,7 +237,9 @@ impl Cancels {
 }
 
 /// For jumping attacks, when things can start after landing
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[derive(
+    rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize,
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Landing {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -492,9 +505,23 @@ fn list_count(lists: &[u16]) -> usize {
 /// then index directly.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BadIndex {
-    Index { field: &'static str, index: usize, len: usize },
-    Range { field: &'static str, start: usize, end: usize, len: usize },
-    Offsets { field: &'static str, at: usize, offset: usize, previous: usize },
+    Index {
+        field: &'static str,
+        index: usize,
+        len: usize,
+    },
+    Range {
+        field: &'static str,
+        start: usize,
+        end: usize,
+        len: usize,
+    },
+    Offsets {
+        field: &'static str,
+        at: usize,
+        offset: usize,
+        previous: usize,
+    },
 }
 
 impl std::fmt::Display for BadIndex {
@@ -506,8 +533,16 @@ impl std::fmt::Display for BadIndex {
             BadIndex::Range { field, start, end, len } => {
                 write!(f, "{field}: range {start}..{end} out of range (table length {len})")
             }
-            BadIndex::Offsets { field, at, offset, previous } => {
-                write!(f, "{field}: offset {at} is {offset}, before the previous offset {previous}")
+            BadIndex::Offsets {
+                field,
+                at,
+                offset,
+                previous,
+            } => {
+                write!(
+                    f,
+                    "{field}: offset {at} is {offset}, before the previous offset {previous}"
+                )
             }
         }
     }
@@ -538,10 +573,20 @@ fn check_offsets(field: &'static str, offsets: &[u16], len: usize) -> Result<(),
     for (at, &offset) in offsets.iter().enumerate() {
         let offset = offset as usize;
         if offset < previous {
-            return Err(BadIndex::Offsets { field, at, offset, previous });
+            return Err(BadIndex::Offsets {
+                field,
+                at,
+                offset,
+                previous,
+            });
         }
         if offset > len {
-            return Err(BadIndex::Range { field, start: previous, end: offset, len });
+            return Err(BadIndex::Range {
+                field,
+                start: previous,
+                end: offset,
+                len,
+            });
         }
         previous = offset;
     }
@@ -564,14 +609,30 @@ impl MovesetsFile {
         check_offsets("timing_lists", &self.timing_lists, self.steps.len())?;
         for moveset in self.weapons.values() {
             for attack in moveset.one_handed_attacks.iter().chain(&moveset.two_handed_attacks) {
-                check_index("Attack::hits (hit_lists)", attack.hits as usize, list_count(&self.hit_lists))?;
+                check_index(
+                    "Attack::hits (hit_lists)",
+                    attack.hits as usize,
+                    list_count(&self.hit_lists),
+                )?;
                 if let Some(list) = attack.timing {
-                    check_index("Attack::timing (timing_lists)", list as usize, list_count(&self.timing_lists))?;
+                    check_index(
+                        "Attack::timing (timing_lists)",
+                        list as usize,
+                        list_count(&self.timing_lists),
+                    )?;
                 }
-                check_index("Attack::name (attack_names)", attack.name as usize, self.attack_names.len())?;
+                check_index(
+                    "Attack::name (attack_names)",
+                    attack.name as usize,
+                    self.attack_names.len(),
+                )?;
             }
             if let Some(table) = moveset.left_hand_rows {
-                check_index("PooledMoveset::left_hand_rows (left_hand_tables)", table as usize, self.left_hand_tables.len())?;
+                check_index(
+                    "PooledMoveset::left_hand_rows (left_hand_tables)",
+                    table as usize,
+                    self.left_hand_tables.len(),
+                )?;
             }
         }
         for hit in &self.hits {
@@ -631,14 +692,16 @@ impl MovesetsFile {
 
     /// The weapon's left hand rows (by behavior judge ID), if it has them
     pub fn left_hand_rows(&self, moveset: &PooledMoveset) -> Option<&[LeftHandRow]> {
-        moveset.left_hand_rows.map(|table| self.left_hand_tables[table as usize].as_slice())
+        moveset
+            .left_hand_rows
+            .map(|table| self.left_hand_tables[table as usize].as_slice())
     }
 }
 
 /// movesets.json as written: what [`MovesetsFile`] reads from and writes back
 mod movesets_json {
-    use super::{js, Cancels, Deserialize, Deserializer, Hit, IndexMap, Landing, Serialize, Serializer, SweetSpot};
     use super::{de, AttackElementCorrect};
+    use super::{js, Cancels, Deserialize, Deserializer, Hit, IndexMap, Landing, Serialize, Serializer, SweetSpot};
 
     /// A moveset hit's details (TS `MovesetHit`'s fifth element)
     #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
@@ -716,9 +779,19 @@ mod movesets_json {
 
     #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
     pub struct PooledTiming {
-        #[serde(rename = "1h", default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        #[serde(
+            rename = "1h",
+            default,
+            deserialize_with = "js::opt_js_object",
+            skip_serializing_if = "Option::is_none"
+        )]
         pub one_handed: Option<PooledAttacks>,
-        #[serde(rename = "2h", default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        #[serde(
+            rename = "2h",
+            default,
+            deserialize_with = "js::opt_js_object",
+            skip_serializing_if = "Option::is_none"
+        )]
         pub two_handed: Option<PooledAttacks>,
     }
 
@@ -753,7 +826,12 @@ mod movesets_json {
             let physical_type = (physical_type.fract() == 0.0 && (0.0..=255.0).contains(&physical_type))
                 .then_some(physical_type as u8)
                 .ok_or_else(|| de::Error::custom(format!("physical type {physical_type} isn't a u8")))?;
-            Ok(LeftHandRow { motion_value, stance_motion_value, stamina, physical_type })
+            Ok(LeftHandRow {
+                motion_value,
+                stance_motion_value,
+                stamina,
+                physical_type,
+            })
         }
     }
 
@@ -769,14 +847,28 @@ mod movesets_json {
         pub one_handed: Option<bool>,
         #[serde(skip_serializing_if = "Option::is_none")]
         pub stamina_rate: Option<f64>,
-        #[serde(rename = "1h", default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        #[serde(
+            rename = "1h",
+            default,
+            deserialize_with = "js::opt_js_object",
+            skip_serializing_if = "Option::is_none"
+        )]
         pub one_handed_attacks: Option<PooledAttacks>,
-        #[serde(rename = "2h", default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        #[serde(
+            rename = "2h",
+            default,
+            deserialize_with = "js::opt_js_object",
+            skip_serializing_if = "Option::is_none"
+        )]
         pub two_handed_attacks: Option<PooledAttacks>,
         #[serde(skip_serializing_if = "Option::is_none")]
         pub timing: Option<PooledTiming>,
         /// By behavior judge ID
-        #[serde(default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        #[serde(
+            default,
+            deserialize_with = "js::opt_js_object",
+            skip_serializing_if = "Option::is_none"
+        )]
         pub left_hand_rows: Option<IndexMap<String, LeftHandRow>>,
     }
 
@@ -852,7 +944,9 @@ impl MovesetsReader<'_> {
             let step = self.step_timing(step)?;
             self.file.steps.push(step);
         }
-        self.file.timing_lists.push(fits(self.file.steps.len(), "timing steps")?);
+        self.file
+            .timing_lists
+            .push(fits(self.file.steps.len(), "timing steps")?);
         let list = fits(self.file.timing_lists.len() - 2, "timing lists")?;
         self.timing_lists.insert(index, list);
         Ok(list)
@@ -930,10 +1024,7 @@ impl MovesetsReader<'_> {
         Ok(attacks)
     }
 
-    fn left_hand_table(
-        &mut self,
-        rows: &IndexMap<String, movesets_json::LeftHandRow>,
-    ) -> Result<u16, String> {
+    fn left_hand_table(&mut self, rows: &IndexMap<String, movesets_json::LeftHandRow>) -> Result<u16, String> {
         let table = rows
             .iter()
             .map(|(judge, row)| {
@@ -1078,7 +1169,10 @@ impl From<MovesetsFile> for movesets_json::MovesetsFile {
             *hit_pool.entry(list).or_insert_with(|| {
                 let steps = file.steps(list);
                 pool.push(json::PoolEntry::Hits(
-                    steps.iter().map(|hits| hits.iter().map(|hit| json_hit(&file, hit)).collect()).collect(),
+                    steps
+                        .iter()
+                        .map(|hits| hits.iter().map(|hit| json_hit(&file, hit)).collect())
+                        .collect(),
                 ));
                 pool.len() - 1
             })
@@ -1086,7 +1180,9 @@ impl From<MovesetsFile> for movesets_json::MovesetsFile {
         let mut timing_index = |pool: &mut Vec<json::PoolEntry>, list: u16| {
             *timing_pool.entry(list).or_insert_with(|| {
                 let steps = file.timing(list);
-                pool.push(json::PoolEntry::Timing(steps.iter().map(|step| json_step(&file, step)).collect()));
+                pool.push(json::PoolEntry::Timing(
+                    steps.iter().map(|step| json_step(&file, step)).collect(),
+                ));
                 pool.len() - 1
             })
         };
@@ -1112,8 +1208,8 @@ impl From<MovesetsFile> for movesets_json::MovesetsFile {
                         .collect::<IndexMap<_, _>>()
                 })
             });
-            let timing = (one_handed.is_some() || two_handed.is_some())
-                .then_some(json::PooledTiming { one_handed, two_handed });
+            let timing =
+                (one_handed.is_some() || two_handed.is_some()).then_some(json::PooledTiming { one_handed, two_handed });
             let left_hand_rows = file.left_hand_rows(moveset).map(|rows| {
                 rows.iter()
                     .map(|row| {
@@ -1196,7 +1292,9 @@ fn json_step(file: &MovesetsFile, step: &StepTiming) -> movesets_json::StepTimin
 // ---------------------------------------------------------------------------------------------
 // buffs.json (← src/app/useBuffs.ts)
 
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(
+    rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize,
+)]
 #[serde(rename_all = "camelCase")]
 pub enum BuffKind {
     Talisman,
@@ -1235,7 +1333,9 @@ impl BuffKind {
     }
 }
 
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(
+    rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize,
+)]
 #[serde(rename_all = "camelCase")]
 pub enum ArmorSlot {
     Head,
@@ -1245,7 +1345,9 @@ pub enum ArmorSlot {
 }
 
 /// Consumables', spells', skills' and spirit ashes' in-game stacking groups
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(
+    rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize,
+)]
 #[serde(rename_all = "camelCase")]
 pub enum BuffType {
     Weapon,
@@ -1255,7 +1357,9 @@ pub enum BuffType {
 }
 
 /// The HP percentages an effect applies at: at least min, below max
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[derive(
+    rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize,
+)]
 pub struct HpRange {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[rkyv(with = rkyv::with::NicheInto<rkyv::niche::niching::NaN>)]
@@ -1332,7 +1436,9 @@ pub struct Buff {
 // ---------------------------------------------------------------------------------------------
 // ammo.json (← src/app/useAmmo.ts)
 
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(
+    rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize,
+)]
 #[serde(rename_all = "camelCase")]
 pub enum AmmoClass {
     Arrow,
@@ -1549,7 +1655,9 @@ impl RareAshHit {
 }
 
 /// One handed or two handed
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[derive(
+    rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, Serialize,
+)]
 pub enum Hands {
     #[serde(rename = "1h")]
     One,
@@ -1558,7 +1666,9 @@ pub enum Hands {
 }
 
 /// A button a skill's step is done with
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[derive(
+    rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, Serialize,
+)]
 pub enum SkillButton {
     R1,
     R2,
@@ -1707,7 +1817,9 @@ pub struct RareSkillHits {
 impl SkillHits {
     pub fn rare(&self) -> &RareSkillHits {
         static NONE: std::sync::OnceLock<RareSkillHits> = std::sync::OnceLock::new();
-        self.rare.as_deref().unwrap_or_else(|| NONE.get_or_init(RareSkillHits::default))
+        self.rare
+            .as_deref()
+            .unwrap_or_else(|| NONE.get_or_init(RareSkillHits::default))
     }
 }
 
@@ -1729,7 +1841,9 @@ pub struct Skill {
 
 /// public/ashes.json: Ashes of War and skills (TS `Ashes`), with the skills' hit lists, follow-up
 /// lists and part timings in flat arrays
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[derive(
+    rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize,
+)]
 #[serde(try_from = "ashes_json::Ashes", into = "ashes_json::Ashes")]
 pub struct Ashes {
     pub ashes: Vec<AshOfWar>,
@@ -1778,31 +1892,76 @@ impl Ashes {
             if let Some(kind) = hit.kind {
                 check_index("AshHit::kind (hit_kinds)", kind as usize, self.hit_kinds.len())?;
             }
-            check_index("AshHit::categories (categories)", hit.categories as usize, self.categories.len())?;
+            check_index(
+                "AshHit::categories (categories)",
+                hit.categories as usize,
+                self.categories.len(),
+            )?;
         }
         for follow_up in &self.follow_ups {
             check_range("FollowUp::hits (hits)", follow_up.hits, self.hits.len())?;
         }
         for timing in &self.part_timings {
             check_range("SkillPartTiming::hits (part_times)", timing.hits, self.part_times.len())?;
-            check_range("SkillPartTiming::hit_times (part_hit_times)", timing.hit_times, self.part_hit_times.len())?;
-            check_range("SkillPartTiming::approximate (part_approximate)", timing.approximate, self.part_approximate.len())?;
-            check_range("SkillPartTiming::stamina (part_stamina)", timing.stamina, self.part_stamina.len())?;
+            check_range(
+                "SkillPartTiming::hit_times (part_hit_times)",
+                timing.hit_times,
+                self.part_hit_times.len(),
+            )?;
+            check_range(
+                "SkillPartTiming::approximate (part_approximate)",
+                timing.approximate,
+                self.part_approximate.len(),
+            )?;
+            check_range(
+                "SkillPartTiming::stamina (part_stamina)",
+                timing.stamina,
+                self.part_stamina.len(),
+            )?;
             let rare = timing.rare();
-            check_range("RareSkillPartTiming::early_rolls (part_times)", rare.early_rolls, self.part_times.len())?;
-            check_range("RareSkillPartTiming::opening_hits (part_times)", rare.opening_hits, self.part_times.len())?;
-            check_range("RareSkillPartTiming::opening_stamina (part_stamina)", rare.opening_stamina, self.part_stamina.len())?;
+            check_range(
+                "RareSkillPartTiming::early_rolls (part_times)",
+                rare.early_rolls,
+                self.part_times.len(),
+            )?;
+            check_range(
+                "RareSkillPartTiming::opening_hits (part_times)",
+                rare.opening_hits,
+                self.part_times.len(),
+            )?;
+            check_range(
+                "RareSkillPartTiming::opening_stamina (part_stamina)",
+                rare.opening_stamina,
+                self.part_stamina.len(),
+            )?;
         }
         for skill in self.skills.values() {
-            for version in skill.generic.iter().chain(skill.classes.values()).chain(skill.unique.values()) {
+            for version in skill
+                .generic
+                .iter()
+                .chain(skill.classes.values())
+                .chain(skill.unique.values())
+            {
                 check_range("SkillHits::main (hits)", version.main, self.hits.len())?;
-                check_range("SkillHits::follow_ups (follow_ups)", version.follow_ups, self.follow_ups.len())?;
+                check_range(
+                    "SkillHits::follow_ups (follow_ups)",
+                    version.follow_ups,
+                    self.follow_ups.len(),
+                )?;
                 for &range in version.rare().ammo.values() {
                     check_range("RareSkillHits::ammo (hits)", range, self.hits.len())?;
                 }
                 for part in &version.timing {
-                    check_index("TimedPart::timing (part_timings)", part.timing as usize, self.part_timings.len())?;
-                    check_index("TimedPart::label (part_labels)", part.label as usize, self.part_labels.len())?;
+                    check_index(
+                        "TimedPart::timing (part_timings)",
+                        part.timing as usize,
+                        self.part_timings.len(),
+                    )?;
+                    check_index(
+                        "TimedPart::label (part_labels)",
+                        part.label as usize,
+                        self.part_labels.len(),
+                    )?;
                 }
             }
         }
@@ -1997,18 +2156,30 @@ mod ashes_json {
     #[serde(rename_all = "camelCase")]
     pub struct SkillHits {
         pub main: Vec<AshHit>,
-        #[serde(default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        #[serde(
+            default,
+            deserialize_with = "js::opt_js_object",
+            skip_serializing_if = "Option::is_none"
+        )]
         pub ammo: Option<IndexMap<String, Vec<AshHit>>>,
         pub follow_ups: Vec<FollowUp>,
         #[serde(skip_serializing_if = "Option::is_none")]
         pub weapon_buff: Option<bool>,
         #[serde(skip_serializing_if = "Option::is_none")]
         pub upkeep: Option<SkillUpkeep>,
-        #[serde(default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        #[serde(
+            default,
+            deserialize_with = "js::opt_js_object",
+            skip_serializing_if = "Option::is_none"
+        )]
         pub extra_hits: Option<IndexMap<String, Vec<Vec<ExtraHit>>>>,
         #[serde(skip_serializing_if = "Option::is_none")]
         pub note: Option<String>,
-        #[serde(default, deserialize_with = "js::opt_js_object_of_objects", skip_serializing_if = "Option::is_none")]
+        #[serde(
+            default,
+            deserialize_with = "js::opt_js_object_of_objects",
+            skip_serializing_if = "Option::is_none"
+        )]
         pub timing: Option<Timing>,
     }
 
@@ -2017,9 +2188,17 @@ mod ashes_json {
     pub struct Skill {
         #[serde(skip_serializing_if = "Option::is_none")]
         pub generic: Option<SkillHits>,
-        #[serde(default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        #[serde(
+            default,
+            deserialize_with = "js::opt_js_object",
+            skip_serializing_if = "Option::is_none"
+        )]
         pub classes: Option<IndexMap<String, SkillHits>>,
-        #[serde(default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        #[serde(
+            default,
+            deserialize_with = "js::opt_js_object",
+            skip_serializing_if = "Option::is_none"
+        )]
         pub unique: Option<IndexMap<String, SkillHits>>,
         #[serde(skip_serializing_if = "Option::is_none")]
         pub weapon_buff: Option<bool>,
@@ -2061,7 +2240,10 @@ struct Seen<'a, T: ?Sized, V> {
 
 impl<T: ?Sized, V> Default for Seen<'_, T, V> {
     fn default() -> Self {
-        Seen { by_hash: HashMap::new(), json: Vec::new() }
+        Seen {
+            by_hash: HashMap::new(),
+            json: Vec::new(),
+        }
     }
 }
 
@@ -2131,7 +2313,10 @@ impl<'a> AshesReader<'a> {
         if let Some(range) = found {
             return Ok(range);
         }
-        let read = hits.iter().map(|hit| self.hit(hit)).collect::<Result<Vec<_>, String>>()?;
+        let read = hits
+            .iter()
+            .map(|hit| self.hit(hit))
+            .collect::<Result<Vec<_>, String>>()?;
         let range = push_range(&mut self.file.hits, &read, "hits")?;
         self.hit_lists.insert(hash, hits, range);
         Ok(range)
@@ -2149,7 +2334,9 @@ impl<'a> AshesReader<'a> {
             influence: details.influence,
             status: details.status,
             hp_damage: details.hp_damage,
-            damage_rates: not_empty(&details.damage_rates, "damageRates").map_err(in_hit)?.to_vec(),
+            damage_rates: not_empty(&details.damage_rates, "damageRates")
+                .map_err(in_hit)?
+                .to_vec(),
             tick_interval: details.tick_interval,
             tick_duration: details.tick_duration,
             tick_delay: details.tick_delay,
@@ -2245,8 +2432,7 @@ impl<'a> AshesReader<'a> {
             opening: timing.opening,
             hold_wait: timing.hold_wait,
             loop_from: timing.loop_from,
-            early_roll_stays_open: only_true(timing.early_roll_stays_open, "earlyRollStaysOpen")
-                .map_err(in_part)?,
+            early_roll_stays_open: only_true(timing.early_roll_stays_open, "earlyRollStaysOpen").map_err(in_part)?,
         };
         file.part_timings.push(SkillPartTiming {
             rare: (rare != RareSkillPartTiming::default()).then(|| Box::new(rare)),
@@ -2413,12 +2599,19 @@ fn json_skill_hits(file: &Ashes, hits: &SkillHits) -> ashes_json::SkillHits {
     for part in &hits.timing {
         let label = file.part_label(part).to_string();
         let part_timing = json_part_timing(file, &file.part_timings[part.timing as usize]);
-        timing.entry(part.range.to_string()).or_default().insert(label, part_timing);
+        timing
+            .entry(part.range.to_string())
+            .or_default()
+            .insert(label, part_timing);
     }
     ashes_json::SkillHits {
         main: json_hits(hits.main),
-        ammo: (!rare.ammo.is_empty())
-            .then(|| rare.ammo.iter().map(|(name, &range)| (name.clone(), json_hits(range))).collect()),
+        ammo: (!rare.ammo.is_empty()).then(|| {
+            rare.ammo
+                .iter()
+                .map(|(name, &range)| (name.clone(), json_hits(range)))
+                .collect()
+        }),
         follow_ups: file
             .follow_ups(hits.follow_ups)
             .iter()
@@ -2462,7 +2655,9 @@ fn json_ash_hit(file: &Ashes, hit: &AshHit) -> ashes_json::AshHit {
         hp_damage: rarer.hp_damage.clone(),
         uncounted: flag(rarer.uncounted),
         not_counted: flag(rarer.not_counted),
-        categories: Some(file.categories(hit)).filter(|list| !list.is_empty()).map(<[u16]>::to_vec),
+        categories: Some(file.categories(hit))
+            .filter(|list| !list.is_empty())
+            .map(<[u16]>::to_vec),
         status: rarer.status.clone(),
         scaled_status: rare.scaled_status.clone(),
     };
@@ -2519,7 +2714,12 @@ pub enum EnemyRole {
 }
 
 /// The enemy types, in the order a type list is written
-const ENEMY_TYPES: [EnemyType; 4] = [EnemyType::Star, EnemyType::Death, EnemyType::AncientDragon, EnemyType::Dragon];
+const ENEMY_TYPES: [EnemyType; 4] = [
+    EnemyType::Star,
+    EnemyType::Death,
+    EnemyType::AncientDragon,
+    EnemyType::Dragon,
+];
 
 /// A set of enemy types: bit i is [`ENEMY_TYPES`]`[i]`
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -2532,9 +2732,14 @@ impl EnemyTypes {
         let mut bits = 0u8;
         let mut last = None;
         for &t in types {
-            let i = ENEMY_TYPES.iter().position(|&known| known == t).expect("every type is listed");
+            let i = ENEMY_TYPES
+                .iter()
+                .position(|&known| known == t)
+                .expect("every type is listed");
             if last.is_some_and(|last| i <= last) {
-                return Err(format!("types {types:?} not in the order {ENEMY_TYPES:?} without repeats"));
+                return Err(format!(
+                    "types {types:?} not in the order {ENEMY_TYPES:?} without repeats"
+                ));
             }
             last = Some(i);
             bits |= 1 << i;
@@ -2548,7 +2753,10 @@ impl EnemyTypes {
 
     /// The types, in [`ENEMY_TYPES`]' order
     pub fn list(self) -> Vec<EnemyType> {
-        (0..ENEMY_TYPES.len()).filter(|i| self.0 >> i & 1 == 1).map(|i| ENEMY_TYPES[i]).collect()
+        (0..ENEMY_TYPES.len())
+            .filter(|i| self.0 >> i & 1 == 1)
+            .map(|i| ENEMY_TYPES[i])
+            .collect()
     }
 }
 
@@ -2648,7 +2856,9 @@ pub struct EnemyArea {
 /// public/enemies.json: the enemy areas, with each distinct name, defense set, negation set,
 /// riposte list, critical effect map, stance note and riposte note map once in a table, and the
 /// NPC param IDs in a flat array
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[derive(
+    rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize,
+)]
 #[serde(try_from = "enemies_json::EnemiesFile", into = "enemies_json::EnemiesFile")]
 pub struct EnemiesFile {
     pub areas: Vec<EnemyArea>,
@@ -2681,26 +2891,54 @@ impl EnemiesFile {
         let defenses = self.defenses.len();
         for area in &self.areas {
             check_index("EnemyArea::defense (defenses)", area.defense as usize, defenses)?;
-            check_index("EnemyArea::ng_plus_defense (defenses)", area.ng_plus_defense as usize, defenses)?;
+            check_index(
+                "EnemyArea::ng_plus_defense (defenses)",
+                area.ng_plus_defense as usize,
+                defenses,
+            )?;
             for enemy in &area.enemies {
                 check_index("Enemy::name (names)", enemy.name as usize, self.names.len())?;
                 check_index("Enemy::defense (defenses)", enemy.defense as usize, defenses)?;
                 if let Some(ng_plus) = &enemy.ng_plus {
                     check_index("EnemyNgPlus::defense (defenses)", ng_plus.defense as usize, defenses)?;
                 }
-                check_index("Enemy::negation (negations)", enemy.negation as usize, self.negations.len())?;
-                check_range("Enemy::npc_param_ids (npc_param_ids)", enemy.npc_param_ids, self.npc_param_ids.len())?;
-                check_index("Enemy::ripostes (ripostes)", enemy.ripostes as usize, self.ripostes.len())?;
+                check_index(
+                    "Enemy::negation (negations)",
+                    enemy.negation as usize,
+                    self.negations.len(),
+                )?;
+                check_range(
+                    "Enemy::npc_param_ids (npc_param_ids)",
+                    enemy.npc_param_ids,
+                    self.npc_param_ids.len(),
+                )?;
+                check_index(
+                    "Enemy::ripostes (ripostes)",
+                    enemy.ripostes as usize,
+                    self.ripostes.len(),
+                )?;
                 check_index("Enemy::types (bits)", enemy.types.0 as usize, 1 << ENEMY_TYPES.len())?;
                 let rare = enemy.rare();
                 if let Some(index) = rare.critical_effects {
-                    check_index("RareEnemy::critical_effects (critical_effects)", index as usize, self.critical_effects.len())?;
+                    check_index(
+                        "RareEnemy::critical_effects (critical_effects)",
+                        index as usize,
+                        self.critical_effects.len(),
+                    )?;
                 }
                 if let Some(index) = rare.stance_note {
-                    check_index("RareEnemy::stance_note (stance_notes)", index as usize, self.stance_notes.len())?;
+                    check_index(
+                        "RareEnemy::stance_note (stance_notes)",
+                        index as usize,
+                        self.stance_notes.len(),
+                    )?;
                 }
                 if let Some(index) = rare.riposte_notes {
-                    check_index("RareEnemy::riposte_notes (riposte_notes)", index as usize, self.riposte_notes.len())?;
+                    check_index(
+                        "RareEnemy::riposte_notes (riposte_notes)",
+                        index as usize,
+                        self.riposte_notes.len(),
+                    )?;
                 }
             }
         }
@@ -2731,15 +2969,24 @@ impl EnemiesFile {
 
     /// Its critical effects by critical attack, and "Grab", if it has any
     pub fn critical_effects(&self, enemy: &Enemy) -> Option<&IndexMap<String, CriticalEffect>> {
-        enemy.rare().critical_effects.map(|index| &self.critical_effects[index as usize])
+        enemy
+            .rare()
+            .critical_effects
+            .map(|index| &self.critical_effects[index as usize])
     }
 
     pub fn stance_note(&self, enemy: &Enemy) -> Option<&str> {
-        enemy.rare().stance_note.map(|index| self.stance_notes[index as usize].as_str())
+        enemy
+            .rare()
+            .stance_note
+            .map(|index| self.stance_notes[index as usize].as_str())
     }
 
     pub fn riposte_notes(&self, enemy: &Enemy) -> Option<&IndexMap<String, String>> {
-        enemy.rare().riposte_notes.map(|index| &self.riposte_notes[index as usize])
+        enemy
+            .rare()
+            .riposte_notes
+            .map(|index| &self.riposte_notes[index as usize])
     }
 }
 
@@ -2780,7 +3027,11 @@ mod enemies_json {
         pub boss: Option<bool>,
         #[serde(skip_serializing_if = "Option::is_none")]
         pub neutral: Option<bool>,
-        #[serde(default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        #[serde(
+            default,
+            deserialize_with = "js::opt_js_object",
+            skip_serializing_if = "Option::is_none"
+        )]
         pub critical_effects: Option<IndexMap<String, CriticalEffect>>,
         #[serde(skip_serializing_if = "Option::is_none")]
         pub stance_damage_rate: Option<f64>,
@@ -2791,7 +3042,11 @@ mod enemies_json {
         #[serde(skip_serializing_if = "Option::is_none")]
         pub hp_burn_damage_rate: Option<f64>,
         pub ripostes: Vec<String>,
-        #[serde(default, deserialize_with = "js::opt_js_object", skip_serializing_if = "Option::is_none")]
+        #[serde(
+            default,
+            deserialize_with = "js::opt_js_object",
+            skip_serializing_if = "Option::is_none"
+        )]
         pub riposte_notes: Option<IndexMap<String, String>>,
     }
 
@@ -2816,7 +3071,10 @@ struct Pool<K, T> {
 
 impl<K, T> Default for Pool<K, T> {
     fn default() -> Self {
-        Pool { index: HashMap::new(), table: Vec::new() }
+        Pool {
+            index: HashMap::new(),
+            table: Vec::new(),
+        }
     }
 }
 
@@ -2850,13 +3108,17 @@ struct EnemiesReader {
 impl EnemiesReader {
     /// A defense set's index: five values, each a whole number of tenths
     fn defense(&mut self, values: &[f64]) -> Result<u16, String> {
-        let values: [f64; 5] = values.try_into().map_err(|_| format!("{} defenses (5 expected)", values.len()))?;
+        let values: [f64; 5] = values
+            .try_into()
+            .map_err(|_| format!("{} defenses (5 expected)", values.len()))?;
         crate::archive::DefenseTenths::encode(&values).map_err(|e| format!("defense: {e}"))?;
         self.defenses.add(values.map(f64::to_bits), || values, "defense sets")
     }
 
     fn negation(&mut self, values: &[f64]) -> Result<u16, String> {
-        let values: [f64; 8] = values.try_into().map_err(|_| format!("{} negations (8 expected)", values.len()))?;
+        let values: [f64; 8] = values
+            .try_into()
+            .map_err(|_| format!("{} negations (8 expected)", values.len()))?;
         crate::archive::NegationTenths::encode(&values).map_err(|e| format!("negation: {e}"))?;
         self.negations.add(values.map(f64::to_bits), || values, "negation sets")
     }
@@ -2864,7 +3126,9 @@ impl EnemiesReader {
     fn enemy(&mut self, json: &enemies_json::Enemy) -> Result<Enemy, String> {
         use crate::archive::{hundredths16, millionths, thousandths32, whole16};
         let rate = |rate: Option<f64>, name: &str| match rate {
-            Some(v) if hundredths16(v).is_none() => Err(format!("{name}: {v} isn't a whole number of hundredths 0 to 655.34")),
+            Some(v) if hundredths16(v).is_none() => {
+                Err(format!("{name}: {v} isn't a whole number of hundredths 0 to 655.34"))
+            }
             rate => Ok(rate),
         };
         let ng_plus = match &json.ng_plus {
@@ -2873,8 +3137,13 @@ impl EnemiesReader {
                 if thousandths32(ng.hp, u32::MAX - 1).is_none() {
                     return Err(format!("ngPlus.hp: {} isn't a whole number of thousandths", ng.hp));
                 }
-                if let Some(rate) = ng.radahn_hp_rate.filter(|&rate| millionths(rate, u32::MAX - 1).is_none()) {
-                    return Err(format!("ngPlus.radahnHpRate: {rate} isn't a whole number of millionths"));
+                if let Some(rate) = ng
+                    .radahn_hp_rate
+                    .filter(|&rate| millionths(rate, u32::MAX - 1).is_none())
+                {
+                    return Err(format!(
+                        "ngPlus.radahnHpRate: {rate} isn't a whole number of millionths"
+                    ));
                 }
                 Some(EnemyNgPlus {
                     hp: ng.hp,
@@ -2885,7 +3154,9 @@ impl EnemiesReader {
         };
         let stance = match json.stance {
             v if v == -1.0 => None,
-            v => Some(whole16(v, 0xFFFE).ok_or_else(|| format!("stance: {v} (a whole number 0 to 65534, or -1 for none)"))?),
+            v => Some(
+                whole16(v, 0xFFFE).ok_or_else(|| format!("stance: {v} (a whole number 0 to 65534, or -1 for none)"))?,
+            ),
         };
         let mut role = EnemyRole::Normal;
         for (flag, flag_role, name) in [
@@ -2895,7 +3166,9 @@ impl EnemiesReader {
         ] {
             if only_true(flag, name)? {
                 if role != EnemyRole::Normal {
-                    return Err(format!("both {role:?} and {flag_role:?} (at most one of boss, neutral, friendly)"));
+                    return Err(format!(
+                        "both {role:?} and {flag_role:?} (at most one of boss, neutral, friendly)"
+                    ));
                 }
                 role = flag_role;
             }
@@ -2941,7 +3214,9 @@ impl EnemiesReader {
             negation: self.negation(&json.negation)?,
             stance,
             npc_param_ids: push_range(&mut self.npc_param_ids, &json.npc_param_ids, "NPC param IDs")?,
-            ripostes: self.ripostes.add(json.ripostes.clone(), || json.ripostes.clone(), "riposte lists")?,
+            ripostes: self
+                .ripostes
+                .add(json.ripostes.clone(), || json.ripostes.clone(), "riposte lists")?,
             types,
             role,
         })
@@ -2965,7 +3240,9 @@ impl TryFrom<enemies_json::EnemiesFile> for EnemiesFile {
                 region: area.region.clone(),
                 enemies,
                 defense: reader.defense(&area.defense).map_err(at)?,
-                ng_plus_defense: reader.defense(&area.ng_plus_defense).map_err(|e| at(format!("ngPlusDefense: {e}")))?,
+                ng_plus_defense: reader
+                    .defense(&area.ng_plus_defense)
+                    .map_err(|e| at(format!("ngPlusDefense: {e}")))?,
                 dlc: only_true(area.dlc, "dlc").map_err(at)?,
             });
         }
@@ -3053,16 +3330,14 @@ impl WeaponsFile {
         mut weapons: Vec<Arc<Weapon>>,
     ) -> Result<Self, CalcError> {
         let mut sets: Vec<ByType<u8>> = Vec::new();
-        let mut index_by_ids: HashMap<[Option<u8>; crate::attack_power::ATTACK_POWER_TYPE_COUNT], u8> =
-            HashMap::new();
+        let mut index_by_ids: HashMap<[Option<u8>; crate::attack_power::ATTACK_POWER_TYPE_COUNT], u8> = HashMap::new();
         for weapon in &mut weapons {
             let ids = weapon.calc_correct_graph_ids.0;
             let index = match index_by_ids.get(&ids) {
                 Some(&index) => index,
                 None => {
-                    let index = u8::try_from(sets.len()).map_err(|_| {
-                        CalcError("More than 256 sets of CalcCorrectGraph ids".to_string())
-                    })?;
+                    let index = u8::try_from(sets.len())
+                        .map_err(|_| CalcError("More than 256 sets of CalcCorrectGraph ids".to_string()))?;
                     sets.push(weapon.calc_correct_graph_ids.clone());
                     index_by_ids.insert(ids, index);
                     index
@@ -3070,7 +3345,11 @@ impl WeaponsFile {
             };
             Arc::make_mut(weapon).calc_correct_graph_set = index;
         }
-        Ok(Self { calc_correct_graphs, calc_correct_graph_sets: sets, weapons })
+        Ok(Self {
+            calc_correct_graphs,
+            calc_correct_graph_sets: sets,
+            weapons,
+        })
     }
 
     /// The weapons with their names, graph ids and curves restored
@@ -3081,9 +3360,7 @@ impl WeaponsFile {
             weapon.calc_correct_graph_ids = self
                 .calc_correct_graph_sets
                 .get(usize::from(weapon.calc_correct_graph_set))
-                .ok_or_else(|| {
-                    CalcError(format!("No CalcCorrectGraph id set for weapon={}", weapon.name))
-                })?
+                .ok_or_else(|| CalcError(format!("No CalcCorrectGraph id set for weapon={}", weapon.name)))?
                 .clone();
         }
         attach_calc_correct_graphs(self.weapons.iter_mut().map(Arc::make_mut), &self.calc_correct_graphs)?;
@@ -3099,7 +3376,10 @@ mod movesets_json_tests {
     /// A movesets.json with one weapon: one hit and one timing step, with the weapon's own fields
     fn file(hit: Value, step: Value, weapon: Value) -> Value {
         let mut moveset = json!({ "stance": 10, "type": 0, "1h": { "R1": 0 }, "timing": { "1h": { "R1": 1 } } });
-        moveset.as_object_mut().unwrap().extend(weapon.as_object().unwrap().clone());
+        moveset
+            .as_object_mut()
+            .unwrap()
+            .extend(weapon.as_object().unwrap().clone());
         json!({ "pool": [[[hit]], [step]], "weapons": { "Dagger": moveset } })
     }
 
@@ -3144,14 +3424,31 @@ mod movesets_json_tests {
         assert!(left.left_hand() && left.no_two_hand_bonus && left.categories == [100, 120]);
         assert!(matches!(&file_read.steps[0].recovery, Recovery::Landing(landing) if landing.jump == 0.6));
         assert!(file_read.weapons[0].one_handed && file_read.weapons[0].two_handed_attacks.is_empty());
-        assert_eq!(numbers_as_f64(serde_json::to_value(&file_read).unwrap()), numbers_as_f64(json));
+        assert_eq!(
+            numbers_as_f64(serde_json::to_value(&file_read).unwrap()),
+            numbers_as_f64(json)
+        );
 
         let json = file(hit(), json!({ "hits": [0.5], "roll": 1, "move": 1.1 }), json!({}));
         let file_read = read(json.clone()).unwrap();
-        assert_eq!(file_read.steps[0].recovery, Recovery::Ground { roll: 1.0, move_: 1.1, jump: None });
-        assert!(!file_read.hits[0].left_hand() && !file_read.hits[0].no_two_hand_bonus && file_read.hits[0].categories.is_empty());
+        assert_eq!(
+            file_read.steps[0].recovery,
+            Recovery::Ground {
+                roll: 1.0,
+                move_: 1.1,
+                jump: None
+            }
+        );
+        assert!(
+            !file_read.hits[0].left_hand()
+                && !file_read.hits[0].no_two_hand_bonus
+                && file_read.hits[0].categories.is_empty()
+        );
         assert!(!file_read.weapons[0].one_handed);
-        assert_eq!(numbers_as_f64(serde_json::to_value(&file_read).unwrap()), numbers_as_f64(json));
+        assert_eq!(
+            numbers_as_f64(serde_json::to_value(&file_read).unwrap()),
+            numbers_as_f64(json)
+        );
     }
 
     #[test]
@@ -3160,11 +3457,30 @@ mod movesets_json_tests {
         let mut both = step();
         both["landing"] = landing.clone();
         refused(file(hit(), both, json!({})), "both a landing and roll/move/jump");
-        refused(file(hit(), json!({ "hits": [0.5], "jump": 1, "landing": landing }), json!({})), "both a landing");
-        refused(file(hit(), json!({ "hits": [0.5] }), json!({})), "neither roll and move nor a landing");
-        refused(file(hit(), json!({ "hits": [0.5], "roll": 1, "jump": 1 }), json!({})), "only some of roll and move");
-        refused(file(hit(), json!({ "hits": [0.5], "move": 1 }), json!({})), "only some of roll and move");
-        refused(file(hit(), json!({ "hits": [0.5], "jump": 1 }), json!({})), "only some of roll and move");
+        refused(
+            file(
+                hit(),
+                json!({ "hits": [0.5], "jump": 1, "landing": landing }),
+                json!({}),
+            ),
+            "both a landing",
+        );
+        refused(
+            file(hit(), json!({ "hits": [0.5] }), json!({})),
+            "neither roll and move nor a landing",
+        );
+        refused(
+            file(hit(), json!({ "hits": [0.5], "roll": 1, "jump": 1 }), json!({})),
+            "only some of roll and move",
+        );
+        refused(
+            file(hit(), json!({ "hits": [0.5], "move": 1 }), json!({})),
+            "only some of roll and move",
+        );
+        refused(
+            file(hit(), json!({ "hits": [0.5], "jump": 1 }), json!({})),
+            "only some of roll and move",
+        );
         let no_jump = json!({ "hits": [0.5], "landing": { "roll": 0.4, "move": 0.5 } });
         // (an untagged pool entry: serde doesn't say which field)
         refused(file(hit(), no_jump, json!({})), "PoolEntry");
@@ -3210,7 +3526,8 @@ mod movesets_json_tests {
             json!({ "leftHandRows": { "5": [100, 90, 12, 1] } }),
         );
         let good = read(json).unwrap();
-        let load = |file: &MovesetsFile| MovesetsFile::from_archive(&rkyv::to_bytes::<rkyv::rancor::Error>(file).unwrap());
+        let load =
+            |file: &MovesetsFile| MovesetsFile::from_archive(&rkyv::to_bytes::<rkyv::rancor::Error>(file).unwrap());
         assert_eq!(load(&good).unwrap(), good);
         let refused = |change: &dyn Fn(&mut MovesetsFile), why: &str| {
             let mut file = good.clone();
@@ -3223,24 +3540,53 @@ mod movesets_json_tests {
         fn attack(file: &mut MovesetsFile) -> &mut Attack {
             &mut file.weapons[0].one_handed_attacks[0]
         }
-        refused(&|f| attack(f).name = 1, "Attack::name (attack_names): index 1 out of range (table length 1)");
+        refused(
+            &|f| attack(f).name = 1,
+            "Attack::name (attack_names): index 1 out of range (table length 1)",
+        );
         refused(&|f| attack(f).hits = 1, "Attack::hits (hit_lists): index 1");
-        refused(&|f| attack(f).timing = Some(1), "Attack::timing (timing_lists): index 1");
+        refused(
+            &|f| attack(f).timing = Some(1),
+            "Attack::timing (timing_lists): index 1",
+        );
         refused(&|f| f.hits[0].kind = Some(1), "MovesetHit::kind (hit_kinds): index 1");
-        refused(&|f| f.weapons[0].left_hand_rows = Some(1), "PooledMoveset::left_hand_rows (left_hand_tables): index 1");
-        refused(&|f| f.steps[0].hits = ItemRange { start: 0, len: 2 }, "StepTiming::hits (hit_times): range 0..2");
-        refused(&|f| f.steps[0].hits = ItemRange { start: 2, len: 0 }, "StepTiming::hits (hit_times): range 2..2");
+        refused(
+            &|f| f.weapons[0].left_hand_rows = Some(1),
+            "PooledMoveset::left_hand_rows (left_hand_tables): index 1",
+        );
+        refused(
+            &|f| f.steps[0].hits = ItemRange { start: 0, len: 2 },
+            "StepTiming::hits (hit_times): range 0..2",
+        );
+        refused(
+            &|f| f.steps[0].hits = ItemRange { start: 2, len: 0 },
+            "StepTiming::hits (hit_times): range 2..2",
+        );
         refused(&|f| f.hit_stamina.clear(), "StepTiming::hits (hit_stamina): range 0..1");
-        refused(&|f| f.hit_steps[1] = 2, "hit_steps: range 0..2 out of range (table length 1)");
+        refused(
+            &|f| f.hit_steps[1] = 2,
+            "hit_steps: range 0..2 out of range (table length 1)",
+        );
         refused(&|f| f.hit_lists[1] = 2, "hit_lists: range 0..2");
         refused(&|f| f.timing_lists[1] = 2, "timing_lists: range 0..2");
-        refused(&|f| f.hit_lists = vec![0, 1, 0], "hit_lists: offset 2 is 0, before the previous offset 1");
+        refused(
+            &|f| f.hit_lists = vec![0, 1, 0],
+            "hit_lists: offset 2 is 0, before the previous offset 1",
+        );
     }
 
     #[test]
     fn refuses_left_hand_rows_without_a_physical_type() {
-        refused(file(hit(), step(), json!({ "leftHandRows": { "5": [100, 90, 12] } })), "4 numbers");
-        assert!(read(file(hit(), step(), json!({ "leftHandRows": { "5": [100, 90, 12, 3] } }))).is_ok());
+        refused(
+            file(hit(), step(), json!({ "leftHandRows": { "5": [100, 90, 12] } })),
+            "4 numbers",
+        );
+        assert!(read(file(
+            hit(),
+            step(),
+            json!({ "leftHandRows": { "5": [100, 90, 12, 3] } })
+        ))
+        .is_ok());
     }
 }
 
@@ -3258,9 +3604,14 @@ mod ashes_json_tests {
             "followUps": [{ "label": "R2", "hands": "2h", "hits": [[50, 0, 10, 0]] }],
             "timing": { "0": { "": part, "R2": { "hits": [0.4] } } },
         });
-        hits.as_object_mut().unwrap().extend(version.as_object().unwrap().clone());
+        hits.as_object_mut()
+            .unwrap()
+            .extend(version.as_object().unwrap().clone());
         let mut skill_json = json!({ "generic": hits });
-        skill_json.as_object_mut().unwrap().extend(skill.as_object().unwrap().clone());
+        skill_json
+            .as_object_mut()
+            .unwrap()
+            .extend(skill.as_object().unwrap().clone());
         json!({
             "ashes": [{ "name": "Lion's Claw", "mounts": [1], "affinities": [0] }],
             "weapons": { "Dagger": { "skill": "Lion's Claw", "canChange": true, "types": [3, 2], "skillRange": 0 } },
@@ -3335,14 +3686,20 @@ mod ashes_json_tests {
         assert_eq!(ashes.hit_times(timing), Some(&[None, Some(0.6)][..]));
         assert_eq!(ashes.stamina(timing.rare().opening_stamina), Some(&[6.0][..]));
         assert_eq!(ashes.weapons[0].types, [3, 2]);
-        assert_eq!(numbers_as_f64(serde_json::to_value(&ashes).unwrap()), numbers_as_f64(json));
+        assert_eq!(
+            numbers_as_f64(serde_json::to_value(&ashes).unwrap()),
+            numbers_as_f64(json)
+        );
 
         let json = file(hit(), part(), json!({}), json!({}));
         let ashes = read(json.clone()).unwrap();
         assert!(ashes.hits[0].rare.is_none() && ashes.part_timings[0].rare.is_none());
         assert!(ashes.skills[0].generic.as_ref().unwrap().rare.is_none());
         assert_eq!(ashes.hit_times(&ashes.part_timings[0]), None);
-        assert_eq!(numbers_as_f64(serde_json::to_value(&ashes).unwrap()), numbers_as_f64(json));
+        assert_eq!(
+            numbers_as_f64(serde_json::to_value(&ashes).unwrap()),
+            numbers_as_f64(json)
+        );
     }
 
     #[test]
@@ -3351,8 +3708,14 @@ mod ashes_json_tests {
         let mut json = file(json!([50, 0, 10, 0]), json!({ "hits": [0.4] }), json!({}), json!({}));
         json["skills"]["Lion's Claw"]["unique"] = json!({ "Dagger": json["skills"]["Lion's Claw"]["generic"].clone() });
         let ashes = read(json.clone()).unwrap();
-        assert_eq!((ashes.hits.len(), ashes.follow_ups.len(), ashes.part_timings.len()), (1, 1, 1));
-        assert_eq!(numbers_as_f64(serde_json::to_value(&ashes).unwrap()), numbers_as_f64(json));
+        assert_eq!(
+            (ashes.hits.len(), ashes.follow_ups.len(), ashes.part_timings.len()),
+            (1, 1, 1)
+        );
+        assert_eq!(
+            numbers_as_f64(serde_json::to_value(&ashes).unwrap()),
+            numbers_as_f64(json)
+        );
     }
 
     #[test]
@@ -3367,7 +3730,9 @@ mod ashes_json_tests {
             let mut json = file(hit(), part(), json!({}), json!({}));
             // Hit lists are short, so a follow-up for each 100
             json["skills"]["Lion's Claw"]["generic"]["followUps"] = Value::Array(
-                hits.chunks(100).map(|list| json!({ "label": "R2", "hands": "2h", "hits": list })).collect(),
+                hits.chunks(100)
+                    .map(|list| json!({ "label": "R2", "hands": "2h", "hits": list }))
+                    .collect(),
             );
             json
         };
@@ -3398,28 +3763,70 @@ mod ashes_json_tests {
             }
         };
         let (hits, part_times) = (good.hits.len(), good.part_times.len());
-        let past = |len: usize| ItemRange { start: len as u16, len: 1 };
+        let past = |len: usize| ItemRange {
+            start: len as u16,
+            len: 1,
+        };
         fn version(file: &mut Ashes) -> &mut SkillHits {
             file.skills[0].generic.as_mut().unwrap()
         }
         fn rare_part(file: &mut Ashes) -> &mut RareSkillPartTiming {
             file.part_timings[0].rare.as_deref_mut().unwrap()
         }
-        refused(&|f| f.hits[0].kind = Some(1), "AshHit::kind (hit_kinds): index 1 out of range (table length 1)");
-        refused(&|f| f.hits[0].categories = 2, "AshHit::categories (categories): index 2 out of range (table length 2)");
+        refused(
+            &|f| f.hits[0].kind = Some(1),
+            "AshHit::kind (hit_kinds): index 1 out of range (table length 1)",
+        );
+        refused(
+            &|f| f.hits[0].categories = 2,
+            "AshHit::categories (categories): index 2 out of range (table length 2)",
+        );
         refused(&|f| f.follow_ups[0].hits = past(hits), "FollowUp::hits (hits)");
-        refused(&|f| f.part_timings[0].hits = past(part_times), "SkillPartTiming::hits (part_times)");
-        refused(&|f| f.part_timings[0].hit_times = past(1), "SkillPartTiming::hit_times (part_hit_times): range 1..2");
-        refused(&|f| f.part_timings[0].approximate = past(1), "SkillPartTiming::approximate (part_approximate)");
-        refused(&|f| f.part_timings[0].stamina = past(2), "SkillPartTiming::stamina (part_stamina): range 2..3");
-        refused(&|f| rare_part(f).early_rolls = past(part_times), "RareSkillPartTiming::early_rolls (part_times)");
-        refused(&|f| rare_part(f).opening_hits = past(part_times), "RareSkillPartTiming::opening_hits (part_times)");
-        refused(&|f| rare_part(f).opening_stamina = past(2), "RareSkillPartTiming::opening_stamina (part_stamina)");
+        refused(
+            &|f| f.part_timings[0].hits = past(part_times),
+            "SkillPartTiming::hits (part_times)",
+        );
+        refused(
+            &|f| f.part_timings[0].hit_times = past(1),
+            "SkillPartTiming::hit_times (part_hit_times): range 1..2",
+        );
+        refused(
+            &|f| f.part_timings[0].approximate = past(1),
+            "SkillPartTiming::approximate (part_approximate)",
+        );
+        refused(
+            &|f| f.part_timings[0].stamina = past(2),
+            "SkillPartTiming::stamina (part_stamina): range 2..3",
+        );
+        refused(
+            &|f| rare_part(f).early_rolls = past(part_times),
+            "RareSkillPartTiming::early_rolls (part_times)",
+        );
+        refused(
+            &|f| rare_part(f).opening_hits = past(part_times),
+            "RareSkillPartTiming::opening_hits (part_times)",
+        );
+        refused(
+            &|f| rare_part(f).opening_stamina = past(2),
+            "RareSkillPartTiming::opening_stamina (part_stamina)",
+        );
         refused(&|f| version(f).main = past(hits), "SkillHits::main (hits)");
-        refused(&|f| version(f).follow_ups = past(1), "SkillHits::follow_ups (follow_ups): range 1..2");
-        refused(&|f| version(f).rare.as_mut().unwrap().ammo[0] = past(hits), "RareSkillHits::ammo (hits)");
-        refused(&|f| version(f).timing[0].timing = 2, "TimedPart::timing (part_timings): index 2 out of range (table length 2)");
-        refused(&|f| version(f).timing[0].label = 2, "TimedPart::label (part_labels): index 2 out of range (table length 2)");
+        refused(
+            &|f| version(f).follow_ups = past(1),
+            "SkillHits::follow_ups (follow_ups): range 1..2",
+        );
+        refused(
+            &|f| version(f).rare.as_mut().unwrap().ammo[0] = past(hits),
+            "RareSkillHits::ammo (hits)",
+        );
+        refused(
+            &|f| version(f).timing[0].timing = 2,
+            "TimedPart::timing (part_timings): index 2 out of range (table length 2)",
+        );
+        refused(
+            &|f| version(f).timing[0].label = 2,
+            "TimedPart::label (part_labels): index 2 out of range (table length 2)",
+        );
     }
 
     #[test]
@@ -3427,9 +3834,18 @@ mod ashes_json_tests {
         for flag in ["noTwoHandBonus", "tick", "fixed", "critical", "uncounted", "notCounted"] {
             refused(with_details(json!({ flag: false })), &format!("{flag}: false"));
         }
-        refused(with_part(json!({ "hits": [], "earlyRollStaysOpen": false })), "earlyRollStaysOpen: false");
-        refused(file(hit(), part(), json!({ "weaponBuff": false }), json!({})), "weaponBuff: false");
-        refused(file(hit(), part(), json!({}), json!({ "weaponBuff": false })), "weaponBuff: false");
+        refused(
+            with_part(json!({ "hits": [], "earlyRollStaysOpen": false })),
+            "earlyRollStaysOpen: false",
+        );
+        refused(
+            file(hit(), part(), json!({ "weaponBuff": false }), json!({})),
+            "weaponBuff: false",
+        );
+        refused(
+            file(hit(), part(), json!({}), json!({ "weaponBuff": false })),
+            "weaponBuff: false",
+        );
     }
 
     #[test]
@@ -3438,14 +3854,30 @@ mod ashes_json_tests {
         for list in ["flat", "buff", "damageRates", "categories"] {
             refused(with_details(json!({ list: [] })), &format!("empty {list}"));
         }
-        for list in ["hitTimes", "approximate", "stamina", "earlyRolls", "openingHits", "openingStamina"] {
+        for list in [
+            "hitTimes",
+            "approximate",
+            "stamina",
+            "earlyRolls",
+            "openingHits",
+            "openingStamina",
+        ] {
             refused(with_part(json!({ "hits": [0.5], list: [] })), &format!("empty {list}"));
         }
         refused(file(hit(), part(), json!({ "ammo": {} }), json!({})), "empty ammo");
-        refused(file(hit(), part(), json!({ "extraHits": {} }), json!({})), "empty extraHits");
+        refused(
+            file(hit(), part(), json!({ "extraHits": {} }), json!({})),
+            "empty extraHits",
+        );
         refused(file(hit(), part(), json!({ "timing": {} }), json!({})), "empty timing");
-        refused(file(hit(), part(), json!({ "timing": { "0": {} } }), json!({})), "empty timing for animation range 0");
-        refused(file(hit(), part(), json!({}), json!({ "classes": {} })), "empty classes");
+        refused(
+            file(hit(), part(), json!({ "timing": { "0": {} } }), json!({})),
+            "empty timing for animation range 0",
+        );
+        refused(
+            file(hit(), part(), json!({}), json!({ "classes": {} })),
+            "empty classes",
+        );
         refused(file(hit(), part(), json!({}), json!({ "unique": {} })), "empty unique");
     }
 
@@ -3453,7 +3885,10 @@ mod ashes_json_tests {
     fn refuses_what_the_types_cant_hold() {
         refused(with_details(json!({ "categories": [112.5] })), "u16");
         refused(with_part(json!({ "hits": [0.5], "approximate": [1.5] })), "u8");
-        refused(file(hit(), part(), json!({ "timing": { "02": { "": part() } } }), json!({})), "animation range");
+        refused(
+            file(hit(), part(), json!({ "timing": { "02": { "": part() } } }), json!({})),
+            "animation range",
+        );
         let mut json = file(hit(), part(), json!({}), json!({}));
         json["weapons"]["Dagger"]["types"] = json!([3]);
         refused(json, "invalid length 1");
@@ -3543,8 +3978,14 @@ mod enemies_json_tests {
         assert_eq!(enemies.defenses.len(), 3);
         assert_eq!(enemies.ripostes.len(), 2);
         let wolves = &enemies.areas[0].enemies[1..];
-        assert_eq!(wolves.iter().map(|e| e.role).collect::<Vec<_>>(), [EnemyRole::Friendly, EnemyRole::Boss, EnemyRole::Neutral]);
-        assert_eq!(wolves.iter().map(|e| e.stance).collect::<Vec<_>>(), [None, Some(0), Some(1)]);
+        assert_eq!(
+            wolves.iter().map(|e| e.role).collect::<Vec<_>>(),
+            [EnemyRole::Friendly, EnemyRole::Boss, EnemyRole::Neutral]
+        );
+        assert_eq!(
+            wolves.iter().map(|e| e.stance).collect::<Vec<_>>(),
+            [None, Some(0), Some(1)]
+        );
         assert_eq!(wolves[0].types.list(), [EnemyType::Death, EnemyType::Dragon]);
         // And the archive gives the same file back
         let bytes = rkyv::to_bytes::<rkyv::rancor::Error>(&enemies).unwrap();
@@ -3554,7 +3995,10 @@ mod enemies_json_tests {
     #[test]
     fn refuses_what_it_cant_hold() {
         refused(with(json!({ "boss": true, "neutral": true })), "both Boss and Neutral");
-        refused(with(json!({ "neutral": true, "friendly": true })), "both Neutral and Friendly");
+        refused(
+            with(json!({ "neutral": true, "friendly": true })),
+            "both Neutral and Friendly",
+        );
         refused(with(json!({ "boss": false })), "boss: false");
         refused(with(json!({ "friendly": false })), "friendly: false");
         refused(with(json!({ "stance": -2.0 })), "stance: -2");
@@ -3563,16 +4007,42 @@ mod enemies_json_tests {
         refused(with(json!({ "types": [] })), "empty types");
         refused(with(json!({ "types": ["dragon", "death"] })), "not in the order");
         refused(with(json!({ "types": ["death", "death"] })), "not in the order");
-        refused(with(json!({ "defense": [100.0, 100.0, 100.0, 100.0] })), "4 defenses (5 expected)");
-        refused(with(json!({ "negation": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] })), "7 negations (8 expected)");
-        refused(with(json!({ "defense": [100.05, 100.0, 100.0, 100.0, 100.0] })), "100.05 can't be stored exactly");
-        refused(with(json!({ "negation": [-0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] })), "-0 can't be stored exactly");
+        refused(
+            with(json!({ "defense": [100.0, 100.0, 100.0, 100.0] })),
+            "4 defenses (5 expected)",
+        );
+        refused(
+            with(json!({ "negation": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] })),
+            "7 negations (8 expected)",
+        );
+        refused(
+            with(json!({ "defense": [100.05, 100.0, 100.0, 100.0, 100.0] })),
+            "100.05 can't be stored exactly",
+        );
+        refused(
+            with(json!({ "negation": [-0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] })),
+            "-0 can't be stored exactly",
+        );
         refused(with(json!({ "hp": 2596.5 })), "invalid type");
         refused(with(json!({ "npcParamIds": [-1] })), "invalid value");
-        refused(with(json!({ "ngPlus": { "hp": 4791.1625, "defense": [127.1, 127.1, 127.1, 127.1, 127.1] } })), "ngPlus.hp: 4791.1625");
-        refused(with(json!({ "ngPlus": { "hp": -0.0, "defense": [127.1, 127.1, 127.1, 127.1, 127.1] } })), "ngPlus.hp: -0");
-        refused(with(json!({ "ngPlus": { "hp": 1.0, "defense": [127.1, 127.1, 127.1, 127.1, 127.1], "radahnHpRate": 1.0512825 } })), "radahnHpRate: 1.0512825");
-        refused(with(json!({ "ngPlus": { "hp": 1.0, "defense": [127.1, 127.1, 127.1, 127.1] } })), "ngPlus: 4 defenses");
+        refused(
+            with(json!({ "ngPlus": { "hp": 4791.1625, "defense": [127.1, 127.1, 127.1, 127.1, 127.1] } })),
+            "ngPlus.hp: 4791.1625",
+        );
+        refused(
+            with(json!({ "ngPlus": { "hp": -0.0, "defense": [127.1, 127.1, 127.1, 127.1, 127.1] } })),
+            "ngPlus.hp: -0",
+        );
+        refused(
+            with(
+                json!({ "ngPlus": { "hp": 1.0, "defense": [127.1, 127.1, 127.1, 127.1, 127.1], "radahnHpRate": 1.0512825 } }),
+            ),
+            "radahnHpRate: 1.0512825",
+        );
+        refused(
+            with(json!({ "ngPlus": { "hp": 1.0, "defense": [127.1, 127.1, 127.1, 127.1] } })),
+            "ngPlus: 4 defenses",
+        );
         refused(with(json!({ "stanceDamageRate": 0.205 })), "stanceDamageRate: 0.205");
         refused(with(json!({ "hpBurnDamageRate": -0.0 })), "hpBurnDamageRate: -0");
         refused(with(json!({ "criticalEffects": {} })), "empty criticalEffects");
@@ -3585,7 +4055,8 @@ mod enemies_json_tests {
     #[test]
     fn archive_load_refuses_indices_out_of_their_tables() {
         let good = read(with(json!({}))).unwrap();
-        let load = |file: &EnemiesFile| EnemiesFile::from_archive(&rkyv::to_bytes::<rkyv::rancor::Error>(file).unwrap());
+        let load =
+            |file: &EnemiesFile| EnemiesFile::from_archive(&rkyv::to_bytes::<rkyv::rancor::Error>(file).unwrap());
         assert_eq!(load(&good).unwrap(), good);
         let refused = |change: &dyn Fn(&mut EnemiesFile), why: &str| {
             let mut file = good.clone();
@@ -3601,18 +4072,39 @@ mod enemies_json_tests {
         fn rare(file: &mut EnemiesFile) -> &mut RareEnemy {
             enemy(file).rare.as_mut().unwrap()
         }
-        refused(&|f| enemy(f).name = 1, "Enemy::name (names): index 1 out of range (table length 1)");
+        refused(
+            &|f| enemy(f).name = 1,
+            "Enemy::name (names): index 1 out of range (table length 1)",
+        );
         refused(&|f| enemy(f).defense = 3, "Enemy::defense (defenses): index 3");
-        refused(&|f| enemy(f).ng_plus.as_mut().unwrap().defense = 3, "EnemyNgPlus::defense (defenses): index 3");
+        refused(
+            &|f| enemy(f).ng_plus.as_mut().unwrap().defense = 3,
+            "EnemyNgPlus::defense (defenses): index 3",
+        );
         refused(&|f| f.areas[0].defense = 3, "EnemyArea::defense (defenses): index 3");
-        refused(&|f| f.areas[0].ng_plus_defense = 3, "EnemyArea::ng_plus_defense (defenses): index 3");
+        refused(
+            &|f| f.areas[0].ng_plus_defense = 3,
+            "EnemyArea::ng_plus_defense (defenses): index 3",
+        );
         refused(&|f| enemy(f).negation = 1, "Enemy::negation (negations): index 1");
-        refused(&|f| enemy(f).npc_param_ids = ItemRange { start: 1, len: 2 }, "Enemy::npc_param_ids (npc_param_ids): range 1..3");
+        refused(
+            &|f| enemy(f).npc_param_ids = ItemRange { start: 1, len: 2 },
+            "Enemy::npc_param_ids (npc_param_ids): range 1..3",
+        );
         refused(&|f| enemy(f).ripostes = 1, "Enemy::ripostes (ripostes): index 1");
         refused(&|f| enemy(f).types = EnemyTypes(16), "Enemy::types (bits): index 16");
-        refused(&|f| rare(f).critical_effects = Some(1), "RareEnemy::critical_effects (critical_effects): index 1");
-        refused(&|f| rare(f).stance_note = Some(0), "RareEnemy::stance_note (stance_notes): index 0");
-        refused(&|f| rare(f).riposte_notes = Some(1), "RareEnemy::riposte_notes (riposte_notes): index 1");
+        refused(
+            &|f| rare(f).critical_effects = Some(1),
+            "RareEnemy::critical_effects (critical_effects): index 1",
+        );
+        refused(
+            &|f| rare(f).stance_note = Some(0),
+            "RareEnemy::stance_note (stance_notes): index 0",
+        );
+        refused(
+            &|f| rare(f).riposte_notes = Some(1),
+            "RareEnemy::riposte_notes (riposte_notes): index 1",
+        );
     }
 
     #[test]
@@ -3629,13 +4121,30 @@ mod enemies_json_tests {
             let archived = unsafe { rkyv::access_unchecked::<ArchivedStored>(&bytes) };
             rkyv::deserialize::<Stored, rkyv::rancor::Error>(archived).map(|s| s.0)
         };
-        let none = StoredNgPlus { hp: u32::MAX, radahn_hp_rate: u32::MAX, defense: 0 };
+        let none = StoredNgPlus {
+            hp: u32::MAX,
+            radahn_hp_rate: u32::MAX,
+            defense: 0,
+        };
         assert_eq!(read(none).unwrap(), None);
         assert!(read(StoredNgPlus { defense: 1, ..none }).is_err());
-        assert!(read(StoredNgPlus { radahn_hp_rate: 0, ..none }).is_err());
+        assert!(read(StoredNgPlus {
+            radahn_hp_rate: 0,
+            ..none
+        })
+        .is_err());
         assert_eq!(
-            read(StoredNgPlus { hp: 1500, radahn_hp_rate: u32::MAX, defense: 2 }).unwrap(),
-            Some(EnemyNgPlus { hp: 1.5, defense: 2, radahn_hp_rate: None })
+            read(StoredNgPlus {
+                hp: 1500,
+                radahn_hp_rate: u32::MAX,
+                defense: 2
+            })
+            .unwrap(),
+            Some(EnemyNgPlus {
+                hp: 1.5,
+                defense: 2,
+                radahn_hp_rate: None
+            })
         );
     }
 }

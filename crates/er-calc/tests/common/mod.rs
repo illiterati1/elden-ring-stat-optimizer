@@ -65,16 +65,13 @@ pub fn request_fixtures() -> &'static [Value] {
 /// can be infinite, and results are compared in the same encoded form ([`encode`]).
 pub fn read_fixtures(name: &str) -> Vec<Value> {
     let file = std::fs::File::open(fixture_path(name)).expect("fixture file (npm run fixtures)");
-    let mut lines = BufReader::new(GzDecoder::new(file))
-        .lines()
-        .map(|line| line.unwrap());
+    let mut lines = BufReader::new(GzDecoder::new(file)).lines().map(|line| line.unwrap());
     let header: Value = serde_json::from_str(&lines.next().expect("header line")).unwrap();
     let graphs = header["graphs"].as_array().expect("graphs").clone();
     let interned = |key: &str| {
         header.get(key).map(|list| {
             let mut list = list.as_array().expect(key).clone();
-            list.iter_mut()
-                .for_each(|value| insert_graphs(value, &graphs));
+            list.iter_mut().for_each(|value| insert_graphs(value, &graphs));
             list
         })
     };
@@ -89,9 +86,7 @@ pub fn read_fixtures(name: &str) -> Vec<Value> {
             if interned.attacks.is_some() || interned.weapons.is_some() {
                 let attack_data = record["kind"] == "attackData";
                 interned.insert(&mut record, None);
-                if let (true, Some(id), Some(attacks)) =
-                    (attack_data, record["output"].as_u64(), &interned.attacks)
-                {
+                if let (true, Some(id), Some(attacks)) = (attack_data, record["output"].as_u64(), &interned.attacks) {
                     record["output"] = attacks[id as usize].clone();
                 }
             }
@@ -133,11 +128,7 @@ fn insert_graphs(value: &mut Value, graphs: &[Value]) {
         Value::Object(map) => {
             for (key, child) in map.iter_mut() {
                 if key == "calcCorrectGraphs" {
-                    for id in child
-                        .as_object_mut()
-                        .expect("calcCorrectGraphs")
-                        .values_mut()
-                    {
+                    for id in child.as_object_mut().expect("calcCorrectGraphs").values_mut() {
                         *id = graphs[id.as_u64().expect("graph id") as usize].clone();
                     }
                 } else {
@@ -145,9 +136,7 @@ fn insert_graphs(value: &mut Value, graphs: &[Value]) {
                 }
             }
         }
-        Value::Array(items) => items
-            .iter_mut()
-            .for_each(|item| insert_graphs(item, graphs)),
+        Value::Array(items) => items.iter_mut().for_each(|item| insert_graphs(item, graphs)),
         _ => {}
     }
 }
@@ -340,19 +329,10 @@ impl ser::Serializer for Encoder {
     fn serialize_unit_struct(self, _: &'static str) -> Result<Value, EncodeError> {
         Ok(Value::Null)
     }
-    fn serialize_unit_variant(
-        self,
-        _: &'static str,
-        _: u32,
-        variant: &'static str,
-    ) -> Result<Value, EncodeError> {
+    fn serialize_unit_variant(self, _: &'static str, _: u32, variant: &'static str) -> Result<Value, EncodeError> {
         Ok(Value::String(variant.into()))
     }
-    fn serialize_newtype_struct<T: ?Sized + Serialize>(
-        self,
-        _: &'static str,
-        value: &T,
-    ) -> Result<Value, EncodeError> {
+    fn serialize_newtype_struct<T: ?Sized + Serialize>(self, _: &'static str, value: &T) -> Result<Value, EncodeError> {
         value.serialize(self)
     }
     fn serialize_newtype_variant<T: ?Sized + Serialize>(
@@ -372,11 +352,7 @@ impl ser::Serializer for Encoder {
     fn serialize_tuple(self, len: usize) -> Result<SeqEncoder, EncodeError> {
         self.serialize_seq(Some(len))
     }
-    fn serialize_tuple_struct(
-        self,
-        _: &'static str,
-        len: usize,
-    ) -> Result<SeqEncoder, EncodeError> {
+    fn serialize_tuple_struct(self, _: &'static str, len: usize) -> Result<SeqEncoder, EncodeError> {
         self.serialize_seq(Some(len))
     }
     fn serialize_tuple_variant(
@@ -482,11 +458,7 @@ impl ser::SerializeMap for MapEncoder {
 impl ser::SerializeStruct for MapEncoder {
     type Ok = Value;
     type Error = EncodeError;
-    fn serialize_field<T: ?Sized + Serialize>(
-        &mut self,
-        key: &'static str,
-        value: &T,
-    ) -> Result<(), EncodeError> {
+    fn serialize_field<T: ?Sized + Serialize>(&mut self, key: &'static str, value: &T) -> Result<(), EncodeError> {
         self.map.insert(key.into(), value.serialize(Encoder)?);
         Ok(())
     }
@@ -498,11 +470,7 @@ impl ser::SerializeStruct for MapEncoder {
 impl ser::SerializeStructVariant for MapEncoder {
     type Ok = Value;
     type Error = EncodeError;
-    fn serialize_field<T: ?Sized + Serialize>(
-        &mut self,
-        key: &'static str,
-        value: &T,
-    ) -> Result<(), EncodeError> {
+    fn serialize_field<T: ?Sized + Serialize>(&mut self, key: &'static str, value: &T) -> Result<(), EncodeError> {
         self.map.insert(key.into(), value.serialize(Encoder)?);
         Ok(())
     }

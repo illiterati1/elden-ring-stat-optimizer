@@ -109,7 +109,11 @@ struct Collector {
 
 impl Collector {
     fn num(&mut self, x: f64, ty: &'static str) -> Result<(), E> {
-        let path = if self.path.is_empty() { "(root)".into() } else { self.path.clone() };
+        let path = if self.path.is_empty() {
+            "(root)".into()
+        } else {
+            self.path.clone()
+        };
         self.stats.entry(path).or_default().add(x, ty);
         Ok(())
     }
@@ -124,7 +128,13 @@ impl Collector {
 /// Names for the positions of the tuple structs
 fn position_name(name: &str, i: usize) -> String {
     let names: &[&str] = match name {
-        "Hit" => &["motion_value", "status_motion_value", "stance_motion_value", "physical_type", "details"],
+        "Hit" => &[
+            "motion_value",
+            "status_motion_value",
+            "stance_motion_value",
+            "physical_type",
+            "details",
+        ],
         "LeftHandRow" => &["motion_value", "stance_motion_value", "stamina", "physical_type"],
         _ => &[],
     };
@@ -303,15 +313,30 @@ impl<'a> ser::Serializer for &'a mut Collector {
     }
     fn serialize_seq(self, _: Option<usize>) -> Result<Compound<'a>, E> {
         let base = format!("{}[]", self.path);
-        Ok(Compound { c: self, base, name: "", index: 0 })
+        Ok(Compound {
+            c: self,
+            base,
+            name: "",
+            index: 0,
+        })
     }
     fn serialize_tuple(self, _: usize) -> Result<Compound<'a>, E> {
         let base = self.path.clone();
-        Ok(Compound { c: self, base, name: "", index: 0 })
+        Ok(Compound {
+            c: self,
+            base,
+            name: "",
+            index: 0,
+        })
     }
     fn serialize_tuple_struct(self, name: &'static str, _: usize) -> Result<Compound<'a>, E> {
         *self.instances.entry(name).or_default() += 1;
-        Ok(Compound { c: self, base: name.to_string(), name, index: 0 })
+        Ok(Compound {
+            c: self,
+            base: name.to_string(),
+            name,
+            index: 0,
+        })
     }
     fn serialize_tuple_variant(
         self,
@@ -320,15 +345,30 @@ impl<'a> ser::Serializer for &'a mut Collector {
         variant: &'static str,
         _: usize,
     ) -> Result<Compound<'a>, E> {
-        Ok(Compound { c: self, base: format!("{name}::{variant}"), name, index: 0 })
+        Ok(Compound {
+            c: self,
+            base: format!("{name}::{variant}"),
+            name,
+            index: 0,
+        })
     }
     fn serialize_map(self, _: Option<usize>) -> Result<Compound<'a>, E> {
         let base = format!("{}{{}}", self.path);
-        Ok(Compound { c: self, base, name: "", index: 0 })
+        Ok(Compound {
+            c: self,
+            base,
+            name: "",
+            index: 0,
+        })
     }
     fn serialize_struct(self, name: &'static str, _: usize) -> Result<Compound<'a>, E> {
         *self.instances.entry(name).or_default() += 1;
-        Ok(Compound { c: self, base: name.to_string(), name, index: 0 })
+        Ok(Compound {
+            c: self,
+            base: name.to_string(),
+            name,
+            index: 0,
+        })
     }
     fn serialize_struct_variant(
         self,
@@ -337,7 +377,12 @@ impl<'a> ser::Serializer for &'a mut Collector {
         variant: &'static str,
         _: usize,
     ) -> Result<Compound<'a>, E> {
-        Ok(Compound { c: self, base: format!("{name}::{variant}"), name, index: 0 })
+        Ok(Compound {
+            c: self,
+            base: format!("{name}::{variant}"),
+            name,
+            index: 0,
+        })
     }
 }
 
@@ -375,7 +420,10 @@ fn main() {
         ("buffable", &data.buffable),
     ];
     for (name, part) in parts {
-        let mut c = Collector { path: name.to_string(), ..Default::default() };
+        let mut c = Collector {
+            path: name.to_string(),
+            ..Default::default()
+        };
         part.run(&mut c).unwrap();
         println!("## {name}\n");
         println!("| field | type | count | set | min | max | most bits | value | most digits | value | most places | value | non-ints | f32 exact |");
@@ -394,7 +442,11 @@ fn main() {
                     .map_or(String::new(), |n| format!("{}/{n}", s.count)),
                 _ => String::new(),
             };
-            let nonfinite = if s.nonfinite > 0 { format!(" ({} NaN/inf)", s.nonfinite) } else { String::new() };
+            let nonfinite = if s.nonfinite > 0 {
+                format!(" ({} NaN/inf)", s.nonfinite)
+            } else {
+                String::new()
+            };
             println!(
                 "| `{path}` | {} | {}{nonfinite} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {}/{finite} |",
                 types.join("/"),

@@ -11,9 +11,9 @@
 //!
 //! cargo run --release -p er-calc --example stored_size
 
+use er_calc::archive::{StoredRareStepTiming, StoredStepTiming};
 use er_calc::optimizer::build::attack::{CriticalEffect, HpDamage, SkillUpkeep};
 use er_calc::optimizer::build::buffs::BuffEffect;
-use er_calc::archive::{StoredRareStepTiming, StoredStepTiming};
 use er_calc::requests::data::*;
 use er_calc::weapon::*;
 use serde::ser::{self, Serialize};
@@ -37,7 +37,11 @@ impl ser::Error for E {
 
 /// A serialized value as rkyv would hold it inline: size, alignment, and the struct it is
 const fn v(size: usize, align: usize) -> Val {
-    Val { size, align, name: None }
+    Val {
+        size,
+        align,
+        name: None,
+    }
 }
 #[derive(Clone, Copy)]
 struct Val {
@@ -53,8 +57,9 @@ const SHARED: [&str; 5] = [
     "Weapon.attackElementCorrect",
     "Weapon.scalingTiers",
 ];
-const KEYED_KEYS: [&str; 17] =
-    ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "str", "dex", "int", "fai", "arc"];
+const KEYED_KEYS: [&str; 17] = [
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "str", "dex", "int", "fai", "arc",
+];
 
 struct Sizer {
     path: String,
@@ -79,10 +84,18 @@ impl Sizer {
     fn named(&mut self, name: &'static str) -> Val {
         let name = if name == "Hit" { self.hit } else { name };
         match self.sizes.get(name) {
-            Some(&(size, align)) => Val { size, align, name: Some(name) },
+            Some(&(size, align)) => Val {
+                size,
+                align,
+                name: Some(name),
+            },
             None => {
                 self.missing.insert(name);
-                Val { size: 0, align: 1, name: Some(name) }
+                Val {
+                    size: 0,
+                    align: 1,
+                    name: Some(name),
+                }
             }
         }
     }
@@ -148,28 +161,90 @@ impl ser::Serializer for KeyText {
     fn serialize_u8(self, v: u8) -> Result<String, E> {
         Ok(v.to_string())
     }
-    fn serialize_bool(self, _: bool) -> Result<String, E> { Err(E("key".into())) }
-    fn serialize_i8(self, _: i8) -> Result<String, E> { Err(E("key".into())) }
-    fn serialize_i16(self, _: i16) -> Result<String, E> { Err(E("key".into())) }
-    fn serialize_u16(self, _: u16) -> Result<String, E> { Err(E("key".into())) }
-    fn serialize_f32(self, _: f32) -> Result<String, E> { Err(E("key".into())) }
-    fn serialize_f64(self, _: f64) -> Result<String, E> { Err(E("key".into())) }
-    fn serialize_char(self, _: char) -> Result<String, E> { Err(E("key".into())) }
-    fn serialize_bytes(self, _: &[u8]) -> Result<String, E> { Err(E("key".into())) }
-    fn serialize_none(self) -> Result<String, E> { Err(E("key".into())) }
-    fn serialize_some<T: ?Sized + Serialize>(self, _: &T) -> Result<String, E> { Err(E("key".into())) }
-    fn serialize_unit(self) -> Result<String, E> { Err(E("key".into())) }
-    fn serialize_unit_struct(self, _: &'static str) -> Result<String, E> { Err(E("key".into())) }
-    fn serialize_unit_variant(self, _: &'static str, _: u32, v: &'static str) -> Result<String, E> { Ok(v.into()) }
-    fn serialize_newtype_struct<T: ?Sized + Serialize>(self, _: &'static str, v: &T) -> Result<String, E> { v.serialize(self) }
-    fn serialize_newtype_variant<T: ?Sized + Serialize>(self, _: &'static str, _: u32, _: &'static str, _: &T) -> Result<String, E> { Err(E("key".into())) }
-    fn serialize_seq(self, _: Option<usize>) -> Result<Self::SerializeSeq, E> { Err(E("key".into())) }
-    fn serialize_tuple(self, _: usize) -> Result<Self::SerializeTuple, E> { Err(E("key".into())) }
-    fn serialize_tuple_struct(self, _: &'static str, _: usize) -> Result<Self::SerializeTupleStruct, E> { Err(E("key".into())) }
-    fn serialize_tuple_variant(self, _: &'static str, _: u32, _: &'static str, _: usize) -> Result<Self::SerializeTupleVariant, E> { Err(E("key".into())) }
-    fn serialize_map(self, _: Option<usize>) -> Result<Self::SerializeMap, E> { Err(E("key".into())) }
-    fn serialize_struct(self, _: &'static str, _: usize) -> Result<Self::SerializeStruct, E> { Err(E("key".into())) }
-    fn serialize_struct_variant(self, _: &'static str, _: u32, _: &'static str, _: usize) -> Result<Self::SerializeStructVariant, E> { Err(E("key".into())) }
+    fn serialize_bool(self, _: bool) -> Result<String, E> {
+        Err(E("key".into()))
+    }
+    fn serialize_i8(self, _: i8) -> Result<String, E> {
+        Err(E("key".into()))
+    }
+    fn serialize_i16(self, _: i16) -> Result<String, E> {
+        Err(E("key".into()))
+    }
+    fn serialize_u16(self, _: u16) -> Result<String, E> {
+        Err(E("key".into()))
+    }
+    fn serialize_f32(self, _: f32) -> Result<String, E> {
+        Err(E("key".into()))
+    }
+    fn serialize_f64(self, _: f64) -> Result<String, E> {
+        Err(E("key".into()))
+    }
+    fn serialize_char(self, _: char) -> Result<String, E> {
+        Err(E("key".into()))
+    }
+    fn serialize_bytes(self, _: &[u8]) -> Result<String, E> {
+        Err(E("key".into()))
+    }
+    fn serialize_none(self) -> Result<String, E> {
+        Err(E("key".into()))
+    }
+    fn serialize_some<T: ?Sized + Serialize>(self, _: &T) -> Result<String, E> {
+        Err(E("key".into()))
+    }
+    fn serialize_unit(self) -> Result<String, E> {
+        Err(E("key".into()))
+    }
+    fn serialize_unit_struct(self, _: &'static str) -> Result<String, E> {
+        Err(E("key".into()))
+    }
+    fn serialize_unit_variant(self, _: &'static str, _: u32, v: &'static str) -> Result<String, E> {
+        Ok(v.into())
+    }
+    fn serialize_newtype_struct<T: ?Sized + Serialize>(self, _: &'static str, v: &T) -> Result<String, E> {
+        v.serialize(self)
+    }
+    fn serialize_newtype_variant<T: ?Sized + Serialize>(
+        self,
+        _: &'static str,
+        _: u32,
+        _: &'static str,
+        _: &T,
+    ) -> Result<String, E> {
+        Err(E("key".into()))
+    }
+    fn serialize_seq(self, _: Option<usize>) -> Result<Self::SerializeSeq, E> {
+        Err(E("key".into()))
+    }
+    fn serialize_tuple(self, _: usize) -> Result<Self::SerializeTuple, E> {
+        Err(E("key".into()))
+    }
+    fn serialize_tuple_struct(self, _: &'static str, _: usize) -> Result<Self::SerializeTupleStruct, E> {
+        Err(E("key".into()))
+    }
+    fn serialize_tuple_variant(
+        self,
+        _: &'static str,
+        _: u32,
+        _: &'static str,
+        _: usize,
+    ) -> Result<Self::SerializeTupleVariant, E> {
+        Err(E("key".into()))
+    }
+    fn serialize_map(self, _: Option<usize>) -> Result<Self::SerializeMap, E> {
+        Err(E("key".into()))
+    }
+    fn serialize_struct(self, _: &'static str, _: usize) -> Result<Self::SerializeStruct, E> {
+        Err(E("key".into()))
+    }
+    fn serialize_struct_variant(
+        self,
+        _: &'static str,
+        _: u32,
+        _: &'static str,
+        _: usize,
+    ) -> Result<Self::SerializeStructVariant, E> {
+        Err(E("key".into()))
+    }
 }
 
 impl Compound<'_> {
@@ -198,7 +273,9 @@ impl Compound<'_> {
                 let row = format!("{}{{}}", self.base);
                 if keyed {
                     // sparse: (u8 key, value) entries
-                    let Some(first) = self.vals.first().copied() else { return Ok(v(8, 4)) };
+                    let Some(first) = self.vals.first().copied() else {
+                        return Ok(v(8, 4));
+                    };
                     let entry = round_up(1, first.align) + first.size;
                     let entry = round_up(entry, first.align);
                     self.s.add(row, self.vals.len(), entry * self.vals.len());
@@ -246,7 +323,12 @@ macro_rules! compound_impls {
         }
     )*};
 }
-compound_impls!(SerializeSeq::serialize_element, SerializeTuple::serialize_element, SerializeTupleStruct::serialize_field, SerializeTupleVariant::serialize_field);
+compound_impls!(
+    SerializeSeq::serialize_element,
+    SerializeTuple::serialize_element,
+    SerializeTupleStruct::serialize_field,
+    SerializeTupleVariant::serialize_field
+);
 
 impl ser::SerializeMap for Compound<'_> {
     type Ok = Val;
@@ -313,19 +395,43 @@ impl<'a> ser::Serializer for &'a mut Sizer {
     type SerializeStruct = Compound<'a>;
     type SerializeStructVariant = Compound<'a>;
 
-    fn serialize_bool(self, _: bool) -> Result<Val, E> { Ok(v(1, 1)) }
-    fn serialize_i8(self, _: i8) -> Result<Val, E> { Ok(v(1, 1)) }
-    fn serialize_i16(self, _: i16) -> Result<Val, E> { Ok(v(2, 2)) }
-    fn serialize_i32(self, _: i32) -> Result<Val, E> { Ok(v(4, 4)) }
-    fn serialize_i64(self, _: i64) -> Result<Val, E> { Ok(v(8, 8)) }
-    fn serialize_u8(self, _: u8) -> Result<Val, E> { Ok(v(1, 1)) }
-    fn serialize_u16(self, _: u16) -> Result<Val, E> { Ok(v(2, 2)) }
-    fn serialize_u32(self, _: u32) -> Result<Val, E> { Ok(v(4, 4)) }
+    fn serialize_bool(self, _: bool) -> Result<Val, E> {
+        Ok(v(1, 1))
+    }
+    fn serialize_i8(self, _: i8) -> Result<Val, E> {
+        Ok(v(1, 1))
+    }
+    fn serialize_i16(self, _: i16) -> Result<Val, E> {
+        Ok(v(2, 2))
+    }
+    fn serialize_i32(self, _: i32) -> Result<Val, E> {
+        Ok(v(4, 4))
+    }
+    fn serialize_i64(self, _: i64) -> Result<Val, E> {
+        Ok(v(8, 8))
+    }
+    fn serialize_u8(self, _: u8) -> Result<Val, E> {
+        Ok(v(1, 1))
+    }
+    fn serialize_u16(self, _: u16) -> Result<Val, E> {
+        Ok(v(2, 2))
+    }
+    fn serialize_u32(self, _: u32) -> Result<Val, E> {
+        Ok(v(4, 4))
+    }
     // usize/u64 archive as 4 bytes in rkyv's default (32-bit) layout for usize; u64 fields are rare
-    fn serialize_u64(self, _: u64) -> Result<Val, E> { Ok(v(4, 4)) }
-    fn serialize_f32(self, _: f32) -> Result<Val, E> { Ok(v(4, 4)) }
-    fn serialize_f64(self, _: f64) -> Result<Val, E> { Ok(v(8, 8)) }
-    fn serialize_char(self, _: char) -> Result<Val, E> { Ok(v(4, 4)) }
+    fn serialize_u64(self, _: u64) -> Result<Val, E> {
+        Ok(v(4, 4))
+    }
+    fn serialize_f32(self, _: f32) -> Result<Val, E> {
+        Ok(v(4, 4))
+    }
+    fn serialize_f64(self, _: f64) -> Result<Val, E> {
+        Ok(v(8, 8))
+    }
+    fn serialize_char(self, _: char) -> Result<Val, E> {
+        Ok(v(4, 4))
+    }
     fn serialize_str(self, s: &str) -> Result<Val, E> {
         if s.len() > 8 {
             let row = format!("{} (text)", self.path);
@@ -339,10 +445,18 @@ impl<'a> ser::Serializer for &'a mut Sizer {
         Ok(v(8, 4))
     }
     // Option: in lists only for curves (NaN holes), as plain f64
-    fn serialize_none(self) -> Result<Val, E> { Ok(v(8, 8)) }
-    fn serialize_some<T: ?Sized + Serialize>(self, value: &T) -> Result<Val, E> { value.serialize(self) }
-    fn serialize_unit(self) -> Result<Val, E> { Ok(v(0, 1)) }
-    fn serialize_unit_struct(self, name: &'static str) -> Result<Val, E> { Ok(self.named(name)) }
+    fn serialize_none(self) -> Result<Val, E> {
+        Ok(v(8, 8))
+    }
+    fn serialize_some<T: ?Sized + Serialize>(self, value: &T) -> Result<Val, E> {
+        value.serialize(self)
+    }
+    fn serialize_unit(self) -> Result<Val, E> {
+        Ok(v(0, 1))
+    }
+    fn serialize_unit_struct(self, name: &'static str) -> Result<Val, E> {
+        Ok(self.named(name))
+    }
     fn serialize_unit_variant(self, name: &'static str, _: u32, _: &'static str) -> Result<Val, E> {
         Ok(self.named(name))
     }
@@ -363,36 +477,96 @@ impl<'a> ser::Serializer for &'a mut Sizer {
     }
     fn serialize_seq(self, _: Option<usize>) -> Result<Compound<'a>, E> {
         let base = self.path.clone();
-        Ok(Compound { s: self, base, kind: Kind::Seq, vals: vec![], keys: vec![] })
+        Ok(Compound {
+            s: self,
+            base,
+            kind: Kind::Seq,
+            vals: vec![],
+            keys: vec![],
+        })
     }
     fn serialize_tuple(self, _: usize) -> Result<Compound<'a>, E> {
         let base = self.path.clone();
-        Ok(Compound { s: self, base, kind: Kind::Tuple, vals: vec![], keys: vec![] })
+        Ok(Compound {
+            s: self,
+            base,
+            kind: Kind::Tuple,
+            vals: vec![],
+            keys: vec![],
+        })
     }
     fn serialize_tuple_struct(self, name: &'static str, _: usize) -> Result<Compound<'a>, E> {
         let val = self.named(name);
-        Ok(Compound { s: self, base: name.into(), kind: Kind::Fixed(val), vals: vec![], keys: vec![] })
+        Ok(Compound {
+            s: self,
+            base: name.into(),
+            kind: Kind::Fixed(val),
+            vals: vec![],
+            keys: vec![],
+        })
     }
-    fn serialize_tuple_variant(self, name: &'static str, _: u32, variant: &'static str, _: usize) -> Result<Compound<'a>, E> {
+    fn serialize_tuple_variant(
+        self,
+        name: &'static str,
+        _: u32,
+        variant: &'static str,
+        _: usize,
+    ) -> Result<Compound<'a>, E> {
         let val = self.named(name);
-        Ok(Compound { s: self, base: format!("{name}::{variant}"), kind: Kind::Fixed(val), vals: vec![], keys: vec![] })
+        Ok(Compound {
+            s: self,
+            base: format!("{name}::{variant}"),
+            kind: Kind::Fixed(val),
+            vals: vec![],
+            keys: vec![],
+        })
     }
     fn serialize_map(self, _: Option<usize>) -> Result<Compound<'a>, E> {
         if self.path == "Buff.effects[]" {
             // BuffDataEffect has a #[serde(flatten)] field, so serde writes it as a map
             let val = self.named("BuffDataEffect");
-            return Ok(Compound { s: self, base: "BuffDataEffect".into(), kind: Kind::Fixed(val), vals: vec![], keys: vec![] });
+            return Ok(Compound {
+                s: self,
+                base: "BuffDataEffect".into(),
+                kind: Kind::Fixed(val),
+                vals: vec![],
+                keys: vec![],
+            });
         }
         let base = self.path.clone();
-        Ok(Compound { s: self, base, kind: Kind::Map, vals: vec![], keys: vec![] })
+        Ok(Compound {
+            s: self,
+            base,
+            kind: Kind::Map,
+            vals: vec![],
+            keys: vec![],
+        })
     }
     fn serialize_struct(self, name: &'static str, _: usize) -> Result<Compound<'a>, E> {
         let val = self.named(name);
-        Ok(Compound { s: self, base: name.into(), kind: Kind::Fixed(val), vals: vec![], keys: vec![] })
+        Ok(Compound {
+            s: self,
+            base: name.into(),
+            kind: Kind::Fixed(val),
+            vals: vec![],
+            keys: vec![],
+        })
     }
-    fn serialize_struct_variant(self, name: &'static str, _: u32, variant: &'static str, _: usize) -> Result<Compound<'a>, E> {
+    fn serialize_struct_variant(
+        self,
+        name: &'static str,
+        _: u32,
+        variant: &'static str,
+        _: usize,
+    ) -> Result<Compound<'a>, E> {
         let val = self.named(name);
-        Ok(Compound { s: self, base: format!("{name}::{variant}"), kind: Kind::Fixed(val), vals: vec![], keys: vec![] })
+        Ok(Compound {
+            s: self,
+            base: format!("{name}::{variant}"),
+            kind: Kind::Fixed(val),
+            vals: vec![],
+            keys: vec![],
+        })
     }
 }
 
@@ -409,18 +583,75 @@ macro_rules! sizes {
 
 fn main() {
     let mut sizes = sizes!(
-        Weapon, WeaponReinforce, WeaponLevelOverride, AmmoShots, Correct, EnemyType, EnemyTypeRates,
-        Curve, MotionValue, HitOwnAttack, Cancels, Landing, RareStepTiming, Attack,
-        LeftHandRow, PooledMoveset, MovesetsFile, BuffKind, ArmorSlot, BuffType,
-        HpRange, BuffDataEffect, Buff, AmmoClass, AmmoWeaponBonus, AmmoGroup, AshOfWar, AshWeapon,
-        Hands, SkillButton, FollowUp, ExtraHit, SkillPartTiming, SkillHits, Skill,
-        Ashes, Enemy, RareEnemy, EnemyArea, EnemiesFile, BuffEffect, SkillUpkeep, CriticalEffect, HpDamage,
-        er_calc::optimizer::defense::PhysicalType, er_calc::attributes::Attribute,
+        Weapon,
+        WeaponReinforce,
+        WeaponLevelOverride,
+        AmmoShots,
+        Correct,
+        EnemyType,
+        EnemyTypeRates,
+        Curve,
+        MotionValue,
+        HitOwnAttack,
+        Cancels,
+        Landing,
+        RareStepTiming,
+        Attack,
+        LeftHandRow,
+        PooledMoveset,
+        MovesetsFile,
+        BuffKind,
+        ArmorSlot,
+        BuffType,
+        HpRange,
+        BuffDataEffect,
+        Buff,
+        AmmoClass,
+        AmmoWeaponBonus,
+        AmmoGroup,
+        AshOfWar,
+        AshWeapon,
+        Hands,
+        SkillButton,
+        FollowUp,
+        ExtraHit,
+        SkillPartTiming,
+        SkillHits,
+        Skill,
+        Ashes,
+        Enemy,
+        RareEnemy,
+        EnemyArea,
+        EnemiesFile,
+        BuffEffect,
+        SkillUpkeep,
+        CriticalEffect,
+        HpDamage,
+        er_calc::optimizer::defense::PhysicalType,
+        er_calc::attributes::Attribute,
         er_calc::optimizer::build::buffs::Hand,
     );
-    sizes.insert("StepTiming", (size_of::<rkyv::Archived<StoredStepTiming>>(), std::mem::align_of::<rkyv::Archived<StoredStepTiming>>()));
-    sizes.insert("MovesetHit", (size_of::<rkyv::Archived<MovesetHit>>(), std::mem::align_of::<rkyv::Archived<MovesetHit>>()));
-    sizes.insert("AshHit", (size_of::<rkyv::Archived<AshHit>>(), std::mem::align_of::<rkyv::Archived<AshHit>>()));
+    sizes.insert(
+        "StepTiming",
+        (
+            size_of::<rkyv::Archived<StoredStepTiming>>(),
+            std::mem::align_of::<rkyv::Archived<StoredStepTiming>>(),
+        ),
+    );
+    sizes.insert(
+        "MovesetHit",
+        (
+            size_of::<rkyv::Archived<MovesetHit>>(),
+            std::mem::align_of::<rkyv::Archived<MovesetHit>>(),
+        ),
+    );
+    sizes.insert(
+        "AshHit",
+        (
+            size_of::<rkyv::Archived<AshHit>>(),
+            std::mem::align_of::<rkyv::Archived<AshHit>>(),
+        ),
+    );
 
     let read = |f: &str| std::fs::read_to_string(format!("public/{f}")).unwrap();
     let files = GameDataFiles {
@@ -468,7 +699,10 @@ fn main() {
         }
         let est: usize = s.rows.values().map(|r| r.1).sum();
         let actual = std::fs::metadata(format!("/tmp/rkyv-spike/{name}.rkyv")).map_or(0, |m| m.len() as usize);
-        println!("| {name} | {est} | {actual} | {:+.1}% |", (est as f64 / actual as f64 - 1.0) * 100.0);
+        println!(
+            "| {name} | {est} | {actual} | {:+.1}% |",
+            (est as f64 / actual as f64 - 1.0) * 100.0
+        );
         est_total += est;
         act_total += actual;
         for (row, (items, bytes)) in s.rows {
@@ -476,7 +710,10 @@ fn main() {
         }
         missing.extend(s.missing);
     }
-    println!("| **total** | {est_total} | {act_total} | {:+.1}% |\n", (est_total as f64 / act_total as f64 - 1.0) * 100.0);
+    println!(
+        "| **total** | {est_total} | {act_total} | {:+.1}% |\n",
+        (est_total as f64 / act_total as f64 - 1.0) * 100.0
+    );
     if !missing.is_empty() {
         println!("Types without a size (counted as 0): {missing:?}\n");
     }
@@ -518,40 +755,80 @@ fn movesets_rows(m: &MovesetsFile) -> BTreeMap<String, (usize, usize)> {
     add("weapons{} (entries + table)", n, entry * n + capacity * 5 + 16);
     let (k, b) = text(&mut m.weapons.keys());
     add("weapons{} key text", k, b);
-    let attacks: usize = m.weapons.values()
+    let attacks: usize = m
+        .weapons
+        .values()
         .flat_map(|w| [&w.one_handed_attacks, &w.two_handed_attacks])
         .map(|a| a.len())
         .sum();
-    add("PooledMoveset.{1h,2h}[] (Attack records)", attacks, attacks * size_of::<Archived<Attack>>());
+    add(
+        "PooledMoveset.{1h,2h}[] (Attack records)",
+        attacks,
+        attacks * size_of::<Archived<Attack>>(),
+    );
     add("attack_names[]", m.attack_names.len(), m.attack_names.len() * 8);
     let (k, b) = text(&mut m.attack_names.iter());
     add("attack_names[] (text)", k, b);
     add("hit_kinds[]", m.hit_kinds.len(), m.hit_kinds.len() * 8);
     add("hit_lists[]", m.hit_lists.len(), m.hit_lists.len() * 2);
     add("hit_steps[]", m.hit_steps.len(), m.hit_steps.len() * 2);
-    add("MovesetHit (records)", m.hits.len(), m.hits.len() * size_of::<Archived<MovesetHit>>());
-    let by_type = m.hits.iter().filter(|h| matches!(h.motion_value, MotionValue::ByType(_))).count();
+    add(
+        "MovesetHit (records)",
+        m.hits.len(),
+        m.hits.len() * size_of::<Archived<MovesetHit>>(),
+    );
+    let by_type = m
+        .hits
+        .iter()
+        .filter(|h| matches!(h.motion_value, MotionValue::ByType(_)))
+        .count();
     add("MovesetHit.motion_value by type (boxed [u8; 5])", by_type, by_type * 5);
     let own: Vec<&HitOwnAttack> = m.hits.iter().filter_map(|h| h.own_attack.as_deref()).collect();
-    add("HitOwnAttack (records)", own.len(), own.len() * size_of::<Archived<HitOwnAttack>>());
+    add(
+        "HitOwnAttack (records)",
+        own.len(),
+        own.len() * size_of::<Archived<HitOwnAttack>>(),
+    );
     let flat: usize = own.iter().filter_map(|o| o.flat.as_ref()).map(Vec::len).sum();
     add("HitOwnAttack.flat[]", flat, flat);
-    let rates: usize = own.iter().filter_map(|o| o.correct.as_ref())
+    let rates: usize = own
+        .iter()
+        .filter_map(|o| o.correct.as_ref())
         .flat_map(|c| c.0.iter().flatten())
         .flat_map(|a| a.0.iter().flatten())
         .filter(|c| matches!(c, Correct::Rate(_)))
         .count();
     add("HitOwnAttack.correct rates[]", rates, rates * 2);
     add("timing_lists[]", m.timing_lists.len(), m.timing_lists.len() * 2);
-    add("StepTiming (records)", m.steps.len(), m.steps.len() * size_of::<Archived<StoredStepTiming>>());
+    add(
+        "StepTiming (records)",
+        m.steps.len(),
+        m.steps.len() * size_of::<Archived<StoredStepTiming>>(),
+    );
     // archived with the landing, if any
-    let rare = m.steps.iter().filter(|s| StoredStepTiming::from(*s).rare.is_some()).count();
-    add("RareStepTiming + landing (records)", rare, rare * size_of::<Archived<StoredRareStepTiming>>());
+    let rare = m
+        .steps
+        .iter()
+        .filter(|s| StoredStepTiming::from(*s).rare.is_some())
+        .count();
+    add(
+        "RareStepTiming + landing (records)",
+        rare,
+        rare * size_of::<Archived<StoredRareStepTiming>>(),
+    );
     add("hit_times[]", m.hit_times.len(), m.hit_times.len() * 2);
     add("hit_stamina[]", m.hit_stamina.len(), m.hit_stamina.len());
-    add("left_hand_tables[]", m.left_hand_tables.len(), m.left_hand_tables.len() * 8);
+    add(
+        "left_hand_tables[]",
+        m.left_hand_tables.len(),
+        m.left_hand_tables.len() * 8,
+    );
     let rows_count: usize = m.left_hand_tables.iter().map(Vec::len).sum();
-    add("LeftHandRow (records)", rows_count, rows_count * size_of::<Archived<LeftHandRow>>());
+    add(
+        "LeftHandRow (records)",
+        rows_count,
+        rows_count * size_of::<Archived<LeftHandRow>>(),
+    );
     rows
 }
 
@@ -579,11 +856,19 @@ fn enemies_rows(f: &EnemiesFile) -> BTreeMap<String, (usize, usize)> {
         (long.len(), long.iter().sum())
     }
     add("(root)", 1, size_of::<Archived<EnemiesFile>>());
-    add("EnemyArea (records)", f.areas.len(), f.areas.len() * size_of::<Archived<EnemyArea>>());
+    add(
+        "EnemyArea (records)",
+        f.areas.len(),
+        f.areas.len() * size_of::<Archived<EnemyArea>>(),
+    );
     let (k, b) = text(f.areas.iter().flat_map(|a| [&a.name, &a.region]));
     add("EnemyArea.{name,region} (text)", k, b);
     let enemies: Vec<&Enemy> = f.areas.iter().flat_map(|a| &a.enemies).collect();
-    add("Enemy (records)", enemies.len(), enemies.len() * size_of::<Archived<Enemy>>());
+    add(
+        "Enemy (records)",
+        enemies.len(),
+        enemies.len() * size_of::<Archived<Enemy>>(),
+    );
     let rare = enemies.iter().filter(|e| e.rare.is_some()).count();
     add("RareEnemy (records)", rare, rare * size_of::<Archived<RareEnemy>>());
     add("names[]", f.names.len(), f.names.len() * 8);
@@ -593,12 +878,30 @@ fn enemies_rows(f: &EnemiesFile) -> BTreeMap<String, (usize, usize)> {
     add("negations[]", f.negations.len(), f.negations.len() * 16);
     add("npc_param_ids[]", f.npc_param_ids.len(), f.npc_param_ids.len() * 4);
     let riposte_items: usize = f.ripostes.iter().map(Vec::len).sum();
-    add("ripostes[][]", f.ripostes.len() + riposte_items, f.ripostes.len() * 8 + riposte_items * 8);
+    add(
+        "ripostes[][]",
+        f.ripostes.len() + riposte_items,
+        f.ripostes.len() * 8 + riposte_items * 8,
+    );
     let effects: usize = f.critical_effects.iter().map(|m| m.len()).sum();
-    add("critical_effects[]{}", effects, f.critical_effects.iter().map(|m| 8 + map_bytes(m.len(), size_of::<Archived<CriticalEffect>>())).sum());
+    add(
+        "critical_effects[]{}",
+        effects,
+        f.critical_effects
+            .iter()
+            .map(|m| 8 + map_bytes(m.len(), size_of::<Archived<CriticalEffect>>()))
+            .sum(),
+    );
     let (k, b) = text(f.stance_notes.iter());
     add("stance_notes[] (text)", k, f.stance_notes.len() * 8 + b);
-    add("riposte_notes[]{}", f.riposte_notes.len(), f.riposte_notes.iter().map(|m| 8 + map_bytes(m.len(), 8) + text(m.values()).1 + text(m.keys()).1).sum());
+    add(
+        "riposte_notes[]{}",
+        f.riposte_notes.len(),
+        f.riposte_notes
+            .iter()
+            .map(|m| 8 + map_bytes(m.len(), 8) + text(m.values()).1 + text(m.keys()).1)
+            .sum(),
+    );
     rows
 }
 
@@ -621,78 +924,171 @@ fn ashes_rows(m: &Ashes) -> BTreeMap<String, (usize, usize)> {
         (texts.len(), texts.len() * 8 + text(texts.into_iter()).1)
     }
     add("(root)", 1, size_of::<Archived<Ashes>>());
-    add("AshOfWar (records)", m.ashes.len(), m.ashes.len() * size_of::<Archived<AshOfWar>>());
+    add(
+        "AshOfWar (records)",
+        m.ashes.len(),
+        m.ashes.len() * size_of::<Archived<AshOfWar>>(),
+    );
     let (k, b) = text(m.ashes.iter().map(|a| &a.name));
     add("AshOfWar.name (text)", k, b);
     let mounts: usize = m.ashes.iter().map(|a| a.mounts.len() + a.affinities.len()).sum();
     add("AshOfWar.{mounts,affinities}[]", mounts, mounts);
-    add("weapons{} (entries + table)", m.weapons.len(), map_bytes(m.weapons.len(), size_of::<Archived<AshWeapon>>()));
+    add(
+        "weapons{} (entries + table)",
+        m.weapons.len(),
+        map_bytes(m.weapons.len(), size_of::<Archived<AshWeapon>>()),
+    );
     let (k, b) = text(m.weapons.keys());
     add("weapons{} key text", k, b);
     let (k, b) = text(m.weapons.values().map(|w| &w.skill));
     add("AshWeapon.skill (text)", k, b);
-    add("skills{} (entries + table)", m.skills.len(), map_bytes(m.skills.len(), size_of::<Archived<Skill>>()));
+    add(
+        "skills{} (entries + table)",
+        m.skills.len(),
+        map_bytes(m.skills.len(), size_of::<Archived<Skill>>()),
+    );
     let (k, b) = text(m.skills.keys());
     add("skills{} key text", k, b);
     let generic = m.skills.values().filter(|s| s.generic.is_some()).count();
-    add("Skill.generic (boxed SkillHits)", generic, generic * size_of::<Archived<SkillHits>>());
+    add(
+        "Skill.generic (boxed SkillHits)",
+        generic,
+        generic * size_of::<Archived<SkillHits>>(),
+    );
     let hits_size = size_of::<Archived<SkillHits>>();
-    for (row, maps) in [("Skill.classes{}", m.skills.values().map(|s| &s.classes).collect::<Vec<_>>()),
-                        ("Skill.unique{}", m.skills.values().map(|s| &s.unique).collect())] {
+    for (row, maps) in [
+        (
+            "Skill.classes{}",
+            m.skills.values().map(|s| &s.classes).collect::<Vec<_>>(),
+        ),
+        ("Skill.unique{}", m.skills.values().map(|s| &s.unique).collect()),
+    ] {
         let n: usize = maps.iter().map(|map| map.len()).sum();
-        add(&format!("{row} (entries + table)"), n, maps.iter().map(|map| map_bytes(map.len(), hits_size)).sum());
+        add(
+            &format!("{row} (entries + table)"),
+            n,
+            maps.iter().map(|map| map_bytes(map.len(), hits_size)).sum(),
+        );
         let (k, b) = text(maps.iter().flat_map(|map| map.keys()));
         add(&format!("{row} key text"), k, b);
     }
     let (k, b) = boxed_text(m.skills.values().flat_map(|s| [&s.note, &s.label]));
     add("Skill.{note,label} (boxed text)", k, b);
-    let versions: Vec<&SkillHits> = m.skills.values()
+    let versions: Vec<&SkillHits> = m
+        .skills
+        .values()
         .flat_map(|s| s.generic.iter().chain(s.classes.values()).chain(s.unique.values()))
         .collect();
     let parts: usize = versions.iter().map(|v| v.timing.len()).sum();
-    add("SkillHits.timing[] (TimedPart records)", parts, parts * size_of::<Archived<TimedPart>>());
+    add(
+        "SkillHits.timing[] (TimedPart records)",
+        parts,
+        parts * size_of::<Archived<TimedPart>>(),
+    );
     let rare: Vec<&RareSkillHits> = versions.iter().filter_map(|v| v.rare.as_deref()).collect();
-    add("RareSkillHits (records)", rare.len(), rare.len() * size_of::<Archived<RareSkillHits>>());
+    add(
+        "RareSkillHits (records)",
+        rare.len(),
+        rare.len() * size_of::<Archived<RareSkillHits>>(),
+    );
     let ammo: usize = rare.iter().map(|r| r.ammo.len()).sum();
-    add("RareSkillHits.ammo{} (entries + table)", ammo, rare.iter().map(|r| map_bytes(r.ammo.len(), size_of::<Archived<ItemRange>>())).sum());
-    let extra: usize = rare.iter().flat_map(|r| r.extra_hits.values()).flatten().map(Vec::len).sum();
+    add(
+        "RareSkillHits.ammo{} (entries + table)",
+        ammo,
+        rare.iter()
+            .map(|r| map_bytes(r.ammo.len(), size_of::<Archived<ItemRange>>()))
+            .sum(),
+    );
+    let extra: usize = rare
+        .iter()
+        .flat_map(|r| r.extra_hits.values())
+        .flatten()
+        .map(Vec::len)
+        .sum();
     let extra_lists: usize = rare.iter().flat_map(|r| r.extra_hits.values()).map(Vec::len).sum();
-    add("RareSkillHits.extraHits (estimated)", extra,
-        rare.iter().map(|r| map_bytes(r.extra_hits.len(), 8)).sum::<usize>() + extra_lists * 8 + extra * size_of::<Archived<ExtraHit>>());
+    add(
+        "RareSkillHits.extraHits (estimated)",
+        extra,
+        rare.iter().map(|r| map_bytes(r.extra_hits.len(), 8)).sum::<usize>()
+            + extra_lists * 8
+            + extra * size_of::<Archived<ExtraHit>>(),
+    );
     let (k, b) = text(m.hit_kinds.iter().chain(&m.part_labels));
-    add("hit_kinds[], part_labels[]", m.hit_kinds.len() + m.part_labels.len(), (m.hit_kinds.len() + m.part_labels.len()) * 8 + b);
+    add(
+        "hit_kinds[], part_labels[]",
+        m.hit_kinds.len() + m.part_labels.len(),
+        (m.hit_kinds.len() + m.part_labels.len()) * 8 + b,
+    );
     let _ = k;
     let cat_items: usize = m.categories.iter().map(Vec::len).sum();
-    add("categories[][] (lists + numbers)", m.categories.len(), m.categories.len() * 8 + cat_items * 2);
-    add("AshHit (records)", m.hits.len(), m.hits.len() * size_of::<Archived<AshHit>>());
-    let by_type: usize = m.hits.iter().map(|h| match &h.motion_value {
-        MotionValue::ByType(v) if v.iter().all(|&k| k <= 255.0) => 5,
-        MotionValue::ByType(_) => 10,
-        MotionValue::One(_) => 0,
-    }).sum();
+    add(
+        "categories[][] (lists + numbers)",
+        m.categories.len(),
+        m.categories.len() * 8 + cat_items * 2,
+    );
+    add(
+        "AshHit (records)",
+        m.hits.len(),
+        m.hits.len() * size_of::<Archived<AshHit>>(),
+    );
+    let by_type: usize = m
+        .hits
+        .iter()
+        .map(|h| match &h.motion_value {
+            MotionValue::ByType(v) if v.iter().all(|&k| k <= 255.0) => 5,
+            MotionValue::ByType(_) => 10,
+            MotionValue::One(_) => 0,
+        })
+        .sum();
     add("AshHit.motion_value by type (boxed)", by_type / 5, by_type);
     let rare: Vec<&RareAshHit> = m.hits.iter().filter_map(|h| h.rare.as_deref()).collect();
-    add("RareAshHit (records)", rare.len(), rare.len() * size_of::<Archived<RareAshHit>>());
+    add(
+        "RareAshHit (records)",
+        rare.len(),
+        rare.len() * size_of::<Archived<RareAshHit>>(),
+    );
     let flat: usize = rare.iter().map(|r| r.flat.len()).sum();
     add("RareAshHit.flat[]", flat, flat * 2);
     let buff: usize = rare.iter().map(|r| r.buff.len()).sum();
     add("RareAshHit.buff[]", buff, buff);
-    let corrects: HashSet<*const er_calc::requests::data::AttackElementCorrect> =
-        rare.iter().filter_map(|r| r.correct.as_ref().map(std::sync::Arc::as_ptr)).collect();
+    let corrects: HashSet<*const er_calc::requests::data::AttackElementCorrect> = rare
+        .iter()
+        .filter_map(|r| r.correct.as_ref().map(std::sync::Arc::as_ptr))
+        .collect();
     add("RareAshHit.correct (shared)", corrects.len(), corrects.len() * 16);
-    let scaled = rare.iter().filter_map(|r| r.scaled_status.as_ref()).map(|s| 8 + 16 * s.entries().count()).collect::<Vec<_>>();
+    let scaled = rare
+        .iter()
+        .filter_map(|r| r.scaled_status.as_ref())
+        .map(|s| 8 + 16 * s.entries().count())
+        .collect::<Vec<_>>();
     add("RareAshHit.scaledStatus (boxed)", scaled.len(), scaled.iter().sum());
     let rarer: Vec<&RarerAshHit> = rare.iter().filter_map(|r| r.rarer.as_deref()).collect();
-    add("RarerAshHit (records, estimated with their data)", rarer.len(),
-        rarer.len() * size_of::<Archived<RarerAshHit>>() + rarer.iter().map(|r| r.damage_rates.len() * 8).sum::<usize>());
-    add("FollowUp (records)", m.follow_ups.len(), m.follow_ups.len() * size_of::<Archived<FollowUp>>());
+    add(
+        "RarerAshHit (records, estimated with their data)",
+        rarer.len(),
+        rarer.len() * size_of::<Archived<RarerAshHit>>()
+            + rarer.iter().map(|r| r.damage_rates.len() * 8).sum::<usize>(),
+    );
+    add(
+        "FollowUp (records)",
+        m.follow_ups.len(),
+        m.follow_ups.len() * size_of::<Archived<FollowUp>>(),
+    );
     let (k, b) = text(m.follow_ups.iter().map(|f| &f.label));
     add("FollowUp.label (text)", k, b);
     let (k, b) = boxed_text(m.follow_ups.iter().map(|f| &f.note));
     add("FollowUp.note (boxed text)", k, b);
-    add("SkillPartTiming (records)", m.part_timings.len(), m.part_timings.len() * size_of::<Archived<SkillPartTiming>>());
+    add(
+        "SkillPartTiming (records)",
+        m.part_timings.len(),
+        m.part_timings.len() * size_of::<Archived<SkillPartTiming>>(),
+    );
     let rare = m.part_timings.iter().filter(|t| t.rare.is_some()).count();
-    add("RareSkillPartTiming (records)", rare, rare * size_of::<Archived<RareSkillPartTiming>>());
+    add(
+        "RareSkillPartTiming (records)",
+        rare,
+        rare * size_of::<Archived<RareSkillPartTiming>>(),
+    );
     add("part_times[]", m.part_times.len(), m.part_times.len() * 2);
     add("part_hit_times[]", m.part_hit_times.len(), m.part_hit_times.len() * 2);
     add("part_approximate[]", m.part_approximate.len(), m.part_approximate.len());

@@ -110,11 +110,7 @@ impl ser::Serializer for Checker {
     fn serialize_unit_variant(self, _: &'static str, _: u32, _: &'static str) -> Checked {
         Ok(())
     }
-    fn serialize_newtype_struct<T: Serialize + ?Sized>(
-        self,
-        _: &'static str,
-        value: &T,
-    ) -> Checked {
+    fn serialize_newtype_struct<T: Serialize + ?Sized>(self, _: &'static str, value: &T) -> Checked {
         value.serialize(self)
     }
     fn serialize_newtype_variant<T: Serialize + ?Sized>(
@@ -135,13 +131,7 @@ impl ser::Serializer for Checker {
     fn serialize_tuple_struct(self, _: &'static str, _: usize) -> Result<Checker, Found> {
         Ok(self)
     }
-    fn serialize_tuple_variant(
-        self,
-        _: &'static str,
-        _: u32,
-        _: &'static str,
-        _: usize,
-    ) -> Result<Checker, Found> {
+    fn serialize_tuple_variant(self, _: &'static str, _: u32, _: &'static str, _: usize) -> Result<Checker, Found> {
         Ok(self)
     }
     fn serialize_map(self, _: Option<usize>) -> Result<Checker, Found> {
@@ -150,13 +140,7 @@ impl ser::Serializer for Checker {
     fn serialize_struct(self, _: &'static str, _: usize) -> Result<Checker, Found> {
         Ok(self)
     }
-    fn serialize_struct_variant(
-        self,
-        _: &'static str,
-        _: u32,
-        _: &'static str,
-        _: usize,
-    ) -> Result<Checker, Found> {
+    fn serialize_struct_variant(self, _: &'static str, _: u32, _: &'static str, _: usize) -> Result<Checker, Found> {
         Ok(self)
     }
 }

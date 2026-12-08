@@ -52,8 +52,7 @@ fn whole(value: f64, max: u8) -> Option<u8> {
 
 /// A whole number 0 to max (not -0.0)
 pub(crate) fn whole16(value: f64, max: u16) -> Option<u16> {
-    (value.fract() == 0.0 && value >= 0.0 && value <= max as f64 && value.is_sign_positive())
-        .then_some(value as u16)
+    (value.fract() == 0.0 && value >= 0.0 && value <= max as f64 && value.is_sign_positive()).then_some(value as u16)
 }
 
 /// Whole tenths 0 to max, if `value` is exactly one (not -0.0)
@@ -91,8 +90,7 @@ pub(crate) fn millionths(value: f64, max: u32) -> Option<u32> {
 /// Whole tenths -3276.7 to 3276.7, if `value` is exactly one (not -0.0)
 pub(crate) fn signed_tenths(value: f64) -> Option<i16> {
     let k = (value * 10.0).round();
-    (k.abs() <= i16::MAX as f64 && k / 10.0 == value && (value != 0.0 || value.is_sign_positive()))
-        .then_some(k as i16)
+    (k.abs() <= i16::MAX as f64 && k / 10.0 == value && (value != 0.0 || value.is_sign_positive())).then_some(k as i16)
 }
 
 /// Whole hundredths 0 to 655.34 as a u16 (0xFFFF is left for None), if `value` is exactly one
@@ -329,11 +327,17 @@ pub struct StoredNgPlus {
 type EnemyNgPlus = crate::requests::data::EnemyNgPlus;
 
 impl StoredNgPlus {
-    const NONE: StoredNgPlus = StoredNgPlus { hp: u32::MAX, radahn_hp_rate: u32::MAX, defense: 0 };
+    const NONE: StoredNgPlus = StoredNgPlus {
+        hp: u32::MAX,
+        radahn_hp_rate: u32::MAX,
+        defense: 0,
+    };
 
     /// The stored form, if every value can be stored exactly
     pub fn encode(ng_plus: Option<&EnemyNgPlus>) -> Result<Self, NotExact> {
-        let Some(ng_plus) = ng_plus else { return Ok(Self::NONE) };
+        let Some(ng_plus) = ng_plus else {
+            return Ok(Self::NONE);
+        };
         Ok(StoredNgPlus {
             hp: thousandths32(ng_plus.hp, u32::MAX - 1).ok_or(NotExact("thousandths", ng_plus.hp))?,
             radahn_hp_rate: match ng_plus.radahn_hp_rate {
@@ -346,7 +350,11 @@ impl StoredNgPlus {
 
     fn decode(self) -> Result<Option<EnemyNgPlus>, InvalidNgPlus> {
         if self.hp == u32::MAX {
-            return if self == Self::NONE { Ok(None) } else { Err(InvalidNgPlus(self)) };
+            return if self == Self::NONE {
+                Ok(None)
+            } else {
+                Err(InvalidNgPlus(self))
+            };
         }
         Ok(Some(EnemyNgPlus {
             hp: self.hp as f64 / 1000.0,
@@ -374,7 +382,9 @@ impl ArchiveWith<Option<EnemyNgPlus>> for NgPlusStored {
     type Archived = ArchivedStoredNgPlus;
     type Resolver = StoredNgPlusResolver;
     fn resolve_with(field: &Option<EnemyNgPlus>, resolver: Self::Resolver, out: Place<Self::Archived>) {
-        StoredNgPlus::encode(field.as_ref()).expect("checked when serializing").resolve(resolver, out);
+        StoredNgPlus::encode(field.as_ref())
+            .expect("checked when serializing")
+            .resolve(resolver, out);
     }
 }
 
@@ -418,7 +428,9 @@ type MotionValue = crate::requests::data::MotionValue;
 impl MotionValueStored {
     fn encode(value: &MotionValue) -> Result<Self, NotExact> {
         match value {
-            MotionValue::One(v) => hundredths(*v, u32::MAX).map(Self::One).ok_or(NotExact("hundredths", *v)),
+            MotionValue::One(v) => hundredths(*v, u32::MAX)
+                .map(Self::One)
+                .ok_or(NotExact("hundredths", *v)),
             MotionValue::ByType(values) => {
                 let wide = values
                     .iter()
@@ -444,7 +456,9 @@ impl ArchiveWith<MotionValue> for MotionValueFixed {
     type Archived = ArchivedMotionValueStored;
     type Resolver = MotionValueStoredResolver;
     fn resolve_with(field: &MotionValue, resolver: Self::Resolver, out: Place<Self::Archived>) {
-        MotionValueStored::encode(field).expect("checked when serializing").resolve(resolver, out);
+        MotionValueStored::encode(field)
+            .expect("checked when serializing")
+            .resolve(resolver, out);
     }
 }
 
@@ -516,8 +530,12 @@ impl From<&StepTiming> for StoredStepTiming {
     fn from(step: &StepTiming) -> Self {
         let (roll, move_, jump, landing) = step.recovery.parts();
         let rare = step.rare.as_deref().cloned().unwrap_or_default();
-        let rare = (rare != RareStepTiming::default() || landing.is_some())
-            .then(|| Box::new(StoredRareStepTiming { rare, landing: landing.cloned() }));
+        let rare = (rare != RareStepTiming::default() || landing.is_some()).then(|| {
+            Box::new(StoredRareStepTiming {
+                rare,
+                landing: landing.cloned(),
+            })
+        });
         StoredStepTiming {
             rare,
             hits: step.hits,
@@ -617,9 +635,14 @@ impl CorrectBits {
     /// None if an entry can't be stored exactly: `Own(false)`, or a rate that isn't a whole percent
     fn encode(table: &CorrectTable) -> Result<Self, NotExact> {
         use crate::weapon::Correct;
-        let mut bits = CorrectBits { own: 0, rates: Vec::new() };
+        let mut bits = CorrectBits {
+            own: 0,
+            rates: Vec::new(),
+        };
         for (damage_type, by_attribute) in table.0.iter().enumerate() {
-            let Some(by_attribute) = by_attribute else { continue };
+            let Some(by_attribute) = by_attribute else {
+                continue;
+            };
             for (attribute, correct) in by_attribute.0.iter().enumerate() {
                 let bit = damage_type * ATTRIBUTES + attribute;
                 match correct {
@@ -647,7 +670,9 @@ impl ArchiveWith<CorrectTable> for CorrectAsBits {
     type Archived = ArchivedCorrectBits;
     type Resolver = CorrectBitsResolver;
     fn resolve_with(field: &CorrectTable, resolver: Self::Resolver, out: Place<Self::Archived>) {
-        CorrectBits::encode(field).expect("checked when serializing").resolve(resolver, out);
+        CorrectBits::encode(field)
+            .expect("checked when serializing")
+            .resolve(resolver, out);
     }
 }
 
@@ -667,8 +692,7 @@ impl<D: Fallible + ?Sized> DeserializeWith<ArchivedCorrectBits, CorrectTable, D>
         use crate::weapon::Correct;
         let mut table = CorrectTable::default();
         let mut set = |bit: usize, correct: Correct| {
-            table.0[bit / ATTRIBUTES].get_or_insert_with(Default::default).0[bit % ATTRIBUTES] =
-                Some(correct);
+            table.0[bit / ATTRIBUTES].get_or_insert_with(Default::default).0[bit % ATTRIBUTES] = Some(correct);
         };
         let own = u64::from(archived.own);
         for bit in (0..64).filter(|bit| own >> bit & 1 == 1) {
@@ -787,10 +811,16 @@ impl std::fmt::Display for ReinforceRefused {
         match self {
             Self::NotExact(e) => e.fmt(f),
             Self::MissingScalingRate => {
-                write!(f, "a scaling rate is unset, but the archive stores one for every attribute")
+                write!(
+                    f,
+                    "a scaling rate is unset, but the archive stores one for every attribute"
+                )
             }
             Self::PartialAttackRates(n) => {
-                write!(f, "{n} attack rates isn't a whole number of levels of {ATTACK_POWER_TYPE_COUNT}")
+                write!(
+                    f,
+                    "{n} attack rates isn't a whole number of levels of {ATTACK_POWER_TYPE_COUNT}"
+                )
             }
         }
     }
@@ -947,7 +977,10 @@ impl ReinforceFixed {
                 Ok(out)
             })
             .collect::<Result<_, ReinforceRefused>>()?;
-        Ok(ReinforceFixed { attack_rates, scaling_rates })
+        Ok(ReinforceFixed {
+            attack_rates,
+            scaling_rates,
+        })
     }
 }
 
@@ -958,7 +991,9 @@ impl ArchiveWith<crate::weapon::WeaponReinforce> for ReinforceAsFixed {
     type Archived = ArchivedReinforceFixed;
     type Resolver = ReinforceFixedResolver;
     fn resolve_with(field: &crate::weapon::WeaponReinforce, resolver: Self::Resolver, out: Place<Self::Archived>) {
-        ReinforceFixed::encode(field).expect("checked when serializing").resolve(resolver, out);
+        ReinforceFixed::encode(field)
+            .expect("checked when serializing")
+            .resolve(resolver, out);
     }
 }
 
@@ -991,7 +1026,10 @@ impl<D: Fallible + ?Sized> DeserializeWith<ArchivedReinforceFixed, crate::weapon
             .iter()
             .map(|level| crate::attributes::ByAttribute(std::array::from_fn(|i| Some(rate(&level[i])))))
             .collect();
-        Ok(crate::weapon::WeaponReinforce { attack_rates, scaling_rates })
+        Ok(crate::weapon::WeaponReinforce {
+            attack_rates,
+            scaling_rates,
+        })
     }
 }
 
@@ -1000,9 +1038,7 @@ impl<D: Fallible + ?Sized> DeserializeWith<ArchivedReinforceFixed, crate::weapon
 /// `ArchivedBox` (`Null`) but not `ArchivedRc`; this is the same.
 pub struct NullRc;
 
-impl<T: rkyv::traits::ArchivePointee + ?Sized, F> rkyv::niche::niching::Niching<ArchivedRc<T, F>>
-    for NullRc
-{
+impl<T: rkyv::traits::ArchivePointee + ?Sized, F> rkyv::niche::niching::Niching<ArchivedRc<T, F>> for NullRc {
     unsafe fn is_niched(niched: *const ArchivedRc<T, F>) -> bool {
         // SAFETY: ArchivedRc is #[repr(transparent)] over a RelPtr<T> (its only non-ZST field),
         // and the caller guarantees `niched` points to an ArchivedRc's bytes
@@ -1075,15 +1111,43 @@ mod tests {
     #[test]
     fn refuses_what_it_cant_store() {
         let ok = || reinforce(1.0, 0.0, Some(1.0));
-        for bad in [&[(11, 100.0)][..], &[(0, 100.0)], &[(6, 25.5)], &[(6, 0.0)], &[(6, 256.0)], &[(6, -0.0)]] {
-            assert!(!stored(&Tables { status: vec![status(bad)], reinforce: ok(), others: vec![] }), "{bad:?}");
+        for bad in [
+            &[(11, 100.0)][..],
+            &[(0, 100.0)],
+            &[(6, 25.5)],
+            &[(6, 0.0)],
+            &[(6, 256.0)],
+            &[(6, -0.0)],
+        ] {
+            assert!(
+                !stored(&Tables {
+                    status: vec![status(bad)],
+                    reinforce: ok(),
+                    others: vec![]
+                }),
+                "{bad:?}"
+            );
         }
-        for bad in [reinforce(1.00001, 0.0, Some(1.0)), reinforce(1.0, 1.0, Some(1.0)), reinforce(1.0, 0.0, None), reinforce(1.0, 0.0, Some(-0.0)), reinforce(1.0, -0.0, Some(1.0))] {
-            assert!(!stored(&Tables { status: vec![], reinforce: bad, others: vec![] }));
+        for bad in [
+            reinforce(1.00001, 0.0, Some(1.0)),
+            reinforce(1.0, 1.0, Some(1.0)),
+            reinforce(1.0, 0.0, None),
+            reinforce(1.0, 0.0, Some(-0.0)),
+            reinforce(1.0, -0.0, Some(1.0)),
+        ] {
+            assert!(!stored(&Tables {
+                status: vec![],
+                reinforce: bad,
+                others: vec![]
+            }));
         }
         let mut short = (*ok()).clone();
         short.attack_rates.pop();
-        assert!(!stored(&Tables { status: vec![], reinforce: Arc::new(short), others: vec![] }));
+        assert!(!stored(&Tables {
+            status: vec![],
+            reinforce: Arc::new(short),
+            others: vec![]
+        }));
     }
 
     #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Debug, PartialEq)]
@@ -1099,8 +1163,12 @@ mod tests {
         level.0[MADNESS] = Some(90.0);
         for value in [
             Niched { status: None },
-            Niched { status: Some(Arc::new(vec![level])) },
-            Niched { status: Some(Arc::new(vec![])) },
+            Niched {
+                status: Some(Arc::new(vec![level])),
+            },
+            Niched {
+                status: Some(Arc::new(vec![])),
+            },
         ] {
             let bytes = rkyv::to_bytes::<rkyv::rancor::Error>(&value).unwrap();
             assert_eq!(rkyv::from_bytes::<Niched, rkyv::rancor::Error>(&bytes).unwrap(), value);

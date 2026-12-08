@@ -4,8 +4,8 @@
 //! Requests name their weapons (`BuildRequest<WeaponRef>`); while they're built, each is kept with
 //! its weapon and the TS's per-request flags ([`WorkingRequest`]).
 
-use std::num::NonZeroU8;
 use std::collections::HashMap;
+use std::num::NonZeroU8;
 use std::sync::Arc;
 
 use indexmap::IndexMap;
@@ -14,14 +14,12 @@ use serde_json::Value;
 
 use super::ammo::{get_ammo_key, weapon_type_ammo_class, with_ammo};
 use super::ashes::{
-    get_ash_attack, get_ash_attacks, get_skill_upkeep, is_buffed_r2_skill, is_weapon_attack_skill,
-    with_follow_up, AshAttack, SkillVariant as AshSkillVariant, ASH_ATTACK, FIXED_SKILLS_CHOICE,
+    get_ash_attack, get_ash_attacks, get_skill_upkeep, is_buffed_r2_skill, is_weapon_attack_skill, with_follow_up,
+    AshAttack, SkillVariant as AshSkillVariant, ASH_ATTACK, FIXED_SKILLS_CHOICE,
 };
 use super::buffs::{get_buff_effects, is_buffable, is_weapon_only_buff};
 use super::data::{Buff, BuffDataEffect, BuffKind, BuffType, GameData};
-use super::movesets::{
-    can_two_hand, get_attack_data, get_stance_base, with_offhand_rows, ChainLimit, TOO_SLOW_REASON,
-};
+use super::movesets::{can_two_hand, get_attack_data, get_stance_base, with_offhand_rows, ChainLimit, TOO_SLOW_REASON};
 use super::{Grip, LevelLimitMode, LimitSettings};
 use crate::attack_power::ALL_DAMAGE_TYPES;
 use crate::attributes::{Attribute, Attributes, ByAttribute};
@@ -146,13 +144,12 @@ const ALWAYS_TWO_HANDED_TYPES: [u8; 4] = [
 /// @returns true if any of a weapon's damage types scales with Strength
 fn scales_with_strength(weapon: &Weapon) -> bool {
     ALL_DAMAGE_TYPES.iter().any(|&damage_type| {
-        weapon.attack_element_correct.0.0[damage_type]
+        weapon.attack_element_correct.0 .0[damage_type]
             .as_ref()
             .and_then(|correct| correct.get(Attribute::Str))
             .is_some_and(|correct| correct.applies())
     }) && (0..=weapon.max_upgrade_level).any(|level| {
-        get_level_scaling(weapon, level, Attribute::Str)
-            .is_some_and(|scaling| scaling != 0.0 && !scaling.is_nan())
+        get_level_scaling(weapon, level, Attribute::Str).is_some_and(|scaling| scaling != 0.0 && !scaling.is_nan())
     })
 }
 
@@ -168,19 +165,15 @@ fn grip_attack_key(attack: Option<&AttackData>, category_counts: bool) -> Value 
                 map.remove("noTwoHandBonus");
                 if !category_counts {
                     if let Some(Value::Array(categories)) = map.get_mut("categories") {
-                        categories
-                            .retain(|category| category.as_f64() != Some(TWO_HANDED_CATEGORY));
+                        categories.retain(|category| category.as_f64() != Some(TWO_HANDED_CATEGORY));
                         if categories.is_empty() {
                             map.remove("categories");
                         }
                     }
                 }
-                map.values_mut()
-                    .for_each(|child| strip(child, category_counts));
+                map.values_mut().for_each(|child| strip(child, category_counts));
             }
-            Value::Array(items) => items
-                .iter_mut()
-                .for_each(|item| strip(item, category_counts)),
+            Value::Array(items) => items.iter_mut().for_each(|item| strip(item, category_counts)),
             _ => {}
         }
     }
@@ -205,11 +198,8 @@ pub fn same_with_either_grip(
         return false;
     }
     if weapon.paired != Some(true) && !ALWAYS_TWO_HANDED_TYPES.contains(&weapon.weapon_type) {
-        let requirement = weapon
-            .requirements
-            .requirement(Attribute::Str);
-        let requirement_met =
-            two_handed.attributes.str + two_handed.bonus_attributes.str >= requirement;
+        let requirement = weapon.requirements.requirement(Attribute::Str);
+        let requirement_met = two_handed.attributes.str + two_handed.bonus_attributes.str >= requirement;
         let uses_bonus = match &two_handed.attack {
             Some(attack) => attack.steps.iter().any(|step| {
                 step.iter().any(|hit| {
@@ -217,9 +207,7 @@ pub fn same_with_either_grip(
                         && (scales_with_strength(weapon)
                             || hit.attack_element_correct.as_ref().is_some_and(|corrects| {
                                 corrects.entries().any(|(_, correct)| {
-                                    correct
-                                        .get(Attribute::Str)
-                                        .is_some_and(|correct| correct.applies())
+                                    correct.get(Attribute::Str).is_some_and(|correct| correct.applies())
                                 })
                             }))
                 })
@@ -242,11 +230,7 @@ pub fn same_with_either_grip(
 
 /// A weapon's name with its upgrade level, on its own scale (e.g. +10 for a somber weapon), kept
 /// together so the level doesn't wrap onto a line alone (TS `withUpgradeLevel`)
-pub fn with_upgrade_level(
-    weapon: Option<&Weapon>,
-    name: &str,
-    regular_upgrade_level: u8,
-) -> String {
+pub fn with_upgrade_level(weapon: Option<&Weapon>, name: &str, regular_upgrade_level: u8) -> String {
     let level = match weapon {
         Some(weapon) => get_weapon_upgrade_level(weapon, regular_upgrade_level),
         None => regular_upgrade_level,
@@ -273,9 +257,7 @@ pub fn powerstances_with(main: &Weapon, offhand: &Weapon) -> bool {
             .iter()
             .any(|&(weapon, weapon_type, left_hand_only)| {
                 (*offhand.weapon_name == *weapon && main.weapon_type == weapon_type)
-                    || (!left_hand_only
-                        && *main.weapon_name == *weapon
-                        && offhand.weapon_type == weapon_type)
+                    || (!left_hand_only && *main.weapon_name == *weapon && offhand.weapon_type == weapon_type)
             })
 }
 
@@ -320,11 +302,7 @@ pub struct BuffSelection<'a> {
 
 /// The picked buffs, split by what they apply to: all weapons, the weapon buff for other weapons,
 /// weapons' own skills', and the off hand weapon's passive (TS `getBuffSelection`)
-pub fn get_buff_selection<'a>(
-    selected_buffs: &[&'a Buff],
-    stack_tier: u8,
-    health: f64,
-) -> BuffSelection<'a> {
+pub fn get_buff_selection<'a>(selected_buffs: &[&'a Buff], stack_tier: u8, health: f64) -> BuffSelection<'a> {
     let weapon_buffs: Vec<&Buff> = selected_buffs
         .iter()
         .copied()
@@ -334,16 +312,10 @@ pub fn get_buff_selection<'a>(
         let mut weapons: IndexMap<String, Vec<BuffDataEffect>> = IndexMap::new();
         for buff in &weapon_buffs {
             for (name, effects) in buff.weapons.iter().flatten() {
-                weapons
-                    .entry(name.clone())
-                    .or_default()
-                    .extend(effects.iter().cloned());
+                weapons.entry(name.clone()).or_default().extend(effects.iter().cloned());
             }
         }
-        UniqueSkills {
-            buff: first,
-            weapons,
-        }
+        UniqueSkills { buff: first, weapons }
     });
     let is_weapon_type = |buff: &Buff| buff.buff_type == Some(BuffType::Weapon);
     let weapon_buff = selected_buffs
@@ -375,12 +347,7 @@ pub fn get_buff_selection<'a>(
 }
 
 /// The optimizer's limits from the limit settings (TS getWeaponRequestBuilder's `enabledLimits`)
-pub fn get_enabled_limits(
-    limits: &LimitSettings,
-    start_level: f64,
-    plan_level: f64,
-    fast_mode: bool,
-) -> Limits {
+pub fn get_enabled_limits(limits: &LimitSettings, start_level: f64, plan_level: f64, fast_mode: bool) -> Limits {
     let max_levels = &limits.max_levels;
     let level_limit = if max_levels.enabled {
         max_levels.values.get(max_levels.mode)
@@ -388,9 +355,7 @@ pub fn get_enabled_limits(
         None
     };
     let min_gain = &limits.min_gain;
-    let enabled = |setting: &super::filters::Toggled<f64>| {
-        (setting.enabled && !fast_mode).then_some(setting.value)
-    };
+    let enabled = |setting: &super::filters::Toggled<f64>| (setting.enabled && !fast_mode).then_some(setting.value);
     Limits {
         // Additional levels count from the current or planned level, whichever is higher, but the
         // optimizer counts from the plan
@@ -405,10 +370,8 @@ pub fn get_enabled_limits(
                 js_max([0.0, to - plan_level])
             }),
         // Fast mode only calculates where the level limit stops, so these don't apply
-        min_gain_per_level: (min_gain.enabled && !min_gain.relative && !fast_mode)
-            .then_some(min_gain.value),
-        min_relative_gain_per_level: (min_gain.enabled && min_gain.relative && !fast_mode)
-            .then_some(min_gain.value),
+        min_gain_per_level: (min_gain.enabled && !min_gain.relative && !fast_mode).then_some(min_gain.value),
+        min_relative_gain_per_level: (min_gain.enabled && min_gain.relative && !fast_mode).then_some(min_gain.value),
         rune_budget: level_limit.filter(|_| max_levels.mode == LevelLimitMode::Runes),
         target_value: enabled(&limits.target_value),
         target_potential: enabled(&limits.target_potential),
@@ -523,8 +486,7 @@ impl WeaponRequestContext<'_> {
                     .get(&*weapon.weapon_name)
                     .is_some_and(|info| info.can_change)
                     && ash_info.is_some_and(|ash| {
-                        ash.mounts.contains(&weapon.weapon_type)
-                            && ash.affinities.contains(&weapon.affinity_id)
+                        ash.mounts.contains(&weapon.weapon_type) && ash.affinities.contains(&weapon.affinity_id)
                     })
             }
             Some(_) => is_buffable(data, weapon),
@@ -533,37 +495,36 @@ impl WeaponRequestContext<'_> {
         let has_reason = unavailable_reason.is_some_and(|reason| !reason.is_empty());
         // The weapon's own motion values for the chosen attack, or its skill: each version of a
         // fixed skill that has several is its own result
-        let skill_attacks: Vec<(Option<AshAttack>, Option<AshSkillVariant>)> =
-            if !self.attack_active {
-                vec![(None, None)]
-            } else if attack == ASH_ATTACK && !has_reason {
-                get_ash_attacks(
-                    data,
-                    weapon,
-                    ash_of_war,
-                    weapon_two_handing,
-                    self.chain_weight,
-                    self.sum_chains,
-                    self.limit.as_ref(),
-                )?
-                .into_iter()
-                .map(|variant| (Some(variant.ash), variant.variant))
-                .collect()
-            } else if attack == ASH_ATTACK {
-                let ash = get_ash_attack(
-                    data,
-                    weapon,
-                    ash_of_war,
-                    weapon_two_handing,
-                    self.chain_weight,
-                    self.sum_chains,
-                    self.limit.as_ref(),
-                    None,
-                )?;
-                vec![(Some(ash), None)]
-            } else {
-                vec![(None, None)]
-            };
+        let skill_attacks: Vec<(Option<AshAttack>, Option<AshSkillVariant>)> = if !self.attack_active {
+            vec![(None, None)]
+        } else if attack == ASH_ATTACK && !has_reason {
+            get_ash_attacks(
+                data,
+                weapon,
+                ash_of_war,
+                weapon_two_handing,
+                self.chain_weight,
+                self.sum_chains,
+                self.limit.as_ref(),
+            )?
+            .into_iter()
+            .map(|variant| (Some(variant.ash), variant.variant))
+            .collect()
+        } else if attack == ASH_ATTACK {
+            let ash = get_ash_attack(
+                data,
+                weapon,
+                ash_of_war,
+                weapon_two_handing,
+                self.chain_weight,
+                self.sum_chains,
+                self.limit.as_ref(),
+                None,
+            )?;
+            vec![(Some(ash), None)]
+        } else {
+            vec![(None, None)]
+        };
         // With a skill's buff picked that changes the weapon's R2s while it lasts, its R2s are the
         // skill's chains, which have the buff
         let fixed_skill = data
@@ -574,11 +535,7 @@ impl WeaponRequestContext<'_> {
             .filter(|skill| !skill.is_empty());
         let r2_skill: Option<&str> = match (unique_skill_effects, fixed_skill, weapon_buff) {
             (Some(_), Some(fixed_skill), _) => Some(fixed_skill),
-            (_, _, Some(buff))
-                if weapon_buff_is_skill
-                    && weapon_buff_applies
-                    && is_buffed_r2_skill(&buff.name) =>
-            {
+            (_, _, Some(buff)) if weapon_buff_is_skill && weapon_buff_applies && is_buffed_r2_skill(&buff.name) => {
                 Some(&buff.name)
             }
             _ => None,
@@ -593,9 +550,7 @@ impl WeaponRequestContext<'_> {
         // (or for a skill that changes the weapon's own attacks, that attack with the skill's hits
         // added, the left hand's only if it's the same weapon)
         let skill_chain = match r2_skill {
-            Some(r2_skill)
-                if self.attack_active && attack != ASH_ATTACK && attack != "Standard Shot" =>
-            {
+            Some(r2_skill) if self.attack_active && attack != ASH_ATTACK && attack != "Standard Shot" => {
                 Some(get_ash_attack(
                     data,
                     weapon,
@@ -611,9 +566,7 @@ impl WeaponRequestContext<'_> {
         };
         let r2_is_weapon_attack_skill = r2_skill.is_some_and(is_weapon_attack_skill);
         let unique_skill_chain = match &skill_chain {
-            Some(AshAttack::Attack { attack, .. })
-                if attack.chain == Some(true) || r2_is_weapon_attack_skill =>
-            {
+            Some(AshAttack::Attack { attack, .. }) if attack.chain == Some(true) || r2_is_weapon_attack_skill => {
                 Some(attack)
             }
             _ => None,
@@ -621,9 +574,7 @@ impl WeaponRequestContext<'_> {
         // A weapon's own skill's buff that has to be cast again when it runs out, picked: all its
         // attacks spend some time casting it
         let upkeep = match (unique_skill_effects, fixed_skill) {
-            (Some(_), Some(fixed_skill)) => {
-                get_skill_upkeep(data, &weapon.weapon_name, fixed_skill)
-            }
+            (Some(_), Some(fixed_skill)) => get_skill_upkeep(data, &weapon.weapon_name, fixed_skill),
             _ => None,
         };
         // (its buffed chain too slow for the time to dodge, the weapon's own unbuffed ones aren't
@@ -736,11 +687,7 @@ impl WeaponRequestContext<'_> {
                     variant
                         .as_ref()
                         .map(|variant| variant.label.clone())
-                        .or_else(|| {
-                            attack_data
-                                .as_ref()
-                                .and_then(|data| data.fixed_skill.clone())
-                        })
+                        .or_else(|| attack_data.as_ref().and_then(|data| data.fixed_skill.clone()))
                         .or_else(|| self.ash_labels.get(ash_of_war).cloned())
                         .unwrap_or_else(|| "Skill".to_owned()),
                 )
@@ -754,9 +701,7 @@ impl WeaponRequestContext<'_> {
                         .map(|offhand| format!("Doesn't powerstance with {}", offhand.name))
                 })
                 .or_else(|| match &ash {
-                    Some(AshAttack::Unavailable {
-                        unavailable_reason, ..
-                    }) => Some(unavailable_reason.clone()),
+                    Some(AshAttack::Unavailable { unavailable_reason, .. }) => Some(unavailable_reason.clone()),
                     _ => None,
                 })
                 .or_else(|| {
@@ -764,8 +709,7 @@ impl WeaponRequestContext<'_> {
                         None
                     } else if attack == "R1" && CATALYST_TYPES.contains(&weapon.weapon_type) {
                         Some("A catalyst's R1 casts spells: its melee strikes are its R2".to_owned())
-                    } else if attack == "Mounted R1/L1" && CATALYST_TYPES.contains(&weapon.weapon_type)
-                    {
+                    } else if attack == "Mounted R1/L1" && CATALYST_TYPES.contains(&weapon.weapon_type) {
                         Some(
                             "A catalyst's mounted R1 casts spells: its mounted melee strikes are its mounted R2"
                                 .to_owned(),
@@ -822,41 +766,25 @@ impl WeaponRequestContext<'_> {
                 buffs.extend(main_hand(selection.weapon_buff_effects.clone()));
             }
             // A skill attack that carries its own buff already has it
-            if let (Some(effects), Some(unique)) = (unique_skill_effects, &selection.unique_skills)
-            {
+            if let (Some(effects), Some(unique)) = (unique_skill_effects, &selection.unique_skills) {
                 if !own_weapon_buff_attack {
                     let buff = Buff {
                         effects: effects.clone(),
                         ..unique.buff.clone()
                     };
-                    buffs.extend(main_hand(get_buff_effects(
-                        &[&buff],
-                        self.stack_tier,
-                        self.health,
-                    )));
+                    buffs.extend(main_hand(get_buff_effects(&[&buff], self.stack_tier, self.health)));
                 }
             }
             if uses_offhand.is_some() {
                 buffs.extend(self.offhand_buff_effects.iter().cloned());
             }
-            let buff_note = (own_weapon_buff
-                && weapon_buff_applies
-                && attack_skill != weapon_buff.map(|buff| buff.name.as_str()))
-            .then(|| {
-                "Only its skill's weapon buff applies, since it replaces other weapon buffs"
-                    .to_owned()
-            });
+            let buff_note =
+                (own_weapon_buff && weapon_buff_applies && attack_skill != weapon_buff.map(|buff| buff.name.as_str()))
+                    .then(|| "Only its skill's weapon buff applies, since it replaces other weapon buffs".to_owned());
             // A weapon buff spell needs its catalyst's and its own requirements to cast
-            let casting =
-                weapon_buff_applies && !own_weapon_buff && self.casting_requirements.is_some();
+            let casting = weapon_buff_applies && !own_weapon_buff && self.casting_requirements.is_some();
             let shown_reason = offhand_mismatch
-                || matches!(
-                    &ash,
-                    Some(AshAttack::Unavailable {
-                        shown: Some(true),
-                        ..
-                    })
-                )
+                || matches!(&ash, Some(AshAttack::Unavailable { shown: Some(true), .. }))
                 || reason.as_deref() == Some(TOO_SLOW_REASON);
             let short = variant.as_ref().map(|variant| variant.short.as_str());
             let request = BuildRequest {
@@ -907,9 +835,7 @@ impl WeaponRequestContext<'_> {
                 // Saved settings from before the minimum may be lower
                 equip_weight: Some(js_max([self.equip_weight, MIN_EQUIP_WEIGHT])),
                 catalyst: if casting {
-                    self.catalyst
-                        .as_ref()
-                        .map(|catalyst| WeaponRef(catalyst.name.clone()))
+                    self.catalyst.as_ref().map(|catalyst| WeaponRef(catalyst.name.clone()))
                 } else {
                     None
                 },
@@ -1084,15 +1010,9 @@ pub fn get_table_requests(
     for name in input.valid_selected_weapons {
         let infusable: Vec<&Arc<Weapon>> = weapons
             .iter()
-            .filter(|weapon| {
-                *weapon.weapon_name == **name && weapon.affinity_id != UNIQUE_AFFINITY_ID
-            })
+            .filter(|weapon| *weapon.weapon_name == **name && weapon.affinity_id != UNIQUE_AFFINITY_ID)
             .collect();
-        if infusable.is_empty()
-            || infusable
-                .iter()
-                .any(|weapon| has_affinity(weapon.affinity_id))
-        {
+        if infusable.is_empty() || infusable.iter().any(|weapon| has_affinity(weapon.affinity_id)) {
             continue;
         }
         let standard = infusable
@@ -1118,11 +1038,7 @@ pub fn get_table_requests(
         let info = data.ashes.weapons.get(&*weapon.weapon_name);
         let skills: Vec<&str> = match info {
             Some(info) if !info.can_change => {
-                if input
-                    .ashes_of_war
-                    .iter()
-                    .any(|choice| choice == FIXED_SKILLS_CHOICE)
-                {
+                if input.ashes_of_war.iter().any(|choice| choice == FIXED_SKILLS_CHOICE) {
                     vec![""]
                 } else {
                     vec![]
@@ -1197,9 +1113,7 @@ pub fn get_table_requests(
                         .map(|variant| variant.short.clone())
                 };
                 let partner = |working: &WorkingRequest, others: &[WorkingRequest]| {
-                    others
-                        .iter()
-                        .position(|candidate| short(candidate) == short(working))
+                    others.iter().position(|candidate| short(candidate) == short(working))
                 };
                 let grip_requests: Vec<WorkingRequest> = match second {
                     None => first,
@@ -1210,18 +1124,13 @@ pub fn get_table_requests(
                             .iter()
                             .map(|working| {
                                 partner(working, &first).is_some_and(|other| {
-                                    same_with_either_grip(
-                                        &first[other].request,
-                                        &working.request,
-                                        &working.weapon,
-                                    )
+                                    same_with_either_grip(&first[other].request, &working.request, &working.weapon)
                                 })
                             })
                             .collect();
                         let mut out = Vec::with_capacity(first.len() + second.len());
                         for working in &first {
-                            let labeled =
-                                partner(working, &second).is_some_and(|other| !same[other]);
+                            let labeled = partner(working, &second).is_some_and(|other| !same[other]);
                             out.push(if labeled {
                                 with_grip_label(working.clone())
                             } else {
@@ -1264,21 +1173,13 @@ pub fn get_table_requests(
             requests.extend(weapon_requests.into_iter().take(1));
             continue;
         }
-        let is_available = |working: &WorkingRequest| {
-            working
-                .request
-                .unavailable_reason
-                .as_deref()
-                .is_none_or(str::is_empty)
-        };
+        let is_available =
+            |working: &WorkingRequest| working.request.unavailable_reason.as_deref().is_none_or(str::is_empty);
         if weapon_requests.iter().any(is_available) {
             requests.extend(weapon_requests.into_iter().filter(is_available));
             continue;
         }
-        if let Some(shown) = weapon_requests
-            .into_iter()
-            .find(|working| working.shown_reason)
-        {
+        if let Some(shown) = weapon_requests.into_iter().find(|working| working.shown_reason) {
             requests.push(shown);
             continue;
         }

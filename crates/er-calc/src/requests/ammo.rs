@@ -55,10 +55,7 @@ pub fn get_ammo_label(group: &AmmoGroup) -> String {
         return names.join(" / ");
     }
     let suffix = words[0][words[0].len() - common..].join(" ");
-    let prefixes: Vec<String> = words
-        .iter()
-        .map(|w| w[..w.len() - common].join(" "))
-        .collect();
+    let prefixes: Vec<String> = words.iter().map(|w| w[..w.len() - common].join(" ")).collect();
     format!("{} {suffix}", prefixes.join(" / "))
 }
 
@@ -112,9 +109,7 @@ pub fn with_ammo(weapon: &Weapon, group: &AmmoGroup) -> Weapon {
     out.name = format!("{} ({})", weapon.name, get_ammo_label(group));
     // The ammunition's own multipliers against enemy types stack with the weapon's
     if let Some(rates) = &group.enemy_type_rates {
-        let rate = |own: Option<f64>, weapons: Option<f64>| {
-            Some(own.unwrap_or(1.0) * weapons.unwrap_or(1.0))
-        };
+        let rate = |own: Option<f64>, weapons: Option<f64>| Some(own.unwrap_or(1.0) * weapons.unwrap_or(1.0));
         let weapon_rates = weapon.enemy_type_rates.as_deref();
         let weapon_rate = |get: fn(&EnemyTypeRates) -> Option<f64>| weapon_rates.and_then(get);
         out.enemy_type_rates = Some(Box::new(EnemyTypeRates {
@@ -161,10 +156,7 @@ mod tests {
             label(&["Piquebone Arrow", "Rainbow Stone Arrow"]),
             "Piquebone / Rainbow Stone Arrow"
         );
-        assert_eq!(
-            label(&["Fire Arrow", "Bone Bolt"]),
-            "Fire Arrow / Bone Bolt"
-        );
+        assert_eq!(label(&["Fire Arrow", "Bone Bolt"]), "Fire Arrow / Bone Bolt");
         assert_eq!(get_ammo_key(&group(&["A", "B"])), "arrow:A/B");
     }
 }

@@ -27,10 +27,7 @@ pub fn pack_allocations(allocations: &[Attributes]) -> Result<PackedAllocations,
         for (i, attribute) in Attribute::ALL.into_iter().enumerate() {
             let value = allocation.get(attribute);
             if !((0.0..=255.0).contains(&value) && value.fract() == 0.0) {
-                return Err(CalcError(format!(
-                    "Can't pack {} {value}",
-                    attribute.name()
-                )));
+                return Err(CalcError(format!("Can't pack {} {value}", attribute.name())));
             }
             packed[n * WIDTH + i] = value as u8;
         }
@@ -62,11 +59,7 @@ pub fn get_allocation(packed: &PackedAllocations, n: usize) -> Result<Attributes
 }
 
 /// @returns a copy of allocations [start, end)
-pub fn slice_allocations(
-    packed: &PackedAllocations,
-    start: usize,
-    end: Option<usize>,
-) -> PackedAllocations {
+pub fn slice_allocations(packed: &PackedAllocations, start: usize, end: Option<usize>) -> PackedAllocations {
     let len = packed.0.len();
     let start = (start * WIDTH).min(len);
     let end = end.map_or(len, |end| (end * WIDTH).min(len)).max(start);

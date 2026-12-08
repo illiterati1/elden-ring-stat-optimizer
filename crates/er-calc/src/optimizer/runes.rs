@@ -12,11 +12,7 @@ pub fn get_level_up_cost(level: f64) -> f64 {
 /// (TS default: the start level)
 /// @returns an array where index n is the total number of runes needed to gain n levels starting
 /// from the given level
-pub fn get_cumulative_level_up_costs(
-    start_level: f64,
-    levels: usize,
-    owned_level: Option<f64>,
-) -> Vec<f64> {
+pub fn get_cumulative_level_up_costs(start_level: f64, levels: usize, owned_level: Option<f64>) -> Vec<f64> {
     let owned_level = owned_level.unwrap_or(start_level);
     let mut costs = vec![0.0];
     for n in 1..=levels {

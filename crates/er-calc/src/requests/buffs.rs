@@ -98,9 +98,7 @@ pub fn get_buff_stats(buffs: &[&Buff]) -> Attributes {
 
 /// @returns true if the buff stacks with successive attacks
 pub fn has_stack_tiers(buff: &Buff) -> bool {
-    buff.effects
-        .iter()
-        .any(|effect| effect.tier_rates.is_some())
+    buff.effects.iter().any(|effect| effect.tier_rates.is_some())
 }
 
 /// @returns the stat whose part of a catalyst's spell scaling multiplies the buffs' flat attack
@@ -186,20 +184,10 @@ fn merge_armor_effects(effects: Vec<BuffEffect>) -> Vec<BuffEffect> {
             if group.len() == 1 {
                 return group.into_iter().next().unwrap();
             }
-            let attack_power_rates = add_rates(
-                &group
-                    .iter()
-                    .map(|e| &e.attack_power_rates)
-                    .collect::<Vec<_>>(),
-            );
-            let attack_rates =
-                add_rates(&group.iter().map(|e| &e.attack_rates).collect::<Vec<_>>());
-            let damage_rates =
-                add_rates(&group.iter().map(|e| &e.damage_rates).collect::<Vec<_>>());
-            let sources: Vec<String> = group
-                .iter()
-                .flat_map(|e| e.sources.iter().flatten().cloned())
-                .collect();
+            let attack_power_rates = add_rates(&group.iter().map(|e| &e.attack_power_rates).collect::<Vec<_>>());
+            let attack_rates = add_rates(&group.iter().map(|e| &e.attack_rates).collect::<Vec<_>>());
+            let damage_rates = add_rates(&group.iter().map(|e| &e.damage_rates).collect::<Vec<_>>());
+            let sources: Vec<String> = group.iter().flat_map(|e| e.sources.iter().flatten().cloned()).collect();
             let mut merged = group.into_iter().next().unwrap();
             if attack_power_rates.is_some() {
                 merged.attack_power_rates = attack_power_rates;
@@ -238,12 +226,7 @@ pub fn get_buff_effects(buffs: &[&Buff], stack_tier: u8, health: f64) -> Vec<Buf
 }
 
 /// get_buff_effects for some of the buffs (all of them for whether Counterattack is one)
-fn get_effects(
-    buffs: &[&Buff],
-    stack_tier: u8,
-    health: f64,
-    all_buffs: &[&Buff],
-) -> Vec<BuffEffect> {
+fn get_effects(buffs: &[&Buff], stack_tier: u8, health: f64, all_buffs: &[&Buff]) -> Vec<BuffEffect> {
     let counterattack = all_buffs.iter().any(|buff| buff.kind == BuffKind::Counter);
     let mut out = Vec::new();
     for buff in buffs {
@@ -259,9 +242,7 @@ fn get_effects(
                 let rate = (stack_tier as usize)
                     .checked_sub(1)
                     .and_then(|tier| tier_rates.get(tier).copied());
-                let fill = |rates: &Rates| -> Rates {
-                    rates.as_ref().map(|rates| vec![rate; rates.len()])
-                };
+                let fill = |rates: &Rates| -> Rates { rates.as_ref().map(|rates| vec![rate; rates.len()]) };
                 effect.attack_rates = fill(&effect.attack_rates);
                 effect.damage_rates = fill(&effect.damage_rates);
             }

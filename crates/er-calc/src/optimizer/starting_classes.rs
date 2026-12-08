@@ -134,10 +134,7 @@ pub fn get_stat_label(stat: Stat) -> &'static str {
 const LEVEL_OFFSET: f64 = 79.0;
 
 pub fn get_character_level(stats: &Stats) -> f64 {
-    ALL_STATS
-        .iter()
-        .fold(0.0, |sum, &stat| sum + stats.get(stat))
-        - LEVEL_OFFSET
+    ALL_STATS.iter().fold(0.0, |sum, &stat| sum + stats.get(stat)) - LEVEL_OFFSET
 }
 
 /// @returns the stats to optimize from: planned stats where set (at least the class's base, at
@@ -171,16 +168,7 @@ pub enum StartingClassName {
 }
 
 #[allow(clippy::too_many_arguments)]
-const fn stats(
-    vig: f64,
-    min: f64,
-    end: f64,
-    str: f64,
-    dex: f64,
-    int: f64,
-    fai: f64,
-    arc: f64,
-) -> Stats {
+const fn stats(vig: f64, min: f64, end: f64, str: f64, dex: f64, int: f64, fai: f64, arc: f64) -> Stats {
     Stats {
         vig,
         min,

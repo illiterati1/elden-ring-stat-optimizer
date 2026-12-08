@@ -115,11 +115,7 @@ pub struct Sparse;
 impl<T: rkyv::Archive, const N: usize> rkyv::with::ArchiveWith<[Option<T>; N]> for Sparse {
     type Archived = rkyv::vec::ArchivedVec<ArchivedKeyedEntry<T>>;
     type Resolver = rkyv::vec::VecResolver;
-    fn resolve_with(
-        field: &[Option<T>; N],
-        resolver: Self::Resolver,
-        out: rkyv::Place<Self::Archived>,
-    ) {
+    fn resolve_with(field: &[Option<T>; N], resolver: Self::Resolver, out: rkyv::Place<Self::Archived>) {
         let len = field.iter().filter(|v| v.is_some()).count();
         rkyv::vec::ArchivedVec::resolve_from_len(len, resolver, out);
     }
@@ -130,10 +126,7 @@ where
     T: rkyv::Archive + Clone + rkyv::Serialize<S>,
     S: rkyv::rancor::Fallible + rkyv::ser::Allocator + rkyv::ser::Writer + ?Sized,
 {
-    fn serialize_with(
-        field: &[Option<T>; N],
-        serializer: &mut S,
-    ) -> Result<Self::Resolver, S::Error> {
+    fn serialize_with(field: &[Option<T>; N], serializer: &mut S) -> Result<Self::Resolver, S::Error> {
         let entries: Vec<KeyedEntry<T>> = field
             .iter()
             .enumerate()
@@ -143,8 +136,7 @@ where
     }
 }
 
-impl<T, D, const N: usize>
-    rkyv::with::DeserializeWith<rkyv::vec::ArchivedVec<ArchivedKeyedEntry<T>>, [Option<T>; N], D>
+impl<T, D, const N: usize> rkyv::with::DeserializeWith<rkyv::vec::ArchivedVec<ArchivedKeyedEntry<T>>, [Option<T>; N], D>
     for Sparse
 where
     T: rkyv::Archive,

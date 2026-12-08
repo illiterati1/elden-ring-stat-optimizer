@@ -1,15 +1,15 @@
 //! ← src/regulationData.ts: the game's regulation data (public/regulation-vanilla-v1.17.js, JSON
 //! despite the name) decoded into weapons
 
-use std::num::NonZeroU8;
 use std::collections::{BTreeMap, HashMap};
+use std::num::NonZeroU8;
 use std::sync::Arc;
 
 use serde::Deserialize;
 
 use crate::attack_power::{
-    AttackPowerType, ByType, ALL_DAMAGE_TYPES, ALL_STATUS_TYPES, ATTACK_POWER_TYPE_COUNT, BLEED,
-    DEATH_BLIGHT, FROST, MADNESS, POISON, SCARLET_ROT, SLEEP,
+    AttackPowerType, ByType, ALL_DAMAGE_TYPES, ALL_STATUS_TYPES, ATTACK_POWER_TYPE_COUNT, BLEED, DEATH_BLIGHT, FROST,
+    MADNESS, POISON, SCARLET_ROT, SLEEP,
 };
 use crate::attributes::{Attribute, ByAttribute};
 use crate::calculator::CalcError;
@@ -86,11 +86,7 @@ fn evaluate_calc_correct_graph(graph: &[CalcCorrectStage]) -> Curve {
         let prev_stage = &graph[i - 1];
         let stage = &graph[i];
         // Attribute values are whole numbers, as are the stages' max values
-        let min_value = if i == 1 {
-            1
-        } else {
-            prev_stage.max_val as i64 + 1
-        };
+        let min_value = if i == 1 { 1 } else { prev_stage.max_val as i64 + 1 };
         let max_value = if i == graph.len() - 1 {
             148
         } else {
@@ -116,8 +112,7 @@ fn evaluate_calc_correct_graph(graph: &[CalcCorrectStage]) -> Curve {
                 } else if prev_stage.adj_pt < 0.0 {
                     ratio = 1.0 - (1.0 - ratio).powf(-prev_stage.adj_pt);
                 }
-                values[index] = prev_stage.max_grow_val
-                    + (stage.max_grow_val - prev_stage.max_grow_val) * ratio;
+                values[index] = prev_stage.max_grow_val + (stage.max_grow_val - prev_stage.max_grow_val) * ratio;
             }
         }
     }
@@ -127,10 +122,7 @@ fn evaluate_calc_correct_graph(graph: &[CalcCorrectStage]) -> Curve {
 /// Decodes the regulation data into weapons (TS `decodeRegulationData`), in the data's order.
 /// `reforged_quirks`: Scarlet Rot, Frost and Death Blight scale with Arcane (the Reforged mod's);
 /// always false in this app. Errors where the TS throws: an id with no data.
-pub fn decode_regulation_data(
-    json: &EncodedRegulationData,
-    reforged_quirks: bool,
-) -> Result<Vec<Weapon>, CalcError> {
+pub fn decode_regulation_data(json: &EncodedRegulationData, reforged_quirks: bool) -> Result<Vec<Weapon>, CalcError> {
     let arc = |scales: bool| {
         let mut correct = ByAttribute::default();
         if scales {
@@ -176,15 +168,12 @@ pub fn decode_regulation_data(
                     ))
                 })?
                 .clone();
-            let reinforce_params = json
-                .reinforce_types
-                .get(&weapon.reinforce_type_id)
-                .ok_or_else(|| {
-                    CalcError(format!(
-                        "No ReinforceParamWeapon found for id={} weapon={name}",
-                        weapon.reinforce_type_id
-                    ))
-                })?;
+            let reinforce_params = json.reinforce_types.get(&weapon.reinforce_type_id).ok_or_else(|| {
+                CalcError(format!(
+                    "No ReinforceParamWeapon found for id={} weapon={name}",
+                    weapon.reinforce_type_id
+                ))
+            })?;
 
             let mut graph_ids = [0; ATTACK_POWER_TYPE_COUNT];
             let ids = weapon.calc_correct_graph_ids.as_ref();
@@ -197,9 +186,10 @@ pub fn decode_regulation_data(
             }
             let mut calc_correct_graph_ids = ByType::default();
             for t in ALL_DAMAGE_TYPES.into_iter().chain(ALL_STATUS_TYPES) {
-                calc_correct_graph_ids.0[t] = Some(u8::try_from(graph_ids[t]).map_err(|_| {
-                    CalcError(format!("CalcCorrectGraph id {} is out of range", graph_ids[t]))
-                })?);
+                calc_correct_graph_ids.0[t] = Some(
+                    u8::try_from(graph_ids[t])
+                        .map_err(|_| CalcError(format!("CalcCorrectGraph id {} is out of range", graph_ids[t])))?,
+                );
             }
 
             // The status buildup at each upgrade level, from the status SpEffects offset by the
@@ -233,9 +223,7 @@ pub fn decode_regulation_data(
                                         }
                                         let offset = offsets.get(i).copied().flatten();
                                         let param_id = id + offset.unwrap_or(0);
-                                        if let Some(params) =
-                                            json.status_sp_effect_params.get(&param_id)
-                                        {
+                                        if let Some(params) = json.status_sp_effect_params.get(&param_id) {
                                             for (t, &value) in params.entries() {
                                                 status.0[t] = Some(value);
                                             }
@@ -252,8 +240,7 @@ pub fn decode_regulation_data(
             let reinforce = reinforce_by_id
                 .entry(weapon.reinforce_type_id)
                 .or_insert_with(|| {
-                    let mut attack_rates =
-                        vec![0.0; reinforce_params.len() * ATTACK_POWER_TYPE_COUNT];
+                    let mut attack_rates = vec![0.0; reinforce_params.len() * ATTACK_POWER_TYPE_COUNT];
                     for (level, param) in reinforce_params.iter().enumerate() {
                         for (t, &rate) in param.attack.entries() {
                             attack_rates[level * ATTACK_POWER_TYPE_COUNT + t] = rate;
@@ -274,13 +261,12 @@ pub fn decode_regulation_data(
                 unupgraded_scaling.0[attribute as usize] = Some(scaling);
             }
 
-            let name_parts = NameParts::find(name, &weapon.weapon_name, weapon.affinity_id)
-                .ok_or_else(|| {
-                    CalcError(format!(
-                        "Weapon name {name} isn't {} with its affinity's word",
-                        weapon.weapon_name
-                    ))
-                })?;
+            let name_parts = NameParts::find(name, &weapon.weapon_name, weapon.affinity_id).ok_or_else(|| {
+                CalcError(format!(
+                    "Weapon name {name} isn't {} with its affinity's word",
+                    weapon.weapon_name
+                ))
+            })?;
             Ok(Weapon {
                 name: name.clone(),
                 name_parts,
@@ -291,7 +277,8 @@ pub fn decode_regulation_data(
                 affinity_id: weapon.affinity_id,
                 weapon_type: weapon.weapon_type,
                 requirements: weapon.requirements.clone(),
-                max_upgrade_level: u8::try_from(reinforce_params.len().saturating_sub(1)).expect("upgrade levels fit a u8"),
+                max_upgrade_level: u8::try_from(reinforce_params.len().saturating_sub(1))
+                    .expect("upgrade levels fit a u8"),
                 unupgraded_attack: weapon.attack.clone(),
                 unupgraded_scaling,
                 reinforce,
@@ -326,14 +313,11 @@ pub fn decode_regulation_data(
 }
 
 /// The regulation's CalcCorrectGraphs by (u8) id, as stages: what the weapons file stores
-pub fn calc_correct_stages(
-    json: &EncodedRegulationData,
-) -> Result<BTreeMap<u8, Vec<CalcCorrectStage>>, CalcError> {
+pub fn calc_correct_stages(json: &EncodedRegulationData) -> Result<BTreeMap<u8, Vec<CalcCorrectStage>>, CalcError> {
     json.calc_correct_graphs
         .iter()
         .map(|(&id, stages)| {
-            let id = u8::try_from(id)
-                .map_err(|_| CalcError(format!("CalcCorrectGraph id {id} is out of range")))?;
+            let id = u8::try_from(id).map_err(|_| CalcError(format!("CalcCorrectGraph id {id} is out of range")))?;
             Ok((id, stages.clone()))
         })
         .collect()
@@ -345,10 +329,11 @@ pub fn attach_calc_correct_graphs<'a>(
     weapons: impl Iterator<Item = &'a mut Weapon>,
     stages: &BTreeMap<u8, Vec<CalcCorrectStage>>,
 ) -> Result<(), CalcError> {
-    let curves: BTreeMap<u8, Curve> =
-        stages.iter().map(|(&id, graph)| (id, evaluate_calc_correct_graph(graph))).collect();
-    let mut by_ids: HashMap<[Option<u8>; ATTACK_POWER_TYPE_COUNT], Arc<ByType<Curve>>> =
-        HashMap::new();
+    let curves: BTreeMap<u8, Curve> = stages
+        .iter()
+        .map(|(&id, graph)| (id, evaluate_calc_correct_graph(graph)))
+        .collect();
+    let mut by_ids: HashMap<[Option<u8>; ATTACK_POWER_TYPE_COUNT], Arc<ByType<Curve>>> = HashMap::new();
     for weapon in weapons {
         let ids = weapon.calc_correct_graph_ids.0;
         let table = match by_ids.get(&ids) {
@@ -357,10 +342,7 @@ pub fn attach_calc_correct_graphs<'a>(
                 let mut table = ByType::default();
                 for (t, id) in weapon.calc_correct_graph_ids.entries() {
                     let curve = curves.get(id).ok_or_else(|| {
-                        CalcError(format!(
-                            "No CalcCorrectGraph found for id={id} weapon={}",
-                            weapon.name
-                        ))
+                        CalcError(format!("No CalcCorrectGraph found for id={id} weapon={}", weapon.name))
                     })?;
                     table.0[t] = Some(curve.clone());
                 }
@@ -373,4 +355,3 @@ pub fn attach_calc_correct_graphs<'a>(
     }
     Ok(())
 }
-

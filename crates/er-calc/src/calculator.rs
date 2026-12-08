@@ -4,9 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::attack_power::{is_damage_type, AttackPowerType, ByType, ATTACK_POWER_TYPE_COUNT};
 use crate::attributes::{Attribute, Attributes, ByAttribute};
-use crate::weapon::{
-    get_level_attack, get_level_scaling, get_level_scaling_rate, weapon_type, Correct, Weapon,
-};
+use crate::weapon::{get_level_attack, get_level_scaling, get_level_scaling_rate, weapon_type, Correct, Weapon};
 
 /// Data the calculator can't use, e.g. a weapon missing the upgrade level asked for (the TS throws)
 #[derive(Clone, Debug, PartialEq)]
@@ -59,11 +57,7 @@ pub fn gets_two_hand_bonus(weapon: &Weapon, two_handing: bool) -> bool {
 }
 
 /// The attributes with two handing's 50% Strength bonus, if it applies
-pub fn adjust_attributes_for_two_handing(
-    weapon: &Weapon,
-    attributes: &Attributes,
-    two_handing: bool,
-) -> Attributes {
+pub fn adjust_attributes_for_two_handing(weapon: &Weapon, attributes: &Attributes, two_handing: bool) -> Attributes {
     let mut adjusted = attributes.clone();
     if gets_two_hand_bonus(weapon, two_handing) {
         adjusted.str = (attributes.str * 1.5).floor();
@@ -79,7 +73,7 @@ pub fn get_attribute_scaling(
     attack_power_type: AttackPowerType,
     attribute: Attribute,
 ) -> Result<f64, CalcError> {
-    let correct = weapon.attack_element_correct.0.0[attack_power_type]
+    let correct = weapon.attack_element_correct.0 .0[attack_power_type]
         .as_ref()
         .and_then(|correct| correct.get(attribute))
         .filter(|correct| correct.applies());
@@ -191,17 +185,14 @@ fn get_influenced_scaling(
 
 /// True if the weapon's AttackElementCorrectParam scales the damage type with the attribute
 fn scales_with(weapon: &Weapon, attack_power_type: AttackPowerType, attribute: Attribute) -> bool {
-    weapon.attack_element_correct.0.0[attack_power_type]
+    weapon.attack_element_correct.0 .0[attack_power_type]
         .as_ref()
         .and_then(|correct| correct.get(attribute))
         .is_some_and(|correct| correct.applies())
 }
 
 /// The weapon's attack power with the given player stats
-pub fn get_weapon_attack(
-    weapon: &Weapon,
-    options: &WeaponAttackOptions,
-) -> Result<WeaponAttackResult, CalcError> {
+pub fn get_weapon_attack(weapon: &Weapon, options: &WeaponAttackOptions) -> Result<WeaponAttackResult, CalcError> {
     let upgrade_level = options.upgrade_level;
     let attributes = &options.attributes;
     let level_attack;
@@ -274,11 +265,7 @@ pub fn get_weapon_attack(
         } else {
             // Otherwise each attribute adds its bonus. Two handing's Strength bonus doesn't apply
             // to status effects.
-            let effective_attributes = if is_damage {
-                adjusted_attributes
-            } else {
-                attributes
-            };
+            let effective_attributes = if is_damage { adjusted_attributes } else { attributes };
             for attribute in Attribute::ALL {
                 total_scaling += get_attribute_bonus(
                     weapon,

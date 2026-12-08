@@ -44,8 +44,8 @@ impl GameDataArchive {
 
 /// The archive's bytes behind the header
 pub(crate) fn with_header(archive: &GameDataArchive) -> Result<Vec<u8>, CalcError> {
-    let body = rkyv::to_bytes::<rkyv::rancor::BoxedError>(archive)
-        .map_err(|e| CalcError(format!("game-data.rkyv: {e}")))?;
+    let body =
+        rkyv::to_bytes::<rkyv::rancor::BoxedError>(archive).map_err(|e| CalcError(format!("game-data.rkyv: {e}")))?;
     let mut bytes = Vec::with_capacity(HEADER_LEN + body.len());
     bytes.extend_from_slice(&GAME_DATA_MAGIC);
     bytes.extend_from_slice(&GAME_DATA_FORMAT.to_le_bytes());
@@ -64,9 +64,7 @@ impl GameData {
     /// that aren't an archive and indexes out of their tables
     pub fn from_archive(bytes: &[u8]) -> Result<GameData, CalcError> {
         if bytes.len() < HEADER_LEN || bytes[..8] != GAME_DATA_MAGIC {
-            return Err(CalcError(
-                "game-data.rkyv: not a game data archive".to_string(),
-            ));
+            return Err(CalcError("game-data.rkyv: not a game data archive".to_string()));
         }
         let format = u32::from_le_bytes(bytes[8..12].try_into().expect("4 bytes"));
         if format != GAME_DATA_FORMAT {
@@ -108,11 +106,7 @@ mod tests {
         static DATA: OnceLock<GameData> = OnceLock::new();
         DATA.get_or_init(|| {
             let read = |file: &str| {
-                std::fs::read_to_string(format!(
-                    "{}/../../public/{file}",
-                    env!("CARGO_MANIFEST_DIR")
-                ))
-                .unwrap()
+                std::fs::read_to_string(format!("{}/../../public/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap()
             };
             GameData::from_json(&GameDataFiles {
                 regulation: read("regulation-vanilla-v1.17.js"),

@@ -17,15 +17,14 @@ fn get_weapon_attack_matches_ts() {
     assert!(records.len() > 1000, "only {} weapons", records.len());
     let found = records.iter().flat_map(|record| {
         let label = record["label"].as_str().unwrap().to_owned();
-        let weapon: Weapon = serde_json::from_value(record["weapon"].clone())
-            .unwrap_or_else(|e| panic!("{label}: {e}"));
+        let weapon: Weapon =
+            serde_json::from_value(record["weapon"].clone()).unwrap_or_else(|e| panic!("{label}: {e}"));
         let record_cases = record["cases"].as_array().unwrap();
         record_cases
             .iter()
             .enumerate()
             .flat_map(|(i, case)| {
-                let options: WeaponAttackOptions =
-                    serde_json::from_value(case["request"].clone()).unwrap();
+                let options: WeaponAttackOptions = serde_json::from_value(case["request"].clone()).unwrap();
                 let actual = match get_weapon_attack(&weapon, &options) {
                     Ok(result) => serde_json::to_value(result).unwrap(),
                     Err(error) => Value::String(format!("error: {error}")),
@@ -49,8 +48,8 @@ fn optimize_build_matches_ts(file: &str, mut cache: Option<CurveCache>) {
     let passes = if cache.is_some() { 2 } else { 1 };
     for record in std::iter::repeat_n(&records, passes).flatten() {
         let label = record["label"].as_str().unwrap();
-        let request: BuildRequest = serde_json::from_value(record["request"].clone())
-            .unwrap_or_else(|e| panic!("{label}: {e}"));
+        let request: BuildRequest =
+            serde_json::from_value(record["request"].clone()).unwrap_or_else(|e| panic!("{label}: {e}"));
         let result = match &mut cache {
             Some(cache) => optimize_build(&request, &mut |options| cache.find_curve(options)),
             None => optimize_build(&request, &mut |options| optimize_attributes(options)),

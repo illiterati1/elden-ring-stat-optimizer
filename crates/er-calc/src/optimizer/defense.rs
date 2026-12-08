@@ -20,7 +20,9 @@ pub struct Defense {
 pub type Defenses = ByType<Defense>;
 
 /// Physical damage is split into these types, each with its own enemy negation
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(
+    rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum PhysicalType {
     Standard,
@@ -85,12 +87,7 @@ pub fn get_defense_multiplier(attack_ratio: f64) -> f64 {
 
 /// @returns the attack after the target's flat defense, before damage negation
 pub fn apply_defense(attack: f64, defense: f64) -> f64 {
-    attack
-        * get_defense_multiplier(if defense > 0.0 {
-            attack / defense
-        } else {
-            f64::INFINITY
-        })
+    attack * get_defense_multiplier(if defense > 0.0 { attack / defense } else { f64::INFINITY })
 }
 
 /// Determine the damage dealt by one damage type of an attack after the target's defense and
@@ -98,7 +95,5 @@ pub fn apply_defense(attack: f64, defense: f64) -> f64 {
 ///
 /// @param motion_value the attack's motion value in percent, e.g. 100 for a typical R1 (TS default)
 pub fn get_damage_after_defense(attack_power: f64, defense: &Defense, motion_value: f64) -> f64 {
-    (apply_defense((attack_power * motion_value) / 100.0, defense.defense)
-        * (100.0 - defense.negation))
-        / 100.0
+    (apply_defense((attack_power * motion_value) / 100.0, defense.defense) * (100.0 - defense.negation)) / 100.0
 }

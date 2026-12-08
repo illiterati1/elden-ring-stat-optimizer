@@ -1,8 +1,8 @@
 //! ← src/calculator/weapon.ts, weaponTypes.ts. A weapon serializes as the TS object: fields the TS
 //! leaves out (`undefined`) are left out.
 
-use std::num::NonZeroU8;
 use std::collections::BTreeMap;
+use std::num::NonZeroU8;
 use std::sync::Arc;
 
 use indexmap::IndexMap;
@@ -47,7 +47,9 @@ impl Correct {
 }
 
 /// A weapon's AttackElementCorrect table, shared between weapons; archived as bits
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[derive(
+    rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize,
+)]
 #[serde(transparent)]
 pub struct CorrectTable(#[rkyv(with = crate::archive::CorrectAsBits)] pub ByType<ByAttribute<Correct>>);
 
@@ -211,7 +213,9 @@ pub struct Weapon {
 }
 
 /// Enemy types some weapons and buffs do more damage to (TS `EnemyType`)
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(
+    rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize,
+)]
 #[serde(rename_all = "camelCase")]
 pub enum EnemyType {
     Star,
@@ -257,8 +261,19 @@ impl<'de> Deserialize<'de> for Tenths {
 
 /// The word each vanilla affinity adds to a weapon's name, by affinity id (TS `uiUtils.ts`)
 pub const AFFINITY_WORDS: [&str; 13] = [
-    "", "Heavy", "Keen", "Quality", "Fire", "Flame Art", "Lightning", "Sacred", "Magic", "Cold",
-    "Poison", "Blood", "Occult",
+    "",
+    "Heavy",
+    "Keen",
+    "Quality",
+    "Fire",
+    "Flame Art",
+    "Lightning",
+    "Sacred",
+    "Magic",
+    "Cold",
+    "Poison",
+    "Blood",
+    "Occult",
 ];
 
 /// How a weapon's full name is built from its base name and affinity: the affinity's word goes
@@ -273,7 +288,11 @@ impl NameParts {
 
     fn word(self, affinity_id: i8) -> Option<&'static str> {
         let word = *AFFINITY_WORDS.get(usize::try_from(affinity_id).ok()?)?;
-        Some(if word == "Blood" && self.0 & Self::BLOODY != 0 { "Bloody" } else { word })
+        Some(if word == "Blood" && self.0 & Self::BLOODY != 0 {
+            "Bloody"
+        } else {
+            word
+        })
     }
 
     /// The full name
@@ -301,7 +320,9 @@ impl NameParts {
 }
 
 /// Damage multipliers against enemy types (TS `EnemyTypeRates`)
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[derive(
+    rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize,
+)]
 #[serde(rename_all = "camelCase")]
 pub struct EnemyTypeRates {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -344,9 +365,7 @@ pub struct Curve(pub Vec<f64>);
 impl<'de> Deserialize<'de> for Curve {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let values = Vec::<Option<f64>>::deserialize(deserializer)?;
-        Ok(Curve(
-            values.into_iter().map(|v| v.unwrap_or(f64::NAN)).collect(),
-        ))
+        Ok(Curve(values.into_iter().map(|v| v.unwrap_or(f64::NAN)).collect()))
     }
 }
 
@@ -358,11 +377,8 @@ impl Serialize for Curve {
 }
 
 /// Object keys are strings, even upgrade levels
-fn level_overrides<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<BTreeMap<u8, WeaponLevelOverride>, D::Error> {
-    let by_name =
-        Option::<BTreeMap<String, Option<WeaponLevelOverride>>>::deserialize(deserializer)?;
+fn level_overrides<'de, D: Deserializer<'de>>(deserializer: D) -> Result<BTreeMap<u8, WeaponLevelOverride>, D::Error> {
+    let by_name = Option::<BTreeMap<String, Option<WeaponLevelOverride>>>::deserialize(deserializer)?;
     let mut out = BTreeMap::new();
     for (key, value) in by_name.into_iter().flatten() {
         let level = key.parse().map_err(serde::de::Error::custom)?;
@@ -410,10 +426,7 @@ impl Weapon {
 /// The weapon's base attack power for each damage type, status effect and spell scaling at an
 /// upgrade level
 pub fn get_level_attack(weapon: &Weapon, upgrade_level: u8) -> Result<ByType<f64>, CalcError> {
-    if let Some(attack) = weapon
-        .level_override(upgrade_level)
-        .and_then(|o| o.attack.as_ref())
-    {
+    if let Some(attack) = weapon.level_override(upgrade_level).and_then(|o| o.attack.as_ref()) {
         return Ok(attack.clone());
     }
     let level = weapon
@@ -477,12 +490,6 @@ pub fn get_level_scaling_rates(weapon: &Weapon, upgrade_level: u8) -> Option<&By
 }
 
 /// The upgrade multiplier for one attribute's scaling at an upgrade level
-pub fn get_level_scaling_rate(
-    weapon: &Weapon,
-    upgrade_level: u8,
-    attribute: Attribute,
-) -> Option<f64> {
-    get_level_scaling_rates(weapon, upgrade_level)?
-        .get(attribute)
-        .copied()
+pub fn get_level_scaling_rate(weapon: &Weapon, upgrade_level: u8, attribute: Attribute) -> Option<f64> {
+    get_level_scaling_rates(weapon, upgrade_level)?.get(attribute).copied()
 }

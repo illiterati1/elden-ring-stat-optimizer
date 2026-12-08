@@ -24,11 +24,7 @@ struct NgPlusRates {
 }
 
 const fn rates(hp: f64, defense: f64, stance: f64) -> NgPlusRates {
-    NgPlusRates {
-        hp,
-        defense,
-        stance,
-    }
+    NgPlusRates { hp, defense, stance }
 }
 
 const NG_PLUS_RATES: [NgPlusRates; 8] = [
@@ -46,18 +42,14 @@ const NG_PLUS_RATES: [NgPlusRates; 8] = [
 /// `.defense`), so above NG+7 it throws V8's TypeError for that field; this is an error with the
 /// same message.
 fn ng_plus_rates(ng_plus: u32, field: &str) -> Result<&'static NgPlusRates, CalcError> {
-    NG_PLUS_RATES.get(ng_plus as usize).ok_or_else(|| {
-        CalcError(format!(
-            "Cannot read properties of undefined (reading '{field}')"
-        ))
-    })
+    NG_PLUS_RATES
+        .get(ng_plus as usize)
+        .ok_or_else(|| CalcError(format!("Cannot read properties of undefined (reading '{field}')")))
 }
 
 /// @returns the multiplier on the stance damage every enemy takes at an NG+ level (0 for NG)
 pub fn get_ng_plus_stance_rate(ng_plus: u32) -> f64 {
-    NG_PLUS_RATES
-        .get(ng_plus as usize)
-        .map_or(1.0, |rates| rates.stance)
+    NG_PLUS_RATES.get(ng_plus as usize).map_or(1.0, |rates| rates.stance)
 }
 
 /// @returns "NG", "NG+", "NG+2", etc.
