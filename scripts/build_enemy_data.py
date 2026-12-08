@@ -593,6 +593,9 @@ ENEMY_EDITS = [
     ("rename", {"area": "Liurnia of the Lakes", "name_re": r"^Albinauric Frog"}, ("^.*$", "Albinauric")),
     ("rename", {"name_re": r"^Omen Monstrosity"}, (r"^Omen Monstrosity", "Omen")),
     ("rename", {"name": "Godskin Apostle [Boss HP]"}, (r"Godskin Apostle \[Boss HP\]", "Godskin Apostle [Boss]")),
+    # c3600's white ones (Alabaster Lord's Sword; rows 36000xxx) are Alabaster Lords, the black ones
+    # (Onyx Lord's Greatsword; 36001xxx) Onyx Lords. The game names both Onyx Lord.
+    ("rename", {"name": "Onyx Lord", "ids": [36000000, 36000010, 36000012, 36000024, 36000052, 36000062]}, "Alabaster Lord"),
     ("rename", {"area": "Stormhill", "name": "Death Rite Bird"}, "Death Bird"),
     ("rename", {"area": "Weeping Peninsula", "name": "Death Rite Bird"}, "Death Bird"),
     ("rename", {"area": "Stormhill", "name": "Heartbroken Maiden"}, "Roderika"),
@@ -940,7 +943,7 @@ CATEGORY_ORDER = ["boss", "enemy", "neutral", "friendly"]
 # Enemy types that some weapons and buffs do more damage to (NpcParam isWeakA-D, matched with
 # EquipParamWeapon weakA-D_DamageRate and SpEffectParam weakDmgRateA-D). E and F aren't on any enemy.
 ENEMY_TYPES = {
-    "isWeakA": "star",  # Fallingstar Beasts, Astel, Onyx Lords (gravity weapons)
+    "isWeakA": "star",  # Fallingstar Beasts, Astel, Alabaster and Onyx Lords (gravity weapons)
     "isWeakB": "death",  # Those who live in death: skeletons, Death Rite Birds, etc.
     "isWeakC": "ancientDragon",  # Ancient dragons, e.g. Lansseax
     "isWeakD": "dragon",  # Other dragons, e.g. Agheel

@@ -21,7 +21,7 @@ export interface AmmoShots {
 
 /**
  * Enemy types some weapons and buffs do more damage to (NpcParam isWeakA-D): Fallingstar Beasts,
- * Astel, and Onyx Lords ("star"), those who live in death, ancient dragons, and other dragons
+ * Astel, and Alabaster and Onyx Lords ("star"), those who live in death, ancient dragons, and other dragons
  */
 export const allEnemyTypes = ["star", "death", "ancientDragon", "dragon"] as const;
 export type EnemyType = typeof allEnemyTypes[number];
