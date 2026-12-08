@@ -7,7 +7,7 @@
 //!   (ByType/ByAttribute, stored sparse) → "<field>{}"; IndexMaps (entries + hash table, estimated)
 //!   → "<field>{}"; strings longer than 8 bytes → "<field> (text)".
 //! - Shared weapon parts (Arc) count once per distinct value.
-//! Totals are checked against the real files in /tmp/rkyv-spike (written by rkyv_spike).
+//! Totals are checked against the real files in /tmp/rkyv-spike (written by the rkyv_sizes example).
 //!
 //! cargo run --release -p er-calc --example stored_size
 
