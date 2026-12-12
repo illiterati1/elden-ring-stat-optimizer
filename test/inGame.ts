@@ -534,6 +534,8 @@ export interface Ng1DummySpec extends Timings {
   skipNoDamage?: boolean;
   /** Whether each hit's damage is rounded down before it's compared (as the game does) */
   floorDamage?: boolean;
+  /** How many decimals each hit's stance is rounded to before it's compared (default none) */
+  stanceDigits?: number;
   /** Each hit as [damage, stance, ...status], in each step */
   hits?: unknown[][] | unknown[];
   /** What each hit's object has beyond its damage (e.g. its kind), as a subset, in each step */
@@ -774,7 +776,7 @@ function checkNg1Dummy(spec: Ng1DummySpec) {
           .filter((hit) => !spec.skipNoDamage || hit.damage > 0)
           .map((hit) => [
             spec.floorDamage ? Math.floor(hit.damage) : hit.damage,
-            hit.stance,
+            spec.stanceDigits === undefined ? hit.stance : +hit.stance.toFixed(spec.stanceDigits),
             ...(spec.status === "all"
               ? [hit.status]
               : (spec.status ?? []).map((type) => hit.status[type])),

@@ -2042,18 +2042,6 @@ describe("Ashes of War", () => {
     };
   };
   /** As loggedOnNg1Dummy, with the build's final value, and before 2026-11-26 without negations */
-  /** A powerstance L1 chain on the NG+1 dummy, as loggedOnNg1Dummy, with its left hand weapon */
-  const loggedPowerstance = (weaponName: string, offhand: string, offhandUpgradeLevel?: number) =>
-    loggedOnNg1Dummy(
-      weaponName,
-      (weapon) =>
-        withOffhandRows(
-          getAttackData(weapon, "Powerstance L1", false, 0.5)!,
-          weapon.weaponName,
-          getWeapon(offhand).weaponName,
-        ),
-      { offhand, offhandUpgradeLevel },
-    );
   const loggedSkill = (weaponName: string, ash: string, negations = true) => {
     const { attack, build } = onNg1Dummy(weaponName, ash, negations);
     return {
@@ -12429,15 +12417,13 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches powerstance L1 chains with another left hand weapon on the NG+1 dummy in game", () => {
-    // Tested on the NG+1 dummy (logs 2026-11-29 14-52-01 to 14-57-46), +25 (+10 somber), 99 in every
-    // stat, L1 mashed. Frames from each step's animation, here from the press (2 more); hits within 2
-    // frames of their windows unless HIT_DELAYS in check_animations.py has them. An Erdsteel Dagger
-    // with a Fire Knight's Shortsword (14-52-01, three chains): 248, 248 and 234, 298 and 318, 327
-    // and 306, 310, 264 and 249, with 1.8 stance (1.2, 3 and 3 for #4), 21, 31, 43-44; 19, 24-25;
-    // 20, 32-33; 22, 38, 43 frames in; 6 stamina at each hit of #1 and #4, 8 at each of #2 and #3;
-    // each step 50, 31, 37 and 73 frames after the last
-    expect(loggedPowerstance("Erdsteel Dagger", "Fire Knight's Shortsword")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "the powerstance L1 chain of Erdsteel Dagger with Fire Knight's Shortsword",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 14-52-01 to 14-57-46), +25 (+10 somber), 99 in every stat, L1 mashed. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows unless HIT_DELAYS in check_animations.py has them. An Erdsteel Dagger with a Fire Knight's Shortsword (14-52-01, three chains): 248, 248 and 234, 298 and 318, 327 and 306, 310, 264 and 249, with 1.8 stance (1.2, 3 and 3 for #4), 21, 31, 43-44; 19, 24-25; 20, 32-33; 22, 38, 43 frames in; 6 stamina at each hit of #1 and #4, 8 at each of #2 and #3; each step 50, 31, 37 and 73 frames after the last",
+      weapon: "Erdsteel Dagger",
+      offhand: { weapon: "Fire Knight's Shortsword" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
       hits: [
         [
           [248, 1.8],
@@ -12466,14 +12452,32 @@ describe("Ashes of War", () => {
       ],
       stamina: [18, 16, 16, 18],
       cycles: [51, 32, 38, 74],
-    });
-    // A Lordsworn's Straight Sword with a Crystal Sword (14-53-04, twice): 407 and 522, 419 and 537,
-    // 559 and 669, and #4's two hits as one, 1064 with 12 stance (464 and 600 with 6 each here), 3
-    // stance each otherwise; 29 and 30-31, 27 and 28, 23 and 34-35, 39 frames in; 12 stamina a hit;
-    // each step 38, 38, 46 and 88 frames after the last. The Crystal Sword's 522 is 521 here: the
-    // known off by one with mixed damage types
-    const straightSword = loggedPowerstance("Lordsworn's Straight Sword", "Crystal Sword");
-    expect(straightSword).toMatchObject({
+    },
+    {
+      name: "the powerstance L1 chain of Lordsworn's Straight Sword with Crystal Sword",
+      note: "A Lordsworn's Straight Sword with a Crystal Sword (14-53-04, twice): 407 and 522, 419 and 537, 559 and 669, and #4's two hits as one, 1064 with 12 stance (464 and 600 with 6 each here), 3 stance each otherwise; 29 and 30-31, 27 and 28, 23 and 34-35, 39 frames in; 12 stamina a hit; each step 38, 38, 46 and 88 frames after the last. The Crystal Sword's 522 is 521 here: the known off by one with mixed damage types",
+      weapon: "Lordsworn's Straight Sword",
+      offhand: { weapon: "Crystal Sword" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      hits: [
+        [
+          [407, null],
+          [521, null],
+        ],
+        [
+          [419, null],
+          [537, null],
+        ],
+        [
+          [559, null],
+          [669, null],
+        ],
+        [
+          [464, null],
+          [600, null],
+        ],
+      ],
+      floorDamage: true,
       hitFrames: [
         [31, 32],
         [28, 28],
@@ -12482,19 +12486,13 @@ describe("Ashes of War", () => {
       ],
       stamina: [24, 24, 24, 24],
       cycles: [38, 38, 46, 88],
-    });
-    expect(straightSword.hits.map((step) => step.map(([damage]) => Math.floor(damage)))).toEqual([
-      [407, 521],
-      [419, 537],
-      [559, 669],
-      [464, 600],
-    ]);
-    // A Quality Milady with an Idus Sword (14-54-20): 546 and 679, #2's two as one, 968 with 6.6
-    // stance (536 and 432 here), 324, 403 and 380, then 140, 182 and #4's last two as one, 549 with
-    // 6.6 (303 and 246), 3.3 stance a hit (2.2 for #3); 29 and 46, 29, 22, 41 and 46, 29, 36 and 61
-    // frames in; each step 58, 44, 54 and 92 frames after the last. Stamina 12 and 11, 23, 12 and 12,
-    // 12, 11 and 23: #3 and #4 cost 24 and 46 (23 and 45 here: data/in-game-tests.md)
-    expect(loggedPowerstance("Quality Milady", "Idus Sword")).toMatchObject({
+    },
+    {
+      name: "the powerstance L1 chain of Quality Milady with Idus Sword",
+      note: "A Quality Milady with an Idus Sword (14-54-20): 546 and 679, #2's two as one, 968 with 6.6 stance (536 and 432 here), 324, 403 and 380, then 140, 182 and #4's last two as one, 549 with 6.6 (303 and 246), 3.3 stance a hit (2.2 for #3); 29 and 46, 29, 22, 41 and 46, 29, 36 and 61 frames in; each step 58, 44, 54 and 92 frames after the last. Stamina 12 and 11, 23, 12 and 12, 12, 11 and 23: #3 and #4 cost 24 and 46 (23 and 45 here: data/in-game-tests.md)",
+      weapon: "Quality Milady",
+      offhand: { weapon: "Idus Sword" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
       hits: [
         [
           [546, 3.3],
@@ -12524,13 +12522,28 @@ describe("Ashes of War", () => {
       ],
       stamina: [23, 23, 23, 45],
       cycles: [58, 44, 54, 92],
-    });
-    // A Lordsworn's Greatsword with a Gargoyle's Greatsword (14-54-53, two chains, the second cut
-    // short): 529 and 540, 554 and 544, 569 and 558, with 6.11 stance (6.6 for #3); 39-40 and 41,
-    // 43-44 and 46, 55 and 55 frames in; 15 stamina a hit; each step 53, 62 and 120 frames after the
-    // last
-    const greatsword = loggedPowerstance("Lordsworn's Greatsword", "Gargoyle's Greatsword");
-    expect(greatsword).toMatchObject({
+    },
+    {
+      name: "the powerstance L1 chain of Lordsworn's Greatsword with Gargoyle's Greatsword",
+      note: "A Lordsworn's Greatsword with a Gargoyle's Greatsword (14-54-53, two chains, the second cut short): 529 and 540, 554 and 544, 569 and 558, with 6.11 stance (6.6 for #3); 39-40 and 41, 43-44 and 46, 55 and 55 frames in; 15 stamina a hit; each step 53, 62 and 120 frames after the last",
+      weapon: "Lordsworn's Greatsword",
+      offhand: { weapon: "Gargoyle's Greatsword" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
+      hits: [
+        [
+          [529, 6.11],
+          [540, 6.11],
+        ],
+        [
+          [554, 6.11],
+          [544, 6.11],
+        ],
+        [
+          [569, 6.6],
+          [558, 6.6],
+        ],
+      ],
       hitFrames: [
         [42, 42],
         [44, 46],
@@ -12538,28 +12551,13 @@ describe("Ashes of War", () => {
       ],
       stamina: [30, 30, 30],
       cycles: [54, 62, 120],
-    });
-    expect(
-      greatsword.hits.map((step) => step.map(([damage, stance]) => [damage, +stance.toFixed(2)])),
-    ).toEqual([
-      [
-        [529, 6.11],
-        [540, 6.11],
-      ],
-      [
-        [554, 6.11],
-        [544, 6.11],
-      ],
-      [
-        [569, 6.6],
-        [558, 6.6],
-      ],
-    ]);
-    // A Heavy Greatsword with Moonrithyll's Knight Sword +10 (14-56-34, five #1s): 787 and 672, #2's
-    // two as one, 1499 with 17.28 stance (809 and 690 here), 831 and 707, 8.64 stance a hit; 41-42
-    // and 49-50, 52, 64 and 67 frames in; 20 and 22 stamina, 42 for #2; each step 83, 79 and 143
-    // frames after the last; rolled out 96 frames into #1 (98)
-    expect(loggedPowerstance("Heavy Greatsword", "Moonrithyll's Knight Sword")).toMatchObject({
+    },
+    {
+      name: "the powerstance L1 chain of Heavy Greatsword with Moonrithyll's Knight Sword",
+      note: "A Heavy Greatsword with Moonrithyll's Knight Sword +10 (14-56-34, five #1s): 787 and 672, #2's two as one, 1499 with 17.28 stance (809 and 690 here), 831 and 707, 8.64 stance a hit; 41-42 and 49-50, 52, 64 and 67 frames in; 20 and 22 stamina, 42 for #2; each step 83, 79 and 143 frames after the last; rolled out 96 frames into #1 (98)",
+      weapon: "Heavy Greatsword",
+      offhand: { weapon: "Moonrithyll's Knight Sword" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
       hits: [
         [
           [787, 8.64],
@@ -12582,12 +12580,13 @@ describe("Ashes of War", () => {
       stamina: [42, 42, 42],
       cycles: [84, 80, 144],
       rolls: [98, 98, 128],
-    });
-    // A Rapier with a Noble's Estoc (14-57-21): 494 and 470, 439, 451 and 489, 375 and 495, 527 with
-    // 4.8 stance and #4's last two as one, 1095 with 7.2 (534 and 561 here), 2.4 stance otherwise;
-    // 29 and 42-43, 21, 35 and 59, 31 and 46, 23 and 69 frames in; 5 stamina a hit; each step 52,
-    // 68 and 96 frames after the last (#4 after #3 56, pressed late)
-    expect(loggedPowerstance("Rapier", "Noble's Estoc")).toMatchObject({
+    },
+    {
+      name: "the powerstance L1 chain of Rapier with Noble's Estoc",
+      note: "A Rapier with a Noble's Estoc (14-57-21): 494 and 470, 439, 451 and 489, 375 and 495, 527 with 4.8 stance and #4's last two as one, 1095 with 7.2 (534 and 561 here), 2.4 stance otherwise; 29 and 42-43, 21, 35 and 59, 31 and 46, 23 and 69 frames in; 5 stamina a hit; each step 52, 68 and 96 frames after the last (#4 after #3 56, pressed late)",
+      weapon: "Rapier",
+      offhand: { weapon: "Noble's Estoc" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
       hits: [
         [
           [494, 2.4],
@@ -12616,11 +12615,13 @@ describe("Ashes of War", () => {
       ],
       stamina: [10, 15, 10, 15],
       cycles: [52, 68, 52, 96],
-    });
-    // A Flame Art Godskin Stitcher with a Sword Lance (14-57-46, two chains): 663 and 641, 550 and
-    // 680, and #3's two as one, 1357 with 13.2 stance (668 and 689 here), 3.3 otherwise; 28-29 and
-    // 48-49, 31 and 49, 45 frames in; 12 stamina a hit; each step 62, 60 and 88 frames after the last
-    expect(loggedPowerstance("Flame Art Godskin Stitcher", "Sword Lance")).toMatchObject({
+    },
+    {
+      name: "the powerstance L1 chain of Flame Art Godskin Stitcher with Sword Lance",
+      note: "A Flame Art Godskin Stitcher with a Sword Lance (14-57-46, two chains): 663 and 641, 550 and 680, and #3's two as one, 1357 with 13.2 stance (668 and 689 here), 3.3 otherwise; 28-29 and 48-49, 31 and 49, 45 frames in; 12 stamina a hit; each step 62, 60 and 88 frames after the last",
+      weapon: "Flame Art Godskin Stitcher",
+      offhand: { weapon: "Sword Lance" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
       hits: [
         [
           [663, 3.3],
@@ -12642,40 +12643,14 @@ describe("Ashes of War", () => {
       ],
       stamina: [24, 24, 24],
       cycles: [62, 60, 88],
-    });
-  });
-
-  it("matches more powerstance L1 chains with another left hand weapon on the NG+1 dummy in game", () => {
-    // Tested on the NG+1 dummy (logs 2026-11-29 14-58-13 to 15-04-13), +25 (+10 somber), 99 in every
-    // stat, L1 mashed, as the test above. Frames from each step's animation, here from the press (2
-    // more); hits within 2 frames of their windows (2.6 at most) unless HIT_DELAYS in
-    // check_animations.py has them. Each hit's stamina is its row's (each hand's weapon's own), and
-    // each step's total matches
-    const check = (
-      weaponName: string,
-      offhand: string,
-      expected: Pick<ReturnType<typeof loggedPowerstance>, "hitFrames" | "stamina" | "cycles"> & {
-        hits: number[][][];
-      },
-      offhandUpgradeLevel?: number,
-    ) => {
-      const { hits, hitFrames, stamina, cycles } = loggedPowerstance(
-        weaponName,
-        offhand,
-        offhandUpgradeLevel,
-      );
-      expect({
-        hits: hits.map((step) => step.map(([damage, stance]) => [damage, +stance.toFixed(2)])),
-        hitFrames,
-        stamina,
-        cycles,
-      }).toEqual(expected);
-    };
-    // A Quality Falchion with a Flowing Curved Sword (14-58-13, twice): 449 and 539, 554 and 461, 568
-    // and 474, and #4's two as one, 1125 with 12 stance (613 and 512 here), 3 stance otherwise; 29-30
-    // and 34, 24-25 and 29-30, 28 and 35, 30 frames in; 12 stamina a hit; each step 42, 36, 46 and 76
-    // frames after the last
-    check("Quality Falchion", "Flowing Curved Sword", {
+    },
+    {
+      name: "the powerstance L1 chain of Quality Falchion with Flowing Curved Sword",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 14-58-13 to 15-04-13), +25 (+10 somber), 99 in every stat, L1 mashed, as the test above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows (2.6 at most) unless HIT_DELAYS in check_animations.py has them. Each hit's stamina is its row's (each hand's weapon's own), and each step's total matches A Quality Falchion with a Flowing Curved Sword (14-58-13, twice): 449 and 539, 554 and 461, 568 and 474, and #4's two as one, 1125 with 12 stance (613 and 512 here), 3 stance otherwise; 29-30 and 34, 24-25 and 29-30, 28 and 35, 30 frames in; 12 stamina a hit; each step 42, 36, 46 and 76 frames after the last",
+      weapon: "Quality Falchion",
+      offhand: { weapon: "Flowing Curved Sword" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
       hits: [
         [
           [449, 3],
@@ -12702,21 +12677,13 @@ describe("Ashes of War", () => {
       ],
       stamina: [24, 24, 24, 24],
       cycles: [42, 36, 46, 76],
-    });
-    // Then its powerstance jumping L1 (a28 34570), L1 pressed 33 frames into the jump: 252 and 209
-    // with 3.5 stance, 531 and 636 with 4, 19, 23, 32 and 36 frames after the press (14, 16, 28 and 28
-    // into the animation: it starts later the later the press), 10 stamina for the jump and 5 a hit
-    const jumping = loggedOnNg1Dummy(
-      "Quality Falchion",
-      (weapon) =>
-        withOffhandRows(
-          getAttackData(weapon, "Powerstance Jumping L1", false, 0.5)!,
-          weapon.weaponName,
-          "Flowing Curved Sword",
-        ),
-      { offhand: "Flowing Curved Sword" },
-    );
-    expect(jumping).toMatchObject({
+    },
+    {
+      name: "the powerstance jumping L1 of Quality Falchion with Flowing Curved Sword",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 14-58-13 to 15-04-13), +25 (+10 somber), 99 in every stat, L1 mashed, as the test above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows (2.6 at most) unless HIT_DELAYS in check_animations.py has them. Each hit's stamina is its row's (each hand's weapon's own), and each step's total matches Then its powerstance jumping L1 (a28 34570), L1 pressed 33 frames into the jump: 252 and 209 with 3.5 stance, 531 and 636 with 4, 19, 23, 32 and 36 frames after the press (14, 16, 28 and 28 into the animation: it starts later the later the press), 10 stamina for the jump and 5 a hit",
+      weapon: "Quality Falchion",
+      offhand: { weapon: "Flowing Curved Sword" },
+      ash: { attack: "Powerstance Jumping L1", chainWeight: 0.5, offhandRows: true },
       hits: [
         [
           [252, 3.5],
@@ -12726,13 +12693,14 @@ describe("Ashes of War", () => {
         ],
       ],
       stamina: [30],
-    });
-    // A Hefty Scimitar with Onyx Lord's Greatsword +10 (14-58-43, #1 twice): 699 and 608, 625 and 718,
-    // 641 and 737, 6.11 stance a hit; 37-38 and 39-40, 44 and 45, 54 and 55 frames in; 15 stamina a
-    // hit; each step 53, 62 and 120 frames after the last. The last L1 (pressed 21 frames into #1)
-    // went on 89 frames into #1, at its right hand attack cancel (87.7), to its one handed R1 #1
-    // (40030000: 674 with 10.18 stance, 34 frames in, 15 stamina, as calculated)
-    check("Hefty Scimitar", "Onyx Lord's Greatsword", {
+    },
+    {
+      name: "the powerstance L1 chain of Hefty Scimitar with Onyx Lord's Greatsword",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 14-58-13 to 15-04-13), +25 (+10 somber), 99 in every stat, L1 mashed, as the test above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows (2.6 at most) unless HIT_DELAYS in check_animations.py has them. Each hit's stamina is its row's (each hand's weapon's own), and each step's total matches A Hefty Scimitar with Onyx Lord's Greatsword +10 (14-58-43, #1 twice): 699 and 608, 625 and 718, 641 and 737, 6.11 stance a hit; 37-38 and 39-40, 44 and 45, 54 and 55 frames in; 15 stamina a hit; each step 53, 62 and 120 frames after the last. The last L1 (pressed 21 frames into #1) went on 89 frames into #1, at its right hand attack cancel (87.7), to its one handed R1 #1 (40030000: 674 with 10.18 stance, 34 frames in, 15 stamina, as calculated)",
+      weapon: "Hefty Scimitar",
+      offhand: { weapon: "Onyx Lord's Greatsword" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
       hits: [
         [
           [699, 6.11],
@@ -12754,15 +12722,14 @@ describe("Ashes of War", () => {
       ],
       stamina: [30, 30, 30],
       cycles: [54, 62, 120],
-    });
-    // A Backhand Blade with a Smithscript Cirque (14-59-24, #1 and #2 twice): 488 and 490, 497 and 495,
-    // 504 and 502, 717 with 6 stance, 509 and 510, 517 and 516 with 6, 3 stance otherwise; 22-23 and
-    // 37, 26 and 36-37, 30 and 40, 33, 27 and 50, 32 and 35 frames in; 8 and 9 stamina a step's hits
-    // (17 for #4's one); each step 44, 44, 50, 42, 55 and 71 frames after the last. #2's second and
-    // #5's second hit did slash (495 and 510; 585 and 603 with the sheet's pierce): the Backhand
-    // Blade's own #2 right hand hit is slash, and the Cirque's rows' "weapon's second type" (252) is
-    // its slash
-    check("Backhand Blade", "Smithscript Cirque", {
+    },
+    {
+      name: "the powerstance L1 chain of Backhand Blade with Smithscript Cirque",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 14-58-13 to 15-04-13), +25 (+10 somber), 99 in every stat, L1 mashed, as the test above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows (2.6 at most) unless HIT_DELAYS in check_animations.py has them. Each hit's stamina is its row's (each hand's weapon's own), and each step's total matches A Backhand Blade with a Smithscript Cirque (14-59-24, #1 and #2 twice): 488 and 490, 497 and 495, 504 and 502, 717 with 6 stance, 509 and 510, 517 and 516 with 6, 3 stance otherwise; 22-23 and 37, 26 and 36-37, 30 and 40, 33, 27 and 50, 32 and 35 frames in; 8 and 9 stamina a step's hits (17 for #4's one); each step 44, 44, 50, 42, 55 and 71 frames after the last. #2's second and #5's second hit did slash (495 and 510; 585 and 603 with the sheet's pierce): the Backhand Blade's own #2 right hand hit is slash, and the Cirque's rows' \"weapon's second type\" (252) is its slash",
+      weapon: "Backhand Blade",
+      offhand: { weapon: "Smithscript Cirque" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
       hits: [
         [
           [488, 3],
@@ -12789,12 +12756,14 @@ describe("Ashes of War", () => {
       hitFrames: [[22, 39], [26, 38], [30, 40], [34], [29, 50], [32, 37]],
       stamina: [17, 17, 17, 17, 17, 17],
       cycles: [44, 44, 50, 42, 56, 72],
-    });
-    // A Nagakiba with Moonveil +10 (15-00-03, #1 twice): 555 and 566, 495 and 630, 555 and 668, 711
-    // and 637 with 5 stance, 2 and 4 stance otherwise, with 32 and 29 blood loss; 31 and 48-49, 27
-    // and 44, 34 and 50, 50 and 51 frames in; 12 and 13 stamina a step's hits (25 for #4's); each
-    // step 54, 51, 55 and 101 frames after the last
-    check("Nagakiba", "Moonveil", {
+    },
+    {
+      name: "the powerstance L1 chain of Nagakiba with Moonveil",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 14-58-13 to 15-04-13), +25 (+10 somber), 99 in every stat, L1 mashed, as the test above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows (2.6 at most) unless HIT_DELAYS in check_animations.py has them. Each hit's stamina is its row's (each hand's weapon's own), and each step's total matches A Nagakiba with Moonveil +10 (15-00-03, #1 twice): 555 and 566, 495 and 630, 555 and 668, 711 and 637 with 5 stance, 2 and 4 stance otherwise, with 32 and 29 blood loss; 31 and 48-49, 27 and 44, 34 and 50, 50 and 51 frames in; 12 and 13 stamina a step's hits (25 for #4's); each step 54, 51, 55 and 101 frames after the last",
+      weapon: "Nagakiba",
+      offhand: { weapon: "Moonveil" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
       hits: [
         [
           [555, 2],
@@ -12821,14 +12790,14 @@ describe("Ashes of War", () => {
       ],
       stamina: [25, 25, 25, 25],
       cycles: [54, 52, 56, 102],
-    });
-    // A Reed Great Katana with Rakshasa's Great Katana +10 (15-00-29, twice): 599 and 763, 783 and 727,
-    // and #3's two as one, 1434 with 13.2 stance (631 and 803 here), 6.11 otherwise, 35 blood loss a
-    // hit (a 38326 hemorrhage after #2 once); 45 and 69, 40-41 and 69-71, 66 frames in; 15 stamina a
-    // hit; each step 84, 77 and 118 frames after the last. #2's first hit (the left hand's, judge
-    // 815) did slash and its second (810) pierce, as their game rows give (783 and 727; 925 and 615
-    // with the sheet's, the other way around)
-    check("Reed Great Katana", "Rakshasa's Great Katana", {
+    },
+    {
+      name: "the powerstance L1 chain of Reed Great Katana with Rakshasa's Great Katana",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 14-58-13 to 15-04-13), +25 (+10 somber), 99 in every stat, L1 mashed, as the test above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows (2.6 at most) unless HIT_DELAYS in check_animations.py has them. Each hit's stamina is its row's (each hand's weapon's own), and each step's total matches A Reed Great Katana with Rakshasa's Great Katana +10 (15-00-29, twice): 599 and 763, 783 and 727, and #3's two as one, 1434 with 13.2 stance (631 and 803 here), 6.11 otherwise, 35 blood loss a hit (a 38326 hemorrhage after #2 once); 45 and 69, 40-41 and 69-71, 66 frames in; 15 stamina a hit; each step 84, 77 and 118 frames after the last. #2's first hit (the left hand's, judge 815) did slash and its second (810) pierce, as their game rows give (783 and 727; 925 and 615 with the sheet's, the other way around)",
+      weapon: "Reed Great Katana",
+      offhand: { weapon: "Rakshasa's Great Katana" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
       hits: [
         [
           [599, 6.11],
@@ -12850,43 +12819,43 @@ describe("Ashes of War", () => {
       ],
       stamina: [30, 30, 30],
       cycles: [84, 78, 118],
-    });
-    // Twinned Knight Swords with Euporia +0 (15-00-57, twice): 97 and 463, 475 and 103, 514 and 120
-    // (226 the second time, with Luster Tier 1: "matches Euporia's luster tiers"), 3 stance a hit (6 for #3); 29-30 and 43, 35 and
-    // 46, 34-35 and 46-47 frames in; 14 stamina a hit; each step 48, 54 and 88 frames after the last
-    check(
-      "Twinned Knight Swords",
-      "Euporia",
-      {
-        hits: [
-          [
-            [97, 3],
-            [463, 3],
-          ],
-          [
-            [475, 3],
-            [103, 3],
-          ],
-          [
-            [514, 6],
-            [120, 6],
-          ],
+    },
+    {
+      name: "the powerstance L1 chain of Twinned Knight Swords with Euporia",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 14-58-13 to 15-04-13), +25 (+10 somber), 99 in every stat, L1 mashed, as the test above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows (2.6 at most) unless HIT_DELAYS in check_animations.py has them. Each hit's stamina is its row's (each hand's weapon's own), and each step's total matches Twinned Knight Swords with Euporia +0 (15-00-57, twice): 97 and 463, 475 and 103, 514 and 120 (226 the second time, with Luster Tier 1: \"matches Euporia's luster tiers\"), 3 stance a hit (6 for #3); 29-30 and 43, 35 and 46, 34-35 and 46-47 frames in; 14 stamina a hit; each step 48, 54 and 88 frames after the last",
+      weapon: "Twinned Knight Swords",
+      offhand: { weapon: "Euporia", upgrade: 0 },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
+      hits: [
+        [
+          [97, 3],
+          [463, 3],
         ],
-        hitFrames: [
-          [30, 44],
-          [36, 46],
-          [36, 48],
+        [
+          [475, 3],
+          [103, 3],
         ],
-        stamina: [28, 28, 28],
-        cycles: [48, 54, 88],
-      },
-      0,
-    );
-    // A Battle Axe with a Celebrant's Cleaver (15-01-23, #1 and #2 twice): 489 and 504, 511 and 496,
-    // 525 and 510, 378, 544 and 560 with 2, 5 and 5 stance, 3 otherwise; 34-35 and 56, 35 and 57-58,
-    // 36 and 39, 34, 70 and 72 frames in; 9 stamina a hit (6 for #4's first); each step 67, 69, 51
-    // and 107 frames after the last
-    check("Battle Axe", "Celebrant's Cleaver", {
+        [
+          [514, 6],
+          [120, 6],
+        ],
+      ],
+      hitFrames: [
+        [30, 44],
+        [36, 46],
+        [36, 48],
+      ],
+      stamina: [28, 28, 28],
+      cycles: [48, 54, 88],
+    },
+    {
+      name: "the powerstance L1 chain of Battle Axe with Celebrant's Cleaver",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 14-58-13 to 15-04-13), +25 (+10 somber), 99 in every stat, L1 mashed, as the test above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows (2.6 at most) unless HIT_DELAYS in check_animations.py has them. Each hit's stamina is its row's (each hand's weapon's own), and each step's total matches A Battle Axe with a Celebrant's Cleaver (15-01-23, #1 and #2 twice): 489 and 504, 511 and 496, 525 and 510, 378, 544 and 560 with 2, 5 and 5 stance, 3 otherwise; 34-35 and 56, 35 and 57-58, 36 and 39, 34, 70 and 72 frames in; 9 stamina a hit (6 for #4's first); each step 67, 69, 51 and 107 frames after the last",
+      weapon: "Battle Axe",
+      offhand: { weapon: "Celebrant's Cleaver" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
       hits: [
         [
           [489, 3],
@@ -12914,11 +12883,14 @@ describe("Ashes of War", () => {
       ],
       stamina: [18, 18, 18, 24],
       cycles: [68, 70, 52, 108],
-    });
-    // A Longhaft Axe with an Executioner's Greataxe (15-01-48, twice): 590 and 634, 651 and 606, 668
-    // and 622, 6.11 stance a hit (6.6 for #3); 34 and 40, 39 and 44-45, 54 and 55 frames in; 16 and
-    // 17 stamina a step's hits (33 for #3's); each step 61-62, 62 and 95 frames after the last
-    check("Longhaft Axe", "Executioner's Greataxe", {
+    },
+    {
+      name: "the powerstance L1 chain of Longhaft Axe with Executioner's Greataxe",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 14-58-13 to 15-04-13), +25 (+10 somber), 99 in every stat, L1 mashed, as the test above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows (2.6 at most) unless HIT_DELAYS in check_animations.py has them. Each hit's stamina is its row's (each hand's weapon's own), and each step's total matches A Longhaft Axe with an Executioner's Greataxe (15-01-48, twice): 590 and 634, 651 and 606, 668 and 622, 6.11 stance a hit (6.6 for #3); 34 and 40, 39 and 44-45, 54 and 55 frames in; 16 and 17 stamina a step's hits (33 for #3's); each step 61-62, 62 and 95 frames after the last",
+      weapon: "Longhaft Axe",
+      offhand: { weapon: "Executioner's Greataxe" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
       hits: [
         [
           [590, 6.11],
@@ -12940,13 +12912,14 @@ describe("Ashes of War", () => {
       ],
       stamina: [33, 33, 33],
       cycles: [62, 62, 96],
-    });
-    // A Stone Club with a Warpick (15-02-25, #1 and #2 twice): 533 and 613, 630 and 548, 647 and 563,
-    // 248, 608 and 697 with 2.6, 6.5 and 6.5 stance, 3.9 otherwise; 34-35 and 55-56, 34-35 and 57-58,
-    // 36 and 38, 34, 69 and 72 frames in; 10 and 13 stamina a step's hits (5, 9 and 13 for #4's);
-    // each step 67, 68, 51 and 107 frames after the last. The Warpick's hits did pierce, its weapon
-    // type (the rows' 253): 492, 506, 519, 229 and 561 as strike, the Stone Club's
-    check("Stone Club", "Warpick", {
+    },
+    {
+      name: "the powerstance L1 chain of Stone Club with Warpick",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 14-58-13 to 15-04-13), +25 (+10 somber), 99 in every stat, L1 mashed, as the test above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows (2.6 at most) unless HIT_DELAYS in check_animations.py has them. Each hit's stamina is its row's (each hand's weapon's own), and each step's total matches A Stone Club with a Warpick (15-02-25, #1 and #2 twice): 533 and 613, 630 and 548, 647 and 563, 248, 608 and 697 with 2.6, 6.5 and 6.5 stance, 3.9 otherwise; 34-35 and 55-56, 34-35 and 57-58, 36 and 38, 34, 69 and 72 frames in; 10 and 13 stamina a step's hits (5, 9 and 13 for #4's); each step 67, 68, 51 and 107 frames after the last. The Warpick's hits did pierce, its weapon type (the rows' 253): 492, 506, 519, 229 and 561 as strike, the Stone Club's",
+      weapon: "Stone Club",
+      offhand: { weapon: "Warpick" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
       hits: [
         [
           [533, 3.9],
@@ -12974,13 +12947,14 @@ describe("Ashes of War", () => {
       ],
       stamina: [23, 23, 23, 27],
       cycles: [68, 68, 52, 108],
-    });
-    // A Flail with a Golden Order Flail +10 (15-03-09, #1 twice): 690 and 599, 616 and 631, 562 and
-    // 731, 279, 793 and 683, with 2.4 and 4.8, 2.4 and 4.8, 3.6, and 6, 6 and 2.4 stance, the Flail's
-    // hits with 32 blood loss (25 for #4's); 34 and 58, 35 and 58, 36 and 38, 33, 70 and 72 frames
-    // in; 14 stamina a hit (7 and 12 for #4's first two); each step 67, 69, 51 and 107 frames after
-    // the last
-    check("Flail", "Golden Order Flail", {
+    },
+    {
+      name: "the powerstance L1 chain of Flail with Golden Order Flail",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 14-58-13 to 15-04-13), +25 (+10 somber), 99 in every stat, L1 mashed, as the test above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows (2.6 at most) unless HIT_DELAYS in check_animations.py has them. Each hit's stamina is its row's (each hand's weapon's own), and each step's total matches A Flail with a Golden Order Flail +10 (15-03-09, #1 twice): 690 and 599, 616 and 631, 562 and 731, 279, 793 and 683, with 2.4 and 4.8, 2.4 and 4.8, 3.6, and 6, 6 and 2.4 stance, the Flail's hits with 32 blood loss (25 for #4's); 34 and 58, 35 and 58, 36 and 38, 33, 70 and 72 frames in; 14 stamina a hit (7 and 12 for #4's first two); each step 67, 69, 51 and 107 frames after the last",
+      weapon: "Flail",
+      offhand: { weapon: "Golden Order Flail" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
       hits: [
         [
           [690, 2.4],
@@ -13008,12 +12982,14 @@ describe("Ashes of War", () => {
       ],
       stamina: [28, 28, 28, 33],
       cycles: [68, 70, 52, 108],
-    });
-    // A Large Club with Great Stars (15-03-49, #1 twice): 696 and 587, 603 and 715, and #3's two as
-    // one, 1352 with 16.8 stance (619 and 733 here), 7.77 otherwise, the Great Stars' hits with 35
-    // blood loss; 34 and 41-42, 40 and 45, 56 frames in; 16 and 17 stamina a step's hits (33 for
-    // #3's); each step 61, 62 and 95 frames after the last
-    check("Large Club", "Great Stars", {
+    },
+    {
+      name: "the powerstance L1 chain of Large Club with Great Stars",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 14-58-13 to 15-04-13), +25 (+10 somber), 99 in every stat, L1 mashed, as the test above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows (2.6 at most) unless HIT_DELAYS in check_animations.py has them. Each hit's stamina is its row's (each hand's weapon's own), and each step's total matches A Large Club with Great Stars (15-03-49, #1 twice): 696 and 587, 603 and 715, and #3's two as one, 1352 with 16.8 stance (619 and 733 here), 7.77 otherwise, the Great Stars' hits with 35 blood loss; 34 and 41-42, 40 and 45, 56 frames in; 16 and 17 stamina a step's hits (33 for #3's); each step 61, 62 and 95 frames after the last",
+      weapon: "Large Club",
+      offhand: { weapon: "Great Stars" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
       hits: [
         [
           [696, 7.77],
@@ -13035,13 +13011,14 @@ describe("Ashes of War", () => {
       ],
       stamina: [33, 33, 33],
       cycles: [62, 62, 96],
-    });
-    // A Duelist Greataxe with a Great Club (15-04-13, #1 twice): 833 and 682, 857 and 700, 882 and
-    // 718, with 10.8 and 8.64 stance; 39-40 and 47-48, 52 and 52, 64 and 68 frames in; 22 and 20
-    // stamina a step's hits (42 for #2's); each step 79, 79 and 143 frames after the last. The Great
-    // Club's hits did strike, its weapon type (the rows' 253): 706, 727 and 748 as standard, the
-    // Duelist Greataxe's
-    check("Duelist Greataxe", "Great Club", {
+    },
+    {
+      name: "the powerstance L1 chain of Duelist Greataxe with Great Club",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 14-58-13 to 15-04-13), +25 (+10 somber), 99 in every stat, L1 mashed, as the test above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows (2.6 at most) unless HIT_DELAYS in check_animations.py has them. Each hit's stamina is its row's (each hand's weapon's own), and each step's total matches A Duelist Greataxe with a Great Club (15-04-13, #1 twice): 833 and 682, 857 and 700, 882 and 718, with 10.8 and 8.64 stance; 39-40 and 47-48, 52 and 52, 64 and 68 frames in; 22 and 20 stamina a step's hits (42 for #2's); each step 79, 79 and 143 frames after the last. The Great Club's hits did strike, its weapon type (the rows' 253): 706, 727 and 748 as standard, the Duelist Greataxe's",
+      weapon: "Duelist Greataxe",
+      offhand: { weapon: "Great Club" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
       hits: [
         [
           [833, 10.8],
@@ -13063,38 +13040,14 @@ describe("Ashes of War", () => {
       ],
       stamina: [42, 42, 42],
       cycles: [80, 80, 144],
-    });
-  });
-
-  it("matches powerstance L1 chains of spears, halberds, reapers, whips, fists, claws and perfume bottles on the NG+1 dummy in game", () => {
-    // Tested on the NG+1 dummy (logs 2026-11-29 15-04-51 to 15-11-37), +25 (+10 somber), 99 in every
-    // stat, L1 mashed, as the tests above. Frames from each step's animation, here from the press (2
-    // more); hits within 2 frames of their windows unless HIT_DELAYS in check_animations.py has them.
-    // Each step's stamina (both hands' windows) and cycle match
-    const check = (
-      weaponName: string,
-      offhand: string,
-      expected: Pick<ReturnType<typeof loggedPowerstance>, "hitFrames" | "stamina" | "cycles"> & {
-        hits: number[][][];
-      },
-      offhandUpgradeLevel?: number,
-    ) => {
-      const { hits, hitFrames, stamina, cycles } = loggedPowerstance(
-        weaponName,
-        offhand,
-        offhandUpgradeLevel,
-      );
-      expect({
-        hits: hits.map((step) => step.map(([damage, stance]) => [damage, +stance.toFixed(2)])),
-        hitFrames,
-        stamina,
-        cycles,
-      }).toEqual(expected);
-    };
-    // A Short Spear with a Spear (15-04-51, twice): #1's two as one, 1117 with 6 stance (557 and 560
-    // here), 565 and 568, 636 and 633 with 6, 3 stance otherwise; 31, 35-36 and 37, 43 and 44 frames
-    // in; 14 stamina a hit; each step 44, 48 and 76 frames after the last
-    check("Short Spear", "Spear", {
+    },
+    {
+      name: "the powerstance L1 chain of Short Spear with Spear",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 15-04-51 to 15-11-37), +25 (+10 somber), 99 in every stat, L1 mashed, as the tests above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows unless HIT_DELAYS in check_animations.py has them. Each step's stamina (both hands' windows) and cycle match A Short Spear with a Spear (15-04-51, twice): #1's two as one, 1117 with 6 stance (557 and 560 here), 565 and 568, 636 and 633 with 6, 3 stance otherwise; 31, 35-36 and 37, 43 and 44 frames in; 14 stamina a hit; each step 44, 48 and 76 frames after the last",
+      weapon: "Short Spear",
+      offhand: { weapon: "Spear" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
       hits: [
         [
           [557, 3],
@@ -13116,20 +13069,13 @@ describe("Ashes of War", () => {
       ],
       stamina: [28, 28, 28],
       cycles: [44, 48, 76],
-    });
-    // Its powerstance jumping L1 (twice): 621 and 618 with 7.5 stance, 12 stamina each and 9-10 for
-    // the jump; its jumping R1 648 with 7.5, 12 and 10 for the jump; its powerstance rolling L1
-    // (a36 34300), #1's two as one, 970 with 6 stance, 24 stamina and 12 for the roll, 69 frames
-    // after the roll started (72 here, from its press, timed on the medium roll; 70 on the light roll,
-    // which this was probably at)
-    const shortSpear = (attack: AttackChoice) =>
-      loggedOnNg1Dummy(
-        "Short Spear",
-        (weapon) =>
-          withOffhandRows(getAttackData(weapon, attack, false, 0.5)!, weapon.weaponName, "Spear"),
-        { offhand: "Spear" },
-      );
-    expect(shortSpear("Powerstance Jumping L1")).toMatchObject({
+    },
+    {
+      name: "the powerstance jumping L1 of Short Spear with Spear",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 15-04-51 to 15-11-37), +25 (+10 somber), 99 in every stat, L1 mashed, as the tests above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows unless HIT_DELAYS in check_animations.py has them. Each step's stamina (both hands' windows) and cycle match Its powerstance jumping L1 (twice): 621 and 618 with 7.5 stance, 12 stamina each and 9-10 for the jump; its jumping R1 648 with 7.5, 12 and 10 for the jump; its powerstance rolling L1 (a36 34300), #1's two as one, 970 with 6 stance, 24 stamina and 12 for the roll, 69 frames after the roll started (72 here, from its press, timed on the medium roll; 70 on the light roll, which this was probably at)",
+      weapon: "Short Spear",
+      offhand: { weapon: "Spear" },
+      ash: { attack: "Powerstance Jumping L1", chainWeight: 0.5, offhandRows: true },
       hits: [
         [
           [621, 7.5],
@@ -13137,9 +13083,22 @@ describe("Ashes of War", () => {
         ],
       ],
       stamina: [34],
-    });
-    expect(shortSpear("Jumping R1")).toMatchObject({ hits: [[[648, 7.5]]], stamina: [22] });
-    expect(shortSpear("Powerstance Rolling L1")).toMatchObject({
+    },
+    {
+      name: "the jumping R1 of Short Spear with Spear",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 15-04-51 to 15-11-37), +25 (+10 somber), 99 in every stat, L1 mashed, as the tests above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows unless HIT_DELAYS in check_animations.py has them. Each step's stamina (both hands' windows) and cycle match Its powerstance jumping L1 (twice): 621 and 618 with 7.5 stance, 12 stamina each and 9-10 for the jump; its jumping R1 648 with 7.5, 12 and 10 for the jump; its powerstance rolling L1 (a36 34300), #1's two as one, 970 with 6 stance, 24 stamina and 12 for the roll, 69 frames after the roll started (72 here, from its press, timed on the medium roll; 70 on the light roll, which this was probably at)",
+      weapon: "Short Spear",
+      offhand: { weapon: "Spear" },
+      ash: { attack: "Jumping R1", chainWeight: 0.5, offhandRows: true },
+      hits: [[[648, 7.5]]],
+      stamina: [22],
+    },
+    {
+      name: "the powerstance rolling L1 of Short Spear with Spear",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 15-04-51 to 15-11-37), +25 (+10 somber), 99 in every stat, L1 mashed, as the tests above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows unless HIT_DELAYS in check_animations.py has them. Each step's stamina (both hands' windows) and cycle match Its powerstance jumping L1 (twice): 621 and 618 with 7.5 stance, 12 stamina each and 9-10 for the jump; its jumping R1 648 with 7.5, 12 and 10 for the jump; its powerstance rolling L1 (a36 34300), #1's two as one, 970 with 6 stance, 24 stamina and 12 for the roll, 69 frames after the roll started (72 here, from its press, timed on the medium roll; 70 on the light roll, which this was probably at)",
+      weapon: "Short Spear",
+      offhand: { weapon: "Spear" },
+      ash: { attack: "Powerstance Rolling L1", chainWeight: 0.5, offhandRows: true },
       hits: [
         [
           [484, 3],
@@ -13148,42 +13107,43 @@ describe("Ashes of War", () => {
       ],
       hitFrames: [[72, 72]],
       stamina: [36],
-    });
-    // A Lance with a Serpent-Hunter +0 (15-06-15, #1 twice): #1's two as one, 809 with 12.21 stance,
-    // 689 and 143, and #3's two as one, 857 with 13.2; 45, 50 and 61, 69 frames in; 39 stamina a step
-    // (19 and 20 for #2's); each step 70, 80 and 124 frames after the last
-    check(
-      "Lance",
-      "Serpent-Hunter",
-      {
-        hits: [
-          [
-            [671, 6.11],
-            [138, 6.11],
-          ],
-          [
-            [689, 6.11],
-            [143, 6.11],
-          ],
-          [
-            [708, 6.6],
-            [149, 6.6],
-          ],
+    },
+    {
+      name: "the powerstance L1 chain of Lance with Serpent-Hunter",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 15-04-51 to 15-11-37), +25 (+10 somber), 99 in every stat, L1 mashed, as the tests above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows unless HIT_DELAYS in check_animations.py has them. Each step's stamina (both hands' windows) and cycle match A Lance with a Serpent-Hunter +0 (15-06-15, #1 twice): #1's two as one, 809 with 12.21 stance, 689 and 143, and #3's two as one, 857 with 13.2; 45, 50 and 61, 69 frames in; 39 stamina a step (19 and 20 for #2's); each step 70, 80 and 124 frames after the last",
+      weapon: "Lance",
+      offhand: { weapon: "Serpent-Hunter", upgrade: 0 },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
+      hits: [
+        [
+          [671, 6.11],
+          [138, 6.11],
         ],
-        hitFrames: [
-          [44, 44],
-          [50, 60],
-          [68, 68],
+        [
+          [689, 6.11],
+          [143, 6.11],
         ],
-        stamina: [39, 39, 39],
-        cycles: [70, 80, 124],
-      },
-      0,
-    );
-    // A Halberd with a Gargoyle's Black Halberd +10 (15-06-46, #1 twice): 745 and 695, 549 and 766,
-    // 564 and 787, 5.55 stance a hit (6 for #3); 49 and 69, 49 and 64, 59 and 60 frames in; 15 and
-    // 16 stamina a step's hits; each step 80, 76 and 118 frames after the last
-    check("Halberd", "Gargoyle's Black Halberd", {
+        [
+          [708, 6.6],
+          [149, 6.6],
+        ],
+      ],
+      hitFrames: [
+        [44, 44],
+        [50, 60],
+        [68, 68],
+      ],
+      stamina: [39, 39, 39],
+      cycles: [70, 80, 124],
+    },
+    {
+      name: "the powerstance L1 chain of Halberd with Gargoyle's Black Halberd",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 15-04-51 to 15-11-37), +25 (+10 somber), 99 in every stat, L1 mashed, as the tests above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows unless HIT_DELAYS in check_animations.py has them. Each step's stamina (both hands' windows) and cycle match A Halberd with a Gargoyle's Black Halberd +10 (15-06-46, #1 twice): 745 and 695, 549 and 766, 564 and 787, 5.55 stance a hit (6 for #3); 49 and 69, 49 and 64, 59 and 60 frames in; 15 and 16 stamina a step's hits; each step 80, 76 and 118 frames after the last",
+      weapon: "Halberd",
+      offhand: { weapon: "Gargoyle's Black Halberd" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
       hits: [
         [
           [745, 5.55],
@@ -13205,11 +13165,14 @@ describe("Ashes of War", () => {
       ],
       stamina: [31, 31, 31],
       cycles: [80, 76, 118],
-    });
-    // A Sacred Scythe with a Winged Scythe +10 (15-07-36, #1 and #2 twice): 716 and 643, 661 and 736,
-    // 679 and 756, 5.55 stance a hit (6 for #3), 35 blood loss each; 42 and 57, 46-48 and 65, 54 and
-    // 68 frames in; 15 stamina a hit; each step 67, 72 and 120 frames after the last
-    check("Sacred Scythe", "Winged Scythe", {
+    },
+    {
+      name: "the powerstance L1 chain of Sacred Scythe with Winged Scythe",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 15-04-51 to 15-11-37), +25 (+10 somber), 99 in every stat, L1 mashed, as the tests above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows unless HIT_DELAYS in check_animations.py has them. Each step's stamina (both hands' windows) and cycle match A Sacred Scythe with a Winged Scythe +10 (15-07-36, #1 and #2 twice): 716 and 643, 661 and 736, 679 and 756, 5.55 stance a hit (6 for #3), 35 blood loss each; 42 and 57, 46-48 and 65, 54 and 68 frames in; 15 stamina a hit; each step 67, 72 and 120 frames after the last",
+      weapon: "Sacred Scythe",
+      offhand: { weapon: "Winged Scythe" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
       hits: [
         [
           [716, 5.55],
@@ -13231,11 +13194,14 @@ describe("Ashes of War", () => {
       ],
       stamina: [30, 30, 30],
       cycles: [68, 72, 120],
-    });
-    // A Whip with an Urumi (15-08-42, #1 twice): 425 and 452, 436 and 464, and #3's two as one, 925
-    // with 9.6 stance, 2.4 otherwise; 38-39 and 56-57, 41 and 63, 71 frames in; 15 stamina a hit;
-    // each step 76, 80 and 110 frames after the last
-    check("Whip", "Urumi", {
+    },
+    {
+      name: "the powerstance L1 chain of Whip with Urumi",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 15-04-51 to 15-11-37), +25 (+10 somber), 99 in every stat, L1 mashed, as the tests above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows unless HIT_DELAYS in check_animations.py has them. Each step's stamina (both hands' windows) and cycle match A Whip with an Urumi (15-08-42, #1 twice): 425 and 452, 436 and 464, and #3's two as one, 925 with 9.6 stance, 2.4 otherwise; 38-39 and 56-57, 41 and 63, 71 frames in; 15 stamina a hit; each step 76, 80 and 110 frames after the last",
+      weapon: "Whip",
+      offhand: { weapon: "Urumi" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
       hits: [
         [
           [425, 2.4],
@@ -13257,12 +13223,14 @@ describe("Ashes of War", () => {
       ],
       stamina: [30, 30, 30],
       cycles: [76, 80, 110],
-    });
-    // A Caestus with a Clinging Bone +10 (15-09-05, twice): 541 and 420, 431 and 556, 443 with 6
-    // stance, 587 and 455, 603 with 6, and 506 and 503 with 3 and 6, 3 stance otherwise; 22 and 35,
-    // 24-25 and 37, 26-27, 31 and 46, 27, 33-34 and 35 frames in; 7 stamina a hit (14 for #6's);
-    // each step 37, 43, 31, 53, 37 and 73 frames after the last
-    check("Caestus", "Clinging Bone", {
+    },
+    {
+      name: "the powerstance L1 chain of Caestus with Clinging Bone",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 15-04-51 to 15-11-37), +25 (+10 somber), 99 in every stat, L1 mashed, as the tests above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows unless HIT_DELAYS in check_animations.py has them. Each step's stamina (both hands' windows) and cycle match A Caestus with a Clinging Bone +10 (15-09-05, twice): 541 and 420, 431 and 556, 443 with 6 stance, 587 and 455, 603 with 6, and 506 and 503 with 3 and 6, 3 stance otherwise; 22 and 35, 24-25 and 37, 26-27, 31 and 46, 27, 33-34 and 35 frames in; 7 stamina a hit (14 for #6's); each step 37, 43, 31, 53, 37 and 73 frames after the last",
+      weapon: "Caestus",
+      offhand: { weapon: "Clinging Bone" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
       hits: [
         [
           [541, 3],
@@ -13286,13 +13254,14 @@ describe("Ashes of War", () => {
       hitFrames: [[20, 34], [24, 37], [26], [31, 44], [27], [35, 32]],
       stamina: [14, 14, 7, 14, 7, 14],
       cycles: [38, 44, 32, 54, 38, 74],
-    });
-    // A Quality Dryleaf Arts with Dane's Footwork (15-09-33, #1 twice): 393 and 454, 467 and 404, 479
-    // and 415, 426 and 492, 505 and 437, and #6's two as one, 1015 with 9.6 stance; 26 and 39, 25 and
-    // 41, 29 and 45, 27 and 45, 27 and 45, 41 frames in; 4 stamina a hit; each step 42, 50, 52, 50,
-    // 50 and 76 frames after the last. The left limb's hits (judges 8x5) do Dane's Footwork's
-    // damage, its own (the Dryleaf Arts' 454 each before)
-    check("Quality Dryleaf Arts", "Dane's Footwork", {
+    },
+    {
+      name: "the powerstance L1 chain of Quality Dryleaf Arts with Dane's Footwork",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 15-04-51 to 15-11-37), +25 (+10 somber), 99 in every stat, L1 mashed, as the tests above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows unless HIT_DELAYS in check_animations.py has them. Each step's stamina (both hands' windows) and cycle match A Quality Dryleaf Arts with Dane's Footwork (15-09-33, #1 twice): 393 and 454, 467 and 404, 479 and 415, 426 and 492, 505 and 437, and #6's two as one, 1015 with 9.6 stance; 26 and 39, 25 and 41, 29 and 45, 27 and 45, 27 and 45, 41 frames in; 4 stamina a hit; each step 42, 50, 52, 50, 50 and 76 frames after the last. The left limb's hits (judges 8x5) do Dane's Footwork's damage, its own (the Dryleaf Arts' 454 each before)",
+      weapon: "Quality Dryleaf Arts",
+      offhand: { weapon: "Dane's Footwork" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
       hits: [
         [
           [393, 2.4],
@@ -13329,13 +13298,14 @@ describe("Ashes of War", () => {
       ],
       stamina: [8, 8, 8, 8, 8, 8],
       cycles: [42, 50, 52, 50, 50, 76],
-    });
-    // A Venomous Fang with Raptor Talons (15-10-19, #1 and #2 twice): 347 and 425, 640 with 4.8
-    // stance, 356 and 436, 670 with 4.8, #5's two as one, 835 with 4.8, and 404 and 495 with 4.8, 2.4
-    // otherwise, with poison and blood loss (and poison's 370s between); 27-28 and 33, 24-25, 27 and
-    // 33, 28, 29, 33 and 35 frames in; 6 stamina a hit; each step 35, 31, 36, 32, 34 and 65 frames
-    // after the last
-    check("Venomous Fang", "Raptor Talons", {
+    },
+    {
+      name: "the powerstance L1 chain of Venomous Fang with Raptor Talons",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 15-04-51 to 15-11-37), +25 (+10 somber), 99 in every stat, L1 mashed, as the tests above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows unless HIT_DELAYS in check_animations.py has them. Each step's stamina (both hands' windows) and cycle match A Venomous Fang with Raptor Talons (15-10-19, #1 and #2 twice): 347 and 425, 640 with 4.8 stance, 356 and 436, 670 with 4.8, #5's two as one, 835 with 4.8, and 404 and 495 with 4.8, 2.4 otherwise, with poison and blood loss (and poison's 370s between); 27-28 and 33, 24-25, 27 and 33, 28, 29, 33 and 35 frames in; 6 stamina a hit; each step 35, 31, 36, 32, 34 and 65 frames after the last",
+      weapon: "Venomous Fang",
+      offhand: { weapon: "Raptor Talons" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
       hits: [
         [
           [347, 2.4],
@@ -13359,12 +13329,14 @@ describe("Ashes of War", () => {
       hitFrames: [[26, 33], [24], [26, 32], [26], [28, 28], [35, 32]],
       stamina: [12, 12, 12, 6, 12, 12],
       cycles: [36, 32, 36, 32, 34, 66],
-    });
-    // A Quality Beast Claw with Red Bear's Claw +10 (15-11-01, #1 twice): 409 and 468, 335, 352 and
-    // 384, 409 and 501, 900 with 8.8 stance, 2.4 and 1.6 otherwise, with blood loss; 37 and 55, 25,
-    // 47 and 68, 35 and 43, 50 frames in; 8, 5 and 9 stamina a hit (5, 5 and 6 for #2's, 19 for #4's);
-    // each step 58, 72, 51 and 76 frames after the last
-    check("Quality Beast Claw", "Red Bear's Claw", {
+    },
+    {
+      name: "the powerstance L1 chain of Quality Beast Claw with Red Bear's Claw",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 15-04-51 to 15-11-37), +25 (+10 somber), 99 in every stat, L1 mashed, as the tests above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows unless HIT_DELAYS in check_animations.py has them. Each step's stamina (both hands' windows) and cycle match A Quality Beast Claw with Red Bear's Claw +10 (15-11-01, #1 twice): 409 and 468, 335, 352 and 384, 409 and 501, 900 with 8.8 stance, 2.4 and 1.6 otherwise, with blood loss; 37 and 55, 25, 47 and 68, 35 and 43, 50 frames in; 8, 5 and 9 stamina a hit (5, 5 and 6 for #2's, 19 for #4's); each step 58, 72, 51 and 76 frames after the last",
+      weapon: "Quality Beast Claw",
+      offhand: { weapon: "Red Bear's Claw" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
       hits: [
         [
           [409, 2.4],
@@ -13384,13 +13356,14 @@ describe("Ashes of War", () => {
       hitFrames: [[36, 54], [24, 46, 66], [35, 42], [48]],
       stamina: [16, 16, 18, 19],
       cycles: [58, 72, 52, 78],
-    });
-    // A Firespark Perfume Bottle with a Lightning Perfume Bottle (15-11-37, #1 twice): each bottle's
-    // spray one hit, its own, 360 and 418, 367 and 426, 373 and 433, 380 and 441, 2.4 stance a hit
-    // (4.8 for #4's); 40-41 and 37, 33 and 32, 42 and 37, 43 and 42 frames in; 13 stamina a step;
-    // each step 60, 58, 68 and 82 frames after the last. The left hand's spray (its window's
-    // projectile Source, 2) did the Lightning Perfume Bottle's damage (360 each before)
-    check("Firespark Perfume Bottle", "Lightning Perfume Bottle", {
+    },
+    {
+      name: "the powerstance L1 chain of Firespark Perfume Bottle with Lightning Perfume Bottle",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 15-04-51 to 15-11-37), +25 (+10 somber), 99 in every stat, L1 mashed, as the tests above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows unless HIT_DELAYS in check_animations.py has them. Each step's stamina (both hands' windows) and cycle match A Firespark Perfume Bottle with a Lightning Perfume Bottle (15-11-37, #1 twice): each bottle's spray one hit, its own, 360 and 418, 367 and 426, 373 and 433, 380 and 441, 2.4 stance a hit (4.8 for #4's); 40-41 and 37, 33 and 32, 42 and 37, 43 and 42 frames in; 13 stamina a step; each step 60, 58, 68 and 82 frames after the last. The left hand's spray (its window's projectile Source, 2) did the Lightning Perfume Bottle's damage (360 each before)",
+      weapon: "Firespark Perfume Bottle",
+      offhand: { weapon: "Lightning Perfume Bottle" },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      stanceDigits: 2,
       hits: [
         [
           [360, 2.4],
@@ -13417,26 +13390,26 @@ describe("Ashes of War", () => {
       ],
       stamina: [13, 13, 13, 13],
       cycles: [60, 58, 68, 82],
-    });
-    // A Torch +25 with a Beast-Repellent Torch +25 in the left hand (15-13-09): L1 raises the left
-    // torch (no attack); R1 400 with 5.75 stance, 8 stamina, 28 frames in (26 here); L2 the left
-    // torch's Torch Attack, tapped, 545 with 11.5 stance, 14 stamina, 39 frames after the press (39)
-    expect(
-      loggedOnNg1Dummy("Beast-Repellent Torch", withFollowUp("Torch Attack", "Uncharged chain")),
-    ).toMatchObject({
+    },
+    {
+      name: "Torch Attack tapped with a Beast-Repellent Torch in the left hand",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 15-04-51 to 15-11-37), +25 (+10 somber), 99 in every stat, L1 mashed, as the tests above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows unless HIT_DELAYS in check_animations.py has them. Each step's stamina (both hands' windows) and cycle match A Torch +25 with a Beast-Repellent Torch +25 in the left hand (15-13-09): L1 raises the left torch (no attack); R1 400 with 5.75 stance, 8 stamina, 28 frames in (26 here); L2 the left torch's Torch Attack, tapped, 545 with 11.5 stance, 14 stamina, 39 frames after the press (39)",
+      weapon: "Beast-Repellent Torch",
+      ash: { ash: "Torch Attack", followUp: "Uncharged chain" },
       hits: [[[545, 11.5]], [[545, 11.5]]],
       stamina: [14, 14],
       hitFrames: [[39], [37]],
-    });
-    // A Ritual Thrusting Shield +25 with a Carian Thrusting Shield +25 in the left hand (15-13-34):
-    // L1 guards; L2 the left shield's Shield Strike, one handed: a single thrust (a57 35000), 741
-    // with 10.18 stance, 15 stamina, 28 frames after the press (28), its one handed R1 #1
-    expect(loggedOnNg1Dummy("Carian Thrusting Shield", "Shield Strike")).toMatchObject({
+    },
+    {
+      name: "Carian Thrusting Shield's Shield Strike",
+      note: "Tested on the NG+1 dummy (logs 2026-11-29 15-04-51 to 15-11-37), +25 (+10 somber), 99 in every stat, L1 mashed, as the tests above. Frames from each step's animation, here from the press (2 more); hits within 2 frames of their windows unless HIT_DELAYS in check_animations.py has them. Each step's stamina (both hands' windows) and cycle match A Ritual Thrusting Shield +25 with a Carian Thrusting Shield +25 in the left hand (15-13-34): L1 guards; L2 the left shield's Shield Strike, one handed: a single thrust (a57 35000), 741 with 10.18 stance, 15 stamina, 28 frames after the press (28), its one handed R1 #1",
+      weapon: "Carian Thrusting Shield",
+      ash: "Shield Strike",
       hits: [[[741, 10.175]], [[751, 10.175]], [[761, 10.175]], [[841, 11]]],
       stamina: [15, 15, 15, 15],
       hitFrames: [[28], [32], [30], [34]],
-    });
-  });
+    },
+  ]);
 
   it("matches Knowledge Above All in game", () => {
     // The Scepter of the All-Knowing's skill does no damage (tested in game; the sheet gives it Helphen's
