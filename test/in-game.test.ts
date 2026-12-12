@@ -15656,48 +15656,23 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Solitary Moon Slash in game", () => {
-    // The Greatsword of Solitude's fixed skill, a chain. Tested in game on a +10 with 99 in every stat
-    // on the training dummy: 324 and 993, then 1299 (its startup stagger adds stance, 5.5 here)
-    const weapon = getWeapon("Greatsword of Solitude");
-    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-      return [
-        variant?.short,
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-      ];
-    });
-    expect(results).toEqual([
-      [
-        undefined,
-        [
-          [
-            [324, 5.5],
-            [993, 11],
-          ],
-          [
-            [0, 5.5],
-            [1299, 27.5],
-          ],
-        ],
+  inGameCases([
+    {
+      name: "Solitary Moon Slash",
+      note: "The Greatsword of Solitude's fixed skill, a chain. Tested in game on a +10 with 99 in every stat on the training dummy: 324 and 993, then 1299 (its startup stagger adds stance, 5.5 here)",
+      weapon: "Greatsword of Solitude",
+      ash: "Lion's Claw",
+      exactHits: [
+        [324, 993],
+        [0, 1299],
       ],
-    ]);
-  });
+      stances: [
+        [5.5, 11],
+        [5.5, 27.5],
+      ],
+      extra: () => expect(variantsOf("Greatsword of Solitude")).toEqual([undefined]),
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -15726,44 +15701,17 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Alabaster Lords' Pull in game", () => {
-    // Its fixed skill hits with the thrust and one of its rings (the outer one). Tested in game on a
-    // +10 with 99 in every stat on the training dummy: 1726 with 25.5 stance.
-    const weapon = getWeapon("Alabaster Lord's Sword");
-    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-      return [
-        variant?.short,
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-      ];
-    });
-    expect(results).toEqual([
-      [
-        undefined,
-        [
-          [
-            [706, 5.5],
-            [1020, 20],
-          ],
-        ],
-      ],
-    ]);
-  });
+  inGameCases([
+    {
+      name: "Alabaster Lords' Pull",
+      note: "Its fixed skill hits with the thrust and one of its rings (the outer one). Tested in game on a +10 with 99 in every stat on the training dummy: 1726 with 25.5 stance.",
+      weapon: "Alabaster Lord's Sword",
+      ash: "Lion's Claw",
+      exactHits: [[706, 1020]],
+      stances: [[5.5, 20]],
+      extra: () => expect(variantsOf("Alabaster Lord's Sword")).toEqual([undefined]),
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -15784,177 +15732,122 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Ghostflame Ignition on the NG+1 dummy with negations in game", () => {
-    // Retested on the NG+1 dummy with its negations (log 2026-11-28 20-48-40, +10, one handed):
-    // the flare's ticks 212 with 1.5 stance and 120 frost, until its second tick gave Frostbite
-    // (25514, a tenth of the dummy's HP plus 30). Then, with Frostbite's ×1.2: ticks 254, the
-    // explosion 816 with 4; the R1 follow-up's swing and explosion 1789 together with 10.5 (88 into
-    // the skill's animation), its ground fire 284 ten times from 89 every ~31; the R2's explosion
-    // 1231 with 11 (its swing does no damage). Stamina 14, then 9 for either follow-up
-    const frostbite = (gameBuffs() as Buff[]).filter(
-      (buff) => buff.kind === "debuff" && buff.name === "Frostbite",
-    );
-    const hits = (followUp: string, buffs: Buff[]) => {
-      const { attack, build } = onNg1Dummy(
-        "Death's Poker",
-        withFollowUp("Ghostflame Ignition", followUp),
-        true,
-        buffs,
-      );
-      return {
-        hits: build.attackSteps!.map((step) =>
-          step.map((hit) => [Math.floor(hit.damage), hit.stance]),
-        ),
-        stamina: attack.stamina,
-      };
-    };
-    // Before Frostbite
-    expect(hits("R1", []).hits[0][1]).toEqual([212, 1.5]);
-    const flare = [
-      [0, 5.5],
-      [254, 1.5],
-      [816, 4],
-    ];
-    expect(hits("R1", frostbite)).toEqual({
-      // The swing and explosion together 902 + 887
-      hits: [
-        flare,
-        [
-          [902, 5.5],
-          [887, 5],
-          [284, 0],
-        ],
+  ng1DummyCases([
+    {
+      name: "Ghostflame Ignition on the NG+1 dummy with negations",
+      note: "Retested on the NG+1 dummy with its negations (log 2026-11-28 20-48-40, +10, one handed): the flare's ticks 212 with 1.5 stance and 120 frost, until its second tick gave Frostbite (25514, a tenth of the dummy's HP plus 30). Then, with Frostbite's ×1.2: ticks 254, the explosion 816 with 4; the R1 follow-up's swing and explosion 1789 together with 10.5 (88 into the skill's animation), its ground fire 284 ten times from 89 every ~31; the R2's explosion 1231 with 11 (its swing does no damage). Stamina 14, then 9 for either follow-up",
+      weapon: "Death's Poker",
+      ash: { ash: "Ghostflame Ignition", followUp: "R1" },
+      floorDamage: true,
+      // Before Frostbite
+      hits: [[null, [212, 1.5], null], null],
+      and: [
+        {
+          weapon: "Death's Poker",
+          ash: { ash: "Ghostflame Ignition", followUp: "R1" },
+          buffs: ["Frostbite"],
+          floorDamage: true,
+          hits: [
+            [
+              [0, 5.5],
+              [254, 1.5],
+              [816, 4],
+            ],
+            // The swing and explosion together 902 + 887
+            [
+              [902, 5.5],
+              [887, 5],
+              [284, 0],
+            ],
+          ],
+          stamina: [14, 9],
+        },
+        {
+          weapon: "Death's Poker",
+          ash: { ash: "Ghostflame Ignition", followUp: "R2" },
+          buffs: ["Frostbite"],
+          floorDamage: true,
+          hits: [
+            [
+              [0, 5.5],
+              [254, 1.5],
+              [816, 4],
+            ],
+            [
+              [0, 5.5],
+              [1231, 11],
+            ],
+          ],
+          stamina: [14, 9],
+        },
       ],
-      stamina: [14, 9],
-    });
-    expect(hits("R2", frostbite)).toEqual({
-      hits: [
-        flare,
-        [
-          [0, 5.5],
-          [1231, 11],
-        ],
-      ],
-      stamina: [14, 9],
-    });
-  });
+    },
+  ]);
 
-  it("matches Ghostflame Ignition in game", () => {
-    // The Death's Poker's fixed skill, without a follow-up. Tested in game on a +10 with 99 in every
-    // stat on the training dummy: 1504 (4 ticks of 209 and the explosion 668), 15.5 stance (the thrust
-    // 5.5), and about 660 frost (665 here: the thrust's 65, 120 a tick, and 120)
-    const weapon = getWeapon("Death's Poker");
-    const result = getAshAttack(weapon, "Lion's Claw", false, 0.5, true);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(build.finalValue).toBe(1504);
-    expect(build.attackStance).toBe(15.5);
-    expect(build.attackStatus![AttackPowerType.FROST]).toBe(665);
-    const variants = getAshAttacks(weapon, "Lion's Claw", false, 0.5, true);
-    // Offered only with its follow-ups
-    expect(variants.map(({ variant }) => variant?.short)).toEqual([
-      "with R1 follow-up",
-      "with R2 follow-up",
-    ]);
-    const r1 = variants.find(({ variant }) => variant?.short === "with R1 follow-up")!.ash;
-    if (!("attack" in r1)) throw new Error(r1.unavailableReason);
-    const r1Build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: r1.attack,
-    });
-    // With the R1 follow-up: 5318 with 26 stance, and about 2000 frost as it decays (2095 here)
-    expect([r1Build.finalValue, r1Build.attackStance]).toEqual([5318, 26]);
-    expect(r1Build.attackStatus![AttackPowerType.FROST]).toBe(2095);
-    const r2 = variants.find(({ variant }) => variant?.short === "with R2 follow-up")!.ash;
-    if (!("attack" in r2)) throw new Error(r2.unavailableReason);
-    const r2Build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: r2.attack,
-    });
-    // With the R2 follow-up: 2483 with 32 stance (the R2's swing 5.5), and about 860 frost (875 here)
-    expect([r2Build.finalValue, r2Build.attackStance]).toEqual([2483, 32]);
-    expect(r2Build.attackStatus![AttackPowerType.FROST]).toBe(875);
-    // Retested in NG+1 with er-logger (2026-11-22; the dummy's defense 144.4): ticks of 202, the
-    // explosion 648, the R1's swing and explosion 1453 together (749 and 704 here), its ground fire
-    // 225 ten times, the R2's explosion 977, all as calculated.
-    // Timing from each animation's start (the calculator adds 2 frames before it): the thrust 52,
-    // the flare's ticks 57-58, 83, 107, 132, its explosion 156 (153 on a second cast); the R1 (from
-    // 88 after the skill's animation starts) swing and explosion both 58, its ground fire 89 then
-    // every 31; the R2's swing 46, explosion 51
-    const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
-    expect(result.attack.stepTimes![0].hitTimes!.map(frames)).toEqual([54, 58, 157]);
-    expect(r1.attack.cycleTimes!.map(frames)).toEqual([88, 98]);
-    expect(r1.attack.stepTimes![1].hitTimes!.map(frames)).toEqual([56, 60, 91]);
-    expect(r2.attack.stepTimes![1].hitTimes!.map(frames)).toEqual([48, 52]);
-  });
-
-  it("matches Wave of Gold in game", () => {
-    // The Sacred Relic Sword's fixed skill hits once. Tested in game on a +10 with 99 in every stat on
-    // the training dummy: 1483 with 6 stance.
-    const weapon = getWeapon("Sacred Relic Sword");
-    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-      return [
-        variant?.short,
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+  inGameCases([
+    {
+      name: "Ghostflame Ignition",
+      note: "The Death's Poker's fixed skill, without a follow-up. Tested in game on a +10 with 99 in every stat on the training dummy: 1504 (4 ticks of 209 and the explosion 668), 15.5 stance (the thrust 5.5), and about 660 frost (665 here: the thrust's 65, 120 a tick, and 120). Offered only with its follow-ups. Retested in NG+1 with er-logger (2026-11-22; the dummy's defense 144.4): ticks of 202, the explosion 648, the R1's swing and explosion 1453 together (749 and 704 here), its ground fire 225 ten times, the R2's explosion 977, all as calculated. Timing from each animation's start (the calculator adds 2 frames before it): the thrust 52, the flare's ticks 57-58, 83, 107, 132, its explosion 156 (153 on a second cast); the R1 (from 88 after the skill's animation starts) swing and explosion both 58, its ground fire 89 then every 31; the R2's swing 46, explosion 51",
+      weapon: "Death's Poker",
+      ash: "Lion's Claw",
+      sumChains: true,
+      finalValue: 1504,
+      attackStance: 15.5,
+      attackStatus: { [AttackPowerType.FROST]: 665 },
+      hitFrames: [[54, 58, 157]],
+      prefix: ["hitFrames"],
+      extra: (context) => {
+        hasHitTimes(context);
+        // Offered only with its follow-ups
+        expect(
+          getAshAttacks(getWeapon("Death's Poker"), "Lion's Claw", false, 0.5, true).map(
+            ({ variant }) => variant?.short,
           ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-      ];
-    });
-    expect(results).toEqual([[undefined, [[[1483, 6]]]]]);
-  });
+        ).toEqual(["with R1 follow-up", "with R2 follow-up"]);
+      },
+    },
+    {
+      name: "Ghostflame Ignition with the R1 follow-up",
+      note: "The Death's Poker's fixed skill, without a follow-up. Tested in game on a +10 with 99 in every stat on the training dummy: 1504 (4 ticks of 209 and the explosion 668), 15.5 stance (the thrust 5.5), and about 660 frost (665 here: the thrust's 65, 120 a tick, and 120). Offered only with its follow-ups. Retested in NG+1 with er-logger (2026-11-22; the dummy's defense 144.4): ticks of 202, the explosion 648, the R1's swing and explosion 1453 together (749 and 704 here), its ground fire 225 ten times, the R2's explosion 977, all as calculated. Timing from each animation's start (the calculator adds 2 frames before it): the thrust 52, the flare's ticks 57-58, 83, 107, 132, its explosion 156 (153 on a second cast); the R1 (from 88 after the skill's animation starts) swing and explosion both 58, its ground fire 89 then every 31; the R2's swing 46, explosion 51 With the R1 follow-up: 5318 with 26 stance, and about 2000 frost as it decays (2095 here)",
+      weapon: "Death's Poker",
+      ash: "Lion's Claw",
+      variant: "with R1 follow-up",
+      sumChains: true,
+      finalValue: 5318,
+      attackStance: 26,
+      attackStatus: { [AttackPowerType.FROST]: 2095 },
+      cycles: [88, 98],
+      hitFrames: [null, [56, 60, 91]],
+      prefix: ["hitFrames"],
+      extra: hasHitTimes,
+    },
+    {
+      name: "Ghostflame Ignition with the R2 follow-up",
+      note: "The Death's Poker's fixed skill, without a follow-up. Tested in game on a +10 with 99 in every stat on the training dummy: 1504 (4 ticks of 209 and the explosion 668), 15.5 stance (the thrust 5.5), and about 660 frost (665 here: the thrust's 65, 120 a tick, and 120). Offered only with its follow-ups. Retested in NG+1 with er-logger (2026-11-22; the dummy's defense 144.4): ticks of 202, the explosion 648, the R1's swing and explosion 1453 together (749 and 704 here), its ground fire 225 ten times, the R2's explosion 977, all as calculated. Timing from each animation's start (the calculator adds 2 frames before it): the thrust 52, the flare's ticks 57-58, 83, 107, 132, its explosion 156 (153 on a second cast); the R1 (from 88 after the skill's animation starts) swing and explosion both 58, its ground fire 89 then every 31; the R2's swing 46, explosion 51 With the R2 follow-up: 2483 with 32 stance (the R2's swing 5.5), and about 860 frost (875 here)",
+      weapon: "Death's Poker",
+      ash: "Lion's Claw",
+      variant: "with R2 follow-up",
+      sumChains: true,
+      finalValue: 2483,
+      attackStance: 32,
+      attackStatus: { [AttackPowerType.FROST]: 875 },
+      hitFrames: [null, [48, 52]],
+      prefix: ["hitFrames"],
+      extra: hasHitTimes,
+    },
+  ]);
+
+  inGameCases([
+    {
+      name: "Wave of Gold",
+      note: "The Sacred Relic Sword's fixed skill hits once. Tested in game on a +10 with 99 in every stat on the training dummy: 1483 with 6 stance.",
+      weapon: "Sacred Relic Sword",
+      ash: "Lion's Claw",
+      exactHits: [[1483]],
+      stances: [[6]],
+      extra: () => expect(variantsOf("Sacred Relic Sword")).toEqual([undefined]),
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -15971,48 +15864,23 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Establish Order in game", () => {
-    // The Golden Order Greatsword's fixed skill, a chain. Tested in game on a +10 with 99 in every stat
-    // on the training dummy: 977, then 531 and one holy bullet of 1466 (of three alternatives), 2974 in
-    // all
-    const weapon = getWeapon("Golden Order Greatsword");
-    const results = getAshAttacks(weapon, "Lion's Claw", false, 0.5, true).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-        ];
-      },
-    );
-    expect(results).toEqual([
-      [
-        undefined,
-        [
-          [[977, 19.25]],
-          [
-            [531, 8.25],
-            [1466, 9.9],
-          ],
-        ],
-      ],
-    ]);
-  });
+  inGameCases([
+    {
+      name: "Establish Order",
+      note: "The Golden Order Greatsword's fixed skill, a chain. Tested in game on a +10 with 99 in every stat on the training dummy: 977, then 531 and one holy bullet of 1466 (of three alternatives), 2974 in all",
+      weapon: "Golden Order Greatsword",
+      ash: "Lion's Claw",
+      sumChains: true,
+      exactHits: [[977], [531, 1466]],
+      stances: [[19.25], [8.25, 9.9]],
+      extra: () =>
+        expect(
+          getAshAttacks(getWeapon("Golden Order Greatsword"), "Lion's Claw", false, 0.5, true).map(
+            ({ variant }) => variant?.short,
+          ),
+        ).toEqual([undefined]),
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -16035,162 +15903,90 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Needle Piercer in game", () => {
-    // Leda's Sword's fixed skill. Tested in game on a +10 with 99 in every stat on the training dummy:
-    // the thrust 448, then 10 needles, all of which can hit, 157 each (1570 with 11 stance)
-    const weapon = getWeapon("Leda's Sword");
-    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-      return [
-        variant?.short,
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-      ];
-    });
-    const [[, [hits]]] = results as [unknown, number[][][]][];
-    expect(hits).toEqual([[448, 8.25], ...Array(10).fill([157, 1.1])]);
+  inGameCases([
+    {
+      name: "Needle Piercer",
+      note: "Leda's Sword's fixed skill. Tested in game on a +10 with 99 in every stat on the training dummy: the thrust 448, then 10 needles, all of which can hit, 157 each (1570 with 11 stance)",
+      weapon: "Leda's Sword",
+      ash: "Lion's Claw",
+      exactHits: [[448, ...Array(10).fill(157)]],
+      stances: [[8.25, ...Array(10).fill(1.1)]],
+    },
+  ]);
 
-    // Retested on a +10, one handed, on the NG+1 dummy (log 2026-11-28 20-23-02, two casts, the
-    // second a mashed recast): the thrust 455 with 8.25 stance, 70 frames into the animation (68
-    // here), then 9 of the 10 needles both times, 182 with 1.1 each, 101-107 frames in (103 here,
-    // fitted), 36 stamina at its window (67-68 frames in), and the recast 128 frames after the last.
-    // Rolled out 123 frames in, on B's release (not buffered: 106 here, untested)
-    expect(loggedOnNg1Dummy("Leda's Sword", "Needle Piercer")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Needle Piercer on the NG+1 dummy",
+      note: "Retested on a +10, one handed, on the NG+1 dummy (log 2026-11-28 20-23-02, two casts, the second a mashed recast): the thrust 455 with 8.25 stance, 70 frames into the animation (68 here), then 9 of the 10 needles both times, 182 with 1.1 each, 101-107 frames in (103 here, fitted), 36 stamina at its window (67-68 frames in), and the recast 128 frames after the last. Rolled out 123 frames in, on B's release (not buffered: 106 here, untested)",
+      weapon: "Leda's Sword",
+      ash: "Needle Piercer",
       hits: [[[455, 8.25], ...Array(10).fill([182, 1.1])]],
       stamina: [36],
       hitFrames: [[70, ...Array(10).fill(105)]],
       cycles: [128],
       rolls: [108],
-    });
-  });
+    },
+  ]);
 
-  it("matches the Sword of Light's skill in game", () => {
-    // Its fixed Light: 16 bolts, at most 5 of which hit, with the ×1.2 holy its effect puts on the
-    // player. Tested in game on a Sword of Light +10 with 99 in every stat on the training dummy: 298 a
-    // bolt.
-    const weapon = getWeapon("Sword of Light");
-    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-      return [
-        variant?.short,
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-      ];
-    });
-    expect(results).toEqual([
-      [undefined, [[298, 298, 298, 298, 298].map((damage) => [damage, 5])]],
-    ]);
+  inGameCases([
+    {
+      name: "the Sword of Light's skill",
+      note: "Its fixed Light: 16 bolts, at most 5 of which hit, with the ×1.2 holy its effect puts on the player. Tested in game on a Sword of Light +10 with 99 in every stat on the training dummy: 298 a bolt.",
+      weapon: "Sword of Light",
+      ash: "Lion's Claw",
+      exactHits: [Array(5).fill(298)],
+      stances: [Array(5).fill(5)],
+      extra: () => expect(variantsOf("Sword of Light")).toEqual([undefined]),
+    },
+  ]);
 
-    // Retested on a +10, one handed, on the NG+1 dummy with Darkness's debuff on it (log 2026-11-28
-    // 19-55-51, two casts): 468 a bolt with 5 stance (×1.2 for the debuff, on top of Light's own
-    // ×1.2), 4 bolts then 5; 24 stamina at once, 37 frames in (its first volley's 8 windows, 3 each);
-    // the bolts 50, 93, 97 and 105 frames into the animation, then 59, 92, 98, 102 and 105 (fitted:
-    // one from the first volley, the rest from the second); recast 260 frames after the last with L2
-    // mashed (fitted: its L2 cancel says 271), and a roll 199 frames in with B mashed (fitted: 209)
-    const darkness = (gameBuffs() as Buff[]).filter(
-      (buff) => buff.kind === "debuff" && buff.name === "Darkness",
-    );
-    const { attack, build } = onNg1Dummy("Sword of Light", "Light", true, darkness);
-    expect(build.attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance]))).toEqual([
-      Array(5).fill([468, 5]),
-    ]);
-    expect(attack.stamina).toEqual([24]);
-    expect(attack.stepTimes!.map((step) => step.hitTimes!.map(frames))).toEqual([
-      [56, 94, 100, 104, 107],
-    ]);
-    expect(attack.cycleTimes!.map(frames)).toEqual([260]);
-    expect(attack.stepTimes!.map((step) => frames(step.roll))).toEqual([199]);
-  });
+  ng1DummyCases([
+    {
+      name: "the Sword of Light's skill on the NG+1 dummy with Darkness",
+      note: "Retested on a +10, one handed, on the NG+1 dummy with Darkness's debuff on it (log 2026-11-28 19-55-51, two casts): 468 a bolt with 5 stance (×1.2 for the debuff, on top of Light's own ×1.2), 4 bolts then 5; 24 stamina at once, 37 frames in (its first volley's 8 windows, 3 each); the bolts 50, 93, 97 and 105 frames into the animation, then 59, 92, 98, 102 and 105 (fitted: one from the first volley, the rest from the second); recast 260 frames after the last with L2 mashed (fitted: its L2 cancel says 271), and a roll 199 frames in with B mashed (fitted: 209)",
+      weapon: "Sword of Light",
+      ash: "Light",
+      buffs: ["Darkness"],
+      hits: [Array(5).fill([468, 5])],
+      stamina: [24],
+      hitFrames: [[56, 94, 100, 104, 107]],
+      cycles: [260],
+      rolls: [199],
+    },
+  ]);
 
-  it("matches Mists of Slumber in game", () => {
-    // The Sword of St. Trina's skill puts a sleep buff on it (1881: 20 a hit). Tested in game on a +10
-    // with 99 in every stat on the training dummy: 907 with 6.5 stance, and about 241 sleep at once: the
-    // swing's 86 (its own 66 and the buff's 20) and its cloud's 156 (90 and the sword's 66), 242 here
-    const weapon = getWeapon("Sword of St. Trina");
-    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-      return [
-        variant?.short,
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.map((step) =>
-          step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.SLEEP]]),
-        ),
-      ];
-    });
-    expect(results).toEqual([
-      [
-        undefined,
+  inGameCases([
+    {
+      name: "Mists of Slumber",
+      note: "The Sword of St. Trina's skill puts a sleep buff on it (1881: 20 a hit). Tested in game on a +10 with 99 in every stat on the training dummy: 907 with 6.5 stance, and about 241 sleep at once: the swing's 86 (its own 66 and the buff's 20) and its cloud's 156 (90 and the sword's 66), 242 here",
+      weapon: "Sword of St. Trina",
+      ash: "Lion's Claw",
+      exactHits: [[907, 0]],
+      stances: [[6.5, 0]],
+      exactStatuses: { [AttackPowerType.SLEEP]: [[86, 156]] },
+      extra: () => expect(variantsOf("Sword of St. Trina")).toEqual([undefined]),
+    },
+  ]);
+
+  ng1DummyCases([
+    {
+      name: "Mists of Slumber on the NG+1 dummy",
+      note: "Retested on a +10, one handed, on the NG+1 dummy (log 2026-11-28 20-00-33, two casts): 884 with 6.5 stance and 86 sleep, the cloud's 156 sleep 3 frames later (the second cast's swing put the dummy to sleep, so its cloud did nothing), 37 stamina at its window (78 frames in), the swing 80 and 79-80 frames into the animation (79 here), the cloud 83; recast 157-158 frames after the last, buffered (159 here), and a buffered roll 122-123 frames in (123 here). Again in log 2026-11-28 20-03-36, from further away: the swing missed, the cloud's 156 sleep 115 frames in, 37 stamina at 78",
+      weapon: "Sword of St. Trina",
+      ash: "Mists of Slumber",
+      status: [AttackPowerType.SLEEP],
+      hits: [
         [
-          [
-            [907, 6.5, 86],
-            [0, 0, 156],
-          ],
-        ],
-      ],
-    ]);
-
-    // Retested on a +10, one handed, on the NG+1 dummy (log 2026-11-28 20-00-33, two casts): 884 with
-    // 6.5 stance and 86 sleep, the cloud's 156 sleep 3 frames later (the second cast's swing put the
-    // dummy to sleep, so its cloud did nothing), 37 stamina at its window (78 frames in), the swing 80
-    // and 79-80 frames into the animation (79 here), the cloud 83; recast 157-158 frames after the
-    // last, buffered (159 here), and a buffered roll 122-123 frames in (123 here). Again in log
-    // 2026-11-28 20-03-36, from further away: the swing missed, the cloud's 156 sleep 115 frames in,
-    // 37 stamina at 78
-    expect(ng1DummySteps("Sword of St. Trina", "Mists of Slumber")).toMatchObject({
-      steps: [
-        [
-          [884, 6.5, { [AttackPowerType.SLEEP]: 86 }],
-          [0, 0, { [AttackPowerType.SLEEP]: 156 }],
+          [884, 6.5, 86],
+          [0, 0, 156],
         ],
       ],
       stamina: [37],
-      hits: [[81, 85]],
+      hitFrames: [[81, 85]],
       cycles: [159],
-    });
-    expect(loggedOnNg1Dummy("Sword of St. Trina", "Mists of Slumber").rolls).toEqual([123]);
-  });
+      rolls: [123],
+    },
+  ]);
 
   it("matches Mists of Eternal Sleep in game", () => {
     // The Velvet Sword of St. Trina's skill puts a sleep buff on it (20001031: 15 a hit) and releases a
