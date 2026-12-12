@@ -2262,8 +2262,9 @@ describe("Ashes of War", () => {
         ...options,
       });
     expect(skill("Blind Spot").stamina).toEqual([42]);
-    // Ansbach's set (Wise Man's Mask ×1.05, the other pieces ×1.03, for dynastic skills): the pieces
-    // add up to ×1.14 rather than multiplying to ×1.148
+    // Ansbach's set (Wise Man's Mask ×1.05, the other pieces ×1.03, for dynastic skills): the game multiplies the
+    // pieces' attack rates and truncates the product once to a whole percent: 1.05 × 1.03 × 1.03 × 1.03 =
+    // 1.1474, so ×1.14
     const allBuffs = gameBuffs() as Buff[];
     const ansbach = allBuffs.filter(
       (buff) =>
@@ -2360,7 +2361,7 @@ describe("Ashes of War", () => {
     },
     {
       name: "Blood Blade on a Backhand Blade with Ansbach's set",
-      note: "With Ansbach's set (Wise Man's Mask ×1.05, the other pieces ×1.03, for dynastic skills): 639 and 921, so the pieces add up to ×1.14 rather than multiplying to ×1.148",
+      note: "With Ansbach's set (Wise Man's Mask ×1.05, the other pieces ×1.03, for dynastic skills): 639 and 921, so the game multiplies the pieces' attack rates and truncates the product once to a whole percent: 1.05 × 1.03 × 1.03 × 1.03 = 1.1474, so ×1.14",
       weapon: "Backhand Blade",
       ash: "Blood Blade",
       buffs: ["Wise Man's Mask", "Ansbach's Attire", "Ansbach's Manchettes", "Ansbach's Boots"],
@@ -8446,7 +8447,7 @@ describe("Ashes of War", () => {
   ng1DummyCases([
     {
       name: "Dynast's Finesse's thrust with armor on the NG+1 dummy",
-      note: "On the NG+1 dummy (log 2026-11-28 15-07-00), the thrust three times: without armor 1688, with four Rakshasa pieces 1827 (their ×1.02 multiplied, ×1.0824), with Ansbach's set 1925 (Wise Man's Mask ×1.05 and the other pieces ×1.03 added up, ×1.14), each with 33 stance and 104 blood loss. The backstep cost 17 stamina and the thrust 29. The thrust hit 81-83 frames after L2 (R2 pressed 34-38 frames after it, buffered until its animation started 55-56 after L2)",
+      note: "On the NG+1 dummy (log 2026-11-28 15-07-00), the thrust three times: without armor 1688, with four Rakshasa pieces 1827 (their ×1.02 multiplied, ×1.0824), with Ansbach's set 1925 (Wise Man's Mask ×1.05 and the other pieces ×1.03 multiplied, 1.1474 truncated once to a whole percent: ×1.14), each with 33 stance and 104 blood loss. The backstep cost 17 stamina and the thrust 29. The thrust hit 81-83 frames after L2 (R2 pressed 34-38 frames after it, buffered until its animation started 55-56 after L2)",
       weapon: "Bloody Helice",
       ash: "Lion's Claw",
       step: 0,
