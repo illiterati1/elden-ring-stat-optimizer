@@ -516,8 +516,8 @@ export interface Ng1DummySpec extends Timings {
   ash: Ng1DummyAsh;
   /** The dummy's negations, set in the mod on 2026-11-26 (default true); false for logs before */
   negations?: boolean;
-  /** The buffs on, by name, combined as the app does (at stack tier 3) */
-  buffs?: string[];
+  /** The buffs on, by name (or name and kind where a name has several), combined as the app does (at stack tier 3) */
+  buffs?: (string | { name: string; kind: string })[];
   /** The weapon-only buffs on, by name, with the effects they have for this weapon (a weapon's own skill's buff) */
   weaponBuffs?: string[];
   /** Default false */
@@ -717,12 +717,16 @@ export function onNg1Dummy(spec: Ng1DummySpec) {
         [AttackPowerType.HOLY]: -35,
       }
     : {};
-  const buffs = spec.buffs
-    ? (gameBuffs() as Buff[]).filter((buff) => spec.buffs!.includes(buff.name))
-    : [];
-  if (buffs.length !== (spec.buffs?.length ?? 0)) {
-    throw new Error(`Buffs not found or ambiguous: ${spec.buffs}`);
-  }
+  const buffs = (spec.buffs ?? []).map((wanted) => {
+    const found = (gameBuffs() as Buff[]).filter((buff) =>
+      typeof wanted === "string"
+        ? buff.name === wanted
+        : buff.name === wanted.name && buff.kind === wanted.kind,
+    );
+    if (found.length !== 1)
+      throw new Error(`Buff not found or ambiguous: ${JSON.stringify(wanted)}`);
+    return found[0];
+  });
   const weaponBuffs = (spec.weaponBuffs ?? []).map((name) => {
     const found = (gameBuffs() as Buff[]).filter((buff) => buff.name === name);
     if (found.length !== 1 || !found[0].weapons?.[weapon.weaponName]) {

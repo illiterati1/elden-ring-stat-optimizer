@@ -7227,16 +7227,18 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Blade of Gold on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 17-22-30): 1656 with 10 stance and 37 stamina, the
-    // hit 103-104 frames into its animation (102 here), recast 176 frames later (178 here)
-    expect(loggedOnNg1Dummy("Blade of Calling", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Blade of Gold on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 17-22-30): 1656 with 10 stance and 37 stamina, the hit 103-104 frames into its animation (102 here), recast 176 frames later (178 here)",
+      weapon: "Blade of Calling",
+      ash: "Lion's Claw",
       hits: [[[1656, 10]]],
       stamina: [37],
       hitFrames: [[104]],
       cycles: [178],
-    });
-  });
+    },
+  ]);
 
   inGameCases([
     {
@@ -7250,12 +7252,12 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Repeating Thrust on the Scorpion's Stinger on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 17-24-48): 398, 263, 263 and 398 with the same
-    // stance and scarlet rot, 42, 65-66, 76-77 and 95-96 frames into its animation (40, 64, 74 and
-    // 96 here), 5, 5, 5 and 11 stamina at its windows (the first cast's first cost none), recast
-    // 129 frames later; rolled out 129 frames in (128 here)
-    expect(loggedOnNg1Dummy("Scorpion's Stinger", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Repeating Thrust on the Scorpion's Stinger on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 17-24-48): 398, 263, 263 and 398 with the same stance and scarlet rot, 42, 65-66, 76-77 and 95-96 frames into its animation (40, 64, 74 and 96 here), 5, 5, 5 and 11 stamina at its windows (the first cast's first cost none), recast 129 frames later; rolled out 129 frames in (128 here)",
+      weapon: "Scorpion's Stinger",
+      ash: "Lion's Claw",
       hits: [
         [
           [398, 6],
@@ -7268,8 +7270,8 @@ describe("Ashes of War", () => {
       hitFrames: [[42, 66, 76, 98]],
       cycles: [130],
       rolls: [130],
-    });
-  });
+    },
+  ]);
 
   inGameCases([
     {
@@ -7292,24 +7294,20 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Blade of Death on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (254846 HP, log 2026-11-28 17-23-05): the projectile 1425 with 10
-    // stance and 39 stamina, 103-104 frames into its animation (102 here), then 51 ticks of 107
-    // each cast, every 6 frames (a recast's overlapping the last one's), recast 176-178 frames
-    // later; rolled out 156 frames in (154 here)
-    const logged = loggedOnNg1Dummy("Black Knife", "Lion's Claw");
-    expect(logged).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Blade of Death on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (254846 HP, log 2026-11-28 17-23-05): the projectile 1425 with 10 stance and 39 stamina, 103-104 frames into its animation (102 here), then 51 ticks of 107 each cast, every 6 frames (a recast's overlapping the last one's), recast 176-178 frames later; rolled out 156 frames in (154 here)",
+      weapon: "Black Knife",
+      ash: "Lion's Claw",
       hits: [[[1425, 10]]],
       stamina: [39],
       hitFrames: [[104]],
       cycles: [178],
       rolls: [156],
-    });
-    expect(onNg1Dummy("Black Knife", "Lion's Claw").build.hpDamage).toEqual({
-      label: "Destined Death",
-      damage: 51 * 107,
-    });
-  });
+      hpDamage: { label: "Destined Death", damage: 51 * 107 },
+    },
+  ]);
 
   inGameCases([
     {
@@ -7323,27 +7321,25 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Corpse Wax Cutter on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 20-49-21, two casts, +10, one handed): the swing
-    // 581 with 8.25 stance 71-73 frames into the animation (72 here), the wave 1309 with 20 at 73-75
-    // (74 here), then 21 ticks of 255 every 6 frames (254846 HP), 26 stamina. Recast at 146 into
-    // the previous cast (147 here); a roll came out at 130
-    const ng1 = loggedOnNg1Dummy("Gargoyle's Blackblade", "Lion's Claw");
-    expect(ng1.hits).toEqual([
-      [
-        [581, 8.25],
-        [1309, 20],
+  ng1DummyCases([
+    {
+      name: "Corpse Wax Cutter on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 20-49-21, two casts, +10, one handed): the swing 581 with 8.25 stance 71-73 frames into the animation (72 here), the wave 1309 with 20 at 73-75 (74 here), then 21 ticks of 255 every 6 frames (254846 HP), 26 stamina. Recast at 146 into the previous cast (147 here); a roll came out at 130",
+      weapon: "Gargoyle's Blackblade",
+      ash: "Lion's Claw",
+      hits: [
+        [
+          [581, 8.25],
+          [1309, 20],
+        ],
       ],
-    ]);
-    expect(onNg1Dummy("Gargoyle's Blackblade", "Lion's Claw").build.hpDamage).toEqual({
-      label: "Destined Death",
-      damage: 21 * 255,
-    });
-    expect(ng1.hitFrames).toEqual([[74, 76]]);
-    expect(ng1.stamina).toEqual([26]);
-    expect(ng1.cycles).toEqual([147]);
-    expect(ng1.rolls).toEqual([130]);
-  });
+      hpDamage: { label: "Destined Death", damage: 21 * 255 },
+      hitFrames: [[74, 76]],
+      stamina: [26],
+      cycles: [147],
+      rolls: [130],
+    },
+  ]);
 
   inGameCases([
     {
@@ -7356,58 +7352,43 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Ruinous Ghostflame and its R2s on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 20-54-05, +10, one handed, five casts): the swing
-    // 993 with 6.6 stance and 80 frost 50-52 frames after L2 (50 here), 11 stamina; recast 100
-    // frames after its animation started (100 here), R2 out of it 75-76 frames in (76 here), rolled
-    // out 82 in, mashed (82). The R2s with its buff: R2 #1 1040 with 13.2 stance and 80 frost, 27
-    // stamina, 41-42 frames after its press (41 here); after Frostbite (25514, a tenth of the dummy's
-    // HP plus 30) ×1.2, R2 #1 and #2 1248 each, #2 57 frames after its press (55 here), its animation
-    // 65 and 67 frames after #1's (67 here; 63 after #1's release each time)
-    const ghostflame = loggedOnNg1Dummy("Helphen's Steeple", "Lion's Claw");
-    expect(ghostflame).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Ruinous Ghostflame on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 20-54-05, +10, one handed, five casts): the swing 993 with 6.6 stance and 80 frost 50-52 frames after L2 (50 here), 11 stamina; recast 100 frames after its animation started (100 here), R2 out of it 75-76 frames in (76 here), rolled out 82 in, mashed (82). The R2s with its buff: R2 #1 1040 with 13.2 stance and 80 frost, 27 stamina, 41-42 frames after its press (41 here); after Frostbite (25514, a tenth of the dummy's HP plus 30) ×1.2, R2 #1 and #2 1248 each, #2 57 frames after its press (55 here), its animation 65 and 67 frames after #1's (67 here; 63 after #1's release each time)",
+      weapon: "Helphen's Steeple",
+      ash: "Lion's Claw",
       hits: [[[993, 6.6]]],
       hitFrames: [[50]],
       stamina: [11],
       cycles: [100],
       rolls: [82],
       earliest: [{ attack: "R2", time: 76 }],
-    });
-    expect(ghostflame.steps[0][0].status).toEqual({ [AttackPowerType.FROST]: 80 });
-    const buffList = gameBuffs() as Buff[];
-    const r2s = (names: string[]) => {
-      const { attack, build } = onNg1Dummy(
-        "Helphen's Steeple",
-        (weapon) => getAttackData(weapon, "R2", false, 0.5)!,
-        true,
-        // The skill's buff, for this weapon only, as the app passes it (getBuffSelection)
-        buffList
-          .filter((buff) => names.includes(buff.name))
-          .map((buff) =>
-            buff.weapons ? { ...buff, effects: buff.weapons["Helphen's Steeple"] } : buff,
-          ),
-      );
-      return {
-        hits: build.attackSteps!.map((step) =>
-          step.map((hit) => [hit.damage, hit.stance, hit.status]),
-        ),
-        stamina: attack.stamina,
-        frames: attack.stepTimes!.map((step) => step.hits.map(frames)),
-        cycles: attack.cycleTimes!.map(frames),
-      };
-    };
-    const frost = { [AttackPowerType.FROST]: 80 };
-    expect(r2s(["Ruinous Ghostflame"])).toEqual({
-      hits: [[[1040, 13.2, frost]], [[1040, 13.2, frost]]],
+      statusObjects: [[{ [AttackPowerType.FROST]: 80 }]],
+    },
+    {
+      name: "Ruinous Ghostflame's R2s on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 20-54-05, +10, one handed, five casts): the swing 993 with 6.6 stance and 80 frost 50-52 frames after L2 (50 here), 11 stamina; recast 100 frames after its animation started (100 here), R2 out of it 75-76 frames in (76 here), rolled out 82 in, mashed (82). The R2s with its buff: R2 #1 1040 with 13.2 stance and 80 frost, 27 stamina, 41-42 frames after its press (41 here); after Frostbite (25514, a tenth of the dummy's HP plus 30) ×1.2, R2 #1 and #2 1248 each, #2 57 frames after its press (55 here), its animation 65 and 67 frames after #1's (67 here; 63 after #1's release each time)",
+      weapon: "Helphen's Steeple",
+      ash: { attack: "R2", chainWeight: 0.5 },
+      weaponBuffs: ["Ruinous Ghostflame"],
+      hits: [[[1040, 13.2]], [[1040, 13.2]]],
+      statusObjects: [[{ [AttackPowerType.FROST]: 80 }], [{ [AttackPowerType.FROST]: 80 }]],
       stamina: [27, 27],
-      frames: [[41], [55]],
+      hitFrames: [[41], [55]],
       cycles: [67, 97],
-    });
-    expect(r2s(["Ruinous Ghostflame", "Frostbite"]).hits).toEqual([
-      [[1248, 13.2, frost]],
-      [[1248, 13.2, frost]],
-    ]);
-  });
+    },
+    {
+      name: "Ruinous Ghostflame's R2s after Frostbite on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 20-54-05, +10, one handed, five casts): the swing 993 with 6.6 stance and 80 frost 50-52 frames after L2 (50 here), 11 stamina; recast 100 frames after its animation started (100 here), R2 out of it 75-76 frames in (76 here), rolled out 82 in, mashed (82). The R2s with its buff: R2 #1 1040 with 13.2 stance and 80 frost, 27 stamina, 41-42 frames after its press (41 here); after Frostbite (25514, a tenth of the dummy's HP plus 30) ×1.2, R2 #1 and #2 1248 each, #2 57 frames after its press (55 here), its animation 65 and 67 frames after #1's (67 here; 63 after #1's release each time)",
+      weapon: "Helphen's Steeple",
+      ash: { attack: "R2", chainWeight: 0.5 },
+      weaponBuffs: ["Ruinous Ghostflame"],
+      buffs: ["Frostbite"],
+      hits: [[[1248, 13.2]], [[1248, 13.2]]],
+      statusObjects: [[{ [AttackPowerType.FROST]: 80 }], [{ [AttackPowerType.FROST]: 80 }]],
+    },
+  ]);
 
   inGameCases([
     {
@@ -7430,42 +7411,14 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Shriek of Milos's R2s on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-02-19, +10, one handed). The shriek: 16 stance,
-    // no damage, 21 stamina and 30 FP 86 frames into its animation, as its data says (the app
-    // doesn't count it); R2 out of it 154 frames in, mashed (its right hand attack cancel's early
-    // window says 158: in-game-tests.md). Then with its buff and debuff, R2 mashed: R2 #1 541, 541
-    // and 590 with 5.5, 5.5 and 8.25 stance and 41 blood loss each (41.25, rounded down, as the game
-    // does), 9, 9 and 17 stamina, its release 33 frames into its start (26 here: R2 was held
-    // over its charging window), the hits 57, 88 and 139 frames into the release (52, 86 and 136
-    // here, the windows' starts); R2 #2 188 frames after R2 #1's release (186 here, plus the 2
-    // before its animation), its release 37 frames in (36; R2 held again), 1155 with 11 and 82, 38
-    // stamina, 48 frames into the release (46); charged R2 #1 110 frames after that (108 + 2).
-    // Charged R2 #1 659, 659 and 699 with 9.35, 9.35 and 13.2 and 46 (46.75), the third's
-    // hemorrhage 38326 (15% of the dummy's HP plus 100), 11, 11 and 19 stamina, 102, 133 and 189
-    // frames into its animation (100, 132 and 188 here from the press); charged R2 #2 230 frames
-    // in (230), 1669 with 33 and 110, 44 stamina, 105 frames in (106)
-    const debuff = (gameBuffs() as Buff[]).filter(
-      (buff) => buff.kind === "debuff" && buff.name === "Shriek of Milos",
-    );
-    const chain = (name: string) => {
-      const { attack, build } = onNg1Dummy(
-        "Sword of Milos",
-        withFollowUp("Shriek of Milos", name),
-        true,
-        debuff,
-      );
-      return {
-        hits: build.attackSteps!.map((step) =>
-          step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
-        ),
-        stamina: attack.stamina,
-        leads: attack.stepTimes!.map((step) => frames(step.lead)),
-        frames: attack.stepTimes!.map((step) => step.hits.map(frames)),
-        cycles: attack.cycleTimes!.map(frames),
-      };
-    };
-    expect(chain("R2 chain")).toEqual({
+  ng1DummyCases([
+    {
+      name: "Shriek of Milos's R2 chain on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-02-19, +10, one handed). The shriek: 16 stance, no damage, 21 stamina and 30 FP 86 frames into its animation, as its data says (the app doesn't count it); R2 out of it 154 frames in, mashed (its right hand attack cancel's early window says 158: in-game-tests.md). Then with its buff and debuff, R2 mashed: R2 #1 541, 541 and 590 with 5.5, 5.5 and 8.25 stance and 41 blood loss each (41.25, rounded down, as the game does), 9, 9 and 17 stamina, its release 33 frames into its start (26 here: R2 was held over its charging window), the hits 57, 88 and 139 frames into the release (52, 86 and 136 here, the windows' starts); R2 #2 188 frames after R2 #1's release (186 here, plus the 2 before its animation), its release 37 frames in (36; R2 held again), 1155 with 11 and 82, 38 stamina, 48 frames into the release (46); charged R2 #1 110 frames after that (108 + 2). Charged R2 #1 659, 659 and 699 with 9.35, 9.35 and 13.2 and 46 (46.75), the third's hemorrhage 38326 (15% of the dummy's HP plus 100), 11, 11 and 19 stamina, 102, 133 and 189 frames into its animation (100, 132 and 188 here from the press); charged R2 #2 230 frames in (230), 1669 with 33 and 110, 44 stamina, 105 frames in (106)",
+      weapon: "Sword of Milos",
+      ash: { ash: "Shriek of Milos", followUp: "R2 chain" },
+      buffs: [{ name: "Shriek of Milos", kind: "debuff" }],
+      status: [AttackPowerType.BLEED],
       hits: [
         [
           [541, 5.5, 41],
@@ -7476,10 +7429,16 @@ describe("Ashes of War", () => {
       ],
       stamina: [35, 38],
       leads: [28, 38],
-      frames: [[80, 114, 164], [84]],
+      hitFrames: [[80, 114, 164], [84]],
       cycles: [214, 146],
-    });
-    expect(chain("Charged R2 chain")).toEqual({
+    },
+    {
+      name: "Shriek of Milos's charged R2 chain on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-02-19, +10, one handed). The shriek: 16 stance, no damage, 21 stamina and 30 FP 86 frames into its animation, as its data says (the app doesn't count it); R2 out of it 154 frames in, mashed (its right hand attack cancel's early window says 158: in-game-tests.md). Then with its buff and debuff, R2 mashed: R2 #1 541, 541 and 590 with 5.5, 5.5 and 8.25 stance and 41 blood loss each (41.25, rounded down, as the game does), 9, 9 and 17 stamina, its release 33 frames into its start (26 here: R2 was held over its charging window), the hits 57, 88 and 139 frames into the release (52, 86 and 136 here, the windows' starts); R2 #2 188 frames after R2 #1's release (186 here, plus the 2 before its animation), its release 37 frames in (36; R2 held again), 1155 with 11 and 82, 38 stamina, 48 frames into the release (46); charged R2 #1 110 frames after that (108 + 2). Charged R2 #1 659, 659 and 699 with 9.35, 9.35 and 13.2 and 46 (46.75), the third's hemorrhage 38326 (15% of the dummy's HP plus 100), 11, 11 and 19 stamina, 102, 133 and 189 frames into its animation (100, 132 and 188 here from the press); charged R2 #2 230 frames in (230), 1669 with 33 and 110, 44 stamina, 105 frames in (106)",
+      weapon: "Sword of Milos",
+      ash: { ash: "Shriek of Milos", followUp: "Charged R2 chain" },
+      buffs: [{ name: "Shriek of Milos", kind: "debuff" }],
+      status: [AttackPowerType.BLEED],
       hits: [
         [
           [659, 9.35, 46],
@@ -7490,10 +7449,10 @@ describe("Ashes of War", () => {
       ],
       stamina: [41, 44],
       leads: [2, 2],
-      frames: [[100, 132, 188], [106]],
+      hitFrames: [[100, 132, 188], [106]],
       cycles: [230, 174],
-    });
-  });
+    },
+  ]);
 
   inGameCases([
     {
