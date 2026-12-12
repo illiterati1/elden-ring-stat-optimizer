@@ -411,55 +411,33 @@ describe("bows", () => {
     expect(result.attackSteps![0][0].physicalType).toBe("pierce");
   });
 
-  it("matches a Light Crossbow's and a Heavy Crossbow's shots on the NG+1 dummy in game", () => {
-    // A Light Crossbow +25 in the right hand and a Heavy Crossbow +25 in the left, 99 in every stat,
-    // on the NG+1 dummy (er-logger 2026-11-29 15-12-22; the bolts aren't logged, these are plain
-    // Bolts'): R1 fired the Light Crossbow's (a46 37000) for 275, L1 the Heavy Crossbow's (37300)
-    // for 306 (twice), 2 stance and 10 stamina each, L1's hit 29 frames after its press (29 here)
-    const bolt = ammo.find((group) => group.names.includes("Bolt"))!;
-    const negation: Partial<Record<AttackPowerType, number>> = {
-      [AttackPowerType.MAGIC]: -5,
-      [AttackPowerType.FIRE]: -15,
-      [AttackPowerType.LIGHTNING]: -25,
-      [AttackPowerType.HOLY]: -35,
-    };
-    const shot = (name: string) => {
-      const weapon = withAmmo(getWeapon(name), bolt);
-      const attack = getAttackData(weapon, "Standard Shot", false, 0.5)!;
-      const { attackSteps } = optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [
-            damageType,
-            { defense: 144.4, negation: negation[damageType] ?? 0 },
-          ]),
-        ),
-        physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack,
-      });
-      return {
-        hits: attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-        stamina: attack.stamina,
-        hitFrames: attack.stepTimes!.map((step) =>
-          (step.hitTimes ?? step.hits).map((time) => Math.round(time! * 60)),
-        ),
-      };
-    };
-    expect(shot("Light Crossbow")).toMatchObject({ hits: [[[275, 2]]], stamina: [10] });
-    expect(shot("Heavy Crossbow")).toEqual({
-      hits: [[[306, 2]]],
+  inGameCases([
+    {
+      name: "a Light Crossbow's shot on the NG+1 dummy",
+      note: "A Light Crossbow +25 in the right hand and a Heavy Crossbow +25 in the left, 99 in every stat, on the NG+1 dummy (er-logger 2026-11-29 15-12-22; the bolts aren't logged, these are plain Bolts'): R1 fired the Light Crossbow's (a46 37000) for 275, L1 the Heavy Crossbow's (37300) for 306 (twice), 2 stance and 10 stamina each, L1's hit 29 frames after its press (29 here)",
+      weapon: "Light Crossbow",
+      ammo: "Bolt",
+      attack: "Standard Shot",
+      chainWeight: 0.5,
+      enemy: NG1_DUMMY,
+      steps: [[275]],
+      stances: [[2]],
+      stamina: [10],
+    },
+    {
+      name: "a Heavy Crossbow's shot on the NG+1 dummy",
+      note: "A Light Crossbow +25 in the right hand and a Heavy Crossbow +25 in the left, 99 in every stat, on the NG+1 dummy (er-logger 2026-11-29 15-12-22; the bolts aren't logged, these are plain Bolts'): R1 fired the Light Crossbow's (a46 37000) for 275, L1 the Heavy Crossbow's (37300) for 306 (twice), 2 stance and 10 stamina each, L1's hit 29 frames after its press (29 here)",
+      weapon: "Heavy Crossbow",
+      ammo: "Bolt",
+      attack: "Standard Shot",
+      chainWeight: 0.5,
+      enemy: NG1_DUMMY,
+      steps: [[306]],
+      stances: [[2]],
       stamina: [10],
       hitFrames: [[29]],
-    });
-  });
+    },
+  ]);
 
   it("fires three bolts in quick succession from the Pulley Crossbow", () => {
     const weapon = withAmmo(
