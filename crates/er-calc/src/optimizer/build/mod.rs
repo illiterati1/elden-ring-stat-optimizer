@@ -374,6 +374,7 @@ fn evaluate_curve(options: &OptimizeOptions) -> Result<Option<OptimizationCurve>
         allocations: pack_allocations(std::slice::from_ref(&options.attributes))?,
         exact: true,
         levels: None,
+        path: None,
     }))
 }
 

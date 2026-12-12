@@ -14,87 +14,124 @@ const TIE_EPSILON: f64 = 1e-12;
 /// that covers two or more). The move with the best `(evaluate(next) - evaluate(current)) /
 /// points` wins; ties go to fewer points, then the lowest raised dimension. The winning block is
 /// applied one point at a time, lowest dimension first.
+///
+/// @returns the points and each one's value, taken from the search's evaluations: a block's inner
+/// points are only evaluated again if the step didn't score them
 pub(crate) fn find_no_respec_path(
     start: &[usize],
     end: &[usize],
     stops: &[Vec<usize>],
     evaluate: &mut dyn FnMut(&[usize]) -> f64,
-) -> Vec<Vec<usize>> {
+) -> (Vec<Vec<usize>>, Vec<f64>) {
     debug_assert_eq!(start.len(), end.len());
     debug_assert!(start.iter().zip(end).all(|(s, e)| s <= e));
+    let dimensions = start.len();
     let total: usize = start.iter().zip(end).map(|(s, e)| e - s).sum();
     let mut path = Vec::with_capacity(total + 1);
+    let mut values = Vec::with_capacity(total + 1);
     let mut current = start.to_vec();
+    let mut current_value = evaluate(&current);
     path.push(current.clone());
+    values.push(current_value);
     let stops_of = |i: usize| stops.get(i).map(Vec::as_slice).unwrap_or(&[]);
 
+    // The candidate being scored, and the best one so far
+    let mut next = current.clone();
+    let mut target = current.clone();
+    // lookahead_values[i * (PATH_LOOKAHEAD + 1) + k] is the value of raising dimension i by k
+    let mut lookahead_values = vec![f64::NAN; dimensions * (PATH_LOOKAHEAD + 1)];
+
     while current != end {
-        let current_value = evaluate(&current);
-        // (target per dimension, points, lowest raised dimension, average gain)
-        let mut best: Option<(Vec<usize>, usize, usize, f64)> = None;
-        let mut consider = |next: Vec<usize>, first_dim: usize, best: &mut Option<_>| {
+        // (points, lowest raised dimension, average gain, target's value) of the best move
+        let mut best: Option<(usize, usize, f64, f64)> = None;
+        let mut consider = |next: &[usize], first_dim: usize, target: &mut Vec<usize>| -> f64 {
             let points: usize = next.iter().zip(&current).map(|(n, c)| n - c).sum();
-            let gain = (evaluate(&next) - current_value) / points as f64;
+            let value = evaluate(next);
+            let gain = (value - current_value) / points as f64;
             let better = match best {
                 None => true,
-                Some((_, best_points, best_dim, best_gain)) => {
-                    if gain > *best_gain + TIE_EPSILON {
+                Some((best_points, best_dim, best_gain, _)) => {
+                    if gain > best_gain + TIE_EPSILON {
                         true
-                    } else if gain < *best_gain - TIE_EPSILON {
+                    } else if gain < best_gain - TIE_EPSILON {
                         false
                     } else {
-                        (points, first_dim) < (*best_points, *best_dim)
+                        (points, first_dim) < (best_points, best_dim)
                     }
                 }
             };
             if better {
-                *best = Some((next, points, first_dim, gain));
+                best = Some((points, first_dim, gain, value));
+                target.copy_from_slice(next);
             }
+            value
         };
 
-        for i in 0..current.len() {
+        for i in 0..dimensions {
             if current[i] >= end[i] {
                 continue;
             }
             for k in 1..=PATH_LOOKAHEAD.min(end[i] - current[i]) {
-                let mut next = current.clone();
-                next[i] += k;
-                consider(next, i, &mut best);
+                next[i] = current[i] + k;
+                lookahead_values[i * (PATH_LOOKAHEAD + 1) + k] = consider(&next, i, &mut target);
             }
             for &s in stops_of(i) {
                 if current[i] + PATH_LOOKAHEAD < s && s <= end[i] {
-                    let mut next = current.clone();
                     next[i] = s;
-                    consider(next, i, &mut best);
+                    consider(&next, i, &mut target);
                 }
             }
+            next[i] = current[i];
         }
 
-        let mut joint = current.clone();
         let mut covered = 0;
         let mut first_dim = usize::MAX;
-        for i in 0..current.len() {
+        for i in 0..dimensions {
             let next_stop =
                 stops_of(i).iter().copied().filter(|&s| current[i] < s && s <= end[i]).min();
             if let Some(s) = next_stop {
-                joint[i] = s;
+                next[i] = s;
                 covered += 1;
                 first_dim = first_dim.min(i);
             }
         }
         if covered >= 2 {
-            consider(joint, first_dim, &mut best);
+            consider(&next, first_dim, &mut target);
         }
+        next.copy_from_slice(&current);
 
-        let (target, ..) = best.expect("a dimension below its end always has a move");
-        for i in 0..current.len() {
+        let (.., target_value) = best.expect("a dimension below its end always has a move");
+        // Points inside the block: while only its first dimension has risen, within the
+        // lookahead, the step already scored them
+        let block_end = path.len() + target.iter().zip(&current).map(|(t, c)| t - c).sum::<usize>();
+        let mut first_raised: Option<(usize, usize)> = None;
+        let mut single = true;
+        for i in 0..dimensions {
             while current[i] < target[i] {
                 current[i] += 1;
+                match first_raised {
+                    None => first_raised = Some((i, 1)),
+                    Some((dim, k)) if dim == i => first_raised = Some((dim, k + 1)),
+                    Some(_) => single = false,
+                }
+                let value = if path.len() + 1 == block_end {
+                    target_value
+                } else {
+                    match first_raised {
+                        Some((dim, k)) if single && k <= PATH_LOOKAHEAD => {
+                            lookahead_values[dim * (PATH_LOOKAHEAD + 1) + k]
+                        }
+                        _ => evaluate(&current),
+                    }
+                };
                 path.push(current.clone());
+                values.push(value);
             }
         }
+        current_value = target_value;
+        next.copy_from_slice(&current);
     }
-    path
+    (path, values)
 }
 
 #[cfg(test)]
@@ -111,7 +148,7 @@ mod tests {
         let start = [10, 10, 10];
         let end = [20, 15, 12];
         let stops = vec![vec![], vec![], vec![]];
-        let path = find_no_respec_path(&start, &end, &stops, &mut sqrt_sum(&w));
+        let path = find_no_respec_path(&start, &end, &stops, &mut sqrt_sum(&w)).0;
         assert_eq!(path[0], start);
         assert_eq!(path.last().unwrap(), &end);
         assert_eq!(path.len(), 18);
@@ -130,7 +167,7 @@ mod tests {
         let end = [20, 20];
         let stops = vec![vec![], vec![]];
         let mut f = sqrt_sum(&w);
-        let path = find_no_respec_path(&start, &end, &stops, &mut f);
+        let path = find_no_respec_path(&start, &end, &stops, &mut f).0;
         assert_eq!(path.len(), 21);
         for (n, point) in path.iter().enumerate() {
             let mut best = f64::NEG_INFINITY;
@@ -149,7 +186,7 @@ mod tests {
     fn requirement_block_is_taken() {
         let stops = vec![vec![16], vec![]];
         let mut f = |x: &[usize]| if x[0] < 16 { 0.0 } else { 100.0 + x[1] as f64 };
-        let path = find_no_respec_path(&[10, 10], &[16, 30], &stops, &mut f);
+        let path = find_no_respec_path(&[10, 10], &[16, 30], &stops, &mut f).0;
         assert_eq!(path[6], vec![16, 10]);
         assert_eq!(path.last().unwrap(), &vec![16, 30]);
     }
@@ -159,7 +196,7 @@ mod tests {
         let stops = vec![vec![14], vec![14]];
         let mut f =
             |x: &[usize]| if x[0] >= 14 && x[1] >= 14 { 50.0 + x[0] as f64 } else { 0.0 };
-        let path = find_no_respec_path(&[10, 10], &[20, 20], &stops, &mut f);
+        let path = find_no_respec_path(&[10, 10], &[20, 20], &stops, &mut f).0;
         assert_eq!(path[8], vec![14, 14]);
         assert_eq!(path.last().unwrap(), &vec![20, 20]);
     }
@@ -174,7 +211,7 @@ mod tests {
             let base = 0.1 * x[2] as f64;
             if x[0] >= 14 && x[1] >= 14 { base + 50.0 + x[0] as f64 } else { base }
         };
-        let path = find_no_respec_path(&[10, 10, 10], &[20, 20, 20], &stops, &mut f);
+        let path = find_no_respec_path(&[10, 10, 10], &[20, 20, 20], &stops, &mut f).0;
         assert_eq!(path[8], vec![14, 14, 10]);
     }
 
@@ -184,7 +221,7 @@ mod tests {
     fn flat_value_walks_lowest_dimension_first() {
         let stops = vec![vec![], vec![]];
         let mut f = |_: &[usize]| 7.0;
-        let path = find_no_respec_path(&[10, 10], &[12, 12], &stops, &mut f);
+        let path = find_no_respec_path(&[10, 10], &[12, 12], &stops, &mut f).0;
         let expected: Vec<Vec<usize>> =
             vec![vec![10, 10], vec![11, 10], vec![12, 10], vec![12, 11], vec![12, 12]];
         assert_eq!(path, expected);
@@ -193,6 +230,28 @@ mod tests {
     #[test]
     fn no_dimensions() {
         let mut f = |_: &[usize]| 0.0;
-        assert_eq!(find_no_respec_path(&[], &[], &[], &mut f), vec![Vec::<usize>::new()]);
+        assert_eq!(find_no_respec_path(&[], &[], &[], &mut f), (vec![Vec::<usize>::new()], vec![0.0]));
+    }
+
+    /// The values are each point's, scored by the search itself: the start once, each step's
+    /// candidates, and only the block points no candidate covered (here [15, 10], inside the jump
+    /// to the requirement stop), with no pass over the path afterwards
+    #[test]
+    fn values_come_from_the_search() {
+        let stops = vec![vec![16], vec![]];
+        let f = |x: &[usize]| if x[0] < 16 { 0.0 } else { 100.0 + x[1] as f64 };
+        let mut calls = 0;
+        let mut counted = |x: &[usize]| {
+            calls += 1;
+            f(x)
+        };
+        let (path, values) = find_no_respec_path(&[10, 10], &[16, 30], &stops, &mut counted);
+        assert_eq!(path.len(), values.len());
+        for (point, value) in path.iter().zip(&values) {
+            assert_eq!(*value, f(point), "{point:?}");
+        }
+        // start 1; first step 4 + 1 (jump) + 4 candidates, then [15, 10]; then dimension 1
+        // from 10 to 30 one point a step: 4 candidates for 17 steps, then 3, 2, 1
+        assert_eq!(calls, 1 + 9 + 1 + 4 * 17 + 3 + 2 + 1);
     }
 }

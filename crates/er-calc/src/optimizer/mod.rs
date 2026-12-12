@@ -13,8 +13,6 @@ pub mod build;
 pub mod curve_cache;
 pub mod defense;
 pub mod limits;
-// Unused outside tests until `optimize_attributes` calls it (next task); drop this allow then.
-#[allow(dead_code)]
 mod path;
 pub mod runes;
 pub mod starting_classes;
@@ -385,6 +383,19 @@ pub struct OptimizationCurve {
     /// With onlyLevels, the number of levels values[0] is for (fewer if every stat is maxed)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub levels: Option<f64>,
+
+    /// The best path found where each stat only rises; None with onlyLevels or fixed attributes
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<NoRespecPath>,
+}
+
+/// A leveling path where each stat only rises, next to an OptimizationCurve's optimum
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct NoRespecPath {
+    /// values[n] is the objective after n levels along the path (same length as the curve's)
+    pub values: Vec<f64>,
+    /// Allocation n extends allocation n - 1 by at most one point
+    pub allocations: PackedAllocations,
 }
 
 /// Maximum number of attribute combinations to try in an exhaustive search
@@ -2275,6 +2286,7 @@ pub fn optimize_attributes(options: &OptimizeOptions) -> Result<Option<Optimizat
     let mut exact = true;
     let only_levels = options.only_levels;
     let mut curves: Vec<Vec<(Attributes, f64)>> = Vec::with_capacity(term_groups.len());
+    let mut models = Vec::with_capacity(term_groups.len());
     for terms in term_groups {
         let model = build_model(options, terms)?;
         let max_levels = f64::min(get_max_levels(&model) as f64, only_levels.unwrap_or(f64::INFINITY));
@@ -2343,6 +2355,7 @@ pub fn optimize_attributes(options: &OptimizeOptions) -> Result<Option<Optimizat
             return Err(CalcError("No allocations".to_owned()));
         }
         curves.push(curve);
+        models.push(model);
     }
 
     // With onlyLevels, just the best of the groups' last allocations
@@ -2366,6 +2379,7 @@ pub fn optimize_attributes(options: &OptimizeOptions) -> Result<Option<Optimizat
             allocations: pack_allocations(std::slice::from_ref(best_allocation))?,
             exact,
             levels: Some(levels),
+            path: None,
         }));
     }
 
@@ -2392,12 +2406,106 @@ pub fn optimize_attributes(options: &OptimizeOptions) -> Result<Option<Optimizat
         allocations.push(best_allocation);
     }
 
+    let path = find_path(options, &models, &values, &allocations)?;
     Ok(Some(OptimizationCurve {
         values,
         allocations: pack_allocations(&allocations)?,
         exact,
         levels: None,
+        path: Some(path),
     }))
+}
+
+/// The no-respec path along a combined curve: from its start to the smallest allocation reaching
+/// its max value, scored by the best of the groups' models, padded with the end to the curve's
+/// length
+fn find_path(
+    options: &OptimizeOptions,
+    models: &[Model],
+    values: &[f64],
+    allocations: &[Attributes],
+) -> Result<NoRespecPath, CalcError> {
+    let last = *values.last().ok_or_else(|| CalcError("No allocations".to_owned()))?;
+    let end_index = values
+        .iter()
+        .position(|&value| value >= last - EPSILON)
+        .expect("the last value reaches itself");
+
+    // The attributes any model reads, and where each model's are among them
+    let dimensions: Vec<Attribute> = Attribute::ALL
+        .into_iter()
+        .filter(|attribute| models.iter().any(|model| model.attributes.contains(attribute)))
+        .collect();
+    let model_dimensions: Vec<Vec<usize>> = models
+        .iter()
+        .map(|model| {
+            model
+                .attributes
+                .iter()
+                .map(|attribute| dimensions.iter().position(|d| d == attribute).expect("in the union"))
+                .collect()
+        })
+        .collect();
+    let read = |attributes: &Attributes| -> Vec<usize> {
+        dimensions.iter().map(|&attribute| attributes.get(attribute) as usize).collect()
+    };
+    let start = read(&allocations[0]);
+    let end = read(&allocations[end_index]);
+
+    // Where each unmet requirement is first met, per model that has the attribute
+    let stops: Vec<Vec<usize>> = (0..dimensions.len())
+        .map(|d| {
+            let mut stops: Vec<usize> = models
+                .iter()
+                .zip(&model_dimensions)
+                .filter_map(|(model, indices)| {
+                    let i = indices.iter().position(|&index| index == d)?;
+                    let min = model.min[i];
+                    if !model.unmet[i][min] {
+                        return None;
+                    }
+                    (min..model.unmet[i].len()).find(|&v| !model.unmet[i][v])
+                })
+                .collect();
+            stops.sort_unstable();
+            stops.dedup();
+            stops
+        })
+        .collect();
+
+    let mut attack_powers = vec![0.0; models.iter().map(|model| model.terms.len()).max().unwrap_or(0)];
+    let mut model_values: Vec<Vec<usize>> = models.iter().map(|model| vec![0; model.attributes.len()]).collect();
+    let mut evaluate = |point: &[usize]| -> f64 {
+        let mut best = f64::NEG_INFINITY;
+        for ((model, indices), values) in models.iter().zip(&model_dimensions).zip(&mut model_values) {
+            for (value, &index) in values.iter_mut().zip(indices) {
+                *value = point[index];
+            }
+            best = best.max(evaluate_model(model, values, &mut attack_powers[..model.terms.len()]));
+        }
+        best
+    };
+
+    let (points, point_values) = path::find_no_respec_path(&start, &end, &stops, &mut evaluate);
+    if points.len() > values.len() {
+        return Err(CalcError(format!(
+            "A no-respec path of {} allocations is longer than its curve's {}",
+            points.len(),
+            values.len()
+        )));
+    }
+    let mut path_values = point_values;
+    path_values.resize(values.len(), *path_values.last().expect("a path has its start"));
+    let mut path_allocations = Vec::with_capacity(values.len());
+    for n in 0..values.len() {
+        let point = &points[n.min(points.len() - 1)];
+        let mut attributes = options.attributes.clone();
+        for (&attribute, &value) in dimensions.iter().zip(point) {
+            attributes.set(attribute, value as f64);
+        }
+        path_allocations.push(attributes);
+    }
+    Ok(NoRespecPath { values: path_values, allocations: pack_allocations(&path_allocations)? })
 }
 
 /// One damage type's contribution to the objective, split into base attack and the bonus from

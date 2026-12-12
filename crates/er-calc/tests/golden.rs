@@ -8,8 +8,9 @@ use std::time::Instant;
 use common::{assert_no_differences, differences, encode, outputs, read_fixtures};
 use er_calc::optimizer::build::{optimize_build, BuildRequest};
 use er_calc::optimizer::curve_cache::CurveCache;
-use er_calc::optimizer::optimize_attributes;
-use er_calc::Weapon;
+use er_calc::optimizer::allocations::{get_allocation, get_allocation_count};
+use er_calc::optimizer::{optimize_attributes, OptimizationCurve};
+use er_calc::{Attribute, Weapon};
 use serde_json::Value;
 
 #[test]
@@ -76,6 +77,75 @@ fn optimize_build_matches_ts(file: &str, mut cache: Option<CurveCache>) {
 #[test]
 fn optimize_build_matches_ts_on_generated_requests() {
     optimize_build_matches_ts("optimizer.jsonl.gz", None);
+}
+
+/// Every curve's no-respec path starts at the curve's start, only raises stats, one point per
+/// level, never beats the unconstrained optimum and ends at its max value
+///
+/// (Every 10th generated request, which has no planned stats, and every optimizer test request,
+/// two of which have)
+#[test]
+fn optimize_attributes_paths_never_respec() {
+    let generated = read_fixtures("optimizer.jsonl.gz");
+    let tests = read_fixtures("optimizer-tests.jsonl.gz");
+    let mut checked = 0;
+    let mut planned = 0;
+    let mut errors = 0;
+    for record in generated.iter().step_by(10).chain(&tests) {
+        let label = record["label"].as_str().unwrap();
+        let request: BuildRequest =
+            serde_json::from_value(record["request"].clone()).unwrap_or_else(|e| panic!("{label}: {e}"));
+        // Planned stats show in a build request as a current level below the start level
+        if request.current_level.is_some_and(|current| current < request.start_level) {
+            planned += 1;
+        }
+        let result = optimize_build(&request, &mut |options| {
+            let curve = optimize_attributes(options)?;
+            if let Some(curve) = &curve {
+                if curve.levels.is_none() {
+                    check_path(label, curve);
+                    checked += 1;
+                }
+            }
+            Ok(curve)
+        });
+        // Only the errors the golden results expect, so none comes from the path
+        if let Err(error) = result {
+            assert_eq!(record["result"], Value::String(format!("error: {error}")), "{label}");
+            errors += 1;
+        }
+    }
+    eprintln!("{checked} curves checked, {errors} expected errors, {planned} requests with planned stats");
+    assert!(checked > 0, "no curves checked");
+    assert!(planned > 0, "no request with planned stats");
+}
+
+fn check_path(label: &str, curve: &OptimizationCurve) {
+    let path = curve.path.as_ref().unwrap_or_else(|| panic!("{label}: no path"));
+    let values = &curve.values;
+    assert_eq!(path.values.len(), values.len(), "{label}");
+    assert_eq!(get_allocation_count(&path.allocations), values.len(), "{label}");
+    assert_eq!(
+        get_allocation(&path.allocations, 0).unwrap(),
+        get_allocation(&curve.allocations, 0).unwrap(),
+        "{label}: path start"
+    );
+    for n in 1..values.len() {
+        let previous = get_allocation(&path.allocations, n - 1).unwrap();
+        let next = get_allocation(&path.allocations, n).unwrap();
+        let mut rise = 0.0;
+        for attribute in Attribute::ALL {
+            let step = next.get(attribute) - previous.get(attribute);
+            assert!(step >= 0.0, "{label}: {attribute:?} drops at {n}");
+            rise += step;
+        }
+        assert!(rise <= 1.0, "{label}: rises {rise} at {n}");
+    }
+    for (n, (&path_value, &value)) in path.values.iter().zip(values).enumerate() {
+        assert!(path_value <= value + 1e-9, "{label}: path {path_value} > {value} at {n}");
+    }
+    let (last_path, last) = (*path.values.last().unwrap(), *values.last().unwrap());
+    assert!((last_path - last).abs() <= 1e-9, "{label}: path ends at {last_path}, not {last}");
 }
 
 /// (Only the generated requests: some optimizer tests change a weapon without renaming it, e.g. the
