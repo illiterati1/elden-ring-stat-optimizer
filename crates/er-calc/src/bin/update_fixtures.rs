@@ -414,11 +414,11 @@ mod tests {
     /// The engine's constants and page data, written from their saved inputs, keep the saved key
     /// order (the starting classes', the weapon skills'…: not alphabetical), and read back as saved.
     /// (Except where the engine writes a struct in its fields' order, which isn't the JSON files':
-    /// buffs' and their effects', and enemy areas'. Nothing reads those in order, and the WASM gives
+    /// buffs' and their effects'. Nothing reads those in order, and the WASM gives
     /// the page the same order.)
     #[test]
     fn rewritten_constants_and_page_data_keep_their_key_order() {
-        const STRUCT_ORDER: [&str; 3] = ["pageData buffs", "pageData enemyAreas", "pageData enemyAreas debug"];
+        const STRUCT_ORDER: [&str; 1] = ["pageData buffs"];
         let file = FixtureFile::read(&fixture_path("requests.jsonl.gz"));
         let outputs = request_outputs(&file);
         let decoder = file.decoder();

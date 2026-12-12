@@ -140,7 +140,7 @@ stance damage rate 0.205: refused (Some(0.205) can't be stored exactly as hundre
 hp burn damage rate -0: refused (Some(-0.0) can't be stored exactly as hundredths)
 stance 65535: refused (Some(65535) can't be stored exactly as a number 0 to 65534)
 critical effects 255: refused (Some(255) can't be stored exactly as an id 0 to 254)
-name past the names: refused at load (enemies.rkyv: Enemy::name (names): index 774 out of range (table length 774))
+name past the names: refused at load (enemies.rkyv: Enemy::name (names): index 775 out of range (table length 775))
 defense past the sets: refused at load (enemies.rkyv: Enemy::defense (defenses): index 365 out of range (table length 365))
 NG+ defense past the sets: refused at load (enemies.rkyv: EnemyNgPlus::defense (defenses): index 365 out of range (table length 365))
 area NG+ defense past the sets: refused at load (enemies.rkyv: EnemyArea::ng_plus_defense (defenses): index 365 out of range (table length 365))

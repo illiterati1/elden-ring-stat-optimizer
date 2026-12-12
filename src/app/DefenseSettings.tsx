@@ -44,7 +44,7 @@ const enemyTypeLabels: Record<EnemyType, [label: string, title: string]> = {
   ],
   star: [
     "Star creature",
-    "Fallingstar Beasts, Astel, Onyx Lords, Malformed Stars, and Metyr: gravity weapons (e.g. the Starscourge Greatsword) do more damage",
+    "Fallingstar Beasts, Astel, Alabaster and Onyx Lords, Malformed Stars, and Metyr: gravity weapons (e.g. the Starscourge Greatsword) do more damage",
   ],
 };
 
