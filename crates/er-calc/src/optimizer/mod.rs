@@ -13,6 +13,9 @@ pub mod build;
 pub mod curve_cache;
 pub mod defense;
 pub mod limits;
+// Unused outside tests until `optimize_attributes` calls it (next task); drop this allow then.
+#[allow(dead_code)]
+mod path;
 pub mod runes;
 pub mod starting_classes;
 
