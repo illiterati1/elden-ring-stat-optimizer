@@ -1,24 +1,18 @@
 //! Request building (src/app's game data, attacks and requests) gives the TS's results on its saved
-//! inputs (fixtures/requests.jsonl.gz, `npm run fixtures`)
+//! inputs (fixtures/requests.jsonl.gz; `npm run fixtures` rewrites the outputs after an intended
+//! change), as do the calls the TS's last live compare tests made (enemy settings, buff pairs,
+//! pickers, odd chain limits, constants, page data)
 
 mod common;
 
+use common::outputs::{input_state, RequestOutputs};
 use common::{assert_no_differences, encode, game_data, game_data_files, request_fixtures, strict_differences};
-use er_calc::requests::ammo::{get_ammo_key, with_ammo};
-use er_calc::requests::ashes::{
-    get_ash_attack, get_ash_attacks, get_ash_choices, parse_ash_choice, FIXED_SKILLS_CHOICE,
-};
-use er_calc::requests::buffs::{get_buff_effects, get_buff_key};
-use er_calc::requests::data::{AmmoGroup, Buff};
-use er_calc::requests::movesets::{get_attack_data, ChainLimit};
-use er_calc::requests::weapon_requests::RowChoice;
 use er_calc::optimizer::build::{BuildRequest, WeaponRef};
+use er_calc::requests::ashes::{get_ash_choices, parse_ash_choice, FIXED_SKILLS_CHOICE};
 use er_calc::requests::{RequestBuilder, RequestState};
 use er_calc::Weapon;
 use serde_json::Value;
-use std::cell::RefCell;
 use std::collections::HashSet;
-use std::sync::Arc;
 
 /// The records of one kind
 fn records(kind: &'static str) -> impl Iterator<Item = &'static Value> {
@@ -59,120 +53,37 @@ fn data_files_round_trip() {
     );
 }
 
-/// The ammunition group with a key (getAmmoKey)
-fn ammo_group(key: &str) -> &'static AmmoGroup {
-    game_data()
-        .ammo
-        .iter()
-        .find(|group| get_ammo_key(group) == key)
-        .unwrap_or_else(|| panic!("no ammunition {key}"))
-}
-
-/// A weapon input: by name, with ammunition (`ammo`, its key) fired by with_ammo
-fn input_weapon(input: &Value) -> Arc<Weapon> {
-    let name = input["weapon"].as_str().expect("weapon name");
-    let weapon = game_data().weapon(name).unwrap_or_else(|| panic!("no weapon {name}"));
-    match input.get("ammo") {
-        None => weapon.clone(),
-        Some(ammo) => Arc::new(with_ammo(weapon, ammo_group(ammo.as_str().expect("ammo key")))),
-    }
+thread_local! {
+    /// Works out the request-building file's records (tests/common/outputs.rs); one per test
+    /// thread (it keeps a request builder and the page data)
+    static OUTPUTS: RequestOutputs = RequestOutputs::new(game_data(), request_fixtures());
 }
 
 /// with_ammo gives the saved withAmmo weapon for every bow and crossbow with each of its ammunition
 #[test]
 fn ammo_weapons_match() {
-    let mut count = 0;
-    let mut found = Vec::new();
-    for record in records("ammoWeapon") {
-        count += 1;
-        let input = &record["input"];
-        let weapon = game_data().weapon(input["weapon"].as_str().unwrap()).expect("weapon");
-        let group = ammo_group(input["ammo"].as_str().unwrap());
-        let actual = encode(&with_ammo(weapon, group));
-        found.extend(strict_differences(
-            &record["output"],
-            &actual,
-            record["label"].as_str().unwrap_or_default(),
-        ));
-    }
+    let count = compare_kind("ammoWeapon");
     assert!(count > 500, "{count} ammoWeapon records");
-    assert_no_differences(found.into_iter());
 }
 
 /// get_buff_effects gives the saved effects for every buff alone and for the combinations
 #[test]
 fn buff_effects_match() {
-    let data = game_data();
-    let mut count = 0;
-    let mut found = Vec::new();
-    for record in records("buffEffects") {
-        count += 1;
-        let input = &record["input"];
-        let buffs: Vec<&Buff> = input["buffs"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|key| {
-                let key = key.as_str().unwrap();
-                data.buffs
-                    .iter()
-                    .find(|buff| get_buff_key(buff) == key)
-                    .unwrap_or_else(|| panic!("no buff {key}"))
-            })
-            .collect();
-        let actual = get_buff_effects(
-            &buffs,
-            input["stackTier"].as_u64().unwrap() as u8,
-            input["health"].as_f64().unwrap(),
-        );
-        found.extend(strict_differences(
-            &record["output"],
-            &encode(&actual),
-            record["label"].as_str().unwrap_or_default(),
-        ));
-    }
+    let count = compare_kind("buffEffects");
     assert!(count > 1_000, "{count} buffEffects records");
-    assert_no_differences(found.into_iter());
 }
 
 /// getAttackData on every saved input
 #[test]
 fn attack_data_matches() {
-    let data = game_data();
-    let mut count = 0;
-    let mut differing = 0;
-    let mut found = Vec::new();
-    for record in records("attackData") {
-        count += 1;
-        let input = &record["input"];
-        let weapon = input_weapon(input);
-        let limit: Option<ChainLimit> = input
-            .get("limit")
-            .map(|limit| serde_json::from_value(limit.clone()).expect("limit"));
-        let actual = get_attack_data(
-            data,
-            &weapon,
-            input["attack"].as_str().expect("attack"),
-            input["twoHanding"].as_bool().expect("twoHanding"),
-            input["chainWeight"].as_f64().expect("chainWeight"),
-            input["sumChains"].as_bool().expect("sumChains"),
-            limit.as_ref(),
-        );
-        let label = record["label"].as_str().unwrap_or_default();
-        let record_differences = strict_differences(&record["output"], &encode(&actual), label);
-        differing += usize::from(!record_differences.is_empty());
-        found.extend(record_differences);
-    }
-    println!("attackData: {count} records, {differing} differ");
+    let count = compare_kind("attackData");
     assert!(count > 29_000, "{count} attackData records");
-    assert_no_differences(found.into_iter());
 }
 
-/// The chain limit of an input (`{steps}` or `{seconds}`), if any
-fn input_limit(input: &Value) -> Option<ChainLimit> {
-    input
-        .get("limit")
-        .map(|limit| serde_json::from_value(limit.clone()).expect("limit"))
+/// Compares each record of a kind with what the engine gives for its input
+/// (tests/common/outputs.rs); returns the count compared
+fn compare_kind(kind: &'static str) -> usize {
+    OUTPUTS.with(|outputs| compare_records(kind, |input| outputs.output(kind, input)))
 }
 
 /// Compares each record of a kind with what `run` gives for its input; returns the count compared
@@ -193,57 +104,43 @@ fn compare_records(kind: &'static str, run: impl Fn(&Value) -> Value) -> usize {
 }
 
 /// getAshAttacks on every saved input: every weapon with every Ash of War choice (and "fixed") in
-/// both grips, and the calls optimizer.test.ts makes
+/// both grips, the calls optimizer.test.ts made, and ("ash settings") each fixed skill's weapon and
+/// every 3rd weapon taking Ashes of War with chain limits, sumChains and another chain weight
 #[test]
 fn ash_attacks_match() {
-    let data = game_data();
-    let count = compare_records("ashAttacks", |input| {
-        let limit = input_limit(input);
-        let actual = get_ash_attacks(
-            data,
-            &input_weapon(input),
-            input["choice"].as_str().expect("choice"),
-            input["twoHanding"].as_bool().expect("twoHanding"),
-            input["chainWeight"].as_f64().expect("chainWeight"),
-            input["sumChains"].as_bool().expect("sumChains"),
-            limit.as_ref(),
-        );
-        match actual {
-            Ok(attacks) => encode(&attacks),
-            Err(error) => serde_json::json!({ "error": error.0 }),
-        }
-    });
-    assert_eq!(count, records("ashAttacks").count());
+    let count = compare_kind("ashAttacks");
     assert!(count > 100_000, "{count} ashAttacks records");
+    let settings = records("ashAttacks")
+        .filter(|record| {
+            record["label"]
+                .as_str()
+                .unwrap_or_default()
+                .starts_with("ash settings ")
+        })
+        .count();
+    assert!(settings > 10_000, "{settings} ash settings records");
 }
 
-/// getAshAttack (singular, with an off hand weapon) on the calls optimizer.test.ts makes
+/// getAshAttack (singular, with an off hand weapon) on the calls optimizer.test.ts made, and ("skill
+/// chain") skills' chains of the weapon's attacks, as weaponRequests asks for them (a fixed skill's
+/// or a buffed R2 skill's "<attack> chain", e.g. War Cry's R2s, Flare, O Serpent's), also with the
+/// off hand for powerstance attacks
 #[test]
 fn ash_attack_matches() {
-    let data = game_data();
-    let count = compare_records("ashAttack", |input| {
-        let limit = input_limit(input);
-        let actual = get_ash_attack(
-            data,
-            &input_weapon(input),
-            input["choice"].as_str().expect("choice"),
-            input["twoHanding"].as_bool().expect("twoHanding"),
-            input["chainWeight"].as_f64().expect("chainWeight"),
-            input["sumChains"].as_bool().expect("sumChains"),
-            limit.as_ref(),
-            input.get("offhandName").map(|name| name.as_str().expect("offhandName")),
-        );
-        match actual {
-            Ok(attack) => encode(&attack),
-            Err(error) => serde_json::json!({ "error": error.0 }),
-        }
-    });
-    assert_eq!(count, records("ashAttack").count());
+    let count = compare_kind("ashAttack");
     assert!(count > 800, "{count} ashAttack records");
+    let chains_with_attacks = records("ashAttack")
+        .filter(|record| record["label"].as_str().unwrap_or_default().starts_with("skill chain "))
+        .filter(|record| record["output"].get("attack").is_some())
+        .count();
+    assert!(
+        chains_with_attacks > 1_000,
+        "{chains_with_attacks} skill chains with an attack"
+    );
 }
 
 /// The fixture's generated ashAttacks inputs use every picker choice (getAshChoices) and "fixed",
-/// so the choices match the TS's as a set; the order is checked live (test/wasm-requests.test.ts)
+/// so the choices match the TS's as a set (the order: the pageData record's ashChoices)
 #[test]
 fn ash_choices_match_fixture_inputs() {
     let choices = get_ash_choices(game_data());
@@ -262,23 +159,12 @@ fn ash_choices_match_fixture_inputs() {
     assert_eq!(parse_ash_choice("Lion's Claw"), ("Lion's Claw", None));
 }
 
-/// A record's `state` as the request building reads it
-fn input_state(input: &Value) -> RequestState {
-    serde_json::from_value(input["state"].clone()).expect("state")
-}
-
 /// getAppRequests on every saved state: the requests (weapons by name), the ammunition weapons made
 /// for them, whether movesets are missing, and the plan
 #[test]
 fn app_requests_match() {
-    let data = game_data();
-    let count = compare_records("appRequests", |input| {
-        match RequestBuilder::new(data, &input_state(input)).and_then(|b| b.app_requests()) {
-            Ok(requests) => encode(&requests),
-            Err(error) => serde_json::json!({ "error": error.0 }),
-        }
-    });
-    // (1,400 of them with weapon filters on, test/appStates.ts withFilterVariant)
+    let count = compare_kind("appRequests");
+    // (1,400 of them with weapon filters on)
     assert!(count >= 2_827, "{count} appRequests records");
 }
 
@@ -355,29 +241,7 @@ fn named_requests_resolve_to_the_saved_weapons() {
 /// ammunition's label, as a pin has it ("Longbow (Arrow)").
 #[test]
 fn weapon_requests_match() {
-    let data = game_data();
-    // The records of one state come together, so the builder is kept for the next
-    let last: RefCell<Option<(Value, RequestBuilder)>> = RefCell::new(None);
-    let count = compare_records("weaponRequests", |input| {
-        let mut last = last.borrow_mut();
-        if last.as_ref().map(|(state, _)| state) != Some(&input["state"]) {
-            let builder = match RequestBuilder::new(data, &input_state(input)) {
-                Ok(builder) => builder,
-                Err(error) => return serde_json::json!({ "error": error.0 }),
-            };
-            *last = Some((input["state"].clone(), builder));
-        }
-        let builder = &last.as_ref().unwrap().1;
-        let name = input_weapon(input).name.clone();
-        let choice: RowChoice = serde_json::from_value(input["choice"].clone()).expect("choice");
-        let unavailable_reason = input
-            .get("unavailableReason")
-            .map(|reason| reason.as_str().expect("unavailableReason"));
-        match builder.weapon_requests(&name, unavailable_reason, &choice) {
-            Ok(requests) => encode(&requests),
-            Err(error) => serde_json::json!({ "error": error.0 }),
-        }
-    });
+    let count = compare_kind("weaponRequests");
     assert!(count >= 5_046, "{count} weaponRequests records");
 }
 
@@ -434,7 +298,7 @@ fn request_state_reads_every_field() {
     let mut count = 0;
     for record in records("appRequests").chain(records("weaponRequests")) {
         count += 1;
-        let state = encode(&input_state(&record["input"]));
+        let state = encode(&input_state(&record["input"]["state"]));
         let state = state.as_object().expect("state object");
         // (and nothing else: src/app/rustRequests.ts requestStateKeys, the fields the page sends,
         // is checked against READ in rustRequests.test.ts)
@@ -490,4 +354,91 @@ fn fractional_and_negative_chain_steps() {
     assert!(states
         .iter()
         .any(|state| requests(state, "steps", 1.0, 2.0) != requests(state, "none", 1.0, 2.0)));
+}
+
+/// getEnemySettings (getAreaSettings without an enemy) for every area and enemy at NG+0-7, Radahn
+/// beaten or not, and above NG+7, where both throw the same message
+#[test]
+fn enemy_settings_match() {
+    let count = compare_kind("enemySettings");
+    assert!(count > 10_000, "{count} enemySettings records");
+    let errors: Vec<&str> = records("enemySettings")
+        .filter_map(|record| record["output"]["error"].as_str())
+        .collect();
+    assert_eq!(errors.len(), 2);
+    assert!(
+        errors
+            .iter()
+            .all(|error| error.starts_with("Cannot read properties of undefined")),
+        "{errors:?}"
+    );
+}
+
+/// getHpStops for each buff and all of them, and buffsConflict for every pair of buffs
+#[test]
+fn buff_pairs_match() {
+    let count = compare_kind("buffPairs");
+    assert_eq!(count, game_data().buffs.len() + 1);
+    assert!(records("buffPairs").any(|record| record["output"]["conflicts"].as_array().is_some_and(|c| c.len() > 1)));
+}
+
+/// getAttackChoices, getUsableAshChoices and canTwoHand (each picked weapon, without an attack and
+/// with each of the state's) on every saved appRequests state, and canTwoHand of a ranged weapon by
+/// its name with ammunition
+#[test]
+fn pickers_match() {
+    let count = compare_kind("pickers");
+    assert!(count >= 2_827 + 3, "{count} pickers records");
+    let two_hand_checks: usize = records("pickers")
+        .filter_map(|record| record["output"]["canTwoHand"].as_array())
+        .flatten()
+        .map(|pair| pair[1].as_array().unwrap().len())
+        .sum();
+    assert!(two_hand_checks >= 9_090, "{two_hand_checks} canTwoHand checks");
+}
+
+/// Chain limits of any number of steps (2.5, 1.9, 0, -1) and seconds (0, -1), for four attacks of
+/// each weapon in both grips, and every 4th weapon's fixed skills
+#[test]
+fn chain_limits_match() {
+    let count = compare_kind("chainLimits");
+    let compared: usize = records("chainLimits")
+        .map(|record| 4 + usize::from(record["input"]["fixed"] == true))
+        .sum();
+    assert!(count > 5_000, "{count} chainLimits records");
+    assert!(compared >= 24_888, "{compared} calls");
+}
+
+/// The game constants and the no-data calls (getCharacterLevel, getPlannedStats,
+/// toSpecialUpgradeLevel, NG+ stance rates and labels, parseAshChoice, withGrip, withUpgradeLevel)
+#[test]
+fn constants_match() {
+    let count = compare_kind("constants");
+    assert!(count > 900, "{count} constants records");
+    let calls: HashSet<&str> = records("constants")
+        .map(|record| record["input"]["call"].as_str().unwrap())
+        .collect();
+    assert_eq!(calls.len(), 8, "{calls:?}");
+}
+
+/// The page data's lists (with and without the debug Training Dummy area), getBuffStats and
+/// getSpellScalingAttribute by buff keys, getOffhandBuffChoices for every powerstance weapon in
+/// every affinity, and the Training Dummy's settings at every NG+ level
+#[test]
+fn page_data_matches() {
+    let count = compare_kind("pageData");
+    assert!(count > 3_000, "{count} pageData records");
+    let fields: HashSet<&str> = records("pageData")
+        .filter(|record| record["input"]["call"] == "pageData")
+        .map(|record| record["input"]["field"].as_str().unwrap())
+        .collect();
+    assert_eq!(fields.len(), 9, "{fields:?}");
+    let count_call = |call: &str| {
+        records("pageData")
+            .filter(|record| record["input"]["call"] == call)
+            .count()
+    };
+    assert!(count_call("getOffhandBuffChoices") > 500);
+    assert!(count_call("getBuffStats") > 100);
+    assert!(count_call("getEnemySettings") >= 8);
 }

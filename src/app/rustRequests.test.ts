@@ -260,8 +260,8 @@ describe("Rust request building on the page", () => {
           }
           const record = saved.get(`${weapon.name}\n${group.key}`);
           if (record) fromRecords++;
-          // (the ones no record has: withAmmo as the engine has it, held to the records in
-          // test/wasm-requests.test.ts)
+          // (the ones no record has: withAmmo as the engine has it, held to the ammoWeapon records
+          // in test/requests-fixtures.test.ts)
           expected.set(name, () => record ?? engine.getAmmoWeapon(weapon.name, group.key));
         }
       }

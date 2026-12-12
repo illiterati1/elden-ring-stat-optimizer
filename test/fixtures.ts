@@ -1,6 +1,8 @@
 /**
- * Saved engine outputs ("golden fixtures"): what the TS engine returns for a set of inputs, in plain
- * JSON, so a port (Rust) can be checked against it number for number and later guarded by it.
+ * Saved engine outputs ("golden fixtures"): what the TS engine returned for a set of inputs, in plain
+ * JSON, so the port (Rust) could be checked against it number for number, and is guarded by it.
+ * The inputs are frozen; `npm run fixtures` (crates/er-calc/src/bin/update_fixtures.rs, which
+ * writes records as FixtureWriter does) rewrites the outputs after an intended change.
  *
  * Files are gzipped JSON Lines. The first line is a header, `{"graphs": [...]}`; each other line is
  * one record. JSON can't hold everything the engine uses, so values are encoded:
@@ -211,10 +213,10 @@ export function differences(
 export const fixtureFiles = {
   /** getWeaponAttack: one record per weapon, `{label, weapon, cases: [{request, result}]}` */
   calculator: new URL("calculator.jsonl.gz", fixturesDir),
-  /** optimizeBuild on generated requests (test/cases.ts), `{label, request, result}` */
+  /** optimizeBuild on generated requests, `{label, request, result}` */
   optimizer: new URL("optimizer.jsonl.gz", fixturesDir),
-  /** optimizeBuild calls made by optimizer.test.ts, `{label, request, result}` */
+  /** optimizeBuild calls the TS optimizer.test.ts made, `{label, request, result}` */
   optimizerTests: new URL("optimizer-tests.jsonl.gz", fixturesDir),
-  /** The app's request building, `{label, kind, input, output}` (scripts/dump_request_fixtures.ts) */
+  /** The app's request building, `{label, kind, input, output}` (test/requestFixtures.ts) */
   requests: new URL("requests.jsonl.gz", fixturesDir),
 };

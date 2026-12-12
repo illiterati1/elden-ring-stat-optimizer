@@ -3,8 +3,11 @@
  * game JSON: weapon summaries, buffs, ammunition, Ash of War choices, enemy areas and the lists App
  * builds, with the keys saved states and share links name things by
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { getCatalysts, getOffhandBuffChoices } from "../src/app/appRequests.ts";
+import { getCatalysts, getOffhandBuffChoices, type GameData } from "../src/app/appRequests.ts";
+import { expandMovesets } from "../src/app/useMovesets.ts";
+import { decodeRegulationData } from "../src/regulationData.ts";
 import { getAmmoKey, getAmmoLabel } from "../src/app/useAmmo.ts";
 import { defaultAppState } from "../src/app/useAppState.ts";
 import { getAshChoices } from "../src/app/useAshes.ts";
@@ -28,9 +31,24 @@ import type { Weapon } from "../src/calculator/weapon.ts";
 import * as engine from "../src/engine/engine.ts";
 import { getPageData, type WeaponSummary } from "../src/engine/pageData.ts";
 import { fixtureFiles, readFixtures } from "./fixtures.ts";
-import { readGameData, type RequestRecord } from "./requestFixtures.ts";
+import type { RequestRecord } from "./requestFixtures.ts";
 
-const data = readGameData(new URL("../public/", import.meta.url));
+/** The game JSON in public/, as the TS read it (this test goes with the TS) */
+function readGameData(): GameData {
+  const read = (file: string) =>
+    JSON.parse(readFileSync(new URL(`../public/${file}`, import.meta.url), "utf8"));
+  return {
+    weapons: decodeRegulationData(read("regulation-vanilla-v1.17.js")),
+    buffs: read("buffs.json").buffs,
+    ammo: read("ammo.json"),
+    ashes: read("ashes.json"),
+    enemyAreas: read("enemies.json").areas,
+    movesets: expandMovesets(read("movesets.json")),
+    buffable: read("buffable.json"),
+  };
+}
+
+const data = readGameData();
 const page = getPageData(false);
 const debugPage = getPageData(true);
 

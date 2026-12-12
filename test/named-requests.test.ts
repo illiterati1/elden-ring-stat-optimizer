@@ -17,7 +17,7 @@ const count = 50;
 
 describe("requests with weapons by name", () => {
   it("give the saved results for the game data's weapons", () => {
-    // The generated requests (test/cases.ts), whose weapons are the game data's (ranged ones with
+    // The generated requests (optimizer.jsonl.gz), whose weapons are the game data's (ranged ones with
     // their ammunition). (Saved with only the levels they use, as levelOverrides, so that can't tell
     // them from the optimizer tests' own weapons: those can't go by name.)
     const records = readFixtures<{ label: string; request: BuildRequest; result: BuildResult }>(

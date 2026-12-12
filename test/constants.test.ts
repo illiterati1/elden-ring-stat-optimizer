@@ -1,7 +1,10 @@
 /**
  * The game constants and no-data calls from Rust (src/engine) equal the TS ones they replace
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import type { GameData } from "../src/app/appRequests.ts";
+import { decodeRegulationData } from "../src/regulationData.ts";
 import { allAttributes } from "../src/calculator/attributes.ts";
 import { allDamageTypes, allStatusTypes } from "../src/calculator/attackPowerTypes.ts";
 import { allEnemyTypes } from "../src/calculator/weapon.ts";
@@ -33,15 +36,29 @@ import {
   allAttacks,
   attackTimingNotes,
   chainAttacks,
+  expandMovesets,
   mountedAttacks,
   oneOffAttacks,
 } from "../src/app/useMovesets.ts";
 import { labelSeparator, withGrip, withUpgradeLevel } from "../src/app/weaponRequests.ts";
 import { constants } from "../src/engine/constants.ts";
 import * as engine from "../src/engine/engine.ts";
-import { readGameData } from "./requestFixtures.ts";
+/** The game JSON in public/, as the TS read it (this test goes with the TS) */
+function readGameData(): GameData {
+  const read = (file: string) =>
+    JSON.parse(readFileSync(new URL(`../public/${file}`, import.meta.url), "utf8"));
+  return {
+    weapons: decodeRegulationData(read("regulation-vanilla-v1.17.js")),
+    buffs: read("buffs.json").buffs,
+    ammo: read("ammo.json"),
+    ashes: read("ashes.json"),
+    enemyAreas: read("enemies.json").areas,
+    movesets: expandMovesets(read("movesets.json")),
+    buffable: read("buffable.json"),
+  };
+}
 
-const data = readGameData(new URL("../public/", import.meta.url));
+const data = readGameData();
 
 describe("game constants from Rust", () => {
   it("equal the TS values", () => {

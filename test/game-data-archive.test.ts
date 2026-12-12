@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import * as wasm from "../crates/er-calc-wasm/pkg/er_calc_wasm.js";
 import { gameDataUrl } from "../src/app/gameDataUrl.ts";
 
 it("public/game-data.rkyv is built from the current JSON", () => {
@@ -29,6 +30,13 @@ it("public/game-data.rkyv is built from the current JSON", () => {
   };
   expect(check()).not.toMatch(/FAILED/);
 }, 300_000);
+
+it("the WASM refuses bytes that aren't a game data archive", () => {
+  // e.g. the page's index.html, which Cloudflare Pages serves for a missing file
+  expect(() => wasm.loadGameData(new TextEncoder().encode("<!doctype html><html></html>"))).toThrow(
+    /not a game data archive/,
+  );
+});
 
 it("the page asks for the archive by its content hash", () => {
   // so a cached archive from another deploy never meets this build's WASM (vite.config.ts define)

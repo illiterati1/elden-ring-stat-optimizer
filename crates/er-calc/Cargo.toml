@@ -11,5 +11,6 @@ serde_json = { workspace = true, features = ["float_roundtrip"] }
 indexmap = { workspace = true }
 rkyv = { version = "0.8", features = ["indexmap-2"] }
 
-[dev-dependencies]
+# The fixture files' gzip, for the tests and src/bin/update_fixtures.rs (not the WASM)
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 flate2 = "1"

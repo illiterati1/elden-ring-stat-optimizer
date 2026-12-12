@@ -1,12 +1,14 @@
-//! Reads the TS engine's saved outputs (`fixtures/`, written by test/fixtures.ts) and compares
-//! results with them.
+//! Reads the saved outputs (`fixtures/`, the TS engine's, in test/fixtures.ts' encoding) and
+//! compares results with them. Also part of the fixture updater (src/bin/update_fixtures.rs).
 
-// Each test binary uses some of these
+// Each test binary (and the updater) uses some of these
 #![allow(dead_code)]
 
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::sync::OnceLock;
+
+pub mod outputs;
 
 use er_calc::requests::{GameData, GameDataFiles};
 
@@ -64,35 +66,69 @@ pub fn request_fixtures() -> &'static [Value] {
 /// can't hold them. They're decoded where they're read, by the `js::number` helpers on fields that
 /// can be infinite, and results are compared in the same encoded form ([`encode`]).
 pub fn read_fixtures(name: &str) -> Vec<Value> {
-    let file = std::fs::File::open(fixture_path(name)).expect("fixture file (npm run fixtures)");
-    let mut lines = BufReader::new(GzDecoder::new(file)).lines().map(|line| line.unwrap());
-    let header: Value = serde_json::from_str(&lines.next().expect("header line")).unwrap();
-    let graphs = header["graphs"].as_array().expect("graphs").clone();
-    let interned = |key: &str| {
-        header.get(key).map(|list| {
-            let mut list = list.as_array().expect(key).clone();
-            list.iter_mut().for_each(|value| insert_graphs(value, &graphs));
-            list
-        })
-    };
-    let interned = Interned {
-        attacks: interned("attacks"),
-        weapons: interned("weapons"),
-    };
-    lines
-        .map(|line| {
-            let mut record: Value = serde_json::from_str(&line).unwrap();
-            insert_graphs(&mut record, &graphs);
-            if interned.attacks.is_some() || interned.weapons.is_some() {
-                let attack_data = record["kind"] == "attackData";
-                interned.insert(&mut record, None);
-                if let (true, Some(id), Some(attacks)) = (attack_data, record["output"].as_u64(), &interned.attacks) {
-                    record["output"] = attacks[id as usize].clone();
-                }
+    let file = FixtureFile::read(&fixture_path(name));
+    let decoder = file.decoder();
+    file.lines.iter().map(|line| decoder.decode(line)).collect()
+}
+
+/// A fixture file as written: its header (`{graphs, attacks?, weapons?}`) and its records' lines
+pub struct FixtureFile {
+    pub header: Value,
+    pub lines: Vec<String>,
+}
+
+impl FixtureFile {
+    pub fn read(path: &std::path::Path) -> FixtureFile {
+        let file = std::fs::File::open(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let mut lines = BufReader::new(GzDecoder::new(file)).lines().map(|line| line.unwrap());
+        let header: Value = serde_json::from_str(&lines.next().expect("header line")).unwrap();
+        FixtureFile {
+            header,
+            lines: lines.collect(),
+        }
+    }
+
+    /// Decodes the file's lines (see [`read_fixtures`])
+    pub fn decoder(&self) -> Decoder {
+        let header = &self.header;
+        let graphs = header["graphs"].as_array().expect("graphs").clone();
+        let interned = |key: &str| {
+            header.get(key).map(|list| {
+                let mut list = list.as_array().expect(key).clone();
+                list.iter_mut().for_each(|value| insert_graphs(value, &graphs));
+                list
+            })
+        };
+        Decoder {
+            interned: Interned {
+                attacks: interned("attacks"),
+                weapons: interned("weapons"),
+            },
+            graphs,
+        }
+    }
+}
+
+/// Decodes a fixture file's record lines (see [`read_fixtures`])
+pub struct Decoder {
+    graphs: Vec<Value>,
+    interned: Interned,
+}
+
+impl Decoder {
+    pub fn decode(&self, line: &str) -> Value {
+        let interned = &self.interned;
+        let mut record: Value = serde_json::from_str(line).unwrap();
+        insert_graphs(&mut record, &self.graphs);
+        if interned.attacks.is_some() || interned.weapons.is_some() {
+            let attack_data = record["kind"] == "attackData";
+            interned.insert(&mut record, None);
+            if let (true, Some(id), Some(attacks)) = (attack_data, record["output"].as_u64(), &interned.attacks) {
+                record["output"] = attacks[id as usize].clone();
             }
-            record
-        })
-        .collect()
+        }
+        record
+    }
 }
 
 /// The request-building file's interned attacks and weapons (test/fixtures.ts FixtureWriter intern)

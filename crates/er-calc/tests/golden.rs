@@ -1,14 +1,15 @@
-//! The port gives the TS engine's results on its saved inputs (fixtures/, `npm run fixtures`)
+//! The engine gives the saved results (the TS engine's) on their saved inputs (fixtures/; `npm run
+//! fixtures` rewrites them after an intended change)
 
 mod common;
 
 use std::time::Instant;
 
-use common::{assert_no_differences, differences, encode, read_fixtures};
+use common::{assert_no_differences, differences, encode, outputs, read_fixtures};
 use er_calc::optimizer::build::{optimize_build, BuildRequest};
 use er_calc::optimizer::curve_cache::CurveCache;
 use er_calc::optimizer::optimize_attributes;
-use er_calc::{get_weapon_attack, Weapon, WeaponAttackOptions};
+use er_calc::Weapon;
 use serde_json::Value;
 
 #[test]
@@ -24,11 +25,7 @@ fn get_weapon_attack_matches_ts() {
             .iter()
             .enumerate()
             .flat_map(|(i, case)| {
-                let options: WeaponAttackOptions = serde_json::from_value(case["request"].clone()).unwrap();
-                let actual = match get_weapon_attack(&weapon, &options) {
-                    Ok(result) => serde_json::to_value(result).unwrap(),
-                    Err(error) => Value::String(format!("error: {error}")),
-                };
+                let actual = outputs::weapon_attack(&weapon, &case["request"]);
                 differences(&case["result"], &actual, &format!("[{i}]"))
             })
             .map(|difference| format!("{label}  {difference}"))
