@@ -5733,40 +5733,21 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches The Poison Flower Blooms Twice in game", () => {
-    // Tested in game on a Longsword +25 with 99 in every stat on the training dummy: the kick 765 with
-    // 11 stance and 160 scarlet rot, and the projectile 300 with 9. On a poisoned or rotted target the
-    // kick does 5% of its max HP plus 250 instead of the rot (3960 on the dummy's 74212 HP), about
-    // 5025 in all in game.
-    const weapon = getWeapon("Longsword");
-    const flower = (target: string) => {
-      const result = getAshAttack(
-        weapon,
-        withFollowUp("The Poison Flower Blooms Twice", target),
-        false,
-      );
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-        enemyHp: 74212,
-      });
-    };
-    const bonus = flower("Poisoned or rotted target");
-    expect(bonus.finalValue).toBe(5025);
-    expect(bonus.attackStatus?.[AttackPowerType.SCARLET_ROT]).toBeFalsy();
+  inGameCases([
+    {
+      name: "The Poison Flower Blooms Twice on a poisoned or rotted target on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy: the kick 765 with 11 stance and 160 scarlet rot, and the projectile 300 with 9. On a poisoned or rotted target the kick does 5% of its max HP plus 250 instead of the rot (3960 on the dummy's 74212 HP), about 5025 in all in game.",
+      weapon: "Longsword",
+      ash: { ash: "The Poison Flower Blooms Twice", followUp: "Poisoned or rotted target" },
+      enemy: { defense: 123.2, hp: 74212 },
+      finalValue: 5025,
+      extra: ({ build }) => {
+        expect(build.attackStatus?.[AttackPowerType.SCARLET_ROT]).toBeFalsy();
+      },
+    },
+  ]);
+
+  it("lists The Poison Flower Blooms Twice by its targets", () => {
     expect(
       getAshChoices()
         .map(({ label }) => label)
