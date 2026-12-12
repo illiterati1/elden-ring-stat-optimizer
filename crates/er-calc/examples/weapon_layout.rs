@@ -5,7 +5,7 @@ use std::mem::{align_of_val, offset_of, size_of, size_of_val};
 use std::sync::Arc;
 
 fn main() {
-    let read = |f: &str| std::fs::read_to_string(format!("public/{f}")).unwrap();
+    let read = |f: &str| std::fs::read_to_string(format!("data/game/{f}")).unwrap();
     let files = GameDataFiles {
         regulation: read("regulation-vanilla-v1.17.js"),
         movesets: read("movesets.json"),

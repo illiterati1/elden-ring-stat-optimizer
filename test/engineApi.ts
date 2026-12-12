@@ -54,7 +54,7 @@ export const gameEnemyAreas = () => getPageData(false).enemyAreas;
 
 /** A game data JSON file as it is, for checking the data itself (e.g. "ashes.json") */
 export function readGameData<T = unknown>(file: string): T {
-  return JSON.parse(readFileSync(new URL(`../public/${file}`, import.meta.url), "utf8")) as T;
+  return JSON.parse(readFileSync(new URL(`../data/game/${file}`, import.meta.url), "utf8")) as T;
 }
 
 /** The weapons getWeapon gave, by object, with their names */

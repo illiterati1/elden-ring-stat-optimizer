@@ -1,5 +1,5 @@
 """
-Build public/buffable.json: which weapons can be buffed (e.g. with greases or Flame, Grant Me
+Build data/game/buffable.json: which weapons can be buffed (e.g. with greases or Flame, Grant Me
 Strength), in which affinities.
 
 Usage:
@@ -9,7 +9,7 @@ Inputs:
   - data/EquipParamWeapon-vanilla.csv, decoded with extract_param.py
   - <Game>/msg/engus/item-msgbnd-dcx and item_dlc02-msgbnd-dcx, unpacked with WitchyBND, for
     weapon names
-  - public/regulation-vanilla-v1.17.js, for the weapons and affinities the app has
+  - data/game/regulation-vanilla-v1.17.js, for the weapons and affinities the app has
 
 Output format: { "Longsword": [0, 1, 2, 3], "Bloodhound's Fang": [-1], ... }, the affinity IDs
 (-1 for unique weapons) each weapon can be buffed in. Each affinity of a weapon is its own
@@ -32,7 +32,7 @@ def main():
     base_rows = read_weapons(game_dir, project_dir)
     rows = read_weapon_rows(project_dir)
 
-    with open(os.path.join(project_dir, "public", "regulation-vanilla-v1.17.js"), encoding="utf-8") as f:
+    with open(os.path.join(project_dir, "data", "game", "regulation-vanilla-v1.17.js"), encoding="utf-8") as f:
         regulation = json.load(f)
 
     output = {}
@@ -50,7 +50,7 @@ def main():
 
     if missing:
         print(f"Warning: no game data for {sorted(missing)}")
-    out_path = os.path.join(project_dir, "public", "buffable.json")
+    out_path = os.path.join(project_dir, "data", "game", "buffable.json")
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(output, f, separators=(",", ":"), ensure_ascii=False)
     print(f"{len(output)} buffable weapons -> {out_path}")

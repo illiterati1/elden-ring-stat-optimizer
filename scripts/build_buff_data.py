@@ -1,5 +1,5 @@
 """
-Build public/buffs.json: talismans, armor, physick tears, consumables, incantations, weapon skills,
+Build data/game/buffs.json: talismans, armor, physick tears, consumables, incantations, weapon skills,
 spirit ashes, and Godrick's Great Rune that change the player's damage or stats, and debuffs and
 wetness (water and rain) that change the damage enemies take, for the buffs panel.
 
@@ -10,7 +10,7 @@ Inputs:
   - <Game>/regulation-bin/*.param, unpacked from regulation.bin with WitchyBND
   - <Game>/msg/engus/item-msgbnd-dcx and item_dlc02-msgbnd-dcx, unpacked with WitchyBND
   - <Paramdex ER dir> is the Paramdex folder bundled with WitchyBND (Assets/Paramdex/ER)
-  - public/movesets.json and public/ashes.json (build_moveset_data.py and build_ash_data.py), for
+  - data/game/movesets.json and data/game/ashes.json (build_moveset_data.py and build_ash_data.py), for
     the attack subcategories weapons' and skills' hits have: effects limited to others (e.g. the
     Alberich set's thorn sorceries) only boost spells, so they're left out
 
@@ -592,7 +592,7 @@ def main():
                 find_categories(child)
 
     find_categories(movesets_file.load())
-    with open(os.path.join(project_dir, "public", "ashes.json"), encoding="utf-8") as f:
+    with open(os.path.join(project_dir, "data", "game", "ashes.json"), encoding="utf-8") as f:
         find_categories(json.load(f))
 
     buffs = []
@@ -868,7 +868,7 @@ def main():
     for name, effect_id in DEBUFFS.items():
         add("debuff", name, [get_enemy_effect(effect_id)], **({"note": DEBUFF_NOTES[name]} if name in DEBUFF_NOTES else {}))
 
-    out_path = os.path.join(project_dir, "public", "buffs.json")
+    out_path = os.path.join(project_dir, "data", "game", "buffs.json")
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump({"buffs": buffs}, f, separators=(",", ":"), ensure_ascii=False)
     counts = {}

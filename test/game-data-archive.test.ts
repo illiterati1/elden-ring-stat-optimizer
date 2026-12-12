@@ -1,5 +1,5 @@
 /**
- * public/game-data.rkyv (the Rust engine's game data) is committed, built from the JSON in public/
+ * public/game-data.rkyv (the Rust engine's game data) is committed, built from the JSON in data/game/
  * by `npm run data:rkyv`. This fails when the JSON or the archive format changed without
  * rebuilding it. Needs cargo (as `npm run wasm` and `npm run build:mcp` do).
  */
@@ -18,7 +18,7 @@ it("public/game-data.rkyv is built from the current JSON", () => {
     try {
       return execFileSync(
         "cargo",
-        ["run", "--release", "-q", "-p", "er-calc", "--bin", "build_game_data", "--", "--check", "public"],
+        ["run", "--release", "-q", "-p", "er-calc", "--bin", "build_game_data", "--", "--check", "data/game", "public/game-data.rkyv"],
         // (a timeout, so a cargo waiting on a build lock fails instead of hanging the run)
         { env, encoding: "utf8", stdio: "pipe", timeout: 280_000 },
       );

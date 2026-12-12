@@ -106,7 +106,7 @@ mod tests {
         static DATA: OnceLock<GameData> = OnceLock::new();
         DATA.get_or_init(|| {
             let read = |file: &str| {
-                std::fs::read_to_string(format!("{}/../../public/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+                std::fs::read_to_string(format!("{}/../../data/game/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap()
             };
             GameData::from_json(&GameDataFiles {
                 regulation: read("regulation-vanilla-v1.17.js"),

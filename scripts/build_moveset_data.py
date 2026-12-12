@@ -1,5 +1,5 @@
 """
-Build public/movesets.json: each weapon's basic attacks with their motion values, from a community
+Build data/game/movesets.json: each weapon's basic attacks with their motion values, from a community
 motion value spreadsheet:
 https://docs.google.com/spreadsheets/d/1j4bpTbsnp5Xsgw9TP2xv6d8R4qk0ErpE9r_5LGIDraU
 
@@ -730,7 +730,7 @@ def main():
                 if rows:
                     entry["leftHandRows"] = rows
 
-    out_path = os.path.join(project_dir, "public", "movesets.json")
+    out_path = os.path.join(project_dir, "data", "game", "movesets.json")
     movesets_file.save(output, out_path)
     print(
         f"{len(output)} weapons, {hit_count} hits ({split_count} with motion values by damage type)"

@@ -1,12 +1,12 @@
 """
-Cross-check the enemy picker's HP and defenses (public/enemies.json) at NG and in NG+ against the
+Cross-check the enemy picker's HP and defenses (data/game/enemies.json) at NG and in NG+ against the
 datamining spreadsheet, and report where they disagree.
 
 Usage:
   python3 -I scripts/check_enemy_stats.py
 
 Inputs:
-  - public/enemies.json, from build_enemy_data.py
+  - data/game/enemies.json, from build_enemy_data.py
   - data/sheets/NG.csv, NG+.csv, NG+2.csv, and NG+7.csv: those tabs of
     https://docs.google.com/spreadsheets/d/1BVwmKqB8pvuyJkSTGYOM2kAJxFMQ0jVsc6aKYz_Upes exported as
     CSV
@@ -97,7 +97,7 @@ def get_enemy_stats(enemy, ng_plus, radahn_beaten, rates):
 def main():
     project_dir = os.path.join(os.path.dirname(__file__), "..")
     data_dir = os.path.join(project_dir, "data")
-    with open(os.path.join(project_dir, "public", "enemies.json"), encoding="utf-8") as f:
+    with open(os.path.join(project_dir, "data", "game", "enemies.json"), encoding="utf-8") as f:
         areas = json.load(f)["areas"]
     rates = read_ng_plus_rates(os.path.join(data_dir, "ClearCountCorrectParam-vanilla.csv"))
 

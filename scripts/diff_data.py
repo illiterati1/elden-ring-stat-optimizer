@@ -1,15 +1,15 @@
 """
-Print what changed in a public/*.json data file, one line per changed value, by its path in the file
+Print what changed in a data/game/*.json data file, one line per changed value, by its path in the file
 (e.g. `/skills/Muleta/unique/Leontiel's Greatsword/timing/0/R1/holdWait 0.7 -> 0.884`). Use it after
 a rebuild to check the diff only touches what you meant, or after a change to a file's format to check
-it holds the same data. public/movesets.json is compared with its step lists put back in place
+it holds the same data. data/game/movesets.json is compared with its step lists put back in place
 (movesets_file.py), so moving a step list in its pool isn't a change.
 
-    python3 -I scripts/diff_data.py public/movesets.json           # the working tree's file against HEAD's
-    python3 -I scripts/diff_data.py public/ashes.json main~3       # against another revision's
-    python3 -I scripts/diff_data.py public/ashes.json --entries    # only which top-level entries changed
+    python3 -I scripts/diff_data.py data/game/movesets.json           # the working tree's file against HEAD's
+    python3 -I scripts/diff_data.py data/game/ashes.json main~3       # against another revision's
+    python3 -I scripts/diff_data.py data/game/ashes.json --entries    # only which top-level entries changed
                                                                    # (e.g. /skills/<name>; --skills too)
-    python3 -I scripts/diff_data.py public/movesets.json /tmp/movesets.json  # a file written elsewhere
+    python3 -I scripts/diff_data.py data/game/movesets.json /tmp/movesets.json  # a file written elsewhere
                                                                    # (e.g. by Rust) against the file
 
 Numbers compare by value (a whole number written as 12.0 is the 12 in the file).
@@ -59,7 +59,7 @@ def whole_as_int(text):
 
 
 def read(path, text):
-    """@returns a data file's content, with public/movesets.json's pool expanded"""
+    """@returns a data file's content, with data/game/movesets.json's pool expanded"""
     data = json.loads(text, parse_float=whole_as_int)
     return expand_movesets(data) if os.path.basename(path) == "movesets.json" else data
 

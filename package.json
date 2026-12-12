@@ -38,7 +38,7 @@
     "test": "vitest run",
     "perf": "node scripts/perf.mjs",
     "wasm": "wasm-pack build crates/er-calc-wasm --target web --release && node -e \"fs.rmSync('crates/er-calc-wasm/pkg/.gitignore', { force: true })\" && node --experimental-strip-types --no-warnings scripts/wasm_source_hash.ts",
-    "data:rkyv": "cargo run --release -q -p er-calc --bin build_game_data -- public",
+    "data:rkyv": "cargo run --release -q -p er-calc --bin build_game_data -- data/game public/game-data.rkyv",
     "fixtures": "cargo run --release -q -p er-calc --bin update_fixtures",
     "lint": "eslint ."
   },

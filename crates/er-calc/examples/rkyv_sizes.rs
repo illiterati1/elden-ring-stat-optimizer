@@ -35,7 +35,7 @@ where
     let same = format!("{back:?}") == format!("{value:?}");
     let (mut jr, mut jg) = (0, 0);
     for f in json_files {
-        let text = fs::read(format!("public/{f}")).unwrap();
+        let text = fs::read(format!("data/game/{f}")).unwrap();
         jr += text.len();
         jg += gz(&text);
     }
@@ -57,7 +57,7 @@ where
 }
 
 fn main() {
-    let read = |f: &str| fs::read_to_string(format!("public/{f}")).unwrap();
+    let read = |f: &str| fs::read_to_string(format!("data/game/{f}")).unwrap();
     let files = GameDataFiles {
         regulation: read("regulation-vanilla-v1.17.js"),
         movesets: read("movesets.json"),
@@ -294,7 +294,7 @@ fn moveset_checks(data: &GameData, json: &str, out: &str) {
     let rkyv_ms = t.elapsed().as_secs_f64() * 1000.0;
     println!("movesets load: JSON {json_ms:.2} ms, rkyv validate + deserialize + index check {rkyv_ms:.2} ms; same as from JSON: {}",
         loaded == from_json && loaded == data.movesets);
-    // Written back as JSON, for scripts/diff_data.py public/movesets.json {out}/movesets.json
+    // Written back as JSON, for scripts/diff_data.py data/game/movesets.json {out}/movesets.json
     fs::write(format!("{out}/movesets.json"), serde_json::to_string(&loaded).unwrap()).unwrap();
 }
 
@@ -318,7 +318,7 @@ fn ash_checks(data: &GameData, json: &str, out: &str) {
         .filter_map(|hit| hit.rare().correct.as_ref().map(std::sync::Arc::as_ptr))
         .collect();
     println!("  distinct correct tables after load: {}", corrects.len());
-    // Written back as JSON, for scripts/diff_data.py public/ashes.json {out}/ashes.json
+    // Written back as JSON, for scripts/diff_data.py data/game/ashes.json {out}/ashes.json
     fs::write(format!("{out}/ashes.json"), serde_json::to_string(&loaded).unwrap()).unwrap();
 }
 
@@ -339,6 +339,6 @@ fn enemy_checks(data: &GameData, json: &str, out: &str) {
     println!("  {} enemies, {} names, {} defense sets, {} negation sets, {} NPC param IDs, {} riposte lists, {} critical effect maps, {} stance notes, {} riposte note maps",
         f.areas.iter().map(|a| a.enemies.len()).sum::<usize>(), f.names.len(), f.defenses.len(), f.negations.len(),
         f.npc_param_ids.len(), f.ripostes.len(), f.critical_effects.len(), f.stance_notes.len(), f.riposte_notes.len());
-    // Written back as JSON, for scripts/diff_data.py public/enemies.json {out}/enemies.json
+    // Written back as JSON, for scripts/diff_data.py data/game/enemies.json {out}/enemies.json
     fs::write(format!("{out}/enemies.json"), serde_json::to_string(&loaded).unwrap()).unwrap();
 }

@@ -1,5 +1,5 @@
 """
-Build public/ammo.json: arrows, greatarrows, bolts, and ballista bolts, with ammunition of the
+Build data/game/ammo.json: arrows, greatarrows, bolts, and ballista bolts, with ammunition of the
 same class and identical damage merged into one entry.
 
 The Spread Crossbow fires several bolts per shot (tested in game: three Black-Key Bolts build up
@@ -307,7 +307,7 @@ def main():
     for group in output:
         group["names"].sort()
 
-    out_path = os.path.join(project_dir, "public", "ammo.json")
+    out_path = os.path.join(project_dir, "data", "game", "ammo.json")
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(output, f, separators=(",", ":"), ensure_ascii=False)
     print(f"{len(ammo)} ammunition in {len(output)} groups -> {out_path}")

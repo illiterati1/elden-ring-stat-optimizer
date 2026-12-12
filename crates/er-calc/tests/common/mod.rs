@@ -34,11 +34,11 @@ pub fn game_data() -> &'static GameData {
     })
 }
 
-/// The texts of the game data files in `public/` (mcp/host.ts gameDataFiles)
+/// The texts of the game data files in `data/game/` (mcp/host.ts gameDataFiles)
 pub fn game_data_files() -> GameDataFiles {
     let read = |name: &str| {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../public")
+            .join("../../data/game")
             .join(name);
         std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
     };

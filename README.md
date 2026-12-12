@@ -26,7 +26,7 @@ The responsiveness check needs Playwright's Chromium (`npx playwright install ch
 counts are exact; its timings are only comparable on the machine the baseline was recorded on.
 
 The game data is built from the param CSVs in `data/` by the Python scripts in `scripts/`. After
-changing any of the JSON in `public/`, run `npm run data:rkyv` to rebuild `public/game-data.rkyv`
+changing any of the JSON in `data/game/`, run `npm run data:rkyv` to rebuild `public/game-data.rkyv`
 (the Rust engine's copy; needs cargo). `npm test` fails while it's out of date.
 
 ## MCP server

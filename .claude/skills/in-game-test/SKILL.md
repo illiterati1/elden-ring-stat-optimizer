@@ -91,7 +91,7 @@ Use these instead of writing your own dumps:
   chain with each bullet's speed, life, radius, spread, delays, re-hit time and attack, following
   `HitBulletID` and `intervalCreateBulletId`. A skill window's behavior is 600000000 + the weapon's
   behaviorVariationId × 1000 + judge % 1000.
-- `python3 -I scripts/diff_data.py public/<file>.json [rev] [--entries]` — what a rebuild changed
+- `python3 -I scripts/diff_data.py data/game/<file>.json [rev] [--entries]` — what a rebuild changed
   in a data file (ashes, movesets, enemies…), by path (against HEAD by default). movesets.json is
   compared with its step-list pool expanded, since a rebuild can renumber the pool.
 
@@ -129,7 +129,7 @@ Use these instead of writing your own dumps:
    the attack seems to do.
 2. **If they differ, find why** from the game data rather than fitting blindly: the skill's
    animation file (600 + `swordArtsTypeNew`), its windows, cancels and charging start
-   (`tae_windows.py --full`), and the generated `public/ashes.json` entry. Check you're timing the right
+   (`tae_windows.py --full`), and the generated `data/game/ashes.json` entry. Check you're timing the right
    animation/version. Ask Brendan only for what the data can't tell you (e.g. was that a second
    press?) — and say what you found first.
    **Explain odd results, don't just fit them.** When the game disagrees with the data in a way that

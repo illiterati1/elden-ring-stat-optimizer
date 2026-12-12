@@ -1,7 +1,7 @@
-//! Writes `<public dir>/game-data.rkyv` from the game data JSON there (`npm run data:rkyv`), and
+//! Writes `<out file>` from the game data JSON in <json dir> (`npm run data:rkyv`), and
 //! refuses an archive that doesn't read back as the JSON does.
 //!
-//! `build_game_data --check <public dir>`: writes nothing; exits 1 if the committed archive isn't
+//! `build_game_data --check <json dir> <out file>`: writes nothing; exits 1 if the committed archive isn't
 //! what a fresh build gives (JSON or archive format changed without rebuilding).
 
 use std::path::Path;
@@ -37,14 +37,13 @@ fn build(dir: &Path) -> Result<Vec<u8>, String> {
 
 fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let (check, dir) = match args.as_slice() {
-        [flag, dir] if flag == "--check" => (true, dir),
-        [dir] => (false, dir),
-        _ => return Err("usage: build_game_data [--check] <public dir>".to_string()),
+    let (check, dir, out) = match args.as_slice() {
+        [flag, dir, out] if flag == "--check" => (true, dir, out),
+        [dir, out] => (false, dir, out),
+        _ => return Err("usage: build_game_data [--check] <json dir> <out file>".to_string()),
     };
-    let dir = Path::new(dir);
-    let bytes = build(dir)?;
-    let path = dir.join("game-data.rkyv");
+    let bytes = build(Path::new(dir))?;
+    let path = Path::new(out);
     if check {
         let committed = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         if committed != bytes {

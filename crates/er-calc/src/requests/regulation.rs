@@ -1,4 +1,4 @@
-//! ← src/regulationData.ts: the game's regulation data (public/regulation-vanilla-v1.17.js, JSON
+//! ← src/regulationData.ts: the game's regulation data (data/game/regulation-vanilla-v1.17.js, JSON
 //! despite the name) decoded into weapons
 
 use std::collections::{BTreeMap, HashMap};

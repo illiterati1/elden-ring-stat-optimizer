@@ -12,7 +12,7 @@ Path collapsing:
 - list positions are kept as [i] where lists at that path are never longer than TUPLE_LEN (hit
   tuples like [mv, status mv, stance mv, type, details]), otherwise collapsed to []
 
-Usage: python3 scripts/number_ranges.py [public dir] > ranges.md
+Usage: python3 scripts/number_ranges.py [data dir] > ranges.md
 """
 import json
 import math
@@ -140,7 +140,7 @@ def fmt(x):
 
 
 def main():
-    public = Path(sys.argv[1] if len(sys.argv) > 1 else "public")
+    public = Path(sys.argv[1] if len(sys.argv) > 1 else "data/game")
     print("# Numeric fields in the game data: range and precision\n")
     print("bits = float mantissa bits the value needs (f32 holds 24, f64 53); "
           "digits = significant decimal digits; f32 = values exact as 32-bit floats.\n")

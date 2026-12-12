@@ -1,5 +1,5 @@
 """
-Build public/enemies.json: enemy defenses and negations grouped by area, for the enemy picker.
+Build data/game/enemies.json: enemy defenses and negations grouped by area, for the enemy picker.
 
 Usage:
   python3 -I scripts/build_enemy_data.py <ELDEN RING Game dir> <Paramdex ER dir> <msb enemies .tsv>
@@ -1768,7 +1768,7 @@ def main():
             enemy.pop("models", None)
             enemy.pop("labeled", None)
             enemy.pop("charaInits", None)
-    out_path = os.path.join(project_dir, "public", "enemies.json")
+    out_path = os.path.join(project_dir, "data", "game", "enemies.json")
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(output, f, separators=(",", ":"), ensure_ascii=False)
 

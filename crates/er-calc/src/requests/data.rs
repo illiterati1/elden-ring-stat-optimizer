@@ -459,7 +459,7 @@ pub struct PooledMoveset {
     pub one_handed: bool,
 }
 
-/// public/movesets.json (TS `MovesetsFile`): the weapons' attacks by weapon name (Weapon
+/// data/game/movesets.json (TS `MovesetsFile`): the weapons' attacks by weapon name (Weapon
 /// weapon_name), with their step lists in flat arrays. List `i` of a list array (`hit_lists`,
 /// `timing_lists`) is items `lists[i]..lists[i + 1]`, and the same for `hit_steps`.
 #[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -1839,7 +1839,7 @@ pub struct Skill {
     pub weapon_buff: bool,
 }
 
-/// public/ashes.json: Ashes of War and skills (TS `Ashes`), with the skills' hit lists, follow-up
+/// data/game/ashes.json: Ashes of War and skills (TS `Ashes`), with the skills' hit lists, follow-up
 /// lists and part timings in flat arrays
 #[derive(
     rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Debug, Default, PartialEq, Deserialize, Serialize,
@@ -2853,7 +2853,7 @@ pub struct EnemyArea {
     pub dlc: bool,
 }
 
-/// public/enemies.json: the enemy areas, with each distinct name, defense set, negation set,
+/// data/game/enemies.json: the enemy areas, with each distinct name, defense set, negation set,
 /// riposte list, critical effect map, stance note and riposte note map once in a table, and the
 /// NPC param IDs in a flat array
 #[derive(

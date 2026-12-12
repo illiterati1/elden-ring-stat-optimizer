@@ -1,5 +1,5 @@
 """
-Build public/ashes.json: Ashes of War, which weapons can take them, weapons' built-in skills, and
+Build data/game/ashes.json: Ashes of War, which weapons can take them, weapons' built-in skills, and
 each skill's hits.
 
 Usage:
@@ -3769,7 +3769,7 @@ def main():
     ashes.sort(key=lambda ash: ash["name"])
 
     # Weapons' built-in skills, and their own physical types for skills' hits, for the app's weapons
-    with open(os.path.join(project_dir, "public", "regulation-vanilla-v1.17.js"), encoding="utf-8") as f:
+    with open(os.path.join(project_dir, "data", "game", "regulation-vanilla-v1.17.js"), encoding="utf-8") as f:
         app_weapons = {weapon["weaponName"] for weapon in json.load(f)["weapons"]}
     weapon_skills = {}
     built_in_skill_ids = {}
@@ -4670,7 +4670,7 @@ def main():
             if not skill[group]:
                 del skill[group]
 
-    out_path = os.path.join(project_dir, "public", "ashes.json")
+    out_path = os.path.join(project_dir, "data", "game", "ashes.json")
     with open(out_path, "w", encoding="utf-8") as f:
         f.write(entry_per_line({"ashes": ashes, "weapons": weapon_skills, "skills": skills}))
     print(f"{len(ashes)} ashes, {len(weapon_skills)} weapons, {len(skills)} skills -> {out_path}")

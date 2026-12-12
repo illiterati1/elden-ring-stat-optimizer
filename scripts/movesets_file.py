@@ -1,5 +1,5 @@
 """
-Read and write public/movesets.json, which stores each distinct attack step list once.
+Read and write data/game/movesets.json, which stores each distinct attack step list once.
 
 The file is `{"pool": [<step list>, ...], "weapons": {<weapon>: <entry>}}`: each weapon entry is
 as the app uses it (see Moveset in src/app/useMovesets.ts), except that every step list at
@@ -15,7 +15,7 @@ expandMovesets in src/app/useMovesets.ts is the app's reader.
 import json
 import os
 
-PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "movesets.json")
+PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "game", "movesets.json")
 HANDS = ("1h", "2h")
 
 
@@ -57,12 +57,12 @@ def expand_movesets(data):
 
 
 def load(path=PATH):
-    """@returns public/movesets.json's weapon entries (weapon -> entry), with the step lists in place"""
+    """@returns data/game/movesets.json's weapon entries (weapon -> entry), with the step lists in place"""
     with open(path, encoding="utf-8") as f:
         return expand_movesets(json.load(f))
 
 
 def save(movesets, path=PATH):
-    """Writes movesets (weapon -> entry) to public/movesets.json, pooling the step lists"""
+    """Writes movesets (weapon -> entry) to data/game/movesets.json, pooling the step lists"""
     with open(path, "w", encoding="utf-8") as f:
         f.write(dumps(pool_movesets(movesets)))
