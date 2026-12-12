@@ -5390,94 +5390,75 @@ describe("Ashes of War", () => {
     ]);
   });
 
-  it("matches Stormcaller in game", () => {
-    const attackOn = (name: string, chain: string) => {
-      const result = getAshAttack(
-        getWeapon(name),
-        withFollowUp("Stormcaller", `${chain} chain`),
-        false,
-      );
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return result.attack;
-    };
-    const build = (name: string, chain: string, ngPlus = false) => {
-      const weapon = getWeapon(name);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [
-            damageType,
-            { defense: ngPlus ? 144.4 : 123.2, negation: 0 },
-          ]),
-        ),
-        // The NG+1 dummy's
-        physicalNegation: ngPlus
-          ? { standard: 0, slash: -10, strike: -20, pierce: -30 }
-          : { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: attackOn(name, chain),
-      }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance, hit.status]));
-    };
-    // Tested in game at +25 with 99 in every stat on the training dummy: on a Longsword 441, 453, and
-    // 472, then 478 and 490, then 508 and 582, with 12 stance for the first hit and 5 for the rest
-    expect(
-      build("Longsword", "").map((step) => step.map(([damage, stance]) => [damage, stance])),
-    ).toEqual([
-      [
-        [441, 12],
-        [453, 5],
-        [472, 5],
+  inGameCases([
+    {
+      name: "Stormcaller on a Longsword",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy: on a Longsword 441, 453, and 472, then 478 and 490, then 508 and 582, with 12 stance for the first hit and 5 for the rest",
+      weapon: "Longsword",
+      ash: { ash: "Stormcaller", followUp: " chain" },
+      steps: [
+        [441, 453, 472],
+        [478, 490],
+        [508, 582],
       ],
-      [
-        [478, 5],
-        [490, 5],
+      stances: [
+        [12, 5, 5],
+        [5, 5],
+        [5, 5],
       ],
-      [
-        [508, 5],
-        [582, 5],
-      ],
-    ]);
-    // On a Bloody Longsword, the first hit's 88 blood loss (75% status motion value)
-    expect(build("Bloody Longsword", "")[0][0][2]).toEqual({
-      [AttackPowerType.BLEED]: 88,
-    });
-    // The whirlwinds alone on a Forked Hatchet: 266, 273, and 284, then 288 and 296, then 191 twice,
-    // 5 stance each
-    expect(build("Forked Hatchet", "AoE only")).toEqual(
-      [
+    },
+    {
+      name: "Stormcaller on a Bloody Longsword",
+      note: "On a Bloody Longsword, the first hit's 88 blood loss (75% status motion value)",
+      weapon: "Bloody Longsword",
+      ash: { ash: "Stormcaller", followUp: " chain" },
+      stepLimit: 1,
+      hitProps: [[{ status: { [AttackPowerType.BLEED]: 88 } }, {}, {}]],
+    },
+    {
+      name: "Stormcaller's whirlwinds on a Forked Hatchet",
+      note: "The whirlwinds alone on a Forked Hatchet: 266, 273, and 284, then 288 and 296, then 191 twice, 5 stance each",
+      weapon: "Forked Hatchet",
+      ash: { ash: "Stormcaller", followUp: "AoE only chain" },
+      steps: [
         [266, 273, 284],
         [288, 296],
         [191, 191],
-      ].map((step) => step.map((damage) => [damage, 5, {}])),
+      ],
+      stances: [
+        [5, 5, 5],
+        [5, 5],
+        [5, 5],
+      ],
+    },
+    {
+      name: "Stormcaller on a Quality Falchion on the NG+1 dummy",
+      note: "On a Quality Falchion +25 (a curved sword) on the NG+1 dummy (log 2026-11-27 22-22-21): 539, 554 and 576, then 583 and 598, then 621 and 711, the same stance, and 10 stamina a swing but #3's last, 15 (30, 20 and 25 a step)",
+      weapon: "Quality Falchion",
+      ash: { ash: "Stormcaller", followUp: " chain" },
+      enemy: { defense: 144.4, physicalNegation: { slash: -10, strike: -20, pierce: -30 } },
+      steps: [
+        [539, 554, 576],
+        [583, 598],
+        [621, 711],
+      ],
+      stances: [
+        [12, 5, 5],
+        [5, 5],
+        [5, 5],
+      ],
+    },
+  ]);
+
+  it("times Stormcaller on a Quality Falchion as in game", () => {
+    const result = getAshAttack(
+      getWeapon("Quality Falchion"),
+      withFollowUp("Stormcaller", " chain"),
+      false,
     );
-    // On a Quality Falchion +25 (a curved sword) on the NG+1 dummy (log 2026-11-27 22-22-21): 539,
-    // 554 and 576, then 583 and 598, then 621 and 711, the same stance, and 10 stamina a swing but
-    // #3's last, 15 (30, 20 and 25 a step)
-    expect(build("Quality Falchion", "", true)).toEqual(
-      [
-        [
-          [539, 12],
-          [554, 5],
-          [576, 5],
-        ],
-        [
-          [583, 5],
-          [598, 5],
-        ],
-        [
-          [621, 5],
-          [711, 5],
-        ],
-      ].map((step) => step.map(([damage, stance]) => [damage, stance, {}])),
-    );
-    const falchion = attackOn("Quality Falchion", "");
+    if (!("attack" in result)) throw new Error(result.unavailableReason);
+    const falchion = result.attack;
+    // On a Quality Falchion +25 (a curved sword) on the NG+1 dummy (log 2026-11-27 22-22-21): 539, 554 and 576, then 583 and 598, then 621 and 711, the same stance, and 10 stamina a swing but #3's last, 15 (30, 20 and 25 a step)
     expect(falchion.stamina).toEqual([30, 20, 25]);
     // Its timing, frames from the press (taking the press 2 frames before the animation, as L2 was
     // mashed): the hits 52-53, 90 and 130-131, then 53 and 76, then 51-53 and 73-76 (50, 88 and 130,
@@ -5494,67 +5475,70 @@ describe("Ashes of War", () => {
     expect(falchion.stepTimes!.map((step) => frames(step.roll))).toEqual([149, 98, 106]);
   });
 
-  it("matches Swift Slash in game", () => {
-    const weapon = getWeapon("Blood Backhand Blade");
-    const icon = getBuffEffects(
-      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Godfrey Icon"),
-      3,
-    );
-    const build = (followUp: string, buffs: BuffEffect[] = [], on = weapon, ng1 = false) => {
-      const result = getAshAttack(on, withFollowUp("Swift Slash", followUp), false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon: on,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [
-            damageType,
-            { defense: ng1 ? 144.4 : 123.2, negation: 0 },
-          ]),
-        ),
-        physicalNegation: ng1
-          ? { standard: 0, slash: -10, strike: -20, pierce: -30 }
-          : { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-        buffs,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
-      );
-    };
-    // Tested in game on a Blood Backhand Blade +25 with 99 in every stat on the training dummy:
-    // uncharged 518 and 712 with 5 stance each, charged 602 with 15 stance and 965 with 5, 118 blood
-    // loss each; with the Godfrey Icon, charged 692 and 965, and with it and the Shard of Alexander
-    // 1760 in all, uncharged 1308 with the Shard (skill buffs don't boost the second slash)
-    const shard = getBuffEffects(
-      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Shard of Alexander"),
-      3,
-    );
-    const total = (steps: ReturnType<typeof build>) =>
-      steps.flat().reduce((sum, [damage]) => sum + (damage as number), 0);
-    const bleed = 117;
-    expect(build("Uncharged")).toEqual([
-      [
-        [518, 5, bleed],
-        [712, 5, bleed],
-      ],
-    ]);
-    expect(build("Charged")).toEqual([
-      [
-        [602, 15, bleed],
-        [965, 5, bleed],
-      ],
-    ]);
-    expect(build("Charged", icon)[0].map(([damage]) => damage)).toEqual([692, 965]);
-    // Both ×1.15s are attackRates: ×1.3225 kept as ×1.32 (getAttackRates), so 795
-    expect(total(build("Charged", [...icon, ...shard]))).toBe(1760);
-    expect(total(build("Uncharged", shard))).toBe(1308);
+  inGameCases([
+    {
+      name: "Swift Slash uncharged on a Blood Backhand Blade",
+      note: "Tested in game on a Blood Backhand Blade +25 with 99 in every stat on the training dummy: uncharged 518 and 712 with 5 stance each, charged 602 with 15 stance and 965 with 5, 118 blood loss each; with the Godfrey Icon, charged 692 and 965, and with it and the Shard of Alexander 1760 in all, uncharged 1308 with the Shard (skill buffs don't boost the second slash)",
+      weapon: "Blood Backhand Blade",
+      ash: { ash: "Swift Slash", followUp: "Uncharged" },
+      steps: [[518, 712]],
+      stances: [[5, 5]],
+      bleeds: [[117, 117]],
+    },
+    {
+      name: "Swift Slash charged on a Blood Backhand Blade",
+      note: "Tested in game on a Blood Backhand Blade +25 with 99 in every stat on the training dummy: uncharged 518 and 712 with 5 stance each, charged 602 with 15 stance and 965 with 5, 118 blood loss each; with the Godfrey Icon, charged 692 and 965, and with it and the Shard of Alexander 1760 in all, uncharged 1308 with the Shard (skill buffs don't boost the second slash)",
+      weapon: "Blood Backhand Blade",
+      ash: { ash: "Swift Slash", followUp: "Charged" },
+      steps: [[602, 965]],
+      stances: [[15, 5]],
+      bleeds: [[117, 117]],
+    },
+    {
+      name: "Swift Slash charged on a Blood Backhand Blade with the Godfrey Icon",
+      note: "Tested in game on a Blood Backhand Blade +25 with 99 in every stat on the training dummy: uncharged 518 and 712 with 5 stance each, charged 602 with 15 stance and 965 with 5, 118 blood loss each; with the Godfrey Icon, charged 692 and 965, and with it and the Shard of Alexander 1760 in all, uncharged 1308 with the Shard (skill buffs don't boost the second slash)",
+      weapon: "Blood Backhand Blade",
+      ash: { ash: "Swift Slash", followUp: "Charged" },
+      buffs: ["Godfrey Icon"],
+      hits: [692, 965],
+    },
+    {
+      name: "Swift Slash charged on a Blood Backhand Blade with the Godfrey Icon and the Shard of Alexander",
+      note: "Tested in game on a Blood Backhand Blade +25 with 99 in every stat on the training dummy: uncharged 518 and 712 with 5 stance each, charged 602 with 15 stance and 965 with 5, 118 blood loss each; with the Godfrey Icon, charged 692 and 965, and with it and the Shard of Alexander 1760 in all, uncharged 1308 with the Shard (skill buffs don't boost the second slash) Both ×1.15s are attackRates: ×1.3225 kept as ×1.32 (getAttackRates), so 795",
+      weapon: "Blood Backhand Blade",
+      ash: { ash: "Swift Slash", followUp: "Charged" },
+      buffs: ["Godfrey Icon", "Shard of Alexander"],
+      allTotal: 1760,
+    },
+    {
+      name: "Swift Slash uncharged on a Blood Backhand Blade with the Shard of Alexander",
+      note: "Tested in game on a Blood Backhand Blade +25 with 99 in every stat on the training dummy: uncharged 518 and 712 with 5 stance each, charged 602 with 15 stance and 965 with 5, 118 blood loss each; with the Godfrey Icon, charged 692 and 965, and with it and the Shard of Alexander 1760 in all, uncharged 1308 with the Shard (skill buffs don't boost the second slash)",
+      weapon: "Blood Backhand Blade",
+      ash: { ash: "Swift Slash", followUp: "Uncharged" },
+      buffs: ["Shard of Alexander"],
+      allTotal: 1308,
+    },
+    {
+      name: "Swift Slash uncharged on a Keen Reverse-Bladed Sword on the NG+1 dummy",
+      note: "And with er-logger on a Keen Reverse-Bladed Sword +25, one-handed, on the NG+1 dummy (log 2026-11-27 22-28-06): uncharged 452 then 631, charged 528 (15 stance) then 894, 5 stance otherwise, all as here; 30 and 50 stamina. Frames from L2: uncharged, the slash 33-35 and the vacuum 60-61 (31 and 61 here); charged, the slash 63-64, 6 frames into its window (58 here), and the vacuum 83-84 (84). One charged slash missed and only its vacuum hit, so the dummy was at the edge of its reach, which may be why it landed later than on the Backhand Blade. B mashed, a roll 80 frames after L2 uncharged, 112-114 charged (79 and 112 here)",
+      weapon: "Keen Reverse-Bladed Sword",
+      ash: { ash: "Swift Slash", followUp: "Uncharged" },
+      enemy: { defense: 144.4, physicalNegation: { slash: -10, strike: -20, pierce: -30 } },
+      steps: [[452, 631]],
+      stances: [[5, 5]],
+    },
+    {
+      name: "Swift Slash charged on a Keen Reverse-Bladed Sword on the NG+1 dummy",
+      note: "And with er-logger on a Keen Reverse-Bladed Sword +25, one-handed, on the NG+1 dummy (log 2026-11-27 22-28-06): uncharged 452 then 631, charged 528 (15 stance) then 894, 5 stance otherwise, all as here; 30 and 50 stamina. Frames from L2: uncharged, the slash 33-35 and the vacuum 60-61 (31 and 61 here); charged, the slash 63-64, 6 frames into its window (58 here), and the vacuum 83-84 (84). One charged slash missed and only its vacuum hit, so the dummy was at the edge of its reach, which may be why it landed later than on the Backhand Blade. B mashed, a roll 80 frames after L2 uncharged, 112-114 charged (79 and 112 here)",
+      weapon: "Keen Reverse-Bladed Sword",
+      ash: { ash: "Swift Slash", followUp: "Charged" },
+      enemy: { defense: 144.4, physicalNegation: { slash: -10, strike: -20, pierce: -30 } },
+      steps: [[528, 894]],
+      stances: [[15, 5]],
+    },
+  ]);
+
+  it("times Swift Slash as in game", () => {
     // Tested in game on a Keen Backhand Blade +25, two-handed, with 99 in every stat on the NG+1
     // training dummy (144.4 defense): uncharged 471 then 657, charged 550 then 919 (both as here).
     // The slash landed 36 frames after L2 tapped, 61 charged (31 and 58 here: 3-5 frames after its
@@ -5575,18 +5559,6 @@ describe("Ashes of War", () => {
     // at the edge of its reach, which may be why it landed later than on the Backhand Blade. B
     // mashed, a roll 80 frames after L2 uncharged, 112-114 charged (79 and 112 here)
     const reverse = getWeapon("Keen Reverse-Bladed Sword");
-    expect(build("Uncharged", [], reverse, true)).toEqual([
-      [
-        [452, 5, undefined],
-        [631, 5, undefined],
-      ],
-    ]);
-    expect(build("Charged", [], reverse, true)).toEqual([
-      [
-        [528, 15, undefined],
-        [894, 5, undefined],
-      ],
-    ]);
     for (const [followUp, stamina, hits, roll] of [
       ["Uncharged", 30, [31, 61], 79],
       ["Charged", 50, [58, 84], 112],
@@ -5602,53 +5574,29 @@ describe("Ashes of War", () => {
     }
   });
 
-  it("matches Sword Dance in game", () => {
+  inGameCases([
+    {
+      name: "Sword Dance on a Bloody Longsword",
+      note: "A single chain entry. Tested in game on a Bloody Longsword +25 with 99 in every stat on the training dummy: 673 twice with 6 stance, then 861 with 7.5, with 88, 118, and 118 blood loss; with the Shard of Alexander 774 twice, then 991",
+      weapon: "Bloody Longsword",
+      ash: { ash: "Sword Dance", followUp: " chain" },
+      steps: [[673, 673], [861]],
+      stances: [[6, 6], [7.5]],
+      bleeds: [[88, 117], [117]],
+    },
+    {
+      name: "Sword Dance on a Bloody Longsword with the Shard of Alexander",
+      note: "A single chain entry. Tested in game on a Bloody Longsword +25 with 99 in every stat on the training dummy: 673 twice with 6 stance, then 861 with 7.5, with 88, 118, and 118 blood loss; with the Shard of Alexander 774 twice, then 991",
+      weapon: "Bloody Longsword",
+      ash: { ash: "Sword Dance", followUp: " chain" },
+      buffs: ["Shard of Alexander"],
+      steps: [[774, 774], [991]],
+    },
+  ]);
+
+  it("lists Sword Dance as a single chain entry", () => {
     expect(getAshChoices().filter(({ label }) => label.startsWith("Sword Dance"))).toEqual([
       { value: withFollowUp("Sword Dance", " chain"), label: "Sword Dance" },
-    ]);
-    // A single chain entry. Tested in game on a Bloody Longsword +25 with 99 in every stat on the
-    // training dummy: 673 twice with 6 stance, then 861 with 7.5, with 88, 118, and 118 blood loss;
-    // with the Shard of Alexander 774 twice, then 991
-    const weapon = getWeapon("Bloody Longsword");
-    const result = getAshAttack(weapon, withFollowUp("Sword Dance", " chain"), false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = (buffs: BuffEffect[] = []) =>
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-        buffs,
-      });
-    const { attackSteps } = build();
-    const shard = getBuffEffects(
-      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Shard of Alexander"),
-      3,
-    );
-    expect(
-      attackSteps!.map((step) =>
-        step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
-      ),
-    ).toEqual([
-      [
-        [673, 6, 88],
-        [673, 6, 117],
-      ],
-      [[861, 7.5, 117]],
-    ]);
-    expect(build(shard).attackSteps!.map((step) => step.map((hit) => hit.damage))).toEqual([
-      [774, 774],
-      [991],
     ]);
   });
 
