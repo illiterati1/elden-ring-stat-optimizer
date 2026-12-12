@@ -723,12 +723,17 @@ pub fn optimize_build_cached(request: JsValue) -> Result<JsValue, JsError> {
     result_to_js(result)
 }
 
-/// A not applicable result saying what went wrong, for a request with its weapons by name
-/// (resolve_request) the worker couldn't calculate (TS `getErrorResult`). Throws if the request
-/// can't be read or its weapon found.
+/// A not applicable result saying what went wrong, for a request with its weapons by name the
+/// worker couldn't calculate (TS `getErrorResult`). Only its weapon is looked up (the result reads
+/// no other), so an off hand weapon or catalyst name that isn't found doesn't matter. Throws if the
+/// request can't be read or its weapon found.
 #[wasm_bindgen(js_name = getErrorResult)]
 pub fn get_error_result_js(request: JsValue, error: &str) -> Result<JsValue, JsError> {
-    let request = resolve_request(request)?;
+    let data = game_data()?;
+    let mut request: BuildRequest<WeaponRef> = serde_wasm_bindgen::from_value(request)?;
+    request.offhand = None;
+    request.catalyst = None;
+    let request = request.resolve(&data)?;
     result_to_js(get_error_result(&request, &CalcError(error.to_owned())))
 }
 

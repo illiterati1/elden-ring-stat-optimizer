@@ -16,7 +16,7 @@ let sent: { shard: number; requests: NamedRequest[] }[];
 /**
  * A stand-in for the optimizer worker: a request's result has the value in its weapon's name
  * ("w300" is 300), is applicable unless the request has a reason, and says whether it was fast. A
- * weapon named "fail" fails, as the worker sends a request the engine threw for.
+ * weapon or off hand weapon named "fail" fails, as the worker sends a request the engine threw for.
  */
 class FakeWorker {
   static count = 0;
@@ -37,7 +37,7 @@ class FakeWorker {
     reply({
       chunk: message.chunk,
       results: message.requests.map((request) =>
-        request.weapon === "fail"
+        request.weapon === "fail" || request.offhand?.weapon === "fail"
           ? { failed: "no weapon named fail" }
           : ({
               weaponName: request.weapon,
@@ -239,5 +239,41 @@ describe("WorkerPool", () => {
       unavailableReason: "Calculation error: no weapon named fail",
     });
     expect(ok.finalValue).toBe(7);
+  });
+
+  it("looks up only the main weapon for the not applicable result", async () => {
+    // (expected: what the TS getErrorResult gave for this request at 6b36922)
+    const attributes = { str: 20, dex: 30, int: 9, fai: 9, arc: 7 };
+    const failing = request("Uchigatana", {
+      regularUpgradeLevel: 25,
+      twoHanding: true,
+      startLevel: 60,
+      attributes,
+      bonusAttributes: { str: 5, dex: 0, int: 0, fai: 0, arc: 0 },
+      objective: "totalAttack",
+      offhand: { weapon: "fail", regularUpgradeLevel: 25, stanceBase: 10 },
+    });
+    const [failed] = await pool.optimize(1, [failing]);
+    expect({ ...failed, curve: { ...failed.curve, values: [...failed.curve.values] } }).toEqual({
+      unavailableReason: "Calculation error: no weapon named fail",
+      levels: 0,
+      runes: 0,
+      scaling: { str: 0.54, dex: 0.8250000000000001 },
+      statusBuildup: {},
+      weaponName: "Uchigatana",
+      url: "https://eldenring.wiki.gg/wiki/Uchigatana",
+      applicable: false,
+      exact: true,
+      startValue: 0,
+      finalValue: 0,
+      curve: { startLevel: 60, values: [] },
+      finalLevel: 60,
+      reason: "maxedOut",
+      attributes,
+      effectiveAttributes: { str: 37, dex: 30, int: 9, fai: 9, arc: 7 },
+      ineffectiveAttributes: [],
+      requirements: { str: 11, dex: 15 },
+      breakdown: [],
+    });
   });
 });

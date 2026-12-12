@@ -168,9 +168,10 @@ export function getEnemyStats(area_name: string, enemy_key: string, ng_plus: num
 export function getEquipWeightRate(weight: number): number;
 
 /**
- * A not applicable result saying what went wrong, for a request with its weapons by name
- * (resolve_request) the worker couldn't calculate (TS `getErrorResult`). Throws if the request
- * can't be read or its weapon found.
+ * A not applicable result saying what went wrong, for a request with its weapons by name the
+ * worker couldn't calculate (TS `getErrorResult`). Only its weapon is looked up (the result reads
+ * no other), so an off hand weapon or catalyst name that isn't found doesn't matter. Throws if the
+ * request can't be read or its weapon found.
  */
 export function getErrorResult(request: any, error: string): any;
 
