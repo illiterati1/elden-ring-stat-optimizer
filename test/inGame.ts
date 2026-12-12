@@ -177,8 +177,8 @@ export interface InGameCase {
   exactHits?: number[][];
   /** Each step's hits' stamina */
   staminas?: (number | undefined)[][];
-  /** Each step's hits' blood loss buildup, rounded down */
-  bleeds?: number[][];
+  /** Each step's hits' blood loss buildup exactly as the engine has it (undefined where a hit has none) */
+  bleeds?: (number | undefined)[][];
   /** Each step's hits, rounded down, added up */
   stepTotals?: number[];
   /** The first hit of each step, rounded down */
@@ -195,10 +195,10 @@ export interface InGameCase {
   attackStatus?: Record<number, number>;
   /** The build's note (e.g. that only one explosion is counted), or false for none */
   attackNote?: string | RegExp | false;
-  /** Each step's hits' buildup of a status, rounded down (by AttackPowerType) */
-  statuses?: Record<number, number[][]>;
-  /** As statuses, but each hit's buildup exactly as the engine has it (not rounded; undefined where it has none) */
-  exactStatuses?: Record<number, (number | undefined)[][]>;
+  /** Each step's hits' buildup of a status exactly as the engine has it (undefined where a hit has none) (by AttackPowerType) */
+  statuses?: Record<number, (number | undefined)[][]>;
+  /** Each step's hits' whole status object, exactly (e.g. {} for none); null skips a hit */
+  hitStatuses?: (Record<number, number> | null)[][];
   /** Every hit of every step's stance damage, added up */
   allStance?: number;
   /** The first step's hits' own damage, rounded down, without any percentage-of-HP damage */
@@ -268,7 +268,7 @@ interface Hit {
   damage: number;
   stance: number;
   stamina: number | undefined;
-  bleed: number;
+  bleed: number | undefined;
   hit: NonNullable<ReturnType<typeof optimizeBuild>["attackSteps"]>[number][number];
 }
 
@@ -351,7 +351,7 @@ function stepsOf(c: Request) {
       damage: Math.floor(hit.damage + (hit.hpDamage?.damage ?? 0)),
       stance: hit.stance,
       stamina: hit.stamina,
-      bleed: Math.floor(hit.status[AttackPowerType.BLEED] ?? 0),
+      bleed: hit.status[AttackPowerType.BLEED],
       hit,
     })),
   );
@@ -478,15 +478,15 @@ export function inGameCases(cases: InGameCase[]) {
       if (c.attackNote === false) expect(build.attackNote).toBeUndefined();
       for (const [type, expected] of Object.entries(c.statuses ?? {})) {
         expect(
-          all.map((hits) =>
-            hits.map((hit) => Math.floor(hit.hit.status[Number(type) as AttackPowerType] ?? 0)),
-          ),
-        ).toEqual(expected);
-      }
-      for (const [type, expected] of Object.entries(c.exactStatuses ?? {})) {
-        expect(
           all.map((hits) => hits.map((hit) => hit.hit.status[Number(type) as AttackPowerType])),
         ).toEqual(expected);
+      }
+      if (c.hitStatuses) {
+        expect(
+          all.map((hits, i) =>
+            hits.map((hit, j) => (c.hitStatuses![i]?.[j] === null ? null : hit.hit.status)),
+          ),
+        ).toEqual(c.hitStatuses);
       }
       for (const [key, expected] of Object.entries(c.attackProps ?? {})) {
         expect((attack as unknown as Record<string, unknown>)[key]).toEqual(expected);

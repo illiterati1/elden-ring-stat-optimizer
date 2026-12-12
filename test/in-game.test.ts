@@ -4165,7 +4165,7 @@ describe("Ashes of War", () => {
       stepLimit: 1,
       hits: [361, 1219],
       stance: [10, 25],
-      statuses: { [AttackPowerType.FROST]: [[0, 160]] },
+      statuses: { [AttackPowerType.FROST]: [[undefined, 160]] },
     },
     {
       name: "Phantom Slash on a Spear",
@@ -4590,7 +4590,8 @@ describe("Ashes of War", () => {
       ash: { ash: "Spinning Slash", followUp: " chain" },
       steps: [[509], [251, 539]],
       stances: [[11.5], [3.75, 11.5]],
-      bleeds: [[0], [0, 0]],
+      bleeds: [[undefined], [undefined, undefined]],
+      hitStatuses: [[{}], [{}, {}]],
     },
     {
       name: "Spinning Slash on a Bloody Longsword",
@@ -4600,6 +4601,10 @@ describe("Ashes of War", () => {
       steps: [[607], [314, 640]],
       stances: [[14.5], [4.5, 14.5]],
       bleeds: [[76], [58, 82]],
+      hitStatuses: [
+        [{ [AttackPowerType.BLEED]: 76 }],
+        [{ [AttackPowerType.BLEED]: 58 }, { [AttackPowerType.BLEED]: 82 }],
+      ],
     },
     {
       name: "Spinning Slash on a Dragon Halberd",
@@ -4840,7 +4845,7 @@ describe("Ashes of War", () => {
       weapon: "Dragon Halberd",
       ash: { ash: "Spinning Slash", followUp: " chain" },
       sumChains: true,
-      statuses: { [AttackPowerType.FROST]: [[45], [35, 49, 0]] },
+      statuses: { [AttackPowerType.FROST]: [[45], [35, 49, undefined]] },
     },
   ]);
 
@@ -4962,7 +4967,8 @@ describe("Ashes of War", () => {
       enemy: { defense: 144.4, physicalNegation: { slash: -10, strike: -20, pierce: -30 } },
       steps: [[77, 48, 48, 48, 48, 48, 77]],
       stances: [[1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2]],
-      bleeds: [[0, 0, 0, 0, 0, 0, 0]],
+      bleeds: [Array(7).fill(undefined)],
+      hitStatuses: [Array(7).fill({})],
     },
     {
       name: "Spinning Weapon on a Longsword",
@@ -4971,7 +4977,8 @@ describe("Ashes of War", () => {
       ash: "Spinning Weapon",
       steps: [[312, 246, 246, 246, 246, 246, 312]],
       stances: [[2, 2, 2, 2, 2, 2, 2]],
-      bleeds: [[0, 0, 0, 0, 0, 0, 0]],
+      bleeds: [Array(7).fill(undefined)],
+      hitStatuses: [Array(7).fill({})],
     },
     {
       name: "Spinning Weapon on the Staff of the Guilty",
@@ -4980,7 +4987,8 @@ describe("Ashes of War", () => {
       ash: "Spinning Weapon",
       steps: [[74, 51, 51, 51, 51, 51, 74]],
       stances: [[1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2]],
-      bleeds: [[22, 22, 22, 22, 22, 22, 22]],
+      bleeds: [Array(7).fill(22)],
+      hitStatuses: [Array(7).fill({ [AttackPowerType.BLEED]: 22 })],
     },
   ]);
 
@@ -5179,7 +5187,7 @@ describe("Ashes of War", () => {
       ash: "Storm Assault",
       steps: [[231, 1139]],
       stances: [[5, 20]],
-      bleeds: [[0, 117]],
+      bleeds: [[undefined, 117]],
     },
     {
       name: "Storm Assault on a Bloody Spear with the Enraged Divine Beast talisman",
@@ -5255,9 +5263,9 @@ describe("Ashes of War", () => {
         [3.35, 7.5],
       ],
       bleeds: [
-        [117, 0],
-        [117, 0],
-        [117, 0],
+        [117, undefined],
+        [117, undefined],
+        [117, undefined],
       ],
     },
     {
@@ -5288,6 +5296,11 @@ describe("Ashes of War", () => {
         [3.25, 7.5],
         [3.3, 7.5],
         [3.35, 7.5],
+      ],
+      bleeds: [
+        [undefined, undefined],
+        [undefined, undefined],
+        [undefined, undefined],
       ],
     },
   ]);
@@ -5413,7 +5426,7 @@ describe("Ashes of War", () => {
       weapon: "Bloody Longsword",
       ash: { ash: "Stormcaller", followUp: " chain" },
       stepLimit: 1,
-      hitProps: [[{ status: { [AttackPowerType.BLEED]: 88 } }, {}, {}]],
+      hitStatuses: [[{ [AttackPowerType.BLEED]: 88 }, null, null]],
     },
     {
       name: "Stormcaller's whirlwinds on a Forked Hatchet",
@@ -5429,6 +5442,11 @@ describe("Ashes of War", () => {
         [5, 5, 5],
         [5, 5],
         [5, 5],
+      ],
+      hitStatuses: [
+        [{}, {}, {}],
+        [{}, {}],
+        [{}, {}],
       ],
     },
     {
@@ -5446,6 +5464,11 @@ describe("Ashes of War", () => {
         [12, 5, 5],
         [5, 5],
         [5, 5],
+      ],
+      hitStatuses: [
+        [{}, {}, {}],
+        [{}, {}],
+        [{}, {}],
       ],
     },
   ]);
@@ -5874,7 +5897,7 @@ describe("Ashes of War", () => {
       ash: "Vacuum Slice",
       steps: [[385, 1029]],
       stances: [[7.5, 20]],
-      bleeds: [[45, 0]],
+      bleeds: [[45, undefined]],
     },
   ]);
 
@@ -6064,6 +6087,7 @@ describe("Ashes of War", () => {
       ash: "Discus Hurl",
       hits: [263, 627],
       stance: [5, 5],
+      hitStatuses: [[{}, {}]],
     },
     {
       name: "the Coil Shield's Viper Bite",
@@ -6072,7 +6096,7 @@ describe("Ashes of War", () => {
       ash: "Viper Bite",
       hits: [638],
       stance: [11],
-      hitProps: [[{ status: { [AttackPowerType.POISON]: 322 } }]],
+      hitStatuses: [[{ [AttackPowerType.POISON]: 322 }]],
     },
     {
       name: "the Visage Shield's Tongues of Fire",
@@ -6081,6 +6105,7 @@ describe("Ashes of War", () => {
       ash: "Tongues of Fire",
       hits: [501],
       stance: [13],
+      hitStatuses: [[{}]],
     },
     {
       name: "the Erdtree Greatshield's Golden Retaliation on Rennala's second phase",
@@ -8299,7 +8324,7 @@ describe("Ashes of War", () => {
       ash: "Lion's Claw",
       hits: [899],
       stance: [24],
-      exactStatuses: { [AttackPowerType.FROST]: [[60]] },
+      statuses: { [AttackPowerType.FROST]: [[60]] },
     },
     {
       name: "the Crystal Spear's Impaling Thrust",
@@ -8394,7 +8419,7 @@ describe("Ashes of War", () => {
       ash: "Lion's Claw",
       steps: [[1299], [607, 647]],
       stances: [[33], [11, 11]],
-      exactStatuses: { [AttackPowerType.BLEED]: [[104], [104, 104]] },
+      statuses: { [AttackPowerType.BLEED]: [[104], [104, 104]] },
     },
   ]);
 
@@ -8837,7 +8862,7 @@ describe("Ashes of War", () => {
       note: "Frost: the buff's 80 on the slashes, times their status motion value and share of the buff (75% each for the first two): about 170 for all three in game, none on the spirits",
       weapon: "Spirit Sword",
       ash: "Lion's Claw",
-      exactStatuses: {
+      statuses: {
         [AttackPowerType.FROST]: [
           [45, 45, undefined, undefined],
           [80, undefined, undefined, undefined],
@@ -8952,7 +8977,7 @@ describe("Ashes of War", () => {
       ash: "Lion's Claw",
       steps: [[1658], [1785]],
       stances: [[22], [22]],
-      exactStatuses: { [AttackPowerType.BLEED]: [[55], [55]] },
+      statuses: { [AttackPowerType.BLEED]: [[55], [55]] },
     },
   ]);
 
@@ -9098,7 +9123,7 @@ describe("Ashes of War", () => {
       steps: [[851, 226], [851]],
       stances: [[10.12, 8], [13.2]],
       // (blood loss in 32-bit floats, as the game computes it)
-      exactStatuses: { [AttackPowerType.BLEED]: [[101, 64], [101]] },
+      statuses: { [AttackPowerType.BLEED]: [[101, 64], [101]] },
     },
   ]);
 
@@ -9230,7 +9255,7 @@ describe("Ashes of War", () => {
       ash: "Lion's Claw",
       steps: [[421, 421, 421, 421], [927]],
       stances: [[4, 4, 4, 4], [20]],
-      exactStatuses: { [AttackPowerType.BLEED]: [[11, 11, 11, 11], [undefined]] },
+      statuses: { [AttackPowerType.BLEED]: [[11, 11, 11, 11], [undefined]] },
     },
   ]);
 
@@ -9314,7 +9339,7 @@ describe("Ashes of War", () => {
         [5, 7.5],
         [4, 4, 6.5, 5],
       ],
-      exactStatuses: {
+      statuses: {
         [AttackPowerType.BLEED]: [
           [25, 25, 25, 25],
           [25, 25],
@@ -9329,7 +9354,7 @@ describe("Ashes of War", () => {
       ash: "Lion's Claw",
       steps: [[669, 251, 251, 251]],
       stances: [[5, 0, 0, 20]],
-      exactStatuses: { [AttackPowerType.BLEED]: [[50, undefined, undefined, undefined]] },
+      statuses: { [AttackPowerType.BLEED]: [[50, undefined, undefined, undefined]] },
     },
   ]);
 
@@ -9411,7 +9436,7 @@ describe("Ashes of War", () => {
       ash: { ash: "Transient Moonlight", followUp: "R1" },
       hits: [245, 1048],
       stance: [22.5, 5],
-      exactStatuses: { [AttackPowerType.BLEED]: [[50, undefined]] },
+      statuses: { [AttackPowerType.BLEED]: [[50, undefined]] },
     },
     {
       name: "Transient Moonlight's R2 version on a Moonveil",
@@ -9420,7 +9445,7 @@ describe("Ashes of War", () => {
       ash: { ash: "Transient Moonlight", followUp: "R2" },
       hits: [284, 1160],
       stance: [22.5, 7.5],
-      exactStatuses: { [AttackPowerType.BLEED]: [[50, undefined]] },
+      statuses: { [AttackPowerType.BLEED]: [[50, undefined]] },
     },
   ]);
 
@@ -9552,7 +9577,7 @@ describe("Ashes of War", () => {
         [3.75, 3.75],
         [2.5, 12.5],
       ],
-      exactStatuses: {
+      statuses: {
         [AttackPowerType.BLEED]: [
           [45, 45],
           [45, 45],
@@ -9619,7 +9644,7 @@ describe("Ashes of War", () => {
       ash: "Lion's Claw",
       steps: [[500, 588], [446, 460, 656], [849]],
       stances: [[3.75, 5], [3.75, 3.75, 5], [10]],
-      exactStatuses: { [AttackPowerType.POISON]: [[49, 66], [49, 49, 66], [66]] },
+      statuses: { [AttackPowerType.POISON]: [[49, 66], [49, 49, 66], [66]] },
     },
   ]);
 
@@ -9752,7 +9777,7 @@ describe("Ashes of War", () => {
       ash: { ash: "Witching Hour Slash", followUp: "Uncharged" },
       hits: [444, 451, 480],
       stance: [3.5, 3.5, 6.5],
-      exactStatuses: { [AttackPowerType.BLEED]: [[45, 45, 45]] },
+      statuses: { [AttackPowerType.BLEED]: [[45, 45, 45]] },
     },
     {
       name: "Witching Hour Slash, charged, on a Sword of Night",
@@ -9761,7 +9786,7 @@ describe("Ashes of War", () => {
       ash: { ash: "Witching Hour Slash", followUp: "Charged" },
       hits: [531, 539, 673],
       stance: [7, 7, 13],
-      exactStatuses: { [AttackPowerType.BLEED]: [[45, 45, 45]] },
+      statuses: { [AttackPowerType.BLEED]: [[45, 45, 45]] },
     },
     {
       name: "Witching Hour Slash, uncharged, with the Godfrey Icon on a Sword of Night",
@@ -9771,7 +9796,7 @@ describe("Ashes of War", () => {
       buffs: ["Godfrey Icon"],
       hits: [444, 451, 480],
       stance: [3.5, 3.5, 6.5],
-      exactStatuses: { [AttackPowerType.BLEED]: [[45, 45, 45]] },
+      statuses: { [AttackPowerType.BLEED]: [[45, 45, 45]] },
     },
     {
       name: "Witching Hour Slash, charged, with the Godfrey Icon on a Sword of Night",
@@ -9781,7 +9806,7 @@ describe("Ashes of War", () => {
       buffs: ["Godfrey Icon"],
       hits: [611, 620, 774],
       stance: [7, 7, 13],
-      exactStatuses: { [AttackPowerType.BLEED]: [[45, 45, 45]] },
+      statuses: { [AttackPowerType.BLEED]: [[45, 45, 45]] },
     },
   ]);
 
@@ -9834,7 +9859,7 @@ describe("Ashes of War", () => {
       ash: { ash: "Dragonwound Slash", followUp: "Uncharged" },
       hits: [1286],
       stance: [22],
-      exactStatuses: { [AttackPowerType.BLEED]: [[55]] },
+      statuses: { [AttackPowerType.BLEED]: [[55]] },
     },
     {
       name: "Dragonwound Slash, charged, on a Dragon-Hunter's Great Katana",
@@ -9843,7 +9868,7 @@ describe("Ashes of War", () => {
       ash: { ash: "Dragonwound Slash", followUp: "Charged" },
       hits: [449, 1453],
       stance: [16.5, 16.5],
-      exactStatuses: { [AttackPowerType.BLEED]: [[55, undefined]] },
+      statuses: { [AttackPowerType.BLEED]: [[55, undefined]] },
     },
     {
       name: "Dragonwound Slash, uncharged, with the Godfrey Icon on a Dragon-Hunter's Great Katana",
@@ -9853,7 +9878,7 @@ describe("Ashes of War", () => {
       buffs: ["Godfrey Icon"],
       hits: [1286],
       stance: [22],
-      exactStatuses: { [AttackPowerType.BLEED]: [[55]] },
+      statuses: { [AttackPowerType.BLEED]: [[55]] },
     },
     {
       name: "Dragonwound Slash, charged, with the Godfrey Icon on a Dragon-Hunter's Great Katana",
@@ -9863,7 +9888,7 @@ describe("Ashes of War", () => {
       buffs: ["Godfrey Icon"],
       hits: [516, 1671],
       stance: [16.5, 16.5],
-      exactStatuses: { [AttackPowerType.BLEED]: [[55, undefined]] },
+      statuses: { [AttackPowerType.BLEED]: [[55, undefined]] },
     },
     {
       name: "Weed Cutter on a Rakshasa's Great Katana",
@@ -9873,7 +9898,7 @@ describe("Ashes of War", () => {
       stepLimit: 1,
       hits: [766, 833],
       stance: [5.5, 5.5],
-      exactStatuses: { [AttackPowerType.BLEED]: [[55, 55]] },
+      statuses: { [AttackPowerType.BLEED]: [[55, 55]] },
     },
   ]);
 
@@ -10377,7 +10402,7 @@ describe("Ashes of War", () => {
       ash: "Lion's Claw",
       hits: [160, 507],
       stance: [0, 0],
-      exactStatuses: { [AttackPowerType.FROST]: [[70, 110]] },
+      statuses: { [AttackPowerType.FROST]: [[70, 110]] },
     },
   ]);
 
@@ -10677,7 +10702,7 @@ describe("Ashes of War", () => {
       ash: "Lion's Claw",
       steps: [[1478]],
       stances: [[16.5]],
-      exactStatuses: { [AttackPowerType.FROST]: [[55]] },
+      statuses: { [AttackPowerType.FROST]: [[55]] },
     },
     {
       name: "Spinning Guillotine's chainable L2 follow-up on a Putrescence Cleaver",
@@ -10686,7 +10711,7 @@ describe("Ashes of War", () => {
       ash: { ash: "Spinning Guillotine", followUp: "chainable L2 follow-up" },
       steps: [[646, 656, 688]],
       stances: [[5.5, 2.75, 5.5]],
-      exactStatuses: { [AttackPowerType.FROST]: [[55, 55, 55]] },
+      statuses: { [AttackPowerType.FROST]: [[55, 55, 55]] },
     },
     {
       name: "Spinning Guillotine's R2 follow-up on a Putrescence Cleaver",
@@ -10695,7 +10720,7 @@ describe("Ashes of War", () => {
       ash: { ash: "Spinning Guillotine", followUp: "R2 follow-up" },
       steps: [[677, 698, 772]],
       stances: [[8.25, 8.25, 16.5]],
-      exactStatuses: { [AttackPowerType.FROST]: [[55, 55, 55]] },
+      statuses: { [AttackPowerType.FROST]: [[55, 55, 55]] },
     },
   ]);
 
@@ -13432,7 +13457,7 @@ describe("Ashes of War", () => {
       ash: "Lion's Claw",
       steps: [[206, 69, 69, 270]],
       stances: [[6.5, 2.6, 2.6, 6.5]],
-      exactStatuses: { [AttackPowerType.BLEED]: [[141, 70, 70, 141]] },
+      statuses: { [AttackPowerType.BLEED]: [[141, 70, 70, 141]] },
     },
   ]);
 
@@ -14888,7 +14913,7 @@ describe("Ashes of War", () => {
       ash: "Lion's Claw",
       exactHits: Array(3).fill([208, 683]),
       stances: Array(3).fill([1.65, 3]),
-      exactStatuses: { [AttackPowerType.BLEED]: Array(3).fill([208, 179]) },
+      statuses: { [AttackPowerType.BLEED]: Array(3).fill([208, 179]) },
       extra: () => expect(variantsOf("Reduvia")).toEqual([undefined]),
     },
   ]);
@@ -15950,7 +15975,7 @@ describe("Ashes of War", () => {
       ash: "Lion's Claw",
       exactHits: [[907, 0]],
       stances: [[6.5, 0]],
-      exactStatuses: { [AttackPowerType.SLEEP]: [[86, 156]] },
+      statuses: { [AttackPowerType.SLEEP]: [[86, 156]] },
       extra: () => expect(variantsOf("Sword of St. Trina")).toEqual([undefined]),
     },
   ]);
@@ -15983,7 +16008,7 @@ describe("Ashes of War", () => {
       ash: "Lion's Claw",
       exactHits: [[863, 0]],
       stances: [[6.5, 0]],
-      exactStatuses: { [AttackPowerType.SLEEP]: [[57, 112]] },
+      statuses: { [AttackPowerType.SLEEP]: [[57, 112]] },
       extra: () => expect(variantsOf("Velvet Sword of St. Trina")).toEqual([undefined]),
     },
   ]);
@@ -16119,7 +16144,7 @@ describe("Ashes of War", () => {
       ash: "Lion's Claw",
       exactHits: [[647], [319, 683]],
       stances: [[14.5], [4.5, 14.5]],
-      exactStatuses: { [AttackPowerType.SCARLET_ROT]: [[32], [25, 35]] },
+      statuses: { [AttackPowerType.SCARLET_ROT]: [[32], [25, 35]] },
       extra: () => expect(variantsOf("Rotten Crystal Sword")).toEqual([undefined]),
     },
   ]);
