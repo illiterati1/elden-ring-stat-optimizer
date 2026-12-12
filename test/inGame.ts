@@ -317,6 +317,10 @@ export interface Ng1DummySpec {
   floorDamage?: boolean;
   /** Each hit as [damage, stance, ...status], in each step */
   hits?: unknown[][] | unknown[];
+  /** What each hit's object has beyond its damage (e.g. its kind), as a subset, in each step */
+  hitProps?: Record<string, unknown>[][] | Record<string, unknown>[];
+  /** Each hit's damage as a percentage of max HP (undefined for hits with none), in each step */
+  hpDamages?: (number | undefined)[][];
   /** Each hit's frames from the press, in each step (hitTimes, or the hits' times where there are none) */
   hitFrames?: (number | undefined)[][] | (number | undefined)[];
   /** Each step's stamina */
@@ -481,10 +485,16 @@ function checkNg1Dummy(spec: Ng1DummySpec) {
     "rolls",
     times.map((time) => frames(time.roll)),
   );
+  if (spec.hitProps) expect(oneStep(steps)).toMatchObject(spec.hitProps);
+  if (spec.hpDamages) {
+    expect(steps.map((hits) => hits.map((hit) => hit.hpDamage?.damage))).toEqual(spec.hpDamages);
+  }
   if (spec.finalValue !== undefined) expect(build.finalValue).toBe(spec.finalValue);
   if (spec.hpDamage !== undefined) expect(build.hpDamage).toEqual(spec.hpDamage);
   const checks = [
     spec.hits,
+    spec.hitProps,
+    spec.hpDamages,
     spec.hitFrames,
     spec.stamina,
     spec.cycles,

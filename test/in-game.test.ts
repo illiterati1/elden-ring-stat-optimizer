@@ -3030,49 +3030,45 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Eruption on a Flame Art Bloodfiend's Arm in game", () => {
-    // Flame Art Bloodfiend's Arm +25 on the NG+1 dummy (log 2026-11-26 17-56-45): 1076 with 18.75
-    // stance 69 frames after L2 (68 here), 1320 with 9 at 124, the lava's first hit 158 with 5 at
-    // 137, then ticks of 158 with 3 at 157, 219, 280, 341 and 401 (5 ticks, every 60 here: 157 to
-    // 397); 50 stamina, 30 at the first hit and 20 at the second. Mashing L2 recast it only after
-    // its animation ended, 232 frames after the first cast, not at its L2 cancel (178): fitted
-    const { hits, stamina, hitFrames, steps, cycles } = loggedOnNg1Dummy(
-      "Bloodfiend's Flame Art Arm",
-      "Eruption",
-    );
-    expect(cycles).toEqual([232]);
-    expect(hits).toEqual([
-      [
-        [1076, 18.75],
-        [1320, 9],
-        [158, 5],
-        [158, 3],
-      ],
-    ]);
-    expect(steps[0][3]).toMatchObject({ tick: true, tickCount: 5 });
-    expect([stamina, hitFrames]).toEqual([[50], [[68, 124, 137, 157]]]);
-    // Fire Black Steel Greathammer +25 on the NG+1 dummy (log 2026-11-30 18-33-24, two casts): 839
-    // with 17.5 stance 68-69 frames after L2, 1038 with 8.4 at 124-125, the lava 171 with 5 at 137,
-    // ticks of 171 with 3 at 157, 219, 280 and 340; 53 stamina, 32 at the first hit and 21 at the
-    // second. L2 mashed every 11 frames from the press: presses 176-226 frames in didn't take, it
-    // went idle at 230 and recast 237 after the first (232 here). B mashed from 119 frames in:
-    // rolled out 175 by wall clock, 171 by the logger's count (174 here)
-    const hammer = loggedOnNg1Dummy("Fire Black Steel Greathammer", "Eruption");
-    expect(hammer).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Eruption on a Flame Art Bloodfiend's Arm",
+      note: "Flame Art Bloodfiend's Arm +25 on the NG+1 dummy (log 2026-11-26 17-56-45): 1076 with 18.75 stance 69 frames after L2 (68 here), 1320 with 9 at 124, the lava's first hit 158 with 5 at 137, then ticks of 158 with 3 at 157, 219, 280, 341 and 401 (5 ticks, every 60 here: 157 to 397); 50 stamina, 30 at the first hit and 20 at the second. Mashing L2 recast it only after its animation ended, 232 frames after the first cast, not at its L2 cancel (178): fitted",
+      weapon: "Bloodfiend's Flame Art Arm",
+      ash: "Eruption",
+      cycles: [232],
       hits: [
         [
-          [839, 17.5],
-          [1038, 8.4],
-          [171, 5],
-          [171, 3],
+          [1076, 18.75],
+          [1320, 9],
+          [158, 5],
+          [158, 3],
         ],
       ],
+      hitProps: [[{}, {}, {}, { tick: true, tickCount: 5 }]],
+      stamina: [50],
       hitFrames: [[68, 124, 137, 157]],
-      stamina: [53],
-      cycles: [232],
-      rolls: [174],
-    });
-  });
+      and: [
+        {
+          note: "Fire Black Steel Greathammer +25 on the NG+1 dummy (log 2026-11-30 18-33-24, two casts): 839 with 17.5 stance 68-69 frames after L2, 1038 with 8.4 at 124-125, the lava 171 with 5 at 137, ticks of 171 with 3 at 157, 219, 280 and 340; 53 stamina, 32 at the first hit and 21 at the second. L2 mashed every 11 frames from the press: presses 176-226 frames in didn't take, it went idle at 230 and recast 237 after the first (232 here). B mashed from 119 frames in: rolled out 175 by wall clock, 171 by the logger's count (174 here)",
+          weapon: "Fire Black Steel Greathammer",
+          ash: "Eruption",
+          hits: [
+            [
+              [839, 17.5],
+              [1038, 8.4],
+              [171, 5],
+              [171, 3],
+            ],
+          ],
+          hitFrames: [[68, 124, 137, 157]],
+          stamina: [53],
+          cycles: [232],
+          rolls: [174],
+        },
+      ],
+    },
+  ]);
 
   it("matches Giant Hunt in game", () => {
     // Tested in game: a Greatsword +25 with 99 in every stat on the training dummy does 1695 in one
@@ -3337,30 +3333,39 @@ describe("Ashes of War", () => {
     ]);
   });
 
-  it("matches Golden Slam on a Sacred Bloodfiend's Arm and Ground Slam on a Heavy Great Katana in game", () => {
-    // Golden Slam on a Sacred Bloodfiend's Arm +25 on the NG+1 dummy (log 2026-11-27 18-05-38): its
-    // slam (40004) started 127 frames after L2 (128 here), costing 60 stamina then; close, the tush
-    // 2060 with 36 stance at 127 (128 here), further away the shockwave 1683 with 12 at 129 (130)
-    const goldenSlam = loggedOnNg1Dummy("Bloodfiend's Sacred Arm", "Golden Slam");
-    expect(goldenSlam.steps).toMatchObject([
-      [
-        { damage: 2060, stance: 36, kind: "Tush" },
-        { damage: 1683, stance: 12, kind: "Shockwave", notCounted: true },
+  ng1DummyCases([
+    {
+      name: "Golden Slam on a Sacred Bloodfiend's Arm and Ground Slam on a Heavy Great Katana",
+      note: "Golden Slam on a Sacred Bloodfiend's Arm +25 on the NG+1 dummy (log 2026-11-27 18-05-38): its slam (40004) started 127 frames after L2 (128 here), costing 60 stamina then; close, the tush 2060 with 36 stance at 127 (128 here), further away the shockwave 1683 with 12 at 129 (130)",
+      weapon: "Bloodfiend's Sacred Arm",
+      ash: "Golden Slam",
+      hits: [
+        [
+          [2060, 36],
+          [1683, 12],
+        ],
       ],
-    ]);
-    expect([goldenSlam.stamina, goldenSlam.hitFrames]).toEqual([[60], [[128, 130]]]);
-    // Ground Slam on a Heavy Great Katana +25 (log 2026-11-27 18-10-56, five casts): its slam started
-    // 107-108 frames after L2 (108 here), costing 40 stamina then; the tush 1902 with 36 stance at
-    // 108-109 (108), the shockwave 1050 with 12 at 110-111 (110)
-    const groundSlam = loggedOnNg1Dummy("Heavy Great Katana", "Ground Slam");
-    expect(groundSlam.steps).toMatchObject([
-      [
-        { damage: 1902, stance: 36, kind: "Tush" },
-        { damage: 1050, stance: 12, kind: "Shockwave", notCounted: true },
+      hitProps: [[{ kind: "Tush" }, { kind: "Shockwave", notCounted: true }]],
+      stamina: [60],
+      hitFrames: [[128, 130]],
+      and: [
+        {
+          note: "Ground Slam on a Heavy Great Katana +25 (log 2026-11-27 18-10-56, five casts): its slam started 107-108 frames after L2 (108 here), costing 40 stamina then; the tush 1902 with 36 stance at 108-109 (108), the shockwave 1050 with 12 at 110-111 (110)",
+          weapon: "Heavy Great Katana",
+          ash: "Ground Slam",
+          hits: [
+            [
+              [1902, 36],
+              [1050, 12],
+            ],
+          ],
+          hitProps: [[{ kind: "Tush" }, { kind: "Shockwave", notCounted: true }]],
+          stamina: [40],
+          hitFrames: [[108, 110]],
+        },
       ],
-    ]);
-    expect([groundSlam.stamina, groundSlam.hitFrames]).toEqual([[40], [[108, 110]]]);
-  });
+    },
+  ]);
 
   it("matches Gravitas in game", () => {
     // Tested in game on a Greatsword +25 with 99 in every stat: 1505 in total, the weapon hit and
@@ -7363,46 +7368,19 @@ describe("Ashes of War", () => {
     expect(build("Sacred Twinblade")).toEqual([2014, 20]);
   });
 
-  it("matches Aspects of the Crucible: Wings on a Quality Twinned Knight Swords in game", () => {
-    // On a Quality Twinned Knight Swords +25 (a Twinblade), one-handed, on the NG+1 dummy (logs
-    // 2026-11-26 00-07-49 and 00-09-20, three casts): 8 hits of 231, 231, 331, 331, 365, 365, 259 and
-    // 259 (364 here: the calculator's hits a hair under a whole number), 2.5 stance each; 10
-    // stamina a frame before each hit, 80 in all; the hits 116-118, 119-121, 131-132, 135-136,
-    // 147-148, 151-152, 167 and 169-170 frames after L2 (112, 118, 132, 136, 148, 152, 166 and 170
-    // here). The first hit lands 4-6 frames after its window opens (not asserted), and missed once
-    const weapon = getWeapon("Quality Twinned Knight Swords");
-    const result = getAshAttack(weapon, "Aspects of the Crucible: Wings", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
-    const { stepTimes, stamina } = result.attack;
-    expect(stamina).toEqual([80]);
-    expect(stepTimes![0].hitTimes!.slice(1).map(frames)).toEqual([
-      118, 132, 136, 148, 152, 166, 170,
-    ]);
-    const steps = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      // The NG+1 dummy's (trainingDummyArea)
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType, i) => [
-          damageType,
-          { defense: 144.4, negation: [0, -5, -15, -25, -35][i] },
-        ]),
-      ),
-      physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    }).attackSteps!;
-    expect(steps[0].map((hit) => [hit.damage, hit.stance])).toEqual(
-      [231, 231, 331, 331, 364, 364, 259, 259].map((damage) => [damage, 2.5]),
-    );
-  });
+  ng1DummyCases([
+    {
+      name: "Aspects of the Crucible: Wings on a Quality Twinned Knight Swords",
+      note: "On a Quality Twinned Knight Swords +25 (a Twinblade), one-handed, on the NG+1 dummy (logs 2026-11-26 00-07-49 and 00-09-20, three casts): 8 hits of 231, 231, 331, 331, 365, 365, 259 and 259 (364 here: the calculator's hits a hair under a whole number), 2.5 stance each; 10 stamina a frame before each hit, 80 in all; the hits 116-118, 119-121, 131-132, 135-136, 147-148, 151-152, 167 and 169-170 frames after L2 (112, 118, 132, 136, 148, 152, 166 and 170 here). The first hit lands 4-6 frames after its window opens (not asserted), and missed once",
+      weapon: "Quality Twinned Knight Swords",
+      ash: "Aspects of the Crucible: Wings",
+      step: 0,
+      hits: [231, 231, 331, 331, 364, 364, 259, 259].map((damage) => [damage, 2.5]),
+      stamina: [80],
+      // The first hit's frame isn't asserted
+      hitFrames: [expect.anything(), 118, 132, 136, 148, 152, 166, 170],
+    },
+  ]);
 
   it("matches Storm Blade with the Divine Beast buffs in game", () => {
     // Tested in game on a Longsword +25 with 99 in every stat on the training dummy: Storm Blade's
@@ -8494,19 +8472,12 @@ describe("Ashes of War", () => {
     expect(frames(step.roll!)).toBe(186);
   });
 
-  it("matches The Queen's Black Flame on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-06-44, +10, one handed, five chains, by wall
-    // clock): #1's first swing 597 with 6 stance 33-38 frames into its animation (34 here), 5
-    // stamina; its black flame swing 2128 with 18 at 138-139 (136), 20 stamina and 15 FP; #2 158
-    // frames into #1, L2 mashed or held (160 here), 2232 with 24 at 76-78 (76), 25 stamina and 15
-    // FP; #1 again 162 frames into #2 (163). Rolled out 184 frames into #1 (186) and 160 into #2,
-    // twice (162). Its black flame ticks 255 (0.1% of the dummy's 254846 HP, plus 1) every 6
-    // frames, 21 ticks after #1 alone; but #2's restarts #1's burn rather than adding to it: 16 +
-    // 21 ticks for #1 then #2, as here (#2's swing 100 frames after #1's, over 6 a tick). Both apply
-    // SpEffect 855, spCategory 20 (HpDamage restarts); Destined Death's 6850 and Black Flame
-    // Tornado's 835, which do add up when they overlap, are category 10
-    const blackFlame = loggedOnNg1Dummy("Godslayer's Greatsword", "Lion's Claw");
-    expect(blackFlame).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "The Queen's Black Flame on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-06-44, +10, one handed, five chains, by wall clock): #1's first swing 597 with 6 stance 33-38 frames into its animation (34 here), 5 stamina; its black flame swing 2128 with 18 at 138-139 (136), 20 stamina and 15 FP; #2 158 frames into #1, L2 mashed or held (160 here), 2232 with 24 at 76-78 (76), 25 stamina and 15 FP; #1 again 162 frames into #2 (163). Rolled out 184 frames into #1 (186) and 160 into #2, twice (162). Its black flame ticks 255 (0.1% of the dummy's 254846 HP, plus 1) every 6 frames, 21 ticks after #1 alone; but #2's restarts #1's burn rather than adding to it: 16 + 21 ticks for #1 then #2, as here (#2's swing 100 frames after #1's, over 6 a tick). Both apply SpEffect 855, spCategory 20 (HpDamage restarts); Destined Death's 6850 and Black Flame Tornado's 835, which do add up when they overlap, are category 10",
+      weapon: "Godslayer's Greatsword",
+      ash: "Lion's Claw",
       hits: [
         [
           [597, 6],
@@ -8518,12 +8489,9 @@ describe("Ashes of War", () => {
       hitFrames: [[36, 138], [78]],
       cycles: [160, 163],
       rolls: [186, 162],
-    });
-    expect(blackFlame.steps.map((step) => step.map((hit) => hit.hpDamage?.damage))).toEqual([
-      [undefined, 16 * 255],
-      [21 * 255],
-    ]);
-  });
+      hpDamages: [[undefined, 16 * 255], [21 * 255]],
+    },
+  ]);
 
   it("matches Lifesteal Fist in game", () => {
     // Its confirmed grab's 3 + 2 hits (motion values 62 and 91) scale with AttackElementCorrectParam
