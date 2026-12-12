@@ -7180,41 +7180,37 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Glintstone Dart's logs in game and has its two chains", () => {
+  it("has Glintstone Dart's two chains", () => {
     expect(
       getAshAttacks(getWeapon("Glintstone Kris"), "Lion's Claw", false).map(
         ({ variant }) => variant?.short,
       ),
     ).toEqual(["Uncharged chain", "Charged chain"]);
-    // Retested on the NG+1 dummy (log 2026-11-28 17-20-55): the dart 1004 with 3 stance and 12
-    // stamina, 69 frames after L2 (its release, 40001, 28 frames in), recast 107-108 frames apart;
-    // charged, 1235 with 5.5 and 20 stamina, 115-116 frames into 40000; the R2 836 with 30 and 24
-    // stamina, 43-45 frames after its press, 82 after the dart's L2 at the earliest, the next dart 99
-    // after the R2 started (all within a frame or two here); rolled out 97 frames into the dart and
-    // 86 into the R2 (97 and 84 here). The chain goes on to the R2 at its R2 cancel (81 here), not
-    // at the dart's L2 cancel (107)
-    const uncharged = loggedOnNg1Dummy(
-      "Glintstone Kris",
-      withFollowUp("Glintstone Dart", "Uncharged chain"),
-    );
-    const charged = loggedOnNg1Dummy(
-      "Glintstone Kris",
-      withFollowUp("Glintstone Dart", "Charged chain"),
-    );
-    expect(uncharged).toMatchObject({
+  });
+
+  ng1DummyCases([
+    {
+      name: "Glintstone Dart's uncharged chain on a Glintstone Kris on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 17-20-55): the dart 1004 with 3 stance and 12 stamina, 69 frames after L2 (its release, 40001, 28 frames in), recast 107-108 frames apart; charged, 1235 with 5.5 and 20 stamina, 115-116 frames into 40000; the R2 836 with 30 and 24 stamina, 43-45 frames after its press, 82 after the dart's L2 at the earliest, the next dart 99 after the R2 started (all within a frame or two here); rolled out 97 frames into the dart and 86 into the R2 (97 and 84 here). The chain goes on to the R2 at its R2 cancel (81 here), not at the dart's L2 cancel (107)",
+      weapon: "Glintstone Kris",
+      ash: { ash: "Glintstone Dart", followUp: "Uncharged chain" },
       hits: [[[1004, 3]], [[836, 30]]],
       stamina: [12, 24],
       hitFrames: [[69], [44]],
       cycles: [81, 100],
       rolls: [97, 86],
-    });
-    expect(uncharged.earliest[0]).toMatchObject({ attack: "R2", time: 81 });
-    expect(charged).toMatchObject({
+      earliest: [{ attack: "R2", time: 81 }, null],
+    },
+    {
+      name: "Glintstone Dart's charged chain on a Glintstone Kris on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 17-20-55): the dart 1004 with 3 stance and 12 stamina, 69 frames after L2 (its release, 40001, 28 frames in), recast 107-108 frames apart; charged, 1235 with 5.5 and 20 stamina, 115-116 frames into 40000; the R2 836 with 30 and 24 stamina, 43-45 frames after its press, 82 after the dart's L2 at the earliest, the next dart 99 after the R2 started (all within a frame or two here); rolled out 97 frames into the dart and 86 into the R2 (97 and 84 here). The chain goes on to the R2 at its R2 cancel (81 here), not at the dart's L2 cancel (107)",
+      weapon: "Glintstone Kris",
+      ash: { ash: "Glintstone Dart", followUp: "Charged chain" },
       hits: [[[1235, 5.5]], [[836, 30]]],
       stamina: [20, 24],
       hitFrames: [[116], [44]],
-    });
-  });
+    },
+  ]);
 
   inGameCases([
     {
