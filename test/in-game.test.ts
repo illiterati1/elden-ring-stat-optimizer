@@ -10103,60 +10103,63 @@ describe("Ashes of War", () => {
     expect(options.at(-1)!.kind).not.toBe("skill");
   });
 
-  it("matches Euporia's luster tiers in game", () => {
-    // Its luster tier buffs, 95 and 120 holy for it only. Tested in game at +25 with 99 in every stat on
-    // the training dummy: its first one handed R1 637, 733 with Tier 1, and 759 with Tier 2
-    const weapon = getWeapon("Euporia");
+  it("makes Euporia's luster tier buffs exclusive", () => {
     const allBuffs = gameBuffs() as Buff[];
-    const tier = (name: string) => {
-      const buff = allBuffs.find((candidate) => candidate.name === name)!;
-      expect(buff.exclusive).toEqual(["luster"]);
-      return getBuffEffects([{ ...buff, effects: buff.weapons!.Euporia }], 3);
-    };
-    const firstR1 = (buffs: BuffEffect[]) =>
-      Math.floor(
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: getAttackData(weapon, "R1", false, 0.5),
-          buffs,
-        }).attackSteps![0][0].damage,
-      );
-    expect([firstR1([]), firstR1(tier("Luster Tier 1")), firstR1(tier("Luster Tier 2"))]).toEqual([
-      637, 733, 759,
-    ]);
-    // Euporia +0 in the left hand, powerstance L1 #3's left hand hit on the NG+1 dummy (log
-    // 2026-11-29 15-00-57, with the Twinned Knight Swords): 120 the first chain, 226 the second, once
-    // its hits had built up Tier 1
-    const leftHit3 = (name?: string) => {
-      const buff = allBuffs.find((candidate) => candidate.name === name);
-      const { build } = onNg1Dummy(
-        "Euporia",
-        (euporia) =>
-          withOffhandRows(
-            getAttackData(euporia, "Powerstance L1", false, 0.5)!,
-            euporia.weaponName,
-            euporia.weaponName,
-          ),
-        true,
-        buff ? [{ ...buff, effects: buff.weapons!.Euporia }] : [],
-        { upgradeLevel: 0, offhand: "Euporia", offhandUpgradeLevel: 0 },
-      );
-      return build.attackSteps![2][1].damage;
-    };
-    expect([leftHit3(), leftHit3("Luster Tier 1")]).toEqual([120, 226]);
+    for (const name of ["Luster Tier 1", "Luster Tier 2"]) {
+      expect(allBuffs.find((candidate) => candidate.name === name)!.exclusive).toEqual(["luster"]);
+    }
   });
+
+  inGameCases([
+    {
+      name: "Euporia's first R1",
+      note: "Its luster tier buffs, 95 and 120 holy for it only. Tested in game at +25 with 99 in every stat on the training dummy: its first one handed R1 637, 733 with Tier 1, and 759 with Tier 2",
+      weapon: "Euporia",
+      attack: "R1",
+      chainWeight: 0.5,
+      hits: [637],
+    },
+    {
+      name: "Euporia's first R1 with Luster Tier 1",
+      note: "Its luster tier buffs, 95 and 120 holy for it only. Tested in game at +25 with 99 in every stat on the training dummy: its first one handed R1 637, 733 with Tier 1, and 759 with Tier 2",
+      weapon: "Euporia",
+      attack: "R1",
+      chainWeight: 0.5,
+      weaponBuffs: ["Luster Tier 1"],
+      hits: [733],
+    },
+    {
+      name: "Euporia's first R1 with Luster Tier 2",
+      note: "Its luster tier buffs, 95 and 120 holy for it only. Tested in game at +25 with 99 in every stat on the training dummy: its first one handed R1 637, 733 with Tier 1, and 759 with Tier 2",
+      weapon: "Euporia",
+      attack: "R1",
+      chainWeight: 0.5,
+      weaponBuffs: ["Luster Tier 2"],
+      hits: [759],
+    },
+  ]);
+
+  ng1DummyCases([
+    {
+      name: "Euporia's powerstance L1 #3's left hand hit",
+      note: "Euporia +0 in the left hand, powerstance L1 #3's left hand hit on the NG+1 dummy (log 2026-11-29 15-00-57, with the Twinned Knight Swords): 120 the first chain, 226 the second, once its hits had built up Tier 1",
+      weapon: "Euporia",
+      upgrade: 0,
+      offhand: { weapon: "Euporia", upgrade: 0 },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      hits: [null, null, [null, [120, null]]],
+    },
+    {
+      name: "Euporia's powerstance L1 #3's left hand hit with Luster Tier 1",
+      note: "Euporia +0 in the left hand, powerstance L1 #3's left hand hit on the NG+1 dummy (log 2026-11-29 15-00-57, with the Twinned Knight Swords): 120 the first chain, 226 the second, once its hits had built up Tier 1",
+      weapon: "Euporia",
+      upgrade: 0,
+      offhand: { weapon: "Euporia", upgrade: 0 },
+      ash: { attack: "Powerstance L1", chainWeight: 0.5, offhandRows: true },
+      weaponBuffs: ["Luster Tier 1"],
+      hits: [null, null, [null, [226, null]]],
+    },
+  ]);
 
   it("matches Euporia Vortex and its luster tiers on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-28 21-44-52, +10, one handed). The plain skill: 468
