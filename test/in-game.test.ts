@@ -5728,42 +5728,35 @@ describe("Ashes of War", () => {
       "The Poison Flower Blooms Twice (Unafflicted target)",
       "The Poison Flower Blooms Twice (Poisoned or rotted target)",
     ]);
-    // On an Occult Iron Greatsword +25 on the NG+1 dummy (er-logger, 2026-11-28 15-43-41, four casts,
-    // no armor or talismans): the kick 972 with 11 stance and 160 rot, 70-71 frames into the
-    // animation (76-77 in two casts, late in its window, 70 to 80), the wave 287 with 9 at 82-83 (87
-    // after a late kick), 43 stamina at 70. On the rotted dummy: 972 and no rot, then the bonus 12992
-    // a frame after the kick (71 here), then 287. The wave missed the cast whose kick set off the rot
-    // (see data/in-game-tests.md). A roll buffered 13 frames ahead came 121 frames after L2 (120 here)
-    const occult = (target: string) =>
-      loggedOnNg1Dummy(
-        "Occult Iron Greatsword",
-        withFollowUp("The Poison Flower Blooms Twice", target),
-      );
-    const unafflicted = occult("Unafflicted target");
-    expect(unafflicted.steps).toMatchObject([
-      [
-        { damage: 972, stance: 11, status: { [AttackPowerType.SCARLET_ROT]: 160 } },
-        { damage: 287, stance: 9, status: {} },
-      ],
-    ]);
-    const { attack } = onNg1Dummy(
-      "Occult Iron Greatsword",
-      withFollowUp("The Poison Flower Blooms Twice", "Unafflicted target"),
-    );
-    expect([unafflicted.stamina, unafflicted.hitFrames, frames(attack.stepTimes![0].roll)]).toEqual(
-      [[43], [[72, 84]], 120],
-    );
-    const rotted = loggedSkill(
-      "Occult Iron Greatsword",
-      withFollowUp("The Poison Flower Blooms Twice", "Poisoned or rotted target"),
-    );
-    // The bonus is HP damage, in the total rather than the hit
-    expect(rotted.steps).toMatchObject([
-      [{ damage: 972, stance: 11, status: {} }, { damage: 287 }, {}],
-    ]);
-    expect(rotted.finalValue).toBe(972 + 287 + 12992);
-    expect(rotted.hitTimes).toEqual([[72, 84, 73]]);
   });
+
+  ng1DummyCases([
+    {
+      name: "The Poison Flower Blooms Twice on an Occult Iron Greatsword",
+      note: "On an Occult Iron Greatsword +25 on the NG+1 dummy (er-logger, 2026-11-28 15-43-41, four casts, no armor or talismans): the kick 972 with 11 stance and 160 rot, 70-71 frames into the animation (76-77 in two casts, late in its window, 70 to 80), the wave 287 with 9 at 82-83 (87 after a late kick), 43 stamina at 70. On the rotted dummy: 972 and no rot, then the bonus 12992 a frame after the kick (71 here), then 287. The wave missed the cast whose kick set off the rot (see data/in-game-tests.md). A roll buffered 13 frames ahead came 121 frames after L2 (120 here)",
+      weapon: "Occult Iron Greatsword",
+      ash: { ash: "The Poison Flower Blooms Twice", followUp: "Unafflicted target" },
+      hitProps: [
+        [
+          { damage: 972, stance: 11, status: { [AttackPowerType.SCARLET_ROT]: 160 } },
+          { damage: 287, stance: 9, status: {} },
+        ],
+      ],
+      stamina: [43],
+      hitFrames: [[72, 84]],
+      rolls: [120],
+    },
+    {
+      name: "The Poison Flower Blooms Twice on a poisoned or rotted target",
+      note: "On an Occult Iron Greatsword +25 on the NG+1 dummy (er-logger, 2026-11-28 15-43-41, four casts, no armor or talismans): the kick 972 with 11 stance and 160 rot, 70-71 frames into the animation (76-77 in two casts, late in its window, 70 to 80), the wave 287 with 9 at 82-83 (87 after a late kick), 43 stamina at 70. On the rotted dummy: 972 and no rot, then the bonus 12992 a frame after the kick (71 here), then 287. The wave missed the cast whose kick set off the rot (see data/in-game-tests.md). A roll buffered 13 frames ahead came 121 frames after L2 (120 here)",
+      weapon: "Occult Iron Greatsword",
+      ash: { ash: "The Poison Flower Blooms Twice", followUp: "Poisoned or rotted target" },
+      // The bonus is HP damage, in the total rather than the hit
+      hitProps: [[{ damage: 972, stance: 11, status: {} }, { damage: 287 }, {}]],
+      finalValue: 972 + 287 + 12992,
+      hitFrames: [[72, 84, 73]],
+    },
+  ]);
 
   inGameCases([
     {
@@ -6003,16 +5996,14 @@ describe("Ashes of War", () => {
         .map(({ label }) => label)
         .filter((label) => label.startsWith("Waves of Darkness")),
     ).toEqual(["Waves of Darkness"]);
-    // Logged with er-logger on a Magic Giant-Crusher +25, one handed (2026-11-28 16-56-52, 6 casts, 3
-    // with the R2): 1448 (7.5 stance) 73-75 frames into L2's animation, 475 (4.5) 105-107, the waves
-    // 680 (8) each at 114-115, 163-165 and 246-249 (fitted on a Greataxe: 116, 165, 248). 45 stamina
-    // at 73-75 and 38 at 105 (83). The R2 starts 137-138 frames into L2's animation (its R2 cancel's
-    // 136 plus 2) and hits 1387 (7.5) 52-54 frames into its own, 8-10 into its window (fitted), 45
-    // stamina at 44. Rolled out 162 frames into L2's animation and 122 into the R2's (their roll
-    // cancels' 160 and 120, plus 2). 16 FP for L2, 5 for the R2 (not modeled)
-    expect(
-      loggedOnNg1Dummy("Magic Giant-Crusher", withFollowUp("Waves of Darkness", " chain")),
-    ).toMatchObject({
+  });
+
+  ng1DummyCases([
+    {
+      name: "Waves of Darkness on a Magic Giant-Crusher",
+      note: "Logged with er-logger on a Magic Giant-Crusher +25, one handed (2026-11-28 16-56-52, 6 casts, 3 with the R2): 1448 (7.5 stance) 73-75 frames into L2's animation, 475 (4.5) 105-107, the waves 680 (8) each at 114-115, 163-165 and 246-249 (fitted on a Greataxe: 116, 165, 248). 45 stamina at 73-75 and 38 at 105 (83). The R2 starts 137-138 frames into L2's animation (its R2 cancel's 136 plus 2) and hits 1387 (7.5) 52-54 frames into its own, 8-10 into its window (fitted), 45 stamina at 44. Rolled out 162 frames into L2's animation and 122 into the R2's (their roll cancels' 160 and 120, plus 2). 16 FP for L2, 5 for the R2 (not modeled)",
+      weapon: "Magic Giant-Crusher",
+      ash: { ash: "Waves of Darkness", followUp: " chain" },
       hits: [
         [
           [1448, 7.5],
@@ -6027,8 +6018,8 @@ describe("Ashes of War", () => {
       // From the press: the animations' times plus the press's 2
       hitFrames: [[76, 108, 118, 167, 250], [54]],
       rolls: [162, 122],
-    });
-  });
+    },
+  ]);
 
   it("names shields', staves', and seals' default skill", () => {
     // Skill 10 is "No Skill"; the DLC's text has a "DLC dummy" placeholder for it, which isn't used
@@ -6507,53 +6498,57 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Wild Strikes on an Occult Warped Axe on the NG+1 dummy", () => {
-    // er-logger 2026-11-28 17-06-53, Occult Warped Axe +25 one handed. Held, the opening (a610
-    // 40050) started 1-3 frames after L2 and each pass (40051) 41 after it (40 here: its 38 and the
-    // press's 2), passes 76 apart, their swings' windows 10 and 48 into each (stamina drops), each
-    // 981 and 923 with 5 stance, 7 stamina a swing
-    const loop = loggedOnNg1Dummy("Occult Warped Axe", "Wild Strikes");
-    expect(loop.hits).toEqual([
-      [
-        [981, 5],
-        [923, 5],
+  ng1DummyCases([
+    {
+      name: "Wild Strikes on an Occult Warped Axe on the NG+1 dummy",
+      note: "er-logger 2026-11-28 17-06-53, Occult Warped Axe +25 one handed. Held, the opening (a610 40050) started 1-3 frames after L2 and each pass (40051) 41 after it (40 here: its 38 and the press's 2), passes 76 apart, their swings' windows 10 and 48 into each (stamina drops), each 981 and 923 with 5 stance, 7 stamina a swing",
+      weapon: "Occult Warped Axe",
+      ash: "Wild Strikes",
+      hits: [
+        [
+          [981, 5],
+          [923, 5],
+        ],
       ],
-    ]);
-    expect(loop.stamina).toEqual([14]);
-    expect(loop.hitFrames).toEqual([[10, 48]]);
-    expect(loop.cycles).toEqual([76]);
-    expect(
-      frames(onNg1Dummy("Occult Warped Axe", "Wild Strikes").attack.stepTimes![0].opening),
-    ).toBe(38);
-    // R1 after the second swing (40060): its windows 11 and 55 frames after the press (12 and 56
-    // here), 334 and 1427 with 5 and 20 stance, 24 stamina
-    const r1 = loggedOnNg1Dummy("Occult Warped Axe", withFollowUp("Wild Strikes", "R1"));
-    expect(r1.hits).toEqual([
-      [
-        [334, 5],
-        [1427, 20],
+      stamina: [14],
+      hitFrames: [[10, 48]],
+      cycles: [76],
+      start: 40,
+    },
+    {
+      name: "Wild Strikes's R1 on an Occult Warped Axe on the NG+1 dummy",
+      note: "R1 after the second swing (40060): its windows 11 and 55 frames after the press (12 and 56 here), 334 and 1427 with 5 and 20 stance, 24 stamina",
+      weapon: "Occult Warped Axe",
+      ash: { ash: "Wild Strikes", followUp: "R1" },
+      hits: [
+        [
+          [334, 5],
+          [1427, 20],
+        ],
       ],
-    ]);
-    expect(r1.stamina).toEqual([24]);
-    expect(r1.hitFrames).toEqual([[12, 56]]);
-    // R2 after the second swing or in the opening (40070): its finisher's window 59, 61 and 62
-    // frames after the press (60 here), 334 and 1895 with 5 and 30 stance, 36 stamina, and rolled
-    // out of 137 after it (136)
-    const r2 = loggedOnNg1Dummy("Occult Warped Axe", withFollowUp("Wild Strikes", "R2"));
-    expect(r2.hits).toEqual([
-      [
-        [334, 5],
-        [1895, 30],
+      stamina: [24],
+      hitFrames: [[12, 56]],
+    },
+    {
+      name: "Wild Strikes's R2 on an Occult Warped Axe on the NG+1 dummy",
+      note: "R2 after the second swing or in the opening (40070): its finisher's window 59, 61 and 62 frames after the press (60 here), 334 and 1895 with 5 and 30 stance, 36 stamina, and rolled out of 137 after it (136)",
+      weapon: "Occult Warped Axe",
+      ash: { ash: "Wild Strikes", followUp: "R2" },
+      hits: [
+        [
+          [334, 5],
+          [1895, 30],
+        ],
       ],
-    ]);
-    expect(r2.stamina).toEqual([36]);
-    expect(r2.hitFrames).toEqual([[8, 60]]);
-    expect(r2.rolls).toEqual([136]);
-    // Not modeled (data/in-game-tests.md): pressed between the swings, R1 and R2 play 40062 and
-    // 40072 (R2's finisher 57-58 after the press, R1's 57); rolling out after the second swing
-    // (60-61 into the pass, its roll window at 58); and L2 tapped, released in the opening (40053,
-    // one swing)
-  });
+      stamina: [36],
+      hitFrames: [[8, 60]],
+      rolls: [136],
+    },
+  ]);
+  // Not modeled (data/in-game-tests.md): pressed between the swings, R1 and R2 play 40062 and
+  // 40072 (R2's finisher 57-58 after the press, R1's 57); rolling out after the second swing
+  // (60-61 into the pass, its roll window at 58); and L2 tapped, released in the opening (40053,
+  // one swing)
 
   inGameCases([
     {
