@@ -173,6 +173,8 @@ export interface InGameCase {
   /** The names of the buffs on (the first of each name, or the one of the kind given), at this stack tier (default 3) */
   buffs?: (string | { name: string; kind: string })[];
   buffTier?: number;
+  /** The player's HP in percent, for buffs that depend on it (default none) */
+  health?: number;
   /** The weapon-only buffs on, by name, with the effects they have for this weapon (a weapon's own skill's buff) */
   weaponBuffs?: string[];
   /** The weapon in the off hand (default upgrade 25), and whether its own attack rows are used */
@@ -284,6 +286,7 @@ type Request = Pick<
   | "attributes"
   | "buffs"
   | "buffTier"
+  | "health"
   | "weaponBuffs"
   | "offhand"
   | "scadutreeBlessingRate"
@@ -345,7 +348,7 @@ function stepsOf(c: Request) {
   });
   const buffs =
     named.length + weaponBuffs.length > 0
-      ? getBuffEffects([...named, ...weaponBuffs], c.buffTier ?? 3)
+      ? getBuffEffects([...named, ...weaponBuffs], c.buffTier ?? 3, c.health)
       : undefined;
   const defense = (i: number) => (Array.isArray(enemy.defense) ? enemy.defense[i] : enemy.defense);
   const result = optimizeBuild({
@@ -413,6 +416,7 @@ const notChecks = new Set([
   "attributes",
   "buffs",
   "buffTier",
+  "health",
   "weaponBuffs",
   "offhand",
   "scadutreeBlessingRate",

@@ -1651,10 +1651,105 @@ describe("attacks", () => {
     expect(blackFlame.hpDamage).toEqual({ label: "Black flame", damage: 1575 });
   });
 
-  it("matches skill weapon buffs in game, by HP", () => {
-    // Tested in game on a Longsword +25's one handed R1 #1 with 99 in every stat on the training
-    // dummy: 490 without a buff, 521 with Seppuku, 882 with Royal Knight's Resolve, and 629 with
-    // Shriek of Sorrow at its strongest level (below 30% HP)
+  inGameCases([
+    {
+      name: "a Longsword's R1 #1 without a buff",
+      note: "Tested in game on a Longsword +25's one handed R1 #1 with 99 in every stat on the training dummy: 490 without a buff, 521 with Seppuku, 882 with Royal Knight's Resolve, and 629 with Shriek of Sorrow at its strongest level (below 30% HP)",
+      weapon: "Longsword",
+      attack: "R1",
+      chainWeight: 0.5,
+      buffTier: 1,
+      hits: [490],
+    },
+    {
+      name: "a Longsword's R1 #1 with Seppuku",
+      note: "Tested in game on a Longsword +25's one handed R1 #1 with 99 in every stat on the training dummy: 490 without a buff, 521 with Seppuku, 882 with Royal Knight's Resolve, and 629 with Shriek of Sorrow at its strongest level (below 30% HP)",
+      weapon: "Longsword",
+      attack: "R1",
+      chainWeight: 0.5,
+      buffTier: 1,
+      buffs: ["Seppuku"],
+      hits: [521],
+    },
+    {
+      name: "a Longsword's R1 #1 with Royal Knight's Resolve",
+      note: "Tested in game on a Longsword +25's one handed R1 #1 with 99 in every stat on the training dummy: 490 without a buff, 521 with Seppuku, 882 with Royal Knight's Resolve, and 629 with Shriek of Sorrow at its strongest level (below 30% HP) Royal Knight's Resolve, on the first hit only: 882 in game",
+      weapon: "Longsword",
+      attack: "R1",
+      chainWeight: 0.5,
+      buffTier: 1,
+      buffs: ["Royal Knight's Resolve"],
+      hits: [882],
+    },
+    {
+      name: "a Longsword's R1 #1 with Shriek of Sorrow at 29% HP",
+      note: "Tested in game on a Longsword +25's one handed R1 #1 with 99 in every stat on the training dummy: 490 without a buff, 521 with Seppuku, 882 with Royal Knight's Resolve, and 629 with Shriek of Sorrow at its strongest level (below 30% HP)",
+      weapon: "Longsword",
+      attack: "R1",
+      chainWeight: 0.5,
+      buffTier: 1,
+      buffs: ["Shriek of Sorrow"],
+      health: 29,
+      hits: [629],
+    },
+    {
+      name: "a Longsword's R1 #1 with Shriek of Sorrow at 54% HP",
+      note: "Tested in game on a Longsword +25's one handed R1 #1 with 99 in every stat on the training dummy: 490 without a buff, 521 with Seppuku, 882 with Royal Knight's Resolve, and 629 with Shriek of Sorrow at its strongest level (below 30% HP) Weaker levels at more HP: ×1.2 below 55%, ×1.15 below 85%, ×1.1 above",
+      weapon: "Longsword",
+      attack: "R1",
+      chainWeight: 0.5,
+      buffTier: 1,
+      buffs: ["Shriek of Sorrow"],
+      health: 54,
+      hits: [604],
+    },
+    {
+      name: "a Longsword's R1 #1 with Shriek of Sorrow at 84% HP",
+      note: "Tested in game on a Longsword +25's one handed R1 #1 with 99 in every stat on the training dummy: 490 without a buff, 521 with Seppuku, 882 with Royal Knight's Resolve, and 629 with Shriek of Sorrow at its strongest level (below 30% HP) Weaker levels at more HP: ×1.2 below 55%, ×1.15 below 85%, ×1.1 above",
+      weapon: "Longsword",
+      attack: "R1",
+      chainWeight: 0.5,
+      buffTier: 1,
+      buffs: ["Shriek of Sorrow"],
+      health: 84,
+      hits: [579],
+    },
+    {
+      name: "a Longsword's R1 #1 with Shriek of Sorrow at 100% HP",
+      note: "Tested in game on a Longsword +25's one handed R1 #1 with 99 in every stat on the training dummy: 490 without a buff, 521 with Seppuku, 882 with Royal Knight's Resolve, and 629 with Shriek of Sorrow at its strongest level (below 30% HP) Weaker levels at more HP: ×1.2 below 55%, ×1.15 below 85%, ×1.1 above",
+      weapon: "Longsword",
+      attack: "R1",
+      chainWeight: 0.5,
+      buffTier: 1,
+      buffs: ["Shriek of Sorrow"],
+      health: 100,
+      hits: [554],
+    },
+    {
+      name: "a Longsword's R1 #1 with the Red-Feathered Branchsword at 100% HP",
+      note: "Tested in game on a Longsword +25's one handed R1 #1 with 99 in every stat on the training dummy: 490 without a buff, 521 with Seppuku, 882 with Royal Knight's Resolve, and 629 with Shriek of Sorrow at its strongest level (below 30% HP) Talismans that only apply at some HP",
+      weapon: "Longsword",
+      attack: "R1",
+      chainWeight: 0.5,
+      buffTier: 1,
+      buffs: ["Red-Feathered Branchsword"],
+      health: 100,
+      hits: [490],
+    },
+    {
+      name: "a Longsword's R1 #1 with the Ritual Sword Talisman at 99% HP",
+      note: "Tested in game on a Longsword +25's one handed R1 #1 with 99 in every stat on the training dummy: 490 without a buff, 521 with Seppuku, 882 with Royal Knight's Resolve, and 629 with Shriek of Sorrow at its strongest level (below 30% HP) Talismans that only apply at some HP",
+      weapon: "Longsword",
+      attack: "R1",
+      chainWeight: 0.5,
+      buffTier: 1,
+      buffs: ["Ritual Sword Talisman"],
+      health: 99,
+      hits: [490],
+    },
+  ]);
+
+  it("raises damage with the HP-dependent talismans only at their HP, and lists the HP stops", () => {
     const allBuffs = gameBuffs() as Buff[];
     const longsword = getWeapon("Longsword");
     const firstHit = (name: string, health?: number) =>
@@ -1681,19 +1776,8 @@ describe("attacks", () => {
           ),
         }).attackSteps![0][0].damage,
       );
-    expect(firstHit("")).toBe(490);
-    expect(firstHit("Seppuku")).toBe(521);
-    // Royal Knight's Resolve, on the first hit only: 882 in game
-    expect(firstHit("Royal Knight's Resolve")).toBe(882);
-    expect(firstHit("Shriek of Sorrow", 29)).toBe(629);
-    // Weaker levels at more HP: ×1.2 below 55%, ×1.15 below 85%, ×1.1 above
-    expect([54, 84, 100].map((health) => firstHit("Shriek of Sorrow", health))).toEqual([
-      604, 579, 554,
-    ]);
     // Talismans that only apply at some HP
-    expect(firstHit("Red-Feathered Branchsword", 100)).toBe(490);
     expect(firstHit("Red-Feathered Branchsword", 19)).toBeGreaterThan(490);
-    expect(firstHit("Ritual Sword Talisman", 99)).toBe(490);
     expect(firstHit("Ritual Sword Talisman", 100)).toBeGreaterThan(490);
     // The HP field's stops: full HP, and just below each breakpoint
     expect(
