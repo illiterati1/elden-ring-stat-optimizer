@@ -9386,29 +9386,38 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Transient Moonlight on the NG+1 dummy in game, with Rellana's Cameo", () => {
-    // With the Cameo, ×1.45 for attacks out of the stance's hold (051), which started 51-52 frames
-    // into the stance (52-53 after L2): R1s 18-19 frames into it (70-74 after L2 or the stance's
-    // start) 1937, an R2 402 and 1767, twice. Attacks 19-39 frames into the stance, before the hold,
-    // didn't get it (the numbers above), even 4s after one that did (the R2 that went back through
-    // the stance). The hold's 20382201 is in the stance from 48 frames, which ends at 50, so the
-    // calculator starts its attacks 56 frames after L2 (4 frames after the hold starts)
-    const cameo = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Rellana's Cameo");
-    const withCameo = (version: string) => {
-      const { build } = onNg1Dummy(
-        "Moonveil",
-        withFollowUp("Transient Moonlight", version),
-        true,
-        cameo,
-      );
-      return {
-        damage: build.attackSteps!.map((step) => step.map((hit) => Math.floor(hit.damage))),
-        start: frames(build.attackStepTimes![0].lead),
-      };
-    };
-    expect(withCameo("R1")).toEqual({ damage: [[341, 1596]], start: 56 });
-    expect(withCameo("R2")).toEqual({ damage: [[402, 1767]], start: 56 });
-  });
+  ng1DummyCases([
+    {
+      name: "Transient Moonlight's R1 on the NG+1 dummy, with Rellana's Cameo",
+      note: "With the Cameo, ×1.45 for attacks out of the stance's hold (051), which started 51-52 frames into the stance (52-53 after L2): R1s 18-19 frames into it (70-74 after L2 or the stance's start) 1937, an R2 402 and 1767, twice. Attacks 19-39 frames into the stance, before the hold, didn't get it (the numbers above), even 4s after one that did (the R2 that went back through the stance). The hold's 20382201 is in the stance from 48 frames, which ends at 50, so the calculator starts its attacks 56 frames after L2 (4 frames after the hold starts)",
+      weapon: "Moonveil",
+      ash: { ash: "Transient Moonlight", followUp: "R1" },
+      buffs: ["Rellana's Cameo"],
+      floorDamage: true,
+      hits: [
+        [
+          [341, null],
+          [1596, null],
+        ],
+      ],
+      start: 56,
+    },
+    {
+      name: "Transient Moonlight's R2 on the NG+1 dummy, with Rellana's Cameo",
+      note: "With the Cameo, ×1.45 for attacks out of the stance's hold (051), which started 51-52 frames into the stance (52-53 after L2): R1s 18-19 frames into it (70-74 after L2 or the stance's start) 1937, an R2 402 and 1767, twice. Attacks 19-39 frames into the stance, before the hold, didn't get it (the numbers above), even 4s after one that did (the R2 that went back through the stance). The hold's 20382201 is in the stance from 48 frames, which ends at 50, so the calculator starts its attacks 56 frames after L2 (4 frames after the hold starts)",
+      weapon: "Moonveil",
+      ash: { ash: "Transient Moonlight", followUp: "R2" },
+      buffs: ["Rellana's Cameo"],
+      floorDamage: true,
+      hits: [
+        [
+          [402, null],
+          [1767, null],
+        ],
+      ],
+      start: 56,
+    },
+  ]);
 
   inGameCases([
     {
@@ -10125,31 +10134,35 @@ describe("Ashes of War", () => {
     ]);
     expect(tier2.stamina).toEqual([110]);
     expect([tier2.hitFrames[0], tier2.hitFrames.at(-1)]).toEqual([88, 250]);
+  });
 
-    const allBuffs = gameBuffs() as Buff[];
-    const r1s = (name?: string) => {
-      const { attack, build } = onNg1Dummy(
-        "Euporia",
-        (weapon) => getAttackData(weapon, "R1", false, 0.5)!,
-        true,
-        allBuffs
-          .filter((buff) => buff.name === name)
-          .map((buff) => ({ ...buff, effects: buff.weapons!.Euporia })),
-      );
-      return {
-        hits: build.attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-        stamina: attack.stamina,
-        cycles: attack.cycleTimes!.map(frames),
-      };
-    };
-    expect(r1s()).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Euporia's R1s on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-44-52, +10, one handed). The plain skill: 468 with 1.25 stance five times, 88, 101, 115, 128 and 142-144 frames into its animation (86, 100, 114, 128 and 142 here), 10 stamina at each, 50 in all, 28 FP. Luster Tier 1, after four R1s: its 14 hits as calculated, in 13 drops (a swing's 62 and a beam's 279 together, 341), 83-143 frames in by wall clock (82-142 here), 10 stamina at each swing, 50, 28 FP. Luster Tier 2: its 38 hits as calculated, in 34 drops (four pairs together: 598 and 383 three times), 88-250 by wall clock (86-248 here), 10 stamina at each swing, 109 (110 here; the last 9), 28 FP. Its R1s, as calculated: 729, 739, 748 and 757 (5 stance), R1 #5 951 (10) with Luster Tier 1, then R1 #1 and #2 854 and 864 with Tier 1, and #3 907 with Tier 2, 14 stamina each; R1 #1 88 frames into R1 #5 (88 here). (The luster came after 4 R1s, Tier 2 after 3 more)",
+      weapon: "Euporia",
+      ash: { attack: "R1", chainWeight: 0.5 },
       hits: [[[729, 5]], [[739, 5]], [[748, 5]], [[757, 5]], [[823, 10]]],
       stamina: Array(5).fill(14),
-    });
-    expect(r1s("Luster Tier 1").hits.map((step) => step[0][0])).toEqual([854, 864, 873, 883, 951]);
-    expect(r1s("Luster Tier 2").hits[2]).toEqual([[907, 5]]);
-    expect(r1s().cycles!.at(-1)).toBe(88);
-  });
+      cycles: [null, null, null, null, 88],
+    },
+    {
+      name: "Euporia's R1s with Luster Tier 1 on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-44-52, +10, one handed). The plain skill: 468 with 1.25 stance five times, 88, 101, 115, 128 and 142-144 frames into its animation (86, 100, 114, 128 and 142 here), 10 stamina at each, 50 in all, 28 FP. Luster Tier 1, after four R1s: its 14 hits as calculated, in 13 drops (a swing's 62 and a beam's 279 together, 341), 83-143 frames in by wall clock (82-142 here), 10 stamina at each swing, 50, 28 FP. Luster Tier 2: its 38 hits as calculated, in 34 drops (four pairs together: 598 and 383 three times), 88-250 by wall clock (86-248 here), 10 stamina at each swing, 109 (110 here; the last 9), 28 FP. Its R1s, as calculated: 729, 739, 748 and 757 (5 stance), R1 #5 951 (10) with Luster Tier 1, then R1 #1 and #2 854 and 864 with Tier 1, and #3 907 with Tier 2, 14 stamina each; R1 #1 88 frames into R1 #5 (88 here). (The luster came after 4 R1s, Tier 2 after 3 more)",
+      weapon: "Euporia",
+      ash: { attack: "R1", chainWeight: 0.5 },
+      weaponBuffs: ["Luster Tier 1"],
+      hits: [[[854, null]], [[864, null]], [[873, null]], [[883, null]], [[951, null]]],
+    },
+    {
+      name: "Euporia's R1 #3 with Luster Tier 2 on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-44-52, +10, one handed). The plain skill: 468 with 1.25 stance five times, 88, 101, 115, 128 and 142-144 frames into its animation (86, 100, 114, 128 and 142 here), 10 stamina at each, 50 in all, 28 FP. Luster Tier 1, after four R1s: its 14 hits as calculated, in 13 drops (a swing's 62 and a beam's 279 together, 341), 83-143 frames in by wall clock (82-142 here), 10 stamina at each swing, 50, 28 FP. Luster Tier 2: its 38 hits as calculated, in 34 drops (four pairs together: 598 and 383 three times), 88-250 by wall clock (86-248 here), 10 stamina at each swing, 109 (110 here; the last 9), 28 FP. Its R1s, as calculated: 729, 739, 748 and 757 (5 stance), R1 #5 951 (10) with Luster Tier 1, then R1 #1 and #2 854 and 864 with Tier 1, and #3 907 with Tier 2, 14 stamina each; R1 #1 88 frames into R1 #5 (88 here). (The luster came after 4 R1s, Tier 2 after 3 more)",
+      weapon: "Euporia",
+      ash: { attack: "R1", chainWeight: 0.5 },
+      weaponBuffs: ["Luster Tier 2"],
+      hits: [null, null, [[907, 5]], null, null],
+    },
+  ]);
 
   inGameCases([
     {
