@@ -280,6 +280,19 @@ pub struct ValueCurve {
     pub allocations: Option<PackedAllocations>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dps: Option<Vec<f64>>,
+    /// The no-respec path (each stat only rises) next to the optimum; None in fast mode and with
+    /// fixed attributes
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<ValueCurvePath>,
+}
+
+/// A ValueCurve's no-respec path
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ValueCurvePath {
+    /// Like ValueCurve.values: hp damage added, rounded to 0.01
+    pub values: Vec<f64>,
+    /// Sliced like ValueCurve.allocations
+    pub allocations: PackedAllocations,
 }
 
 /// The shown status at the leveled Arcane values where it bends (BuildResult statusByArcane)
@@ -306,6 +319,9 @@ pub struct BuildResult {
     pub exact: bool,
     pub start_value: f64,
     pub final_value: f64,
+    /// As final_value, but at the no-respec path's allocation for the same levels
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path_final_value: Option<f64>,
     pub curve: ValueCurve,
     pub levels: f64,
     pub final_level: f64,
@@ -589,11 +605,13 @@ fn get_not_applicable_result(request: &BuildRequest, weapon: &Weapon, fields: No
         exact: true,
         start_value: 0.0,
         final_value: 0.0,
+        path_final_value: None,
         curve: ValueCurve {
             start_level: request.start_level,
             values: Vec::new(),
             allocations: None,
             dps: None,
+            path: None,
         },
         levels: fields.levels,
         final_level: request.start_level,
@@ -1398,6 +1416,16 @@ pub fn optimize_build(request: &BuildRequest, requested_find_curve: CurveFinder)
     } else {
         curve.values.get(curve_index).copied().unwrap_or(f64::NAN)
     }) + hp_damage;
+    let path_final_value = match &curve.path {
+        Some(path) => Some(
+            (if round_hits {
+                get_rounded_value(&get_allocation(&path.allocations, curve_index)?)?
+            } else {
+                path.values.get(curve_index).copied().unwrap_or(f64::NAN)
+            }) + hp_damage,
+        ),
+        None => None,
+    };
     // If the stats can't raise the value past the requirements' (an attack that doesn't scale),
     // it's 100% once the requirements are met, and short of them measured against the
     // requirements' value instead
@@ -1473,6 +1501,7 @@ pub fn optimize_build(request: &BuildRequest, requested_find_curve: CurveFinder)
         exact: curve.exact,
         start_value,
         final_value,
+        path_final_value,
         curve: ValueCurve {
             start_level: start_level + required_levels + curve.levels.unwrap_or(0.0),
             values: curve
@@ -1483,6 +1512,15 @@ pub fn optimize_build(request: &BuildRequest, requested_find_curve: CurveFinder)
                 .collect(),
             allocations: Some(curve_allocations),
             dps,
+            path: curve.path.as_ref().map(|path| ValueCurvePath {
+                values: path
+                    .values
+                    .iter()
+                    .take(curve_length)
+                    .map(|value| js_round((value + hp_damage) * 100.0) / 100.0)
+                    .collect(),
+                allocations: slice_allocations(&path.allocations, 0, Some(curve_length)),
+            }),
         },
         levels: start_level + required_levels + levels - current_level,
         final_level: start_level + required_levels + levels,

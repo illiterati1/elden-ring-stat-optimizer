@@ -79,6 +79,60 @@ fn optimize_build_matches_ts_on_generated_requests() {
     optimize_build_matches_ts("optimizer.jsonl.gz", None);
 }
 
+/// The encoded optimizeBuild result of a request, or None if it's an error
+fn encoded_build(label: &str, request: &Value) -> Option<Value> {
+    let request: BuildRequest = serde_json::from_value(request.clone()).unwrap_or_else(|e| panic!("{label}: {e}"));
+    optimize_build(&request, &mut |options| optimize_attributes(options)).ok().map(|result| encode(&result))
+}
+
+/// Fast mode's curves have no path, so its results don't either
+///
+/// (No fixture is fast, so every 10th generated request is sent fast, as the app's worker pool
+/// does)
+#[test]
+fn fast_mode_has_no_path() {
+    let records = read_fixtures("optimizer.jsonl.gz");
+    let mut checked = 0;
+    for record in records.iter().step_by(10) {
+        let label = record["label"].as_str().unwrap();
+        let mut request = record["request"].clone();
+        request["fast"] = Value::Bool(true);
+        let Some(result) = encoded_build(label, &request) else { continue };
+        if result["applicable"] != true {
+            continue;
+        }
+        assert!(result["curve"].get("path").is_none(), "{label}: has a path");
+        assert!(result.get("pathFinalValue").is_none(), "{label}: has pathFinalValue");
+        checked += 1;
+    }
+    assert!(checked > 0, "no fast results checked");
+}
+
+/// Build results carry the path: as long as the curve, ending no higher than the optimum
+#[test]
+fn paths_reach_build_results() {
+    let records = read_fixtures("optimizer.jsonl.gz");
+    let mut checked = 0;
+    for record in records.iter().filter(|record| record["request"]["fast"] != true).step_by(10) {
+        let label = record["label"].as_str().unwrap();
+        let Some(result) = encoded_build(label, &record["request"]) else { continue };
+        if result["applicable"] != true {
+            continue;
+        }
+        let final_value = result["finalValue"].as_f64().unwrap_or_else(|| panic!("{label}: no finalValue"));
+        let path_final_value =
+            result["pathFinalValue"].as_f64().unwrap_or_else(|| panic!("{label}: no pathFinalValue"));
+        assert!(path_final_value <= final_value + 1e-9, "{label}: {path_final_value} > {final_value}");
+        let length = result["curve"]["values"].as_array().unwrap().len();
+        let path_values = result["curve"]["path"]["values"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{label}: no curve.path.values"));
+        assert_eq!(path_values.len(), length, "{label}");
+        checked += 1;
+    }
+    assert!(checked > 0, "no results checked");
+}
+
 /// Every curve's no-respec path starts at the curve's start, only raises stats, one point per
 /// level, never beats the unconstrained optimum and ends at its max value
 ///
