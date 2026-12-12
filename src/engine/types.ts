@@ -483,6 +483,13 @@ export interface WeaponRequest {
  * The best value achievable at each character level, so weapons can be compared at any level
  * without recalculating
  */
+export interface ValueCurvePath {
+  /** The path's value at each level, from the curve's startLevel (typed, like ValueCurve.values) */
+  values: Float64Array;
+  /** The path's leveled attributes at each level (like ValueCurve.allocations) */
+  allocations: PackedAllocations;
+}
+
 export interface ValueCurve {
   /** The character level of values[0], i.e. after any levels spent meeting requirements */
   startLevel: number;
@@ -498,6 +505,11 @@ export interface ValueCurve {
    * BuildResult.attackDps), if its timing is known
    */
   dps?: Float64Array;
+  /**
+   * The best path that never lowers a stat (no respec), from the same start level; absent in fast
+   * mode and for fixed attributes
+   */
+  path?: ValueCurvePath;
 }
 
 /** The stamina of a movement an attack starts with (a jump, roll, or backstep) */
@@ -894,6 +906,8 @@ export interface BuildResult {
   exact: boolean;
   startValue: number;
   finalValue: number;
+  /** The value at the end of the no-respec path (curve.path), if it has one */
+  pathFinalValue?: number;
   curve: ValueCurve;
   /** Levels gained relative to the current level */
   levels: number;

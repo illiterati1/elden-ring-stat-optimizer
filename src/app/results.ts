@@ -30,6 +30,15 @@ export function getValueAtLevel({ startLevel, values }: ValueCurve, level: numbe
 }
 
 /**
+ * @returns the curve's no-respec path as a curve of its own (so the level helpers read it), or null
+ * if it has none
+ */
+export function getPathCurve(curve: ValueCurve): ValueCurve | null {
+  const { path } = curve;
+  return path ? { startLevel: curve.startLevel, values: path.values, allocations: path.allocations } : null;
+}
+
+/**
  * @returns the leveled attributes that achieve the best value at the given character level, or null
  * if the weapon's requirements can't be met by then
  */

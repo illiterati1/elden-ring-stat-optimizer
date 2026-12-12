@@ -742,6 +742,7 @@ pub fn get_error_result_js(request: JsValue, error: &str) -> Result<JsValue, JsE
 fn result_to_js(mut result: BuildResult) -> Result<JsValue, JsError> {
     let values = std::mem::take(&mut result.curve.values);
     let dps = result.curve.dps.take();
+    let path_values = result.curve.path.as_mut().map(|path| std::mem::take(&mut path.values));
     let js = to_js(&result)?;
     let curve = Reflect::get(&js, &"curve".into()).map_err(|_| JsError::new("no curve"))?;
     let set = |key: &str, value: &[f64]| {
@@ -751,6 +752,11 @@ fn result_to_js(mut result: BuildResult) -> Result<JsValue, JsError> {
     set("values", &values)?;
     if let Some(dps) = dps {
         set("dps", &dps)?;
+    }
+    if let Some(path_values) = path_values {
+        let path = Reflect::get(&curve, &"path".into()).map_err(|_| JsError::new("no path"))?;
+        Reflect::set(&path, &"values".into(), &Float64Array::from(&path_values[..]))
+            .map_err(|_| JsError::new("couldn't set the path's values"))?;
     }
     Ok(js)
 }

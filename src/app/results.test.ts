@@ -5,6 +5,7 @@ import {
   getAllocationAtLevel,
   getAttacksToBreak,
   getDamagePerStamina,
+  getPathCurve,
   getResultStatus,
   getStancePerStamina,
   getValueAtLevel,
@@ -25,6 +26,22 @@ describe("getValueAtLevel", () => {
   it("is null before the requirements can be met, or with no values", () => {
     expect(getValueAtLevel(curve, 9)).toBeNull();
     expect(getValueAtLevel({ startLevel: 10, values: new Float64Array(0) }, 10)).toBeNull();
+  });
+});
+
+describe("getPathCurve", () => {
+  const base = { startLevel: 10, values: Float64Array.of(100, 110, 120) };
+
+  it("is null without a path", () => {
+    expect(getPathCurve(base)).toBeNull();
+  });
+
+  it("reads the path's values and allocations from the curve's start level", () => {
+    const allocations = packAllocations([stats(10), stats(11), stats(12)]);
+    const path = getPathCurve({ ...base, path: { values: Float64Array.of(90, 95, 105), allocations } })!;
+    expect(getValueAtLevel(path, 12)).toBe(105);
+    expect(getValueAtLevel(path, 50)).toBe(105);
+    expect(getAllocationAtLevel(path, 11)).toEqual(stats(11));
   });
 });
 

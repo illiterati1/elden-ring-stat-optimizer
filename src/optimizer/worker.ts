@@ -197,9 +197,11 @@ async function handleRequest({ id, chunk, requests }: WorkerRequest) {
     transfer: results.flatMap((result) =>
       "failed" in result
         ? []
-        : result.curve.dps
-        ? [result.curve.values.buffer, result.curve.dps.buffer]
-        : [result.curve.values.buffer],
+        : [
+            result.curve.values.buffer,
+            ...(result.curve.dps ? [result.curve.dps.buffer] : []),
+            ...(result.curve.path ? [result.curve.path.values.buffer] : []),
+          ],
     ) as ArrayBuffer[],
   });
 }
