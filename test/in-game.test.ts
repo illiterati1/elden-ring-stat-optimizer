@@ -2258,8 +2258,6 @@ describe("Ashes of War", () => {
   });
 
   it("matches Blind Spot, Blinkbolt, and Blood Blade in game", () => {
-    // Tested in game on a Backhand Blade +25 with 99 in every stat on the training dummy: Blind Spot
-    // is one hit of 813 (its two attack rows are alternatives, one per animation), Blinkbolt 186.
     // Blind Spot's stamina: 12 for its step, then 30 on its hit (its step's behavior costs 9, see
     // build_ash_data.py's STAMINA_FITS)
     const weapon = getWeapon("Backhand Blade");
@@ -2287,23 +2285,9 @@ describe("Ashes of War", () => {
         attack: skill(ash),
         ...options,
       });
-    const blindSpot = build("Blind Spot");
-    expect(blindSpot.attackSteps!.flat()).toHaveLength(1);
-    expect(Math.floor(blindSpot.finalValue)).toBe(813);
     expect(skill("Blind Spot").stamina).toEqual([42]);
-    expect(Math.floor(build("Blinkbolt").finalValue)).toBe(186);
-    // Blood Blade: the projectile does 560 and the whole skill 807. Its hits apply blood loss
-    // through their own effects: the slash 55 (with the weapon's status correction, none here) and
-    // the projectile 60.
-    const bloodBlade = build("Blood Blade");
-    const [slash, projectile] = bloodBlade.attackSteps![0];
-    expect(Math.floor(projectile.damage)).toBe(560);
-    // The game rounds each hit down
-    expect(Math.floor(slash.damage) + Math.floor(projectile.damage)).toBe(807);
-    expect(slash.status[AttackPowerType.BLEED]).toBe(55);
-    expect(projectile.status[AttackPowerType.BLEED]).toBe(60);
-    // With Ansbach's set (Wise Man's Mask ×1.05, the other pieces ×1.03, for dynastic skills): 639
-    // and 921, so the pieces add up to ×1.14 rather than multiplying to ×1.148
+    // Ansbach's set (Wise Man's Mask ×1.05, the other pieces ×1.03, for dynastic skills): the pieces
+    // add up to ×1.14 rather than multiplying to ×1.148
     const allBuffs = gameBuffs() as Buff[];
     const ansbach = allBuffs.filter(
       (buff) =>
@@ -2314,11 +2298,8 @@ describe("Ashes of War", () => {
     );
     expect(ansbach).toHaveLength(4);
     const ansbachBuild = build("Blood Blade", getBuffEffects(ansbach, 3));
-    const [ansbachSlash, ansbachProjectile] = ansbachBuild.attackSteps![0];
-    expect(Math.floor(ansbachProjectile.damage)).toBe(639);
     // The active buffs list every piece, though their bonuses are merged
     expect(ansbachBuild.activeBuffs).toEqual(ansbach.map((buff) => buff.name));
-    expect(Math.floor(ansbachSlash.damage) + Math.floor(ansbachProjectile.damage)).toBe(921);
     // Adding the Shard of Alexander (×1.15 for skills): 1058, so it multiplies with the armor's ×1.14
     // (adding them would give about 1042). The calculator gives 1060: the game seems to round each
     // hit down between the two (639 × 1.15 → 734, 282 × 1.15 → 324).
@@ -2375,6 +2356,42 @@ describe("Ashes of War", () => {
     );
     expect(greased.attackStatus![AttackPowerType.BLEED]).toBe(145);
   });
+
+  inGameCases([
+    {
+      name: "Blind Spot on a Backhand Blade",
+      note: "Tested in game on a Backhand Blade +25 with 99 in every stat on the training dummy: Blind Spot is one hit of 813 (its two attack rows are alternatives, one per animation), Blinkbolt 186.",
+      weapon: "Backhand Blade",
+      ash: "Blind Spot",
+      steps: [[813]],
+    },
+    {
+      name: "Blinkbolt on a Backhand Blade",
+      note: "Tested in game on a Backhand Blade +25 with 99 in every stat on the training dummy: Blind Spot is one hit of 813 (its two attack rows are alternatives, one per animation), Blinkbolt 186.",
+      weapon: "Backhand Blade",
+      ash: "Blinkbolt",
+      steps: [[186]],
+    },
+    {
+      name: "Blood Blade on a Backhand Blade",
+      note: "Blood Blade: the projectile does 560 and the whole skill 807. Its hits apply blood loss through their own effects: the slash 55 (with the weapon's status correction, none here) and the projectile 60. The game rounds each hit down",
+      weapon: "Backhand Blade",
+      ash: "Blood Blade",
+      stepLimit: 1,
+      hits: [null, 560],
+      total: 807,
+      bleeds: [[55, 60]],
+    },
+    {
+      name: "Blood Blade on a Backhand Blade with Ansbach's set",
+      note: "With Ansbach's set (Wise Man's Mask ×1.05, the other pieces ×1.03, for dynastic skills): 639 and 921, so the pieces add up to ×1.14 rather than multiplying to ×1.148",
+      weapon: "Backhand Blade",
+      ash: "Blood Blade",
+      buffs: ["Wise Man's Mask", "Ansbach's Attire", "Ansbach's Manchettes", "Ansbach's Boots"],
+      hits: [null, 639],
+      total: 921,
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -2579,184 +2596,237 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Blood Tax, Bloody Slash, and Carian skills in game", () => {
-    // Tested in game on a Longsword +25 with 99 in every stat on the training dummy
-    const weapon = getWeapon("Longsword");
-    const skillSteps = (ash: string, buffs: BuffEffect[] = []) => {
-      const result = getAshAttack(weapon, ash, false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-        buffs,
-      }).attackSteps!;
-    };
-    // Blood Tax: 1320 (417 + 176 + 176 + 551)
-    expect(skillSteps("Blood Tax")[0].map((hit) => hit.damage)).toEqual([417, 176, 176, 551]);
-    // Bloody Slash: one hit of 1656, with 10 stance damage and 60 blood loss (and its animation's
-    // 20 stamina)
-    expect(skillSteps("Bloody Slash")).toEqual([
-      [
-        {
-          damage: 1656,
-          stance: 10,
-          status: { [AttackPowerType.BLEED]: 60 },
-          physicalType: "standard",
-          stamina: 20,
-        },
-      ],
-    ]);
-    // Carian Grandeur: each charge level is one hit (level 1 1132 with 20 stance, level 2 1620 with
-    // 30, level 3 2058 with 45), not the uncharged hit and then the charged one
-    const level = (n: number) => skillSteps(withFollowUp("Carian Grandeur", `Level ${n}`)).flat();
-    expect(level(1).map(({ damage, stance }) => [damage, stance])).toEqual([[1132, 20]]);
-    // Carian Sovereignty is cast again as a follow-up, chosen as a chain: uncharged 1620 then 1620,
-    // charged 2282 (821 of it the projectile) then 2058
-    const chainSteps = (chain: string) =>
-      skillSteps(withFollowUp("Carian Sovereignty", `${chain} chain`)).map((step) =>
-        step.map((hit) => hit.damage),
-      );
-    expect(chainSteps("Uncharged")).toEqual([[1620], [1620]]);
-    // Flame Skewer is a chain: 822 (with its own 95 fire weapon buff), then the R2 for 1460 in total
-    expect(
-      skillSteps(withFollowUp("Flame Skewer", " chain")).map((step) =>
-        step.reduce((sum, hit) => sum + hit.damage, 0),
-      ),
-    ).toEqual([822, 1460 - 822]);
-    // Flame Spear uncharged: its thrust gets its own 95 fire weapon buff too, 395, and the projectile
-    // 507 (902 in total)
-    expect(
-      skillSteps(withFollowUp("Flame Spear", "Uncharged"))[0].map((hit) => hit.damage),
-    ).toEqual([395, 507]);
-    // With the Winged Serpent Helm (×1.1 for fire knight skills): 992 (434 + 558)
-    const helm = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Winged Serpent Helm");
-    const helmed = skillSteps(withFollowUp("Flame Spear", "Uncharged"), getBuffEffects(helm, 3));
-    expect(helmed[0].reduce((sum, hit) => sum + hit.damage, 0)).toBe(992);
-    // Charged: 1311 (638 thrust with the buff, 673 projectile)
-    expect(skillSteps(withFollowUp("Flame Spear", "Charged"))[0].map((hit) => hit.damage)).toEqual([
-      638, 673,
-    ]);
-    // Flaming Strike is a chain: the projectile 656, then the R2 with its own 90 fire weapon buff,
-    // 1622 in total
-    expect(
-      skillSteps(withFollowUp("Flaming Strike", " chain")).map((step) =>
-        step.map((hit) => hit.damage),
-      ),
-    ).toEqual([[656], [1622 - 656]]);
-    // Glintblade Phalanx is a chain: 4 glintblades (203 each, 812), then the R2 848
-    expect(skillSteps(withFollowUp("Glintblade Phalanx", " chain"))).toMatchObject([
-      [{ damage: 203 }, { damage: 203 }, { damage: 203 }, { damage: 203 }],
-      [{ damage: 848 }],
-    ]);
-    // Glintstone Pebble is a chain: the pebble 691, then the R2 948
-    expect(skillSteps(withFollowUp("Glintstone Pebble", " chain"))).toMatchObject([
-      [{ damage: 691 }],
-      [{ damage: 948 }],
-    ]);
-    // Hoarah Loux's Earthshaker is a chain: its roar (stance only) and first slam 1075, then its second
-    // slam 1222
-    expect(skillSteps(withFollowUp("Hoarah Loux's Earthshaker", " chain"))).toMatchObject([
-      [
-        { damage: 0, kind: "Initial Roar" },
-        { damage: 0, kind: "Roar Tick" },
-        { damage: 0, kind: "Roar Tick" },
-        { damage: 1075 },
-      ],
-      [{ damage: 1222 }],
-    ]);
-    // Hoarfrost Stomp: the ice spikes 154 and the shatter 489, and 180 frost, the ice spikes' 70 and
-    // the shatter's 110
-    const hoarfrost = skillSteps("Hoarfrost Stomp")[0];
-    expect(hoarfrost.map((hit) => hit.damage)).toEqual([154, 489]);
-    expect(hoarfrost.reduce((sum, hit) => sum + (hit.status[AttackPowerType.FROST] ?? 0), 0)).toBe(
-      180,
-    );
-    // Kick: 45, its 30 flat physical times 4 for the upgrade level, without stat scaling, and 6 stance
-    expect(skillSteps("Kick")).toMatchObject([[{ damage: 45, stance: 6 }]]);
-    // Lightning Ram: one hit of 551 a ram, then its recast, which chains into itself indefinitely
-    expect(skillSteps("Lightning Ram")).toMatchObject([[{ damage: 551 }], [{ damage: 551 }]]);
-    // Lightning Slash: the stomp 96, the slash 921 with its own 85 lightning weapon buff, and the
-    // bullet 554 (1571 in total; its water AoE only hits in water)
-    expect(skillSteps("Lightning Slash")[0].map((hit) => hit.damage)).toEqual([96, 921, 554]);
-    // Lion's Claw: one hit of 1273 with 30 stance
-    expect(skillSteps("Lion's Claw")).toMatchObject([[{ damage: 1273, stance: 30 }]]);
+  inGameCases([
     {
-      // Poison Moth Flight on a Poison Longsword +25 (tested in game): 706 with a flat 250 poison,
-      // and on a poisoned target 4666, the extra 5% of the training dummy's 74212 HP plus 250
-      const weapon = getWeapon("Poison Longsword");
-      const moth = (target: string) => {
-        const result = getAshAttack(weapon, withFollowUp("Poison Moth Flight", target), false);
-        if (!("attack" in result)) throw new Error(result.unavailableReason);
-        return optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: result.attack,
-          enemyHp: 74212,
-        });
-      };
-      const plain = moth("Unpoisoned target");
-      expect(plain.finalValue).toBe(706);
-      expect(plain.attackSteps![0][0].status[AttackPowerType.POISON]).toBe(250);
-      expect(moth("Poisoned target").finalValue).toBe(4666);
-    }
-    // Poisonous Mist: the weapon hit 902 with 60 poison (its own buff's), the mist burst 60, and the
-    // cloud 120 a tick, 5 times (720 in all, tested in game)
-    expect(
-      skillSteps("Poisonous Mist")[0].map((hit) => [
-        hit.damage,
-        hit.status[AttackPowerType.POISON],
-      ]),
-    ).toEqual([
-      [902, 60],
-      [0, 60],
-      [0, 120],
-    ]);
-    // Impaling Thrust: one hit of 992 with 30 stance
-    expect(skillSteps("Impaling Thrust")).toMatchObject([[{ damage: 992, stance: 30 }]]);
-    // Double Slash is a chain too: 962 in 2 hits, then 3 more for 2342 in total, then 1 more for 3105
-    const doubleSlash = skillSteps(withFollowUp("Double Slash", " chain"));
-    expect(doubleSlash.map((step) => step.length)).toEqual([2, 3, 1]);
-    expect(doubleSlash.map((step) => step.reduce((sum, hit) => sum + hit.damage, 0))).toEqual([
-      962,
-      2342 - 962,
-      3105 - 2342,
-    ]);
-    const charged = chainSteps("Charged");
-    expect(charged[0].reduce((sum, damage) => sum + damage, 0)).toBe(2282);
-    expect(charged[0]).toContain(821);
-    expect(charged[1]).toEqual([2058]);
+      name: "Blood Tax on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Blood Tax: 1320 (417 + 176 + 176 + 551)",
+      weapon: "Longsword",
+      ash: "Blood Tax",
+      hits: [417, 176, 176, 551],
+    },
+    {
+      name: "Bloody Slash on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Bloody Slash: one hit of 1656, with 10 stance damage and 60 blood loss (and its animation's 20 stamina)",
+      weapon: "Longsword",
+      ash: "Bloody Slash",
+      steps: [[1656]],
+      stances: [[10]],
+      staminas: [[20]],
+      bleeds: [[60]],
+      hitProps: [[{ physicalType: "standard" }]],
+    },
+    {
+      name: "Carian Grandeur level 1 on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Carian Grandeur: each charge level is one hit (level 1 1132 with 20 stance, level 2 1620 with 30, level 3 2058 with 45), not the uncharged hit and then the charged one",
+      weapon: "Longsword",
+      ash: { ash: "Carian Grandeur", followUp: "Level 1" },
+      steps: [[1132]],
+      stances: [[20]],
+    },
+    {
+      name: "Carian Grandeur level 2 on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Carian Grandeur: each charge level is one hit (level 1 1132 with 20 stance, level 2 1620 with 30, level 3 2058 with 45), not the uncharged hit and then the charged one",
+      weapon: "Longsword",
+      ash: { ash: "Carian Grandeur", followUp: "Level 2" },
+      steps: [[1620]],
+      stances: [[30]],
+    },
+    {
+      name: "Carian Grandeur level 3 on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Carian Grandeur: each charge level is one hit (level 1 1132 with 20 stance, level 2 1620 with 30, level 3 2058 with 45), not the uncharged hit and then the charged one",
+      weapon: "Longsword",
+      ash: { ash: "Carian Grandeur", followUp: "Level 3" },
+      steps: [[2058]],
+      stances: [[45]],
+    },
+    {
+      name: "Carian Sovereignty's uncharged chain on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Carian Sovereignty is cast again as a follow-up, chosen as a chain: uncharged 1620 then 1620, charged 2282 (821 of it the projectile) then 2058",
+      weapon: "Longsword",
+      ash: { ash: "Carian Sovereignty", followUp: "Uncharged chain" },
+      steps: [[1620], [1620]],
+    },
+    {
+      name: "Carian Sovereignty's charged chain on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Carian Sovereignty is cast again as a follow-up, chosen as a chain: uncharged 1620 then 1620, charged 2282 (821 of it the projectile) then 2058",
+      weapon: "Longsword",
+      ash: { ash: "Carian Sovereignty", followUp: "Charged chain" },
+      steps: [[1461, 821], [2058]],
+    },
+    {
+      name: "Flame Skewer on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Flame Skewer is a chain: 822 (with its own 95 fire weapon buff), then the R2 for 1460 in total",
+      weapon: "Longsword",
+      ash: { ash: "Flame Skewer", followUp: " chain" },
+      steps: [[822], [638]],
+    },
+    {
+      name: "Flame Spear uncharged on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Flame Spear uncharged: its thrust gets its own 95 fire weapon buff too, 395, and the projectile 507 (902 in total)",
+      weapon: "Longsword",
+      ash: { ash: "Flame Spear", followUp: "Uncharged" },
+      hits: [395, 507],
+    },
+    {
+      name: "Flame Spear uncharged on a Longsword with the Winged Serpent Helm",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. With the Winged Serpent Helm (×1.1 for fire knight skills): 992 (434 + 558)",
+      weapon: "Longsword",
+      ash: { ash: "Flame Spear", followUp: "Uncharged" },
+      buffs: ["Winged Serpent Helm"],
+      total: 992,
+    },
+    {
+      name: "Flame Spear charged on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Charged: 1311 (638 thrust with the buff, 673 projectile)",
+      weapon: "Longsword",
+      ash: { ash: "Flame Spear", followUp: "Charged" },
+      hits: [638, 673],
+    },
+    {
+      name: "Flaming Strike on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Flaming Strike is a chain: the projectile 656, then the R2 with its own 90 fire weapon buff, 1622 in total",
+      weapon: "Longsword",
+      ash: { ash: "Flaming Strike", followUp: " chain" },
+      steps: [[656], [966]],
+    },
+    {
+      name: "Glintblade Phalanx on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Glintblade Phalanx is a chain: 4 glintblades (203 each, 812), then the R2 848",
+      weapon: "Longsword",
+      ash: { ash: "Glintblade Phalanx", followUp: " chain" },
+      steps: [[203, 203, 203, 203], [848]],
+    },
+    {
+      name: "Glintstone Pebble on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Glintstone Pebble is a chain: the pebble 691, then the R2 948",
+      weapon: "Longsword",
+      ash: { ash: "Glintstone Pebble", followUp: " chain" },
+      steps: [[691], [948]],
+    },
+    {
+      name: "Hoarah Loux's Earthshaker on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Hoarah Loux's Earthshaker is a chain: its roar (stance only) and first slam 1075, then its second slam 1222",
+      weapon: "Longsword",
+      ash: { ash: "Hoarah Loux's Earthshaker", followUp: " chain" },
+      steps: [[0, 0, 0, 1075], [1222]],
+      hitProps: [
+        [{ kind: "Initial Roar" }, { kind: "Roar Tick" }, { kind: "Roar Tick" }, {}],
+        [{}],
+      ],
+    },
+    {
+      name: "Hoarfrost Stomp on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Hoarfrost Stomp: the ice spikes 154 and the shatter 489, and 180 frost, the ice spikes' 70 and the shatter's 110",
+      weapon: "Longsword",
+      ash: "Hoarfrost Stomp",
+      hits: [154, 489],
+      hitProps: [
+        [{ status: { [AttackPowerType.FROST]: 70 } }, { status: { [AttackPowerType.FROST]: 110 } }],
+      ],
+    },
+    {
+      name: "Kick on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Kick: 45, its 30 flat physical times 4 for the upgrade level, without stat scaling, and 6 stance",
+      weapon: "Longsword",
+      ash: "Kick",
+      steps: [[45]],
+      stances: [[6]],
+    },
+    {
+      name: "Lightning Ram on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Lightning Ram: one hit of 551 a ram, then its recast, which chains into itself indefinitely",
+      weapon: "Longsword",
+      ash: "Lightning Ram",
+      steps: [[551], [551]],
+    },
+    {
+      name: "Lightning Slash on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Lightning Slash: the stomp 96, the slash 921 with its own 85 lightning weapon buff, and the bullet 554 (1571 in total; its water AoE only hits in water)",
+      weapon: "Longsword",
+      ash: "Lightning Slash",
+      hits: [96, 921, 554],
+    },
+    {
+      name: "Lion's Claw on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Lion's Claw: one hit of 1273 with 30 stance",
+      weapon: "Longsword",
+      ash: "Lion's Claw",
+      steps: [[1273]],
+      stances: [[30]],
+    },
+    {
+      name: "Poison Moth Flight on a Poison Longsword",
+      note: "Poison Moth Flight on a Poison Longsword +25 (tested in game): 706 with a flat 250 poison, and on a poisoned target 4666, the extra 5% of the training dummy's 74212 HP plus 250",
+      weapon: "Poison Longsword",
+      ash: { ash: "Poison Moth Flight", followUp: "Unpoisoned target" },
+      enemy: { defense: 123.2, hp: 74212 },
+      steps: [[706]],
+      hitProps: [[{ status: { [AttackPowerType.POISON]: 250 } }]],
+    },
+    {
+      name: "Poison Moth Flight on a Poison Longsword's poisoned target",
+      note: "Poison Moth Flight on a Poison Longsword +25 (tested in game): 706 with a flat 250 poison, and on a poisoned target 4666, the extra 5% of the training dummy's 74212 HP plus 250",
+      weapon: "Poison Longsword",
+      ash: { ash: "Poison Moth Flight", followUp: "Poisoned target" },
+      enemy: { defense: 123.2, hp: 74212 },
+      total: 4666,
+    },
+    {
+      name: "Poisonous Mist on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Poisonous Mist: the weapon hit 902 with 60 poison (its own buff's), the mist burst 60, and the cloud 120 a tick, 5 times (720 in all, tested in game)",
+      weapon: "Longsword",
+      ash: "Poisonous Mist",
+      hits: [902, 0, 0],
+      hitProps: [
+        [
+          { status: { [AttackPowerType.POISON]: 60 } },
+          { status: { [AttackPowerType.POISON]: 60 } },
+          { status: { [AttackPowerType.POISON]: 120 } },
+        ],
+      ],
+    },
+    {
+      name: "Impaling Thrust on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Impaling Thrust: one hit of 992 with 30 stance",
+      weapon: "Longsword",
+      ash: "Impaling Thrust",
+      steps: [[992]],
+      stances: [[30]],
+    },
+    {
+      name: "Double Slash on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy. Double Slash is a chain too: 962 in 2 hits, then 3 more for 2342 in total, then 1 more for 3105",
+      weapon: "Longsword",
+      ash: { ash: "Double Slash", followUp: " chain" },
+      steps: [[441, 521], [393, 405, 582], [763]],
+    },
+  ]);
+
+  it("gives Carian Greatsword's charged version only its own hits", () => {
     // Carian Greatsword's charged version is the same: only its own hits, not the uncharged ones too
+    const weapon = getWeapon("Longsword");
+    const result = getAshAttack(weapon, withFollowUp("Carian Greatsword", "Charged"), false);
+    if (!("attack" in result)) throw new Error(result.unavailableReason);
     const greatswordCharged = ashes.skills["Carian Greatsword"].generic!.followUps.find(
       (followUp) => followUp.label === "Charged",
     )!;
-    expect(skillSteps(withFollowUp("Carian Greatsword", "Charged")).flat()).toHaveLength(
-      greatswordCharged.hits.length,
-    );
-    expect(level(2).map(({ damage, stance }) => [damage, stance])).toEqual([[1620, 30]]);
-    expect(level(3).map(({ damage, stance }) => [damage, stance])).toEqual([[2058, 45]]);
+    const build = optimizeBuild({
+      weapon,
+      regularUpgradeLevel: 25,
+      twoHanding: false,
+      startLevel: 9,
+      currentLevel: 9,
+      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+      bonusAttributes: noBonus,
+      objective: "totalAttack",
+      defenses: Object.fromEntries(
+        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+      ),
+      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
+      limits: { ...noLimits, maxLevels: 0 },
+      attack: result.attack,
+    });
+    expect(build.attackSteps!.flat()).toHaveLength(greatswordCharged.hits.length);
   });
 
   ng1DummyCases([

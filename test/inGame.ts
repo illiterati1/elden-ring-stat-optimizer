@@ -86,6 +86,21 @@ export const MARGIT: Enemy = {
   physicalNegation: { slash: -10 },
 };
 
+/** An Ash of War's attack by name, or one of its follow-ups or chains (`withFollowUp`) */
+function ashAttackOf(
+  weapon: Weapon,
+  ash: string | { ash: string; followUp: string },
+  twoHanding: boolean,
+): AttackData {
+  const result = getAshAttack(
+    weapon,
+    typeof ash === "string" ? ash : withFollowUp(ash.ash, ash.followUp),
+    twoHanding,
+  );
+  if (!("attack" in result)) throw new Error(result.unavailableReason);
+  return result.attack;
+}
+
 export interface InGameCase {
   /** The test's name, after "matches ... in game" */
   name: string;
@@ -96,7 +111,9 @@ export interface InGameCase {
   upgrade?: number;
   /** Default false */
   twoHanding?: boolean;
-  attack: AttackChoice;
+  attack?: AttackChoice;
+  /** An Ash of War by name, or one of its follow-ups or chains, instead of `attack` (`withFollowUp`) */
+  ash?: string | { ash: string; followUp: string };
   /** How much the attack's chain is weighted towards the first hit (getAttackData's argument); default 0 */
   chainWeight?: number;
   /** Whether the attack's chains are summed (getAttackData's argument); default false */
@@ -135,6 +152,8 @@ export interface InGameCase {
   firstHits?: number[];
   /** Every hit of every step, added up */
   allTotal?: number;
+  /** What each hit's object has beyond its damage (its kind, physical type, status), as a subset, in each step */
+  hitProps?: Record<string, unknown>[][];
 }
 
 const noLimits = {
@@ -163,6 +182,7 @@ type Request = Omit<
   | "bleeds"
   | "firstHits"
   | "allTotal"
+  | "hitProps"
 >;
 
 /** What each hit of each step does, as the engine has it (damage includes any percentage of max HP) */
@@ -170,15 +190,14 @@ function stepsOf(c: Request) {
   const weapon: Weapon = getWeapon(c.weapon);
   const twoHanding = c.twoHanding ?? false;
   const enemy = c.enemy ?? DUMMY;
-  let attack = getAttackData(
-    weapon,
-    c.attack,
-    twoHanding,
-    c.chainWeight ?? 0,
-    c.sumChains ?? false,
-  );
-  if (!attack)
+  let attack: AttackData | undefined;
+  if (c.ash !== undefined) attack = ashAttackOf(weapon, c.ash, twoHanding);
+  else if (c.attack !== undefined) {
+    attack = getAttackData(weapon, c.attack, twoHanding, c.chainWeight ?? 0, c.sumChains ?? false);
+  }
+  if (!attack) {
     throw new Error(`${c.weapon} has no ${c.attack}${twoHanding ? " (two handed)" : ""}`);
+  }
   let offhand;
   if (c.offhand) {
     const offhandWeapon = getWeapon(c.offhand.weapon);
@@ -227,6 +246,7 @@ function stepsOf(c: Request) {
       stance: hit.stance,
       stamina: hit.stamina,
       bleed: Math.floor(hit.status[AttackPowerType.BLEED] ?? 0),
+      hit,
     })),
   );
 }
@@ -251,6 +271,7 @@ export function inGameCases(cases: InGameCase[]) {
         bleeds,
         firstHits,
         allTotal,
+        hitProps,
         ...request
       } = rest;
       const all = stepsOf(request).slice(0, stepLimit);
@@ -275,7 +296,19 @@ export function inGameCases(cases: InGameCase[]) {
       if (allTotal !== undefined) {
         expect(all.flat().reduce((sum, hit) => sum + hit.damage, 0)).toBe(allTotal);
       }
-      const checks = [hits, total, stance, steps, stances, staminas, bleeds, firstHits, allTotal];
+      if (hitProps) expect(all.map((hits) => hits.map((hit) => hit.hit))).toMatchObject(hitProps);
+      const checks = [
+        hits,
+        total,
+        stance,
+        steps,
+        stances,
+        staminas,
+        bleeds,
+        firstHits,
+        allTotal,
+        hitProps,
+      ];
       if (checks.every((check) => check === undefined)) {
         throw new Error("A case needs something to check");
       }
@@ -375,13 +408,7 @@ export function onNg1Dummy(spec: Ng1DummySpec) {
       ? withOffhandRows(data, weapon.weaponName, getWeapon(spec.offhand!.weapon).weaponName)
       : data;
   } else {
-    const result = getAshAttack(
-      weapon,
-      typeof ash === "string" ? ash : withFollowUp(ash.ash, ash.followUp),
-      twoHanding,
-    );
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    attack = result.attack;
+    attack = ashAttackOf(weapon, ash, twoHanding);
   }
   const passive = (gameBuffs() as Buff[]).find(
     (buff) => buff.kind === "offhand" && buff.name === weapon.weaponName,
