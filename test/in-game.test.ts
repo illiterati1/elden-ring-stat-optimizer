@@ -10669,193 +10669,139 @@ describe("Ashes of War", () => {
     expect(warCry({ seconds: 0.5 })).toEqual({ unavailableReason: tooSlowReason, shown: true });
   });
 
-  it("matches Spinning Guillotine in game", () => {
-    // The Putrescence Cleaver's skill, and its L2 (repeatable) and R2 follow-ups on their own. Tested in
-    // game at +25 with 99 in every stat on the training dummy (damage, stance, and status)
-    const weapon = getWeapon("Putrescence Cleaver");
-    const versions = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!ash || !("attack" in ash)) throw new Error();
-      return [
-        variant?.label,
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps![0].map((hit) => [
-          Math.floor(hit.damage),
-          hit.stance,
-          hit.status[AttackPowerType.FROST],
-        ]),
-      ];
-    });
-    expect(versions).toEqual([
-      ["Spinning Guillotine", [[1478, 16.5, 55]]],
-      [
-        "Spinning Guillotine (chainable L2 follow-up)",
-        [
-          [646, 5.5, 55],
-          [656, 2.75, 55],
-          [688, 5.5, 55],
-        ],
-      ],
-      [
-        "Spinning Guillotine (R2 follow-up)",
-        [
-          [677, 8.25, 55],
-          [698, 8.25, 55],
-          [772, 16.5, 55],
-        ],
-      ],
+  inGameCases([
+    {
+      name: "Spinning Guillotine on a Putrescence Cleaver",
+      note: "The Putrescence Cleaver's skill, and its L2 (repeatable) and R2 follow-ups on their own. Tested in game at +25 with 99 in every stat on the training dummy (damage, stance, and status)",
+      weapon: "Putrescence Cleaver",
+      ash: "Lion's Claw",
+      steps: [[1478]],
+      stances: [[16.5]],
+      exactStatuses: { [AttackPowerType.FROST]: [[55]] },
+    },
+    {
+      name: "Spinning Guillotine's chainable L2 follow-up on a Putrescence Cleaver",
+      note: "The Putrescence Cleaver's skill, and its L2 (repeatable) and R2 follow-ups on their own. Tested in game at +25 with 99 in every stat on the training dummy (damage, stance, and status)",
+      weapon: "Putrescence Cleaver",
+      ash: { ash: "Spinning Guillotine", followUp: "chainable L2 follow-up" },
+      steps: [[646, 656, 688]],
+      stances: [[5.5, 2.75, 5.5]],
+      exactStatuses: { [AttackPowerType.FROST]: [[55, 55, 55]] },
+    },
+    {
+      name: "Spinning Guillotine's R2 follow-up on a Putrescence Cleaver",
+      note: "The Putrescence Cleaver's skill, and its L2 (repeatable) and R2 follow-ups on their own. Tested in game at +25 with 99 in every stat on the training dummy (damage, stance, and status)",
+      weapon: "Putrescence Cleaver",
+      ash: { ash: "Spinning Guillotine", followUp: "R2 follow-up" },
+      steps: [[677, 698, 772]],
+      stances: [[8.25, 8.25, 16.5]],
+      exactStatuses: { [AttackPowerType.FROST]: [[55, 55, 55]] },
+    },
+  ]);
+
+  it("has Spinning Guillotine with L2 and R2 follow-ups", () => {
+    const variants = getAshAttacks(getWeapon("Putrescence Cleaver"), "Lion's Claw", false);
+    expect(variants.map(({ variant }) => variant?.label)).toEqual([
+      "Spinning Guillotine",
+      "Spinning Guillotine (chainable L2 follow-up)",
+      "Spinning Guillotine (R2 follow-up)",
     ]);
   });
 
-  it("matches the Envoy's Horn's Oracular Bubble in game", () => {
-    // Its fixed skill hits with its bubble or its burst, not both; recast, the same bubble (a chain,
-    // as on the NG+1 dummy, below). Tested in game at +10 with 99 in every stat on the training dummy
-    const weapon = getWeapon("Envoy's Horn");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(
-      build.attackSteps!.map((step) => step.map((hit) => [Math.floor(hit.damage), hit.stance])),
-    ).toEqual([[[639, 5.2]], [[639, 5.2]], [[639, 5.2]]]);
+  inGameCases([
+    {
+      name: "the Envoy's Horn's Oracular Bubble",
+      note: "Its fixed skill hits with its bubble or its burst, not both; recast, the same bubble (a chain, as on the NG+1 dummy, below). Tested in game at +10 with 99 in every stat on the training dummy",
+      weapon: "Envoy's Horn",
+      ash: "Lion's Claw",
+      steps: [[639], [639], [639]],
+      stances: [[5.2], [5.2], [5.2]],
+    },
+    {
+      name: "the Envoy's Horn's Oracular Bubble with the Envoy Crown",
+      note: "With the Envoy Crown (×1.15 for horns' attacks), also right in game",
+      weapon: "Envoy's Horn",
+      ash: "Lion's Claw",
+      buffs: ["Envoy Crown"],
+      hits: [735],
+    },
+  ]);
+
+  it("has the Envoy's Greathorn's Great Oracular Bubble as one step of one hit", () => {
     // The Envoy's Greathorn's Great Oracular Bubble too (tested in game)
     const great = getAshAttack(getWeapon("Envoy's Greathorn"), "Lion's Claw", false);
     if (!("attack" in great)) throw new Error(great.unavailableReason);
     expect(great.attack.steps.map((step) => step.length)).toEqual([1]);
-    // With the Envoy Crown (×1.15 for horns' attacks), also right in game
-    const crown = getBuffEffects(
-      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Envoy Crown"),
-      3,
-    );
-    expect(
-      Math.floor(
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: result.attack,
-          buffs: crown,
-        }).attackSteps![0][0].damage,
-      ),
-    ).toBe(735);
   });
 
-  it("matches Flower Dragonbolt in game", () => {
-    // The Flowerstone Gavel's skill, uncharged and charged. Tested in game at +10 with 99 in every
-    // stat on the training dummy, and with the Godfrey Icon (which only boosts the charged one)
-    const weapon = getWeapon("Flowerstone Gavel");
-    const icon = getBuffEffects(
-      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Godfrey Icon"),
-      3,
-    );
-    const versions = (buffs: BuffEffect[]) =>
-      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-        if (!ash || !("attack" in ash)) throw new Error();
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-            buffs,
-          }).attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance]),
-        ];
-      });
-    expect(versions([])).toEqual([
-      ["Uncharged", [[1017, 5]]],
-      ["Charged", [[1340, 5]]],
-    ]);
-    expect(versions(icon)).toEqual([
-      ["Uncharged", [[1017, 5]]],
-      ["Charged", [[1541, 5]]],
-    ]);
+  inGameCases([
+    {
+      name: "Flower Dragonbolt, uncharged, on a Flowerstone Gavel",
+      note: "The Flowerstone Gavel's skill, uncharged and charged. Tested in game at +10 with 99 in every stat on the training dummy, and with the Godfrey Icon (which only boosts the charged one)",
+      weapon: "Flowerstone Gavel",
+      ash: { ash: "Flower Dragonbolt", followUp: "Uncharged" },
+      steps: [[1017]],
+      stances: [[5]],
+    },
+    {
+      name: "Flower Dragonbolt, charged, on a Flowerstone Gavel",
+      note: "The Flowerstone Gavel's skill, uncharged and charged. Tested in game at +10 with 99 in every stat on the training dummy, and with the Godfrey Icon (which only boosts the charged one)",
+      weapon: "Flowerstone Gavel",
+      ash: { ash: "Flower Dragonbolt", followUp: "Charged" },
+      steps: [[1340]],
+      stances: [[5]],
+    },
+    {
+      name: "Flower Dragonbolt, uncharged, with the Godfrey Icon on a Flowerstone Gavel",
+      note: "The Flowerstone Gavel's skill, uncharged and charged. Tested in game at +10 with 99 in every stat on the training dummy, and with the Godfrey Icon (which only boosts the charged one)",
+      weapon: "Flowerstone Gavel",
+      ash: { ash: "Flower Dragonbolt", followUp: "Uncharged" },
+      buffs: ["Godfrey Icon"],
+      steps: [[1017]],
+      stances: [[5]],
+    },
+    {
+      name: "Flower Dragonbolt, charged, with the Godfrey Icon on a Flowerstone Gavel",
+      note: "The Flowerstone Gavel's skill, uncharged and charged. Tested in game at +10 with 99 in every stat on the training dummy, and with the Godfrey Icon (which only boosts the charged one)",
+      weapon: "Flowerstone Gavel",
+      ash: { ash: "Flower Dragonbolt", followUp: "Charged" },
+      buffs: ["Godfrey Icon"],
+      steps: [[1541]],
+      stances: [[5]],
+    },
+  ]);
+
+  it("has Flower Dragonbolt as an uncharged and a charged version", () => {
+    const variants = getAshAttacks(getWeapon("Flowerstone Gavel"), "Lion's Claw", false);
+    expect(variants.map(({ variant }) => variant?.short)).toEqual(["Uncharged", "Charged"]);
   });
 
-  it("matches Gold Breaker, the Nox Flowing Hammer's Flowing Form, and Claw Flick in game", () => {
-    // Tested in game at +25 with 99 in every stat on the training dummy (Marika's Hammer and the
-    // Ringed Finger at +10). Claw Flick's first hit only does stance damage (13)
-    const hits = (name: string) => {
-      const weapon = getWeapon(name);
-      const result = getAshAttack(weapon, "Lion's Claw", false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance]);
-    };
-    expect(hits("Marika's Hammer")).toEqual([
-      [633, 26.65],
-      [1993, 16.25],
-    ]);
-    expect(hits("Nox Flowing Hammer")).toEqual([
-      [662, 9.75],
-      [739, 9.75],
-    ]);
-    expect(hits("Ringed Finger")).toEqual([
-      [0, 13],
-      [1640, 26],
-    ]);
-  });
+  inGameCases([
+    {
+      name: "Gold Breaker on a Marika's Hammer",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy (Marika's Hammer and the Ringed Finger at +10). Claw Flick's first hit only does stance damage (13)",
+      weapon: "Marika's Hammer",
+      ash: "Lion's Claw",
+      hits: [633, 1993],
+      stance: [26.65, 16.25],
+    },
+    {
+      name: "the Nox Flowing Hammer's Flowing Form",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy (Marika's Hammer and the Ringed Finger at +10). Claw Flick's first hit only does stance damage (13)",
+      weapon: "Nox Flowing Hammer",
+      ash: "Lion's Claw",
+      hits: [662, 739],
+      stance: [9.75, 9.75],
+    },
+    {
+      name: "Claw Flick on a Ringed Finger",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy (Marika's Hammer and the Ringed Finger at +10). Claw Flick's first hit only does stance damage (13)",
+      weapon: "Ringed Finger",
+      ash: "Lion's Claw",
+      hits: [0, 1640],
+      stance: [13, 26],
+    },
+  ]);
 
   it("matches Blinkbolt: Twinaxe on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-29 13-05-16, +10, one handed, five #1s and three #2s):
@@ -11031,55 +10977,52 @@ describe("Ashes of War", () => {
     });
   });
 
-  it("matches Spinning Guillotine on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-13-47, the Putrescence Cleaver +10, one handed):
-    // its spin 1606 with 16.5 stance and 55 frost 62-63 frames into its animation (62 here), 23
-    // stamina at 61-62; its L2 follow-up 83-84 frames into it (84 here), 673, 684 and 719 with 5.5,
-    // 2.75 and 5.5 stance and 55 frost each 41, 88-89 and 122-124 frames in (40, 88 and 122 here), 11
-    // stamina at each window and 7 FP, again 140 frames into itself (140); its R2 follow-up 139
-    // frames into the L2 one (140), 708, 731 and 813 with 8.25, 8.25 and 16.5 at 70-71, 100-101 and
-    // 120-121 (70, 100 and 120), 8, 8 and 21 stamina, 7 FP; the spin again 178 frames into it (178).
-    // On the frostbitten dummy (×1.2): the spin 1927, the L2 follow-up's 807, 821 and 863, the R2's
-    // 849, 877 and 976. Rolled out 103 frames into the spin (104 here), 147 into the L2 follow-up
-    // (148) and 157 into the R2 (158)
-    const guillotine = (version: string) =>
-      loggedOnNg1Dummy("Putrescence Cleaver", withFollowUp("Spinning Guillotine", version));
-    expect(loggedOnNg1Dummy("Putrescence Cleaver", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Spinning Guillotine on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-13-47, the Putrescence Cleaver +10, one handed): its spin 1606 with 16.5 stance and 55 frost 62-63 frames into its animation (62 here), 23 stamina at 61-62; its L2 follow-up 83-84 frames into it (84 here), 673, 684 and 719 with 5.5, 2.75 and 5.5 stance and 55 frost each 41, 88-89 and 122-124 frames in (40, 88 and 122 here), 11 stamina at each window and 7 FP, again 140 frames into itself (140); its R2 follow-up 139 frames into the L2 one (140), 708, 731 and 813 with 8.25, 8.25 and 16.5 at 70-71, 100-101 and 120-121 (70, 100 and 120), 8, 8 and 21 stamina, 7 FP; the spin again 178 frames into it (178). On the frostbitten dummy (×1.2): the spin 1927, the L2 follow-up's 807, 821 and 863, the R2's 849, 877 and 976. Rolled out 103 frames into the spin (104 here), 147 into the L2 follow-up (148) and 157 into the R2 (158)",
+      weapon: "Putrescence Cleaver",
+      ash: "Lion's Claw",
       hits: [[[1606, 16.5]]],
       hitFrames: [[64]],
       stamina: [23],
       cycles: [84],
       rolls: [104],
-    });
-    const l2 = guillotine("chainable L2 follow-up");
-    expect(l2).toMatchObject({
-      hits: [
-        [
-          [673, 5.5],
-          [684, 2.75],
-          [719, 5.5],
-        ],
+      and: [
+        {
+          weapon: "Putrescence Cleaver",
+          ash: { ash: "Spinning Guillotine", followUp: "chainable L2 follow-up" },
+          hits: [
+            [
+              [673, 5.5],
+              [684, 2.75],
+              [719, 5.5],
+            ],
+          ],
+          hitFrames: [[42, 90, 124]],
+          stamina: [33],
+          cycles: [140],
+          rolls: [148],
+          statuses: { [AttackPowerType.FROST]: [[55, 55, 55]] },
+        },
+        {
+          weapon: "Putrescence Cleaver",
+          ash: { ash: "Spinning Guillotine", followUp: "R2 follow-up" },
+          hits: [
+            [
+              [708, 8.25],
+              [731, 8.25],
+              [813, 16.5],
+            ],
+          ],
+          hitFrames: [[72, 102, 122]],
+          stamina: [37],
+          cycles: [178],
+          rolls: [158],
+        },
       ],
-      hitFrames: [[42, 90, 124]],
-      stamina: [33],
-      cycles: [140],
-      rolls: [148],
-    });
-    expect(l2.steps[0].map((hit) => hit.status[AttackPowerType.FROST])).toEqual([55, 55, 55]);
-    expect(guillotine("R2 follow-up")).toMatchObject({
-      hits: [
-        [
-          [708, 8.25],
-          [731, 8.25],
-          [813, 16.5],
-        ],
-      ],
-      hitFrames: [[72, 102, 122]],
-      stamina: [37],
-      cycles: [178],
-      rolls: [158],
-    });
-  });
+    },
+  ]);
 
   it("matches Oracular Bubble on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-29 13-16-14, the Envoy's Horn +10, one handed, L2
