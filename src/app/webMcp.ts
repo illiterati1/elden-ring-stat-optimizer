@@ -73,6 +73,7 @@ const viewSettings = [
   "showStancePerStamina",
   "showStanceBreak",
   "showPotential",
+  "showNoRespec",
   "showRequirements",
   "tooltipTimings",
   "chartWeapons",

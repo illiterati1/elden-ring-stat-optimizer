@@ -178,6 +178,7 @@ export default function App() {
     showStancePerStamina: savedShowStancePerStamina,
     showStanceBreak: savedShowStanceBreak,
     showPotential,
+    showNoRespec,
     showDps: savedShowDps,
     tooltipTimings,
     chainLimit,
@@ -968,6 +969,8 @@ export default function App() {
       ...(showDps && {
         curve: {
           ...result.curve,
+          // (the path is of damage, not DPS)
+          path: undefined,
           values:
             dpsCurves.curves[
               dpsCurves.requests.findIndex(
@@ -991,6 +994,7 @@ export default function App() {
         ...(showDps && {
           curve: {
             ...result.curve,
+            path: undefined,
             values:
               pinDpsCurves.curves[
                 pinDpsCurves.requests.findIndex((request) => pinRequestIds.get(request) === pin.id)
@@ -1099,6 +1103,7 @@ export default function App() {
         showStancePerStamina={savedShowStancePerStamina}
         showStanceBreak={savedShowStanceBreak}
         showPotential={showPotential}
+        showNoRespec={showNoRespec}
         showRequirements={showRequirements}
         onlyBuffable={onlyBuffable}
         weaponFilters={weaponFilters}
@@ -1316,6 +1321,8 @@ export default function App() {
                         showStancePerStamina={showStancePerStamina}
                         stanceBreak={showStanceBreak ? enemyStance : undefined}
                         showPotential={showPotential}
+                        // (the path's values are damage, not DPS)
+                        showNoRespec={showNoRespec && !showDps}
                         showDps={showDps}
                         oneOffAttack={
                           attacks.length > 0 &&

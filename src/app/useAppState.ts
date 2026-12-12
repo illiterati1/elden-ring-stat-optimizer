@@ -141,6 +141,11 @@ export interface AppState {
    */
   readonly showPotential: boolean;
   /**
+   * Show each weapon's value at the end of its no-respec path (every stat only rises), and what it
+   * loses against the unconstrained value
+   */
+  readonly showNoRespec: boolean;
+  /**
    * Show the chosen attack's damage, stance, stamina, and status per second, repeated as fast as
    * possible, instead of per attack
    */
@@ -303,6 +308,7 @@ export const defaultAppState: AppState = {
   showStancePerStamina: false,
   showStanceBreak: false,
   showPotential: false,
+  showNoRespec: true,
   showDps: false,
   tooltipTimings: {
     hits: true,

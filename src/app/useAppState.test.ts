@@ -24,6 +24,12 @@ describe("saved settings", () => {
     expect(parseStoredAppState("null")).toEqual(defaultAppState);
   });
 
+  it("shows the no-respec column by default, including for saved settings without it", () => {
+    expect(defaultAppState.showNoRespec).toBe(true);
+    expect(parse({ showPotential: true }).showNoRespec).toBe(true);
+    expect(parse({ showNoRespec: false }).showNoRespec).toBe(false);
+  });
+
   it("converts an earlier version's critical damage rate to critical effects", () => {
     const { criticalEffects } = parse({ criticalDamageRate: 0.7 });
     expect(criticalEffects).toEqual({

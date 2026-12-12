@@ -58,6 +58,7 @@ interface Props {
   showStancePerStamina: AppState["showStancePerStamina"];
   showStanceBreak: AppState["showStanceBreak"];
   showPotential: AppState["showPotential"];
+  showNoRespec: AppState["showNoRespec"];
   showRequirements: AppState["showRequirements"];
   onlyBuffable: AppState["onlyBuffable"];
   weaponFilters: AppState["weaponFilters"];
@@ -383,6 +384,7 @@ function BuildSettings({
   showStancePerStamina,
   showStanceBreak,
   showPotential,
+  showNoRespec,
   showRequirements,
   onlyBuffable,
   weaponFilters,
@@ -694,6 +696,17 @@ function BuildSettings({
                 size="small"
                 checked={showPotential}
                 onChange={(evt) => onChange({ showPotential: evt.currentTarget.checked })}
+              />
+            }
+          />
+          <FormControlLabel
+            label="No-respec damage"
+            sx={{ mr: 0 }}
+            control={
+              <Checkbox
+                size="small"
+                checked={showNoRespec}
+                onChange={(evt) => onChange({ showNoRespec: evt.currentTarget.checked })}
               />
             }
           />

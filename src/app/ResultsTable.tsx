@@ -227,6 +227,8 @@ interface Props {
    * the weapon's requirement and the class's base, and with 99 in each
    */
   showPotential: boolean;
+  /** Show each weapon's value at the end of its no-respec path, and what it loses */
+  showNoRespec: boolean;
   /** Show the chosen attack's damage per second */
   showDps: boolean;
   /**
@@ -269,6 +271,11 @@ function formatAttacksToBreak(attacks: number | undefined) {
 /** A fraction as a whole percentage */
 function formatPercent(fraction: number) {
   return `${Math.round(fraction * 100)}%`;
+}
+
+/** The no-respec path's loss against the best value, as a percentage of it with one decimal */
+function formatNoRespecLoss(pathValue: number, value: number) {
+  return `${(((value - pathValue) / value) * 100).toFixed(1)}%`;
 }
 
 /** A value per point of stamina, blank if the attack's stamina cost isn't known */
@@ -788,6 +795,7 @@ interface RowTableOptions {
   showStancePerStamina: boolean;
   stanceBreak?: number;
   showPotential: boolean;
+  showNoRespec: boolean;
   showDps: boolean;
   pinActions: PinActions;
   onAssumeStats: Props["onAssumeStats"];
@@ -1072,6 +1080,7 @@ const ResultRow = memo(function ResultRow({
     showStancePerStamina,
     stanceBreak,
     showPotential,
+    showNoRespec,
     showDps,
   } = options;
   // A frozen pin's enemy is the one it was frozen with (pins frozen before stance was a setting
@@ -1198,6 +1207,25 @@ const ResultRow = memo(function ResultRow({
               </>
             )}
           </TableCell>
+          {showNoRespec && (
+            <TableCell align="right">
+              {result.pathFinalValue == null ? (
+                "–"
+              ) : (
+                <>
+                  {formatValue(result.pathFinalValue)}
+                  {result.pathFinalValue < result.finalValue - 0.005 && (
+                    <LazyTooltip title="Damage lost at this level by never respeccing.">
+                      <Typography component="span" variant="body2" color="text.secondary">
+                        {" "}
+                        −{formatNoRespecLoss(result.pathFinalValue, result.finalValue)}
+                      </Typography>
+                    </LazyTooltip>
+                  )}
+                </>
+              )}
+            </TableCell>
+          )}
           {showDamagePerStamina && (
             <TableCell align="right">
               {perStaminaCell(getDamagePerStamina(result, showDps), formatDamagePerStamina)}
@@ -1412,6 +1440,7 @@ const ResultRow = memo(function ResultRow({
             +showStancePerStamina +
             +(stanceBreak != null) +
             +showPotential +
+            +showNoRespec +
             allAttributes.length * groupCount
           }
         >
@@ -1459,6 +1488,7 @@ function ResultsTable({
   showStancePerStamina,
   stanceBreak,
   showPotential,
+  showNoRespec,
   showDps,
   oneOffAttack,
   rowAttacks,
@@ -1541,6 +1571,7 @@ function ResultsTable({
       showStancePerStamina,
       stanceBreak,
       showPotential,
+      showNoRespec,
       showDps,
       pinActions,
       onAssumeStats,
@@ -1561,6 +1592,7 @@ function ResultsTable({
       showStancePerStamina,
       stanceBreak,
       showPotential,
+      showNoRespec,
       showDps,
       pinActions,
       onAssumeStats,
@@ -1651,6 +1683,13 @@ function ResultsTable({
             sortLabel("total", headerLabel, "desc")
           )}
         </TableCell>
+        {showNoRespec && (
+          <TableCell rowSpan={headerRows} align="right">
+            <Tooltip title="The value at the end of the path that never lowers a stat (no respec), and what it loses against the best stats at that level">
+              <span>No respec</span>
+            </Tooltip>
+          </TableCell>
+        )}
         {showDamagePerStamina && (
           <TableCell rowSpan={headerRows} align="right">
             <Tooltip
