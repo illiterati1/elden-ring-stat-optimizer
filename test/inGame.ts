@@ -629,6 +629,7 @@ function mask(actual: unknown, expected: unknown): unknown {
 /** The first of a list's entries that an expected list has (recursively), for a check of only those */
 function truncate(actual: unknown, expected: unknown): unknown {
   if (expected === null) return null;
+  if (!Array.isArray(expected) && typeof expected === "object") return mask(actual, expected);
   if (!Array.isArray(actual) || !Array.isArray(expected)) return actual;
   return actual.slice(0, expected.length).map((entry, i) => truncate(entry, expected[i]));
 }

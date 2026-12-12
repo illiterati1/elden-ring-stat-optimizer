@@ -17256,21 +17256,24 @@ describe("powerstance off hand weapons", () => {
     ]);
   });
 
-  it("waits for the animation's end without an R2 cancel, but not on the Ruins Greatsword", () => {
-    // With er-logger on the NG+1 dummy, one handed R2 chains, frames by wall clock. A Backhand
-    // Blade +25's (log 2026-12-01 19-53-47): 736 with 10 stance and 22 stamina each; #2 (a58 30515,
-    // no R2 or right hand attack cancel) ran to its 114-frame end, chains 187, 191 and 196 frames
-    // apart. A Ruins Greatsword +10's (log 2026-12-01 19-47-34): 977 and 1024, 14.4 stance and 32
-    // stamina each; #2 started about 83 frames after #1's press, the next chain 139 after #2's
-    // animation started (about 115 frames into a138 30515, no cancel either, its end 162), 221-224
-    // apart (CANCEL_FITS in check_animations.py)
-    const cycle = (weapon: string) =>
-      getAttackData(getWeapon(weapon), "R2", false, 0.5)!.cycleTimes!.map((time) =>
-        Math.round(time * 60),
-      );
-    expect(cycle("Backhand Blade")).toEqual([56, 134]);
-    expect(cycle("Ruins Greatsword")).toEqual([82, 141]);
-  });
+  inGameCases([
+    {
+      name: "the Backhand Blade's one handed R2 timing",
+      note: "With er-logger on the NG+1 dummy, one handed R2 chains, frames by wall clock. A Backhand Blade +25's (log 2026-12-01 19-53-47): 736 with 10 stance and 22 stamina each; #2 (a58 30515, no R2 or right hand attack cancel) ran to its 114-frame end, chains 187, 191 and 196 frames apart. A Ruins Greatsword +10's (log 2026-12-01 19-47-34): 977 and 1024, 14.4 stance and 32 stamina each; #2 started about 83 frames after #1's press, the next chain 139 after #2's animation started (about 115 frames into a138 30515, no cancel either, its end 162), 221-224 apart (CANCEL_FITS in check_animations.py)",
+      weapon: "Backhand Blade",
+      attack: "R2",
+      chainWeight: 0.5,
+      cycles: [56, 134],
+    },
+    {
+      name: "the Ruins Greatsword's one handed R2 timing",
+      note: "With er-logger on the NG+1 dummy, one handed R2 chains, frames by wall clock. A Backhand Blade +25's (log 2026-12-01 19-53-47): 736 with 10 stance and 22 stamina each; #2 (a58 30515, no R2 or right hand attack cancel) ran to its 114-frame end, chains 187, 191 and 196 frames apart. A Ruins Greatsword +10's (log 2026-12-01 19-47-34): 977 and 1024, 14.4 stance and 32 stamina each; #2 started about 83 frames after #1's press, the next chain 139 after #2's animation started (about 115 frames into a138 30515, no cancel either, its end 162), 221-224 apart (CANCEL_FITS in check_animations.py)",
+      weapon: "Ruins Greatsword",
+      attack: "R2",
+      chainWeight: 0.5,
+      cycles: [82, 141],
+    },
+  ]);
 
   it("matches the Longsword's mounted R1 chain in game", () => {
     // In game (one handed), with Torrent standing still: hits 27, 67, and 105 frames after the
@@ -17408,30 +17411,47 @@ describe("powerstance off hand weapons", () => {
     expect(result.attackStaminaPerSecond).toBeCloseTo(60 / (3.8 + 5 / 30));
   });
 
-  it("times jumping attacks from the jump press to after landing", () => {
-    // Tested in game on 60 fps recordings: a Rapier's one handed jumping R1 hits 36-37 frames after
-    // the jump (however early it's pressed) and lands at 53; its light landing can be rolled out of 8 frames (30 fps)
-    // later, and jumped out of (flag 32) 12
-    const jump = getAttackData(getWeapon("Rapier"), "Jumping R1", false, 0.5)!;
-    const [times] = jump.stepTimes!;
-    expect(times.hits[0] * 60).toBeCloseTo(36, 0);
-    expect(times.roll! * 60).toBeCloseTo(53 + 16, 0);
-    expect(jump.cycleTimes![0] * 60).toBeCloseTo(53 + 24, 0);
-
-    // Logged in game (er-logger, 2026-11-22), from the jump press: the attack's stamina (taken when
-    // its hit window opens) at 42 for Rellana's Twin Blades' one handed jumping R1 (R1 pressed 5
-    // frames into the jump), 43 for its two handed jumping R2 (14), and 50-52 for a Rapier's one
-    // handed jumping R2 (5 and 14); the damage 1-4 frames later, as on the ground. A later press
-    // starts the attack 2 frames after it instead (R1 pressed 21, 33 and 48: windows at 49, 61, 75)
-    const windowFrame = (
-      weapon: string,
-      attack: "Jumping R1" | "Jumping R2",
-      twoHanding: boolean,
-    ) => getAttackData(getWeapon(weapon), attack, twoHanding, 0.5)!.stepTimes![0].hits[0] * 60;
-    expect(windowFrame("Rellana's Twin Blades", "Jumping R1", false)).toBeCloseTo(42, 0);
-    expect(windowFrame("Rellana's Twin Blades", "Jumping R2", true)).toBeCloseTo(42, 0);
-    expect(windowFrame("Rapier", "Jumping R2", false)).toBeCloseTo(50, 0);
-  });
+  inGameCases([
+    {
+      name: "a Rapier's one handed jumping R1 timing",
+      note: "Tested in game on 60 fps recordings: a Rapier's one handed jumping R1 hits 36-37 frames after the jump (however early it's pressed) and lands at 53; its light landing can be rolled out of 8 frames (30 fps) later, and jumped out of (flag 32) 12",
+      weapon: "Rapier",
+      attack: "Jumping R1",
+      chainWeight: 0.5,
+      hitFrames: [[36]],
+      rolls: [53 + 16],
+      cycles: [53 + 24],
+      prefix: ["hitFrames", "rolls", "cycles"],
+    },
+    {
+      name: "Rellana's Twin Blades' one handed jumping R1 timing",
+      note: "Logged in game (er-logger, 2026-11-22), from the jump press: the attack's stamina (taken when its hit window opens) at 42 for Rellana's Twin Blades' one handed jumping R1 (R1 pressed 5 frames into the jump), 43 for its two handed jumping R2 (14), and 50-52 for a Rapier's one handed jumping R2 (5 and 14); the damage 1-4 frames later, as on the ground. A later press starts the attack 2 frames after it instead (R1 pressed 21, 33 and 48: windows at 49, 61, 75)",
+      weapon: "Rellana's Twin Blades",
+      attack: "Jumping R1",
+      chainWeight: 0.5,
+      hitFrames: [[42]],
+      prefix: ["hitFrames"],
+    },
+    {
+      name: "Rellana's Twin Blades' two handed jumping R2 timing",
+      note: "Logged in game (er-logger, 2026-11-22), from the jump press: the attack's stamina (taken when its hit window opens) at 42 for Rellana's Twin Blades' one handed jumping R1 (R1 pressed 5 frames into the jump), 43 for its two handed jumping R2 (14), and 50-52 for a Rapier's one handed jumping R2 (5 and 14); the damage 1-4 frames later, as on the ground. A later press starts the attack 2 frames after it instead (R1 pressed 21, 33 and 48: windows at 49, 61, 75)",
+      weapon: "Rellana's Twin Blades",
+      twoHanding: true,
+      attack: "Jumping R2",
+      chainWeight: 0.5,
+      hitFrames: [[42]],
+      prefix: ["hitFrames"],
+    },
+    {
+      name: "a Rapier's one handed jumping R2 timing",
+      note: "Logged in game (er-logger, 2026-11-22), from the jump press: the attack's stamina (taken when its hit window opens) at 42 for Rellana's Twin Blades' one handed jumping R1 (R1 pressed 5 frames into the jump), 43 for its two handed jumping R2 (14), and 50-52 for a Rapier's one handed jumping R2 (5 and 14); the damage 1-4 frames later, as on the ground. A later press starts the attack 2 frames after it instead (R1 pressed 21, 33 and 48: windows at 49, 61, 75)",
+      weapon: "Rapier",
+      attack: "Jumping R2",
+      chainWeight: 0.5,
+      hitFrames: [[50]],
+      prefix: ["hitFrames"],
+    },
+  ]);
 
   it("gives status buildup per second like DPS", () => {
     // The whole chain's buildup (each step's, not weighted) over the time it takes
@@ -17553,75 +17573,94 @@ describe("timing coverage", () => {
     expect(twoHanded.stamina![0]).toBeGreaterThan(warCry.stamina![0]!);
   });
 
-  it("matches rolling attacks in game", () => {
-    // In game, two handed Greatsword, rolling R1 then R1 as soon as possible: hits 77 frames apart
-    // (rolling R1's hit 1066, the R1's 1143). The R1 after it is R1 #2 (032010, hit 44 after its
-    // press), so its R1 cancel at 62 and its hit at 30 give 76 apart (R1 #1 would give 67). R1 #2's
-    // stamina was taken 3 frames before its hit, when its AttackBehavior window opens (the time used
-    // for hits here): the swing reaches the dummy a few frames into the window.
-    // Rolling R1, roll, rolling R1 (b 1857, hits 1932 and 2032): 100 frames apart; here it rolls at
-    // 64 and attacks from the roll 40 frames into the medium roll, 106 (102 from the light roll's 36,
-    // which this was probably at). (b to the hit, 75, includes waiting for B's release: a roll starts
-    // on it.)
-    // A crouching R1 (032310) is the rolling R1's animation slowed to 0.86 for its first 28 frames:
-    // hit 33 after the press, the next R1's (#2) 111 (about 32.6 and 108.6 from the animations).
-    // Crouching R1, crouch, crouching R1 (L3 2209, hits 2260, 2348, 2435, 2523): 88, 87, 88 apart; its
-    // crouch cancel (flag 32) is at 70.6, and the next one starts 15 into the crouch (fitted), 88
+  inGameCases([
+    {
+      name: "a Greatsword's two handed rolling R1 timing",
+      note: "In game, two handed Greatsword, rolling R1 then R1 as soon as possible: hits 77 frames apart (rolling R1's hit 1066, the R1's 1143). The R1 after it is R1 #2 (032010, hit 44 after its press), so its R1 cancel at 62 and its hit at 30 give 76 apart (R1 #1 would give 67). R1 #2's stamina was taken 3 frames before its hit, when its AttackBehavior window opens (the time used for hits here): the swing reaches the dummy a few frames into the window. Rolling R1, roll, rolling R1 (b 1857, hits 1932 and 2032): 100 frames apart; here it rolls at 64 and attacks from the roll 40 frames into the medium roll, 106 (102 from the light roll's 36, which this was probably at). (b to the hit, 75, includes waiting for B's release: a roll starts on it.) A crouching R1 (032310) is the rolling R1's animation slowed to 0.86 for its first 28 frames: hit 33 after the press, the next R1's (#2) 111 (about 32.6 and 108.6 from the animations). Crouching R1, crouch, crouching R1 (L3 2209, hits 2260, 2348, 2435, 2523): 88, 87, 88 apart; its crouch cancel (flag 32) is at 70.6, and the next one starts 15 into the crouch (fitted), 88     const rolling = getAttackData(getWeapon(\"Greatsword\"), \"Rolling R1\", true, 0.5)!; (Timed from the roll press: the roll starts 2 frames after it, the attack is pressed 40 into the roll, and its animation starts 2 frames after that, 44 before the attack's own times)",
+      weapon: "Greatsword",
+      twoHanding: true,
+      attack: "Rolling R1",
+      chainWeight: 0.5,
+      hitFrames: [[30 + 42]],
+      earliest: [{ attack: null, time: 62 + 42 }],
+      cycles: [106],
+      prefix: ["hitFrames", "earliest", "cycles"],
+    },
+    {
+      name: "two Daggers' powerstance rolling L1 timing",
+      note: "Two Daggers, powerstance rolling L1, roll, rolling L1 (b 1031, stamina taken 1099 and 1183): 84 frames apart; here it rolls at 44 and attacks from the roll at its left hand attack cancel, 40 frames into the medium roll, 86 (84 from the light roll's 38, which this was probably at). (b to the first, 68 here 64, includes waiting for B's release.)",
+      weapon: "Dagger",
+      attack: "Powerstance Rolling L1",
+      chainWeight: 0.5,
+      hitFrames: [[64]],
+      cycles: [86],
+      prefix: ["hitFrames", "cycles"],
+    },
+    {
+      name: "a Dagger's one handed rolling R1 timing",
+      note: "One handed Dagger, rolling R1, roll, rolling R1, stamina taken (roll, attack, roll, attack): tapping B, 566, 620, 636, 690: the roll 16 after the attack, the attack 54 after the roll, 70 apart (74 here from the medium roll, 70 from the light roll's, which this was probably at; its roll cancel 0.567 s in, 0.5 s in real time: the animation plays at 1.25x until 0.333 s). A roll also takes its stamina as it starts. Holding B first gave 1320, 1376, 1395, 1450: the roll 19 after, as a roll waits for B's release",
+      weapon: "Dagger",
+      attack: "Rolling R1",
+      chainWeight: 0.5,
+      hitFrames: [[18 + 42]],
+      rolls: [32 + 42],
+      cycles: [74],
+      prefix: ["hitFrames", "rolls", "cycles"],
+    },
+    {
+      name: "a Queelign's Greatsword's backstep R1 timing",
+      note: "One handed Queelign's Greatsword (presser.exe): the backstep (027010) starts 2 frames after the button's release, the backstep R1 (030400, window at 30) 20 frames into it, and backstepping again from its roll cancel (56) the next backstep R1 starts 78 frames after the first",
+      weapon: "Queelign's Greatsword",
+      attack: "Backstep R1",
+      chainWeight: 0.5,
+      hitFrames: [[2 + 20 + 30]],
+      cycles: [78],
+      prefix: ["hitFrames", "cycles"],
+    },
+    {
+      name: "a Queelign's Greatsword's rolling R1 timing",
+      note: "Its rolling R1 (presser.exe roll, 2026-12-01). At a medium load the roll is 027110, the rolling R1 (030300) started 41-43 frames into it (flag 4 at 40), and rolling again 40-44 into the attack started the roll 57.7-60.4 in (its roll cancel 60, early window 56): rolling R1s 99.5, 100.5, 102.4, 99.6 and 103.1 apart (100 here). At a light load (roll 027100, flag 36): R1 38-39 in, the roll again 56.5-60 in, 94.4, 96.3, 98.2 and 98.3 apart. At a heavy load (roll 027120, flag 46): R1 47-49 in, the roll again 57.4-60.3 in, 107.8, 106.8, 104.9, 106.5 and 109.1 apart (106 on 027120)",
+      weapon: "Queelign's Greatsword",
+      attack: "Rolling R1",
+      chainWeight: 0.5,
+      cycles: [100],
+      prefix: ["cycles"],
+    },
+    {
+      name: "a Queelign's Greatsword's running R1 timing",
+      note: "Its running attacks (presser.exe run, 2026-12-02), holding W and Shift: the running R1 (030200) started 26.5-27.8 frames after the press (pressed 24 in; earlier, a plain R1), its stamina taken 33 later; holding them through, the next running R1 started 83-85 after it (move cancel 84, early window 80). The running R2 (030210) the same from the press; the next 91-93 after (move cancel 92, early window 88)",
+      weapon: "Queelign's Greatsword",
+      attack: "Running R1",
+      chainWeight: 0.5,
+      leads: [26],
+      hitFrames: [[60]],
+      cycles: [82],
+      prefix: ["leads", "hitFrames", "cycles"],
+    },
+    {
+      name: "a Queelign's Greatsword's running R2 timing",
+      note: "Its running attacks (presser.exe run, 2026-12-02), holding W and Shift: the running R1 (030200) started 26.5-27.8 frames after the press (pressed 24 in; earlier, a plain R1), its stamina taken 33 later; holding them through, the next running R1 started 83-85 after it (move cancel 84, early window 80). The running R2 (030210) the same from the press; the next 91-93 after (move cancel 92, early window 88)",
+      weapon: "Queelign's Greatsword",
+      attack: "Running R2",
+      chainWeight: 0.5,
+      hitFrames: [[60]],
+      cycles: [90],
+      prefix: ["hitFrames", "cycles"],
+    },
+    {
+      name: "a Broadsword's crouching R1 timing",
+      note: "One handed Broadsword, its own rolling R1 too (its class's crouching R1 would hit at 24): crouching R1, crouch, crouching R1 (press 720, stamina taken 739, L3 753, press 796, stamina taken 815): 19 after the press, 20 here, and 76 apart; here it crouches at its flag 32, 56 after the press, and attacks 16 into the crouch, 74 (2 early; maybe pressed late: the window is tight, as too early cancels the crouch)",
+      weapon: "Broadsword",
+      attack: "Crouching R1",
+      chainWeight: 0.5,
+      hitFrames: [[20 + 18]],
+      cycles: [74],
+      prefix: ["hitFrames", "cycles"],
+    },
+  ]);
+
+  it("times crouching attacks like rolling ones", () => {
     const rolling = getAttackData(getWeapon("Greatsword"), "Rolling R1", true, 0.5)!;
-    // (Timed from the roll press: the roll starts 2 frames after it, the attack is pressed 40 into
-    // the roll, and its animation starts 2 frames after that, 44 before the attack's own times)
-    expect(rolling.stepTimes![0].hits[0] * 60).toBeCloseTo(30 + 42, 0);
-    expect(rolling.stepTimes![0].earliest!.time * 60).toBeCloseTo(62 + 42, 0);
-    expect(rolling.cycleTimes![0] * 60).toBeCloseTo(106, 0);
-    // Two Daggers, powerstance rolling L1, roll, rolling L1 (b 1031, stamina taken 1099 and 1183): 84
-    // frames apart; here it rolls at 44 and attacks from the roll at its left hand attack cancel, 40
-    // frames into the medium roll, 86 (84 from the light roll's 38, which this was probably at). (b to
-    // the first, 68 here 64, includes waiting for B's release.)
-    const paired = getAttackData(getWeapon("Dagger"), "Powerstance Rolling L1", false, 0.5)!;
-    expect(paired.stepTimes![0].hits[0] * 60).toBeCloseTo(64, 0);
-    expect(paired.cycleTimes![0] * 60).toBeCloseTo(86, 0);
-    // One handed Dagger, rolling R1, roll, rolling R1, stamina taken (roll, attack, roll, attack):
-    // tapping B, 566, 620, 636, 690: the roll 16 after the attack, the attack 54 after the roll, 70
-    // apart (74 here from the medium roll, 70 from the light roll's, which this was probably at; its
-    // roll cancel 0.567 s in, 0.5 s in real time: the animation plays at 1.25x
-    // until 0.333 s). A roll also takes its stamina as it starts. Holding B first gave 1320, 1376,
-    // 1395, 1450: the roll 19 after, as a roll waits for B's release
-    const dagger1h = getAttackData(getWeapon("Dagger"), "Rolling R1", false, 0.5)!;
-    expect(dagger1h.stepTimes![0].hits[0] * 60).toBeCloseTo(18 + 42, 0);
-    expect(dagger1h.stepTimes![0].roll! * 60).toBeCloseTo(32 + 42, 0);
-    expect(dagger1h.cycleTimes![0] * 60).toBeCloseTo(74, 0);
-    // One handed Queelign's Greatsword (presser.exe): the backstep (027010) starts 2 frames after the
-    // button's release, the backstep R1 (030400, window at 30) 20 frames into it, and backstepping
-    // again from its roll cancel (56) the next backstep R1 starts 78 frames after the first
-    const backstep = getAttackData(getWeapon("Queelign's Greatsword"), "Backstep R1", false, 0.5)!;
-    expect(backstep.stepTimes![0].hits[0] * 60).toBeCloseTo(2 + 20 + 30, 0);
-    expect(backstep.cycleTimes![0] * 60).toBeCloseTo(78, 0);
-    const queelignRoll = getAttackData(
-      getWeapon("Queelign's Greatsword"),
-      "Rolling R1",
-      false,
-      0.5,
-    )!;
-    // Its rolling R1 (presser.exe roll, 2026-12-01). At a medium load the roll is 027110, the rolling
-    // R1 (030300) started 41-43 frames into it (flag 4 at 40), and rolling again 40-44 into the attack
-    // started the roll 57.7-60.4 in (its roll cancel 60, early window 56): rolling R1s 99.5, 100.5,
-    // 102.4, 99.6 and 103.1 apart (100 here). At a light load (roll 027100, flag 36): R1 38-39 in,
-    // the roll again 56.5-60 in, 94.4, 96.3, 98.2 and 98.3 apart. At a heavy load (roll 027120, flag
-    // 46): R1 47-49 in, the roll again 57.4-60.3 in, 107.8, 106.8, 104.9, 106.5 and 109.1 apart (106
-    // on 027120)
-    expect(queelignRoll.cycleTimes![0] * 60).toBeCloseTo(100, 0);
-    // Its running attacks (presser.exe run, 2026-12-02), holding W and Shift: the running R1
-    // (030200) started 26.5-27.8 frames after the press (pressed 24 in; earlier, a plain R1), its
-    // stamina taken 33 later; holding them through, the next running R1 started 83-85 after it
-    // (move cancel 84, early window 80). The running R2 (030210) the same from the press; the next
-    // 91-93 after (move cancel 92, early window 88)
-    const queelignRunning = (attack: "Running R1" | "Running R2") =>
-      getAttackData(getWeapon("Queelign's Greatsword"), attack, false, 0.5)!;
-    expect(queelignRunning("Running R1").stepTimes![0].lead * 60).toBeCloseTo(26, 0);
-    expect(queelignRunning("Running R1").stepTimes![0].hits[0] * 60).toBeCloseTo(60, 0);
-    expect(queelignRunning("Running R1").cycleTimes![0] * 60).toBeCloseTo(82, 0);
-    expect(queelignRunning("Running R2").stepTimes![0].hits[0] * 60).toBeCloseTo(60, 0);
-    expect(queelignRunning("Running R2").cycleTimes![0] * 60).toBeCloseTo(90, 0);
     const crouching = getAttackData(getWeapon("Greatsword"), "Crouching R1", true, 0.5)!;
     expect(crouching.steps).toEqual(rolling.steps);
     // (from the crouch press: 51 frames in game, from standing; 88 apart. A frame later here, from
@@ -17632,50 +17671,12 @@ describe("timing coverage", () => {
     const queelign = getAttackData(getWeapon("Queelign's Greatsword"), "Crouching R1", false, 0.5)!;
     expect(queelign.stepTimes![0].lead * 60).toBeCloseTo(2 + 18, 0);
     expect(queelign.cycleTimes![0] * 60).toBeCloseTo(80.6, 0);
-    // Weapons without a crouching animation of their own (most) are assumed to play the rolling one.
-    // One handed Dagger, crouching R1, crouch, crouching R1 (stamina taken 385, 441, 499): 56 and 58
-    // apart; here it crouches at its flag 32, 38 after the press, and attacks 16 into the crouch, 56.
-    // Crouching R1 from a crouch (press
-    // 368, stamina taken 385, hit 387): 19 after the press, 19 here; at +25 with 99 in every stat on
-    // the training dummy, 297 damage and 3 stance, as its rolling R1 here
     const dagger = (attack: AttackChoice) =>
       getAttackData(getWeapon("Dagger"), attack, false, 0.5)!.stepTimes![0].hits;
     // (the same hits after their animations start, after the crouch or roll)
     expect(dagger("Crouching R1").map((time) => Math.round((time - 18 / 60) * 6000))).toEqual(
       dagger("Rolling R1").map((time) => Math.round((time - 42 / 60) * 6000)),
     );
-    expect(dagger("Crouching R1")[0] * 60).toBeCloseTo(18 + 18, 0);
-    expect(
-      getAttackData(getWeapon("Dagger"), "Crouching R1", false, 0.5)!.cycleTimes![0] * 60,
-    ).toBeCloseTo(56, 0);
-    // One handed Longsword, its own crouching animation (030310): crouching R1, crouch, crouching R1
-    // (press 942, stamina taken 966 and 1037): the hit 24 after the press, as here, and the next one
-    // 71 after the first; here it crouches at its flag 32, 52 after the press, and attacks 16 into
-    // the crouch, 70 (1 early). At +25 with 99 in every stat on the training dummy,
-    // 429 damage and 5 stance, as here
-    const longsword = getAttackData(getWeapon("Longsword"), "Crouching R1", false, 0.5)!;
-    expect(longsword.stepTimes![0].hits[0] * 60).toBeCloseTo(24 + 18, 0);
-    expect(longsword.cycleTimes![0] * 60).toBeCloseTo(70, 0);
-    // Two Daggers, powerstance crouching L1, crouch, crouching L1 (press 576, stamina taken 598 and
-    // 665): the hits 22 after the press and the next ones 67 after the first (68 here, attacking at
-    // the crouch's flag 16, which presser.exe confirmed for the crouching R1; its rolling L1's hits). At +25 (both) with 99 in every stat on the training dummy, 544 damage and 3.6 stance, the
-    // two daggers' 272 and 1.8 each here
-    const pairedCrouching = getAttackData(
-      getWeapon("Dagger"),
-      "Powerstance Crouching L1",
-      false,
-      0.5,
-    )!;
-    expect(pairedCrouching.stepTimes![0].hits[0] * 60).toBeCloseTo(22 + 18, 0);
-    expect(pairedCrouching.cycleTimes![0] * 60).toBeCloseTo(68, 0);
-    // One handed Broadsword, its own rolling R1 too (its class's crouching R1 would hit at 24):
-    // crouching R1, crouch, crouching R1 (press 720, stamina taken 739, L3 753, press 796, stamina
-    // taken 815): 19 after the press, 20 here, and 76 apart; here it crouches at its flag 32, 56
-    // after the press, and attacks 16 into the crouch, 74 (2 early; maybe pressed late: the window
-    // is tight, as too early cancels the crouch)
-    const broadsword = getAttackData(getWeapon("Broadsword"), "Crouching R1", false, 0.5)!;
-    expect(broadsword.stepTimes![0].hits[0] * 60).toBeCloseTo(20 + 18, 0);
-    expect(broadsword.cycleTimes![0] * 60).toBeCloseTo(74, 0);
   });
 
   inGameCases([
@@ -17687,6 +17688,9 @@ describe("timing coverage", () => {
       chainWeight: 0.5,
       steps: [[297]],
       stances: [[3]],
+      hitFrames: [[18 + 18]],
+      cycles: [56],
+      prefix: ["hitFrames", "cycles"],
     },
     {
       name: "a Longsword's crouching R1",
@@ -17696,6 +17700,9 @@ describe("timing coverage", () => {
       chainWeight: 0.5,
       steps: [[429]],
       stances: [[5]],
+      hitFrames: [[24 + 18]],
+      cycles: [70],
+      prefix: ["hitFrames", "cycles"],
     },
     {
       name: "two Daggers' powerstance crouching L1",
@@ -17706,6 +17713,9 @@ describe("timing coverage", () => {
       offhand: { weapon: "Dagger" },
       steps: [[272, 272]],
       stances: [[1.8, 1.8]],
+      hitFrames: [[22 + 18]],
+      cycles: [68],
+      prefix: ["hitFrames", "cycles"],
     },
     {
       name: "the Falx's two handed crouching R1",
@@ -17782,51 +17792,40 @@ describe("timing coverage", () => {
     expect(crouching.moveStamina).toBeUndefined();
   });
 
-  it("costs a backstep attack's backstep's stamina", () => {
-    // Tested in game: a backstep costs 8
-    const backstep = getAttackData(getWeapon("Dagger"), "Backstep R1", false, 0.5)!;
-    expect(backstep.moveStamina).toEqual({ action: "backstep", stamina: 8 });
-  });
+  inGameCases([
+    {
+      name: "a Dagger's backstep R1 stamina",
+      note: "Tested in game: a backstep costs 8",
+      weapon: "Dagger",
+      attack: "Backstep R1",
+      chainWeight: 0.5,
+      attackProps: { moveStamina: { action: "backstep", stamina: 8 } },
+    },
+  ]);
 
-  it("costs a jumping attack's first window's behavior's stamina when its hit costs none", () => {
-    // Tested in game: the Backhand Blade's one handed jumping R2 costs 22, and its jump 10. Its hit's
-    // behavior (judge 161) costs none, its 160 22, and its landing's (550) 19
-    const weapon = getWeapon("Backhand Blade");
-    const jumping = getAttackData(weapon, "Jumping R2", false, 0.5)!;
-    expect(jumping.stamina).toEqual([32]);
-    expect(jumping.moveStamina).toEqual({ action: "jump", stamina: 10 });
-    const steps = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: jumping,
-    }).attackSteps!;
-    // The hits table shows the jump's part of it
-    expect(steps[0][0]).toMatchObject({
-      stamina: 32,
-      moveStamina: { action: "jump", stamina: 10 },
-    });
-  });
+  inGameCases([
+    {
+      name: "the Backhand Blade's one handed jumping R2 stamina",
+      note: "Tested in game: the Backhand Blade's one handed jumping R2 costs 22, and its jump 10. Its hit's behavior (judge 161) costs none, its 160 22, and its landing's (550) 19",
+      weapon: "Backhand Blade",
+      attack: "Jumping R2",
+      chainWeight: 0.5,
+      attackProps: { stamina: [32], moveStamina: { action: "jump", stamina: 10 } },
+      // The hits table shows the jump's part of it
+      hitProps: [[{ stamina: 32, moveStamina: { action: "jump", stamina: 10 } }]],
+    },
+  ]);
 
-  it("costs only the jump for a jumping attack its weapon's own behaviors make free", () => {
-    // Tested in game (er-logger, in combat, 2026-11-22): Rellana's Twin Blades' one handed jumping
-    // R2 costs only its jump's 10, four times. Its hits' behaviors (judges 163 and 164) cost
-    // none in its own variation (6701), though the shared twinblades' (6700) cost 10, so its 160's
-    // 10 isn't taken as on the Backhand Blade
-    const jumping = getAttackData(getWeapon("Rellana's Twin Blades"), "Jumping R2", false, 0.5)!;
-    expect(jumping.stamina).toEqual([10]);
-    expect(jumping.moveStamina).toEqual({ action: "jump", stamina: 10 });
-  });
+  inGameCases([
+    {
+      name: "Rellana's Twin Blades' one handed jumping R2 stamina",
+      note: "Tested in game (er-logger, in combat, 2026-11-22): Rellana's Twin Blades' one handed jumping R2 costs only its jump's 10, four times. Its hits' behaviors (judges 163 and 164) cost none in its own variation (6701), though the shared twinblades' (6700) cost 10, so its 160's 10 isn't taken as on the Backhand Blade",
+      weapon: "Rellana's Twin Blades",
+      attack: "Jumping R2",
+      chainWeight: 0.5,
+      attackProps: { stamina: [10], moveStamina: { action: "jump", stamina: 10 } },
+    },
+  ]);
 });
 
 describe("NG+ enemy stats", () => {
