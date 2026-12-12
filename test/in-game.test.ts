@@ -9958,57 +9958,86 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Euporia Vortex in game", () => {
-    // Euporia's skill and its separate Luster Tier 1 and 2 versions, whose first three hits get the
-    // luster buff (95 and 120 holy) before the luster runs out. Tested in game on the training dummy,
-    // one handed. At +25 with 99 in every stat: 2040; Luster Tier 1 2530; Tier 2 6921 with 61 stance.
-    // At 89 Strength and Dexterity and 25 Faith: Tier 1 1676, Tier 2 4416. At +0 with 99 in every
-    // stat, Tier 1 hit by hit: a projectile 77, a swing 59, a projectile 77 (87-93 frames after the
-    // press, with the buff), then 9, 9 + 7, 9, 9, 7, 9, 9, 7, 11, 7 (projectiles 9, swings 7, the last
-    // projectile 11), 306 in all. Its hits came 87-146 frames after the press: the calculator's
-    // timing is 3-4 frames earlier (84-144). Tier 2, the same way: its 34 steps' damage as calculated
-    // (528 in all), at 91-254 frames, 3-6 earlier in the calculator (88-250). The plain skill's hits
-    // came 90, 104, 117, 131, and 145 frames after the press, 1-2 after the calculator's; used again
-    // as soon as possible, its first hits 177 frames apart (the calculator's 176)
+  inGameCases([
+    {
+      name: "Euporia Vortex on a Euporia",
+      note: "Euporia's skill and its separate Luster Tier 1 and 2 versions, whose first three hits get the luster buff (95 and 120 holy) before the luster runs out. Tested in game on the training dummy, one handed. At +25 with 99 in every stat: 2040; Luster Tier 1 2530; Tier 2 6921 with 61 stance. At 89 Strength and Dexterity and 25 Faith: Tier 1 1676, Tier 2 4416. At +0 with 99 in every stat, Tier 1 hit by hit: a projectile 77, a swing 59, a projectile 77 (87-93 frames after the press, with the buff), then 9, 9 + 7, 9, 9, 7, 9, 9, 7, 11, 7 (projectiles 9, swings 7, the last projectile 11), 306 in all. Its hits came 87-146 frames after the press: the calculator's timing is 3-4 frames earlier (84-144). Tier 2, the same way: its 34 steps' damage as calculated (528 in all), at 91-254 frames, 3-6 earlier in the calculator (88-250). The plain skill's hits came 90, 104, 117, 131, and 145 frames after the press, 1-2 after the calculator's; used again as soon as possible, its first hits 177 frames apart (the calculator's 176)",
+      weapon: "Euporia",
+      ash: "Lion's Claw",
+      variant: "Euporia Vortex",
+      allTotal: 2040,
+      allStance: 6.25,
+    },
+    {
+      name: "Euporia Vortex (Luster Tier 1) on a Euporia",
+      note: "Euporia's skill and its separate Luster Tier 1 and 2 versions, whose first three hits get the luster buff (95 and 120 holy) before the luster runs out. Tested in game on the training dummy, one handed. At +25 with 99 in every stat: 2040; Luster Tier 1 2530; Tier 2 6921 with 61 stance. At 89 Strength and Dexterity and 25 Faith: Tier 1 1676, Tier 2 4416. At +0 with 99 in every stat, Tier 1 hit by hit: a projectile 77, a swing 59, a projectile 77 (87-93 frames after the press, with the buff), then 9, 9 + 7, 9, 9, 7, 9, 9, 7, 11, 7 (projectiles 9, swings 7, the last projectile 11), 306 in all. Its hits came 87-146 frames after the press: the calculator's timing is 3-4 frames earlier (84-144). Tier 2, the same way: its 34 steps' damage as calculated (528 in all), at 91-254 frames, 3-6 earlier in the calculator (88-250). The plain skill's hits came 90, 104, 117, 131, and 145 frames after the press, 1-2 after the calculator's; used again as soon as possible, its first hits 177 frames apart (the calculator's 176)",
+      weapon: "Euporia",
+      ash: "Lion's Claw",
+      variant: "Euporia Vortex (Luster Tier 1)",
+      allTotal: 2530,
+      allStance: 21.25,
+    },
+    {
+      name: "Euporia Vortex (Luster Tier 2) on a Euporia",
+      note: "Euporia's skill and its separate Luster Tier 1 and 2 versions, whose first three hits get the luster buff (95 and 120 holy) before the luster runs out. Tested in game on the training dummy, one handed. At +25 with 99 in every stat: 2040; Luster Tier 1 2530; Tier 2 6921 with 61 stance. At 89 Strength and Dexterity and 25 Faith: Tier 1 1676, Tier 2 4416. At +0 with 99 in every stat, Tier 1 hit by hit: a projectile 77, a swing 59, a projectile 77 (87-93 frames after the press, with the buff), then 9, 9 + 7, 9, 9, 7, 9, 9, 7, 11, 7 (projectiles 9, swings 7, the last projectile 11), 306 in all. Its hits came 87-146 frames after the press: the calculator's timing is 3-4 frames earlier (84-144). Tier 2, the same way: its 34 steps' damage as calculated (528 in all), at 91-254 frames, 3-6 earlier in the calculator (88-250). The plain skill's hits came 90, 104, 117, 131, and 145 frames after the press, 1-2 after the calculator's; used again as soon as possible, its first hits 177 frames apart (the calculator's 176)",
+      weapon: "Euporia",
+      ash: "Lion's Claw",
+      variant: "Euporia Vortex (Luster Tier 2)",
+      allTotal: 6921,
+      allStance: 61,
+    },
+    {
+      name: "Euporia Vortex (Luster Tier 1) on a Euporia with 89 Strength and Dexterity and 25 Faith",
+      note: "Euporia's skill and its separate Luster Tier 1 and 2 versions, whose first three hits get the luster buff (95 and 120 holy) before the luster runs out. Tested in game on the training dummy, one handed. At +25 with 99 in every stat: 2040; Luster Tier 1 2530; Tier 2 6921 with 61 stance. At 89 Strength and Dexterity and 25 Faith: Tier 1 1676, Tier 2 4416. At +0 with 99 in every stat, Tier 1 hit by hit: a projectile 77, a swing 59, a projectile 77 (87-93 frames after the press, with the buff), then 9, 9 + 7, 9, 9, 7, 9, 9, 7, 11, 7 (projectiles 9, swings 7, the last projectile 11), 306 in all. Its hits came 87-146 frames after the press: the calculator's timing is 3-4 frames earlier (84-144). Tier 2, the same way: its 34 steps' damage as calculated (528 in all), at 91-254 frames, 3-6 earlier in the calculator (88-250). The plain skill's hits came 90, 104, 117, 131, and 145 frames after the press, 1-2 after the calculator's; used again as soon as possible, its first hits 177 frames apart (the calculator's 176)",
+      weapon: "Euporia",
+      ash: "Lion's Claw",
+      variant: "Euporia Vortex (Luster Tier 1)",
+      attributes: { str: 89, dex: 89, int: 99, fai: 25, arc: 99 },
+      allTotal: 1676,
+    },
+    {
+      name: "Euporia Vortex (Luster Tier 2) on a Euporia with 89 Strength and Dexterity and 25 Faith",
+      note: "Euporia's skill and its separate Luster Tier 1 and 2 versions, whose first three hits get the luster buff (95 and 120 holy) before the luster runs out. Tested in game on the training dummy, one handed. At +25 with 99 in every stat: 2040; Luster Tier 1 2530; Tier 2 6921 with 61 stance. At 89 Strength and Dexterity and 25 Faith: Tier 1 1676, Tier 2 4416. At +0 with 99 in every stat, Tier 1 hit by hit: a projectile 77, a swing 59, a projectile 77 (87-93 frames after the press, with the buff), then 9, 9 + 7, 9, 9, 7, 9, 9, 7, 11, 7 (projectiles 9, swings 7, the last projectile 11), 306 in all. Its hits came 87-146 frames after the press: the calculator's timing is 3-4 frames earlier (84-144). Tier 2, the same way: its 34 steps' damage as calculated (528 in all), at 91-254 frames, 3-6 earlier in the calculator (88-250). The plain skill's hits came 90, 104, 117, 131, and 145 frames after the press, 1-2 after the calculator's; used again as soon as possible, its first hits 177 frames apart (the calculator's 176)",
+      weapon: "Euporia",
+      ash: "Lion's Claw",
+      variant: "Euporia Vortex (Luster Tier 2)",
+      attributes: { str: 89, dex: 89, int: 99, fai: 25, arc: 99 },
+      allTotal: 4416,
+    },
+    {
+      name: "Euporia Vortex (Luster Tier 1) on a Euporia +0",
+      note: "Euporia's skill and its separate Luster Tier 1 and 2 versions, whose first three hits get the luster buff (95 and 120 holy) before the luster runs out. Tested in game on the training dummy, one handed. At +25 with 99 in every stat: 2040; Luster Tier 1 2530; Tier 2 6921 with 61 stance. At 89 Strength and Dexterity and 25 Faith: Tier 1 1676, Tier 2 4416. At +0 with 99 in every stat, Tier 1 hit by hit: a projectile 77, a swing 59, a projectile 77 (87-93 frames after the press, with the buff), then 9, 9 + 7, 9, 9, 7, 9, 9, 7, 11, 7 (projectiles 9, swings 7, the last projectile 11), 306 in all. Its hits came 87-146 frames after the press: the calculator's timing is 3-4 frames earlier (84-144). Tier 2, the same way: its 34 steps' damage as calculated (528 in all), at 91-254 frames, 3-6 earlier in the calculator (88-250). The plain skill's hits came 90, 104, 117, 131, and 145 frames after the press, 1-2 after the calculator's; used again as soon as possible, its first hits 177 frames apart (the calculator's 176)",
+      weapon: "Euporia",
+      ash: "Lion's Claw",
+      variant: "Euporia Vortex (Luster Tier 1)",
+      upgrade: 0,
+      // In the game's order (its 9 + 7 is the swing and projectile at the same time)
+      steps: [[77, 59, 77, 9, 7, 9, 9, 9, 7, 9, 9, 7, 11, 7]],
+      allTotal: 306,
+    },
+    {
+      name: "Euporia Vortex (Luster Tier 2) on a Euporia +0",
+      note: "Tier 2's early roll-out, fitted: in game at +0 with 99 in every stat, rolling as soon as possible left 375, the roll visibly starting 180 frames after the press (see CANCEL_FITS)",
+      weapon: "Euporia",
+      ash: "Lion's Claw",
+      variant: "Euporia Vortex (Luster Tier 2)",
+      upgrade: 0,
+      earlyRolls: [[169]],
+      extra: ({ attack, steps }) => {
+        const times = attack.stepTimes![0];
+        // Its roll window stays open to the end, so that's its only roll shown (not the plain skill's)
+        expect(times.earlyRollStaysOpen).toBe(true);
+        expect(
+          steps[0]
+            .filter((_, i) => times.hitTimes![i]! < times.earlyRolls![0])
+            .reduce((sum, hit) => sum + hit.damage, 0),
+        ).toBe(375);
+      },
+    },
+  ]);
+
+  it("times Euporia Vortex's luster tiers and keeps its own luster", () => {
     const weapon = getWeapon("Euporia");
-    const versions = (attributes: Attributes, regularUpgradeLevel = 25) =>
-      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-        if (!ash || !("attack" in ash)) throw new Error();
-        const hits = optimizeBuild({
-          weapon,
-          regularUpgradeLevel,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes,
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.flat();
-        return {
-          label: variant?.label,
-          hits: hits.map((hit) => Math.floor(hit.damage)),
-          total: hits.reduce((sum, hit) => sum + Math.floor(hit.damage), 0),
-          stance: hits.reduce((sum, hit) => sum + hit.stance, 0),
-        };
-      });
-    const all99 = { str: 99, dex: 99, int: 99, fai: 99, arc: 99 };
-    expect(versions(all99).map(({ label, total, stance }) => [label, total, stance])).toEqual([
-      ["Euporia Vortex", 2040, 6.25],
-      ["Euporia Vortex (Luster Tier 1)", 2530, 21.25],
-      ["Euporia Vortex (Luster Tier 2)", 6921, 61],
-    ]);
-    const low = versions({ str: 89, dex: 89, int: 99, fai: 25, arc: 99 });
-    expect([low[1].total, low[2].total]).toEqual([1676, 4416]);
-    // In the game's order (its 9 + 7 is the swing and projectile at the same time)
-    const tier1 = versions(all99, 0)[1];
-    expect(tier1.hits).toEqual([77, 59, 77, 9, 7, 9, 9, 9, 7, 9, 9, 7, 11, 7]);
-    expect(tier1.total).toBe(306);
     // The Luster Tiers use up the luster, so they can't be used again right away: their values per
     // second last until anything can follow them (Tier 1 an R2, Tier 2 a roll), while the plain skill
     // repeats with its L2
@@ -10022,21 +10051,6 @@ describe("Ashes of War", () => {
       [160, true],
       [250, true],
     ]);
-    // Tier 2's early roll-out, fitted: in game at +0 with 99 in every stat, rolling as soon as
-    // possible left 375, the roll visibly starting 180 frames after the press (see CANCEL_FITS)
-    const tier2 = getAshAttacks(weapon, "Lion's Claw", false)[2].ash;
-    if (!tier2 || !("attack" in tier2)) throw new Error();
-    const tier2Times = tier2.attack.stepTimes![0];
-    const earlyRoll = tier2Times.earlyRolls![0];
-    expect(Math.round(earlyRoll * 60)).toBe(169);
-    // Its roll window stays open to the end, so that's its only roll shown (not the plain skill's)
-    expect(tier2Times.earlyRollStaysOpen).toBe(true);
-    const tier2Hits = versions(all99, 0)[2].hits;
-    expect(
-      tier2Hits
-        .filter((_, i) => tier2Times.hitTimes![i]! < earlyRoll)
-        .reduce((sum, damage) => sum + damage, 0),
-    ).toBe(375);
     // The skill has its own luster, so the luster buffs aren't added to it
     const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
