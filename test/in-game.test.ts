@@ -2041,19 +2041,6 @@ describe("Ashes of War", () => {
       ),
     };
   };
-  /** As loggedOnNg1Dummy, with the build's final value, and before 2026-11-26 without negations */
-  const loggedSkill = (weaponName: string, ash: string, negations = true) => {
-    const { attack, build } = onNg1Dummy(weaponName, ash, negations);
-    return {
-      steps: build.attackSteps!,
-      finalValue: build.finalValue,
-      hits: build.attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-      hitTimes: attack.stepTimes!.map((step) => (step.hitTimes ?? step.hits).map(frames)),
-      cycles: attack.cycleTimes!.map(frames),
-      stamina: attack.stamina,
-    };
-  };
-
   it("matches Royal Knight's Resolve and Determination on whole attacks in game", () => {
     // Tested in game (log 2026-11-28 20-31-55) on a Quality Messmer Soldier's Spear +25: its
     // charged R2 right after Royal Knight's Resolve (15 FP), two handed, did 1176 and 2702 (13 and 37
@@ -7721,57 +7708,44 @@ describe("Ashes of War", () => {
     expect(ash.attack.note).toMatch(/at random/);
   });
 
-  it("matches Lightspeed Slash on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-08-23, +10, one handed, by wall clock). Tapped
-    // twice: its release (40001) 15 frames into its start, L2 released at 9 (17 here from the
-    // press), and 17 when held to 16; 32 FP, 56 stamina, the swing 805 with 15 stance 46 frames into
-    // the release (44 here), then its light beams, 191 with 1 stance five times and 47 once or
-    // twice; recast 157 frames into the start, L2 mashed (157 here), and rolled out 127 into the
-    // release (126 here). Charged, held: 32 FP, 72 stamina, the swing 1139 with 27 104-105 frames in
-    // (104 here), then beams of 217 with 1 stance, five and four times, and one 62; recast 201-202
-    // frames in, L2 held (200 here), and rolled out 188 into it (188). The logger's frame count fell
-    // well behind the wall clock in these, by up to 45 frames
-    const logged = (version: number) => {
-      const { attack, build } = onNg1Dummy("Greatsword of Radahn (Light)", (weapon) => {
-        const { ash } = getAshAttacks(weapon, "Lion's Claw", false)[version];
-        if (!ash || !("attack" in ash)) throw new Error();
-        return ash.attack;
-      });
-      const [step] = attack.stepTimes!;
-      return {
-        hits: build.attackSteps![0].map((hit) => [hit.damage, hit.stance]),
-        stamina: attack.stamina,
-        lead: frames(step.lead),
-        hitFrames: (step.hitTimes ?? step.hits).map((time, i) => frames(time ?? step.hits[i])),
-        cycles: attack.cycleTimes!.map(frames),
-        roll: frames(step.roll),
-      };
-    };
-    expect(logged(0)).toEqual({
+  ng1DummyCases([
+    {
+      name: "Lightspeed Slash uncharged on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-08-23, +10, one handed, by wall clock). Tapped twice: its release (40001) 15 frames into its start, L2 released at 9 (17 here from the press), and 17 when held to 16; 32 FP, 56 stamina, the swing 805 with 15 stance 46 frames into the release (44 here), then its light beams, 191 with 1 stance five times and 47 once or twice; recast 157 frames into the start, L2 mashed (157 here), and rolled out 127 into the release (126 here). Charged, held: 32 FP, 72 stamina, the swing 1139 with 27 104-105 frames in (104 here), then beams of 217 with 1 stance, five and four times, and one 62; recast 201-202 frames in, L2 held (200 here), and rolled out 188 into it (188). The logger's frame count fell well behind the wall clock in these, by up to 45 frames",
+      weapon: "Greatsword of Radahn (Light)",
+      ash: { ash: "Lightspeed Slash", followUp: "Uncharged" },
       hits: [
-        [805, 15],
-        [191, 1],
-        [47, 0],
+        [
+          [805, 15],
+          [191, 1],
+          [47, 0],
+        ],
       ],
       stamina: [56],
-      lead: 17,
-      hitFrames: [61, 69, 69],
+      leads: [17],
+      hitFrames: [[61, 69, 69]],
       cycles: [157],
-      roll: 143,
-    });
-    expect(logged(1)).toEqual({
+      rolls: [143],
+    },
+    {
+      name: "Lightspeed Slash charged on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-08-23, +10, one handed, by wall clock). Tapped twice: its release (40001) 15 frames into its start, L2 released at 9 (17 here from the press), and 17 when held to 16; 32 FP, 56 stamina, the swing 805 with 15 stance 46 frames into the release (44 here), then its light beams, 191 with 1 stance five times and 47 once or twice; recast 157 frames into the start, L2 mashed (157 here), and rolled out 127 into the release (126 here). Charged, held: 32 FP, 72 stamina, the swing 1139 with 27 104-105 frames in (104 here), then beams of 217 with 1 stance, five and four times, and one 62; recast 201-202 frames in, L2 held (200 here), and rolled out 188 into it (188). The logger's frame count fell well behind the wall clock in these, by up to 45 frames",
+      weapon: "Greatsword of Radahn (Light)",
+      ash: { ash: "Lightspeed Slash", followUp: "Charged" },
       hits: [
-        [1139, 27],
-        [217, 1],
-        [62, 0],
+        [
+          [1139, 27],
+          [217, 1],
+          [62, 0],
+        ],
       ],
       stamina: [72],
-      lead: 2,
-      hitFrames: [104, 112, 112],
+      leads: [2],
+      hitFrames: [[104, 112, 112]],
       cycles: [200],
-      roll: 188,
-    });
-  });
+      rolls: [188],
+    },
+  ]);
 
   inGameCases([
     {
@@ -7801,17 +7775,12 @@ describe("Ashes of War", () => {
     expect(result.attack.stamina).toEqual([42, 42, 48]);
   });
 
-  it("matches Promised Consort on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-08-58, +10, one handed, by wall clock: the
-    // logger's frame count fell behind it by up to 17 frames). #1 (40000): 20 FP, 617 with 12
-    // stance 70-73 frames into it (72 here), 638 with 3 at 111-114 (110), 21 stamina each; #2
-    // 143 frames into #1, L2 mashed (142). #2 is its own animation, 40010 (ANIMATION_SEQUENCES): 10
-    // FP, the same hits sooner, 53-55 and 79 frames in (54 and 80 here), 21 stamina each; #3 104
-    // frames into it (102). #3: 10 FP, 380 with 9 at 32 (32), 417 with 3 at 89-90 (92), its wave
-    // 889 with 10 at 112-113 (106 here, approximate: it travels), 18 then 30 stamina; #1 again 162
-    // into it (162). Rolled out 143 frames into #1 (142), 110 into #2 (108), and 137 into #3 (136).
-    // Its small beams didn't hit
-    expect(loggedOnNg1Dummy("Greatsword of Radahn (Lord)", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Promised Consort on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-08-58, +10, one handed, by wall clock: the logger's frame count fell behind it by up to 17 frames). #1 (40000): 20 FP, 617 with 12 stance 70-73 frames into it (72 here), 638 with 3 at 111-114 (110), 21 stamina each; #2 143 frames into #1, L2 mashed (142). #2 is its own animation, 40010 (ANIMATION_SEQUENCES): 10 FP, the same hits sooner, 53-55 and 79 frames in (54 and 80 here), 21 stamina each; #3 104 frames into it (102). #3: 10 FP, 380 with 9 at 32 (32), 417 with 3 at 89-90 (92), its wave 889 with 10 at 112-113 (106 here, approximate: it travels), 18 then 30 stamina; #1 again 162 into it (162). Rolled out 143 frames into #1 (142), 110 into #2 (108), and 137 into #3 (136). Its small beams didn't hit",
+      weapon: "Greatsword of Radahn (Lord)",
+      ash: "Lion's Claw",
       hits: [
         [
           [617, 12],
@@ -7835,8 +7804,8 @@ describe("Ashes of War", () => {
       ],
       cycles: [142, 102, 162],
       rolls: [142, 108, 136],
-    });
-  });
+    },
+  ]);
 
   inGameCases([
     {
@@ -7857,19 +7826,12 @@ describe("Ashes of War", () => {
     expect(result.attack.note).toMatch(/a little more/);
   });
 
-  it("matches Destined Death on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-11-47, Maliketh's Black Blade +10, one handed,
-    // by wall clock), twice, L2 mashed: 40 FP; 739 with 7.8 stance 48 frames into the animation (47
-    // here), 1016 with 9 at 121 (120), then the projectiles 334 with 1.8 each at 161, 175 and 188
-    // (158 here, approximate: they travel); 19, 22 and 22 stamina at 47, 119 and 157 frames in;
-    // recast 243 frames into the first (244), rolled out 229 into the second (230). Each hit's
-    // Destined Death (6850) ticks 21 times, adding up when they overlap (e.g. 460 and 691 at once);
-    // 230 a tick (0.1% of 90% of the dummy's 254846 HP, plus 1) once the projectiles' 6865 lowered
-    // its max HP, before that 255: 26 of the first cast's ticks, 650 more than calculated. 54467 in
-    // all for the two casts: 26928 each here, plus those 650, less 39 (the projectiles' ticks don't
-    // all line up as assumed)
-    const destinedDeath = loggedSkill("Maliketh's Black Blade", "Lion's Claw");
-    expect(destinedDeath).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Destined Death on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-11-47, Maliketh's Black Blade +10, one handed, by wall clock), twice, L2 mashed: 40 FP; 739 with 7.8 stance 48 frames into the animation (47 here), 1016 with 9 at 121 (120), then the projectiles 334 with 1.8 each at 161, 175 and 188 (158 here, approximate: they travel); 19, 22 and 22 stamina at 47, 119 and 157 frames in; recast 243 frames into the first (244), rolled out 229 into the second (230). Each hit's Destined Death (6850) ticks 21 times, adding up when they overlap (e.g. 460 and 691 at once); 230 a tick (0.1% of 90% of the dummy's 254846 HP, plus 1) once the projectiles' 6865 lowered its max HP, before that 255: 26 of the first cast's ticks, 650 more than calculated. 54467 in all for the two casts: 26928 each here, plus those 650, less 39 (the projectiles' ticks don't all line up as assumed)",
+      weapon: "Maliketh's Black Blade",
+      ash: "Lion's Claw",
       hits: [
         [
           [739, 7.8],
@@ -7880,19 +7842,13 @@ describe("Ashes of War", () => {
         ],
       ],
       finalValue: 26928,
-      hitTimes: [[49, 122, 160, 160, 160]],
+      hitFrames: [[49, 122, 160, 160, 160]],
       cycles: [244],
       stamina: [63],
-    });
-    expect(destinedDeath.steps[0].map((hit) => hit.hpDamage?.damage)).toEqual([
-      21 * 230,
-      21 * 230,
-      4832,
-      4842,
-      4837,
-    ]);
-    expect(loggedOnNg1Dummy("Maliketh's Black Blade", "Lion's Claw").rolls).toEqual([230]);
-  });
+      hpDamages: [[21 * 230, 21 * 230, 4832, 4842, 4837]],
+      rolls: [230],
+    },
+  ]);
 
   inGameCases([
     {
@@ -7915,14 +7871,12 @@ describe("Ashes of War", () => {
     expect(result.attack.stepLabels).toEqual(["Tremendous Phalanx #1", "#2"]);
   });
 
-  it("matches Tremendous Phalanx on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-12-34, +10, one handed, three casts, by wall
-    // clock): 16 FP and no stamina 66 frames into the animation; its 3 swords 335 with 8 stance each,
-    // one 195 frames in and two together (670) at 196, as fitted (HIT_TIME_FITS: they hover, then
-    // fire on their own), the same after a roll out of it 100 frames in (102 here), when one missed.
-    // An L2 recast 120 frames in (its L2 cancel's 118 plus the press's 2) made new swords in place of
-    // the first's, 198-199 into the recast. The R2 follow-up wasn't tested again (in-game-tests.md)
-    expect(loggedOnNg1Dummy("Moonrithyll's Knight Sword", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Tremendous Phalanx on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-12-34, +10, one handed, three casts, by wall clock): 16 FP and no stamina 66 frames into the animation; its 3 swords 335 with 8 stance each, one 195 frames in and two together (670) at 196, as fitted (HIT_TIME_FITS: they hover, then fire on their own), the same after a roll out of it 100 frames in (102 here), when one missed. An L2 recast 120 frames in (its L2 cancel's 118 plus the press's 2) made new swords in place of the first's, 198-199 into the recast. The R2 follow-up wasn't tested again (in-game-tests.md)",
+      weapon: "Moonrithyll's Knight Sword",
+      ash: "Lion's Claw",
       hits: [
         [
           [335, 8],
@@ -7934,8 +7888,8 @@ describe("Ashes of War", () => {
       stamina: [0, 30],
       hitFrames: [[197, 198, 198], [42]],
       rolls: [102, 90],
-    });
-  });
+    },
+  ]);
 
   inGameCases([
     {
@@ -7955,16 +7909,12 @@ describe("Ashes of War", () => {
     expect(variants).toHaveLength(1);
   });
 
-  it("matches Wolf's Assault on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-13-25, the Royal Greatsword +10, one handed,
-    // three casts, by wall clock): 20 FP and 32 stamina 87 frames into the animation; the slam 1488
-    // with 10.2 stance and 100 frost at 87 (87 here), the explosion 1464 with 10.2 and 60 frost at
-    // 153 (154); recast 232 frames in, L2 mashed (232), and rolled out 199 frames in, twice, B
-    // mashed (200). The third cast's slam gave Frostbite (25514, a tenth of the dummy's HP plus 30),
-    // and its explosion did 1757 with it (×1.2)
-    const frostbite = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Frostbite");
-    const assault = loggedOnNg1Dummy("Royal Greatsword", "Lion's Claw");
-    expect(assault).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Wolf's Assault on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-13-25, the Royal Greatsword +10, one handed, three casts, by wall clock): 20 FP and 32 stamina 87 frames into the animation; the slam 1488 with 10.2 stance and 100 frost at 87 (87 here), the explosion 1464 with 10.2 and 60 frost at 153 (154); recast 232 frames in, L2 mashed (232), and rolled out 199 frames in, twice, B mashed (200). The third cast's slam gave Frostbite (25514, a tenth of the dummy's HP plus 30), and its explosion did 1757 with it (×1.2)",
+      weapon: "Royal Greatsword",
+      ash: "Lion's Claw",
       hits: [
         [
           [1488, 10.2],
@@ -7975,13 +7925,17 @@ describe("Ashes of War", () => {
       hitFrames: [[89, 156]],
       cycles: [232],
       rolls: [200],
-    });
-    expect(assault.steps[0].map((hit) => hit.status[AttackPowerType.FROST])).toEqual([100, 60]);
-    expect(
-      onNg1Dummy("Royal Greatsword", "Lion's Claw", true, frostbite).build.attackSteps![0][1]
-        .damage,
-    ).toBe(1757);
-  });
+      statuses: { [AttackPowerType.FROST]: [[100, 60]] },
+    },
+    {
+      name: "Wolf's Assault with Frostbite on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-13-25, the Royal Greatsword +10, one handed, three casts, by wall clock): 20 FP and 32 stamina 87 frames into the animation; the slam 1488 with 10.2 stance and 100 frost at 87 (87 here), the explosion 1464 with 10.2 and 60 frost at 153 (154); recast 232 frames in, L2 mashed (232), and rolled out 199 frames in, twice, B mashed (200). The third cast's slam gave Frostbite (25514, a tenth of the dummy's HP plus 30), and its explosion did 1757 with it (×1.2)",
+      weapon: "Royal Greatsword",
+      ash: "Lion's Claw",
+      buffs: ["Frostbite"],
+      hits: [[null, [1757, null]]],
+    },
+  ]);
 
   inGameCases([
     {
