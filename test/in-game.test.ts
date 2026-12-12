@@ -61,6 +61,7 @@ import {
 } from "./engineApi.ts";
 import {
   MARGIT,
+  NG1_DUMMY,
   gameEnemy,
   hitsOf,
   inGameCases,
@@ -2942,49 +2943,31 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Charge Forth in game", () => {
-    // Tested in game on a Spear +25 with 99 in every stat on the training dummy: four hits of 122 and
-    // a final thrust of 748, and with the Godfrey Icon (×1.15 for charged skills) only the thrust
-    // gets it, 860. Tapped, it's its early release: one hit and a thrust with less stance (er-logger,
-    // 2026-11-26, on a Quality Gargoyle's Halberd +25: 249 with 2.5 stance, then 1396 with 7.5)
-    const weapon = getWeapon("Spear");
-    const result = getAshAttack(weapon, "Charge Forth", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const tap = getAshAttack(weapon, withFollowUp("Charge Forth", "Uncharged"), false);
-    if (!("attack" in tap)) throw new Error(tap.unavailableReason);
-    const icon = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Godfrey Icon");
-    const hits = (buffs: BuffEffect[], attack = result.attack) =>
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack,
-        buffs,
-      })
-        .attackSteps!.flat()
-        .map((hit) => [hit.damage, hit.stance]);
-    expect(hits([])).toEqual([
-      [122, 2.5],
-      [122, 2.5],
-      [122, 2.5],
-      [122, 2.5],
-      [748, 10],
-    ]);
-    expect(hits(getBuffEffects(icon, 3)).map(([damage]) => damage)).toEqual([
-      122, 122, 122, 122, 860,
-    ]);
-    expect(hits([], tap.attack).map(([, stance]) => stance)).toEqual([2.5, 7.5]);
-  });
+  inGameCases([
+    {
+      name: "Charge Forth on a Spear",
+      note: "Tested in game on a Spear +25 with 99 in every stat on the training dummy: four hits of 122 and a final thrust of 748",
+      weapon: "Spear",
+      ash: "Charge Forth",
+      hits: [122, 122, 122, 122, 748],
+      stance: [2.5, 2.5, 2.5, 2.5, 10],
+    },
+    {
+      name: "Charge Forth on a Spear with the Godfrey Icon",
+      note: "Tested in game on a Spear +25 with 99 in every stat on the training dummy: with the Godfrey Icon (×1.15 for charged skills) only the thrust gets it, 860",
+      weapon: "Spear",
+      ash: "Charge Forth",
+      buffs: ["Godfrey Icon"],
+      hits: [122, 122, 122, 122, 860],
+    },
+    {
+      name: "Charge Forth tapped on a Spear",
+      note: "Tapped, it's its early release: one hit and a thrust with less stance (er-logger, 2026-11-26, on a Quality Gargoyle's Halberd +25: 249 with 2.5 stance, then 1396 with 7.5)",
+      weapon: "Spear",
+      ash: { ash: "Charge Forth", followUp: "Uncharged" },
+      stance: [2.5, 7.5],
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -3021,58 +3004,33 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Earthshaker and Eruption in game", () => {
-    // Tested in game: a Great Mace +25 with 99 in every stat on the training dummy does 1484 (609 +
-    // 321 + 554), then
-    // 887 with the follow-up R2, a chain
-    const weapon = getWeapon("Great Mace");
-    const result = getAshAttack(weapon, withFollowUp("Earthshaker", " chain"), false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const { attackSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(attackSteps!.map((step) => step.reduce((sum, hit) => sum + hit.damage, 0))).toEqual([
-      1484, 887,
-    ]);
-    // Eruption: its weapon hits (552 and 674), then its lava: one hit of 136 with 5 stance, and ticks of
-    // 136 with 3 stance each
-    const eruption = getAshAttack(weapon, "Eruption", false);
-    if (!("attack" in eruption)) throw new Error(eruption.unavailableReason);
-    const eruptionHits = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: eruption.attack,
-    }).attackSteps!.flat();
-    expect(eruptionHits.map((hit) => [hit.damage, hit.stance, !!hit.tick])).toEqual([
-      [552, 17.5, false],
-      [674, 8.4, false],
-      [136, 5, false],
-      [136, 3, true],
-    ]);
+  inGameCases([
+    {
+      name: "Earthshaker on a Great Mace",
+      note: "Tested in game: a Great Mace +25 with 99 in every stat on the training dummy does 1484 (609 + 321 + 554), then 887 with the follow-up R2, a chain",
+      weapon: "Great Mace",
+      ash: { ash: "Earthshaker", followUp: " chain" },
+      steps: [[609, 321, 554], [887]],
+    },
+    {
+      name: "Eruption on a Great Mace",
+      note: "Eruption: its weapon hits (552 and 674), then its lava: one hit of 136 with 5 stance, and ticks of 136 with 3 stance each",
+      weapon: "Great Mace",
+      ash: "Eruption",
+      hits: [552, 674, 136, 136],
+      stance: [17.5, 8.4, 5, 3],
+      hitProps: [
+        [
+          expect.not.objectContaining({ tick: true }),
+          expect.not.objectContaining({ tick: true }),
+          expect.not.objectContaining({ tick: true }),
+          { tick: true },
+        ],
+      ],
+    },
+  ]);
+
+  it("lists a skill that's one chain by its name alone", () => {
     // A skill that's one chain is listed by its name alone
     expect(
       getAshChoices().find(({ value }) => value === withFollowUp("Earthshaker", " chain"))!.label,
@@ -3140,30 +3098,16 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Giant Hunt in game", () => {
-    // Tested in game: a Greatsword +25 with 99 in every stat on the training dummy does 1695 in one
-    // hit
-    const weapon = getWeapon("Greatsword");
-    const result = getAshAttack(weapon, "Giant Hunt", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(build.finalValue).toBe(1695);
-  });
+  inGameCases([
+    {
+      name: "Giant Hunt on a Greatsword",
+      note: "Tested in game: a Greatsword +25 with 99 in every stat on the training dummy does 1695 in one hit",
+      weapon: "Greatsword",
+      ash: "Giant Hunt",
+      steps: [[1695]],
+      finalValue: 1695,
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -3178,31 +3122,40 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("hits 4 times with Golden Land's wave", () => {
+  inGameCases([
+    {
+      name: "Golden Land's wave on a Greatsword",
+      note: "Tested in game on a Greatsword +25 with 99 in every stat: 764, 412, and 905 (the explosion), then the wave hits up to 4 times, 367 each (1468 at most). It's a chain with its R2",
+      weapon: "Greatsword",
+      ash: { ash: "Golden Land", followUp: " chain" },
+      hits: [764, 412, 905, 367, 367, 367, 367],
+      stepCount: 2,
+    },
+    {
+      name: "Golden Land on a Sacred Large Club",
+      note: "Timed in game with er-logger on a Sacred Large Club +25 (NG+1, so the dummy's defense is 144.4): its swings land 77 and 112 frames after L2 (586 and 295 damage), the explosion 145 (997, 30 stance), and the wave 290, 308 and 334 (398 each; 3 hits on two casts). It takes 35 stamina 76 frames after L2. The 4th wave hit (326 here) wasn't seen (HIT_TIME_FITS)",
+      weapon: "Sacred Large Club",
+      ash: { ash: "Golden Land", followUp: " chain" },
+      enemy: { defense: 144.4 },
+      hits: [586, 295, 997, 398, 398, 398, 398],
+      stance: [7, 4.2, 30, 1, 1, 1, 1],
+      roundStance: true,
+    },
+    {
+      name: "the Great Club's fixed Golden Land",
+      note: "The Great Club's fixed Golden Land, also right in game at +25 with 99 in every stat",
+      weapon: "Great Club",
+      ash: "Lion's Claw",
+      steps: [[796, 409, 905, 367, 367, 367, 367], [1157]],
+      stances: [[7.5, 4.5, 30, 1, 1, 1, 1], [7.5]],
+      roundStance: true,
+    },
+  ]);
+
+  it("times Golden Land's wave hits and has one version for the Great Club", () => {
     const weapon = getWeapon("Greatsword");
     const result = getAshAttack(weapon, withFollowUp("Golden Land", " chain"), false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const { attackSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    // Tested in game on a Greatsword +25 with 99 in every stat: 764, 412, and 905 (the explosion),
-    // then the wave hits up to 4 times, 367 each (1468 at most)
-    expect(attackSteps![0].map((hit) => hit.damage)).toEqual([764, 412, 905, 367, 367, 367, 367]);
-    // It's a chain with its R2
-    expect(attackSteps).toHaveLength(2);
     // Timed in game with er-logger on a Sacred Large Club +25 (NG+1, so the dummy's defense is
     // 144.4): its swings land 77 and 112 frames after L2 (586 and 295 damage), the explosion 145
     // (997, 30 stance), and the wave 290, 308 and 334 (398 each; 3 hits on two casts). It takes 35
@@ -3211,77 +3164,10 @@ describe("Ashes of War", () => {
     expect(result.attack.stepTimes![0].hitTimes!.map(frames)).toEqual([
       76, 112, 145, 290, 308, 326, 334,
     ]);
-    const sacredClub = getWeapon("Sacred Large Club");
-    const sacredResult = getAshAttack(sacredClub, withFollowUp("Golden Land", " chain"), false);
-    if (!("attack" in sacredResult)) throw new Error(sacredResult.unavailableReason);
-    expect(
-      optimizeBuild({
-        weapon: sacredClub,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 144.4, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: sacredResult.attack,
-      }).attackSteps![0].map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
-    ).toEqual([
-      [586, 7],
-      [295, 4.2],
-      [997, 30],
-      [398, 1],
-      [398, 1],
-      [398, 1],
-      [398, 1],
-    ]);
     // The Great Club's fixed Golden Land, also right in game at +25 with 99 in every stat
     const club = getWeapon("Great Club");
-    const clubAttacks = getAshAttacks(club, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-      return [
-        variant?.short,
-        optimizeBuild({
-          weapon: club,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.map((step) =>
-          step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
-        ),
-      ];
-    });
-    expect(clubAttacks).toEqual([
-      [
-        undefined,
-        [
-          [
-            [796, 7.5],
-            [409, 4.5],
-            [905, 30],
-            [367, 1],
-            [367, 1],
-            [367, 1],
-            [367, 1],
-          ],
-          [[1157, 7.5]],
-        ],
-      ],
+    expect(getAshAttacks(club, "Lion's Claw", false).map(({ variant }) => variant?.short)).toEqual([
+      undefined,
     ]);
   });
 
@@ -3309,34 +3195,48 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Golden Slam and Ground Slam in game", () => {
-    // Tested in game on a Greatsword +25 with 99 in every stat: one hit, 1584 close (the tush) or
-    // 1132 further away (the shockwave); the close one counts, and the shockwave is shown but not counted
-    const weapon = getWeapon("Greatsword");
-    const result = getAshAttack(weapon, "Golden Slam", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const { attackSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(attackSteps).toMatchObject([
-      [
-        { damage: 1584, kind: "Tush" },
-        { damage: 1132, kind: "Shockwave", notCounted: true },
+  inGameCases([
+    {
+      name: "Golden Slam on a Greatsword",
+      note: "Tested in game on a Greatsword +25 with 99 in every stat: one hit, 1584 close (the tush) or 1132 further away (the shockwave); the close one counts, and the shockwave is shown but not counted",
+      weapon: "Greatsword",
+      ash: "Golden Slam",
+      hits: [1584, 1132],
+      hitProps: [[{ kind: "Tush" }, { kind: "Shockwave", notCounted: true }]],
+      stepCount: 1,
+    },
+    {
+      name: "the Rotten Staff's Erdtree Slam",
+      note: "So is the Rotten Staff's Erdtree Slam: tested in game at +10 with 99 in every stat, 1441 with 36 stance close (the tush), or 1169 further away (the shockwave)",
+      weapon: "Rotten Staff",
+      ash: "Lion's Claw",
+      hits: [1441, 1169],
+      hitProps: [
+        [
+          { stance: 36, kind: "Tush" },
+          { kind: "Shockwave", notCounted: true },
+        ],
       ],
-    ]);
+      stepCount: 1,
+    },
+    {
+      name: "the Staff of the Avatar's Erdtree Slam",
+      note: "The Staff of the Avatar's is right in game too at +10 with 99 in every stat: 2175 with 36 stance. Its shockwave isn't tested in game",
+      weapon: "Staff of the Avatar",
+      ash: "Lion's Claw",
+      hits: [2175, 1801],
+      hitProps: [
+        [
+          { stance: 36, kind: "Tush" },
+          { kind: "Shockwave", notCounted: true },
+        ],
+      ],
+      stepCount: 1,
+    },
+  ]);
+
+  it("shows Ground Slam's shockwave but doesn't count it", () => {
+    const weapon = getWeapon("Greatsword");
     // Ground Slam is the same: only its tush counts, and its shockwave is shown but not counted
     // (tested in game on a Heavy Great Katana +25 with 99 in every stat: 1902 and 36 stance close,
     // or 1050 and 12 further away)
@@ -3344,62 +3244,6 @@ describe("Ashes of War", () => {
     if (!("attack" in groundSlam)) throw new Error(groundSlam.unavailableReason);
     expect(groundSlam.attack.steps).toMatchObject([
       [{ kind: "Tush" }, { kind: "Shockwave", notCounted: true }],
-    ]);
-    // So is the Rotten Staff's Erdtree Slam: tested in game at +10 with 99 in every stat, 1441 with 36
-    // stance close (the tush), or 1169 further away (the shockwave)
-    const staff = getWeapon("Rotten Staff");
-    const erdtreeSlam = getAshAttack(staff, "Lion's Claw", false);
-    if (!("attack" in erdtreeSlam)) throw new Error(erdtreeSlam.unavailableReason);
-    expect(
-      optimizeBuild({
-        weapon: staff,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: erdtreeSlam.attack,
-      }).attackSteps,
-    ).toMatchObject([
-      [
-        { damage: 1441, stance: 36, kind: "Tush" },
-        { damage: 1169, kind: "Shockwave", notCounted: true },
-      ],
-    ]);
-    // The Staff of the Avatar's is right in game too at +10 with 99 in every stat: 2175 with 36 stance
-    const avatar = getWeapon("Staff of the Avatar");
-    const avatarSlam = getAshAttack(avatar, "Lion's Claw", false);
-    if (!("attack" in avatarSlam)) throw new Error(avatarSlam.unavailableReason);
-    expect(
-      optimizeBuild({
-        weapon: avatar,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: avatarSlam.attack,
-      }).attackSteps,
-    ).toMatchObject([
-      [
-        { damage: 2175, stance: 36, kind: "Tush" },
-        // Its shockwave isn't tested in game
-        { damage: 1801, kind: "Shockwave", notCounted: true },
-      ],
     ]);
   });
 
@@ -3437,31 +3281,16 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Gravitas in game", () => {
-    // Tested in game on a Greatsword +25 with 99 in every stat: 1505 in total, the weapon hit and
-    // its three rings, which stack
-    const weapon = getWeapon("Greatsword");
-    const result = getAshAttack(weapon, "Gravitas", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const { attackSteps, finalValue } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(attackSteps![0].map((hit) => hit.damage)).toEqual([764, 247, 247, 247]);
-    expect(finalValue).toBe(1505);
-  });
+  inGameCases([
+    {
+      name: "Gravitas on a Greatsword",
+      note: "Tested in game on a Greatsword +25 with 99 in every stat: 1505 in total, the weapon hit and its three rings, which stack",
+      weapon: "Greatsword",
+      ash: "Gravitas",
+      hits: [764, 247, 247, 247],
+      finalValue: 1505,
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -3482,81 +3311,52 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Dryleaf Whirlwind and Palm Blast in game", () => {
-    // Tested in game: Dryleaf Arts +25 with 99 in every stat on the training dummy, 1731 damage and 28
-    // stance
+  inGameCases([
+    {
+      name: "Dryleaf Whirlwind on a Dryleaf Arts",
+      note: "Tested in game: Dryleaf Arts +25 with 99 in every stat on the training dummy, 1731 damage and 28 stance",
+      weapon: "Dryleaf Arts",
+      ash: "Dryleaf Whirlwind",
+      hits: [478, 337, 337, 579],
+      stance: [8, 2, 2, 16],
+      finalValue: 1731,
+      attackStance: 28,
+    },
+    {
+      name: "Dryleaf Whirlwind on a Dryleaf Arts against an enemy with a stance multiplier",
+      note: "An enemy's stance damage multiplier (SpEffectParam saReceiveDamageRate, e.g. 0.2 for ancient dragons) scales its stance damage, not its damage",
+      weapon: "Dryleaf Arts",
+      ash: "Dryleaf Whirlwind",
+      enemy: { defense: 123.2, stanceDamageRate: 0.2 },
+      finalValue: 1731,
+      stance: [1.6, 0.4, 0.4, 3.2],
+      attackStance: 5.6,
+      roundStance: true,
+    },
+    {
+      name: "Palm Blast uncharged on a Dryleaf Arts",
+      note: "Palm Blast: uncharged 954 (20 stance), charged 1996 (36 stance)",
+      weapon: "Dryleaf Arts",
+      ash: { ash: "Palm Blast", followUp: "Uncharged" },
+      steps: [[954]],
+      stances: [[20]],
+    },
+    {
+      name: "Palm Blast charged on a Dryleaf Arts",
+      note: "Palm Blast: uncharged 954 (20 stance), charged 1996 (36 stance)",
+      weapon: "Dryleaf Arts",
+      ash: { ash: "Palm Blast", followUp: "Charged" },
+      steps: [[1996]],
+      stances: [[36]],
+    },
+  ]);
+
+  it("scales an enemy's stance damage per second with its stance multiplier", () => {
     const weapon = getWeapon("Dryleaf Arts");
     const result = getAshAttack(weapon, "Dryleaf Whirlwind", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(build.attackSteps![0].map((hit) => [hit.damage, hit.stance])).toEqual([
-      [478, 8],
-      [337, 2],
-      [337, 2],
-      [579, 16],
-    ]);
-    expect(build.finalValue).toBe(1731);
-    expect(build.attackStance).toBe(28);
-    // An enemy's stance damage multiplier (SpEffectParam saReceiveDamageRate, e.g. 0.2 for ancient
-    // dragons) scales its stance damage, not its damage
-    const dragon = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-      stanceDamageRate: 0.2,
-    });
-    expect(dragon.finalValue).toBe(1731);
-    expect(dragon.attackStance).toBeCloseTo(28 * 0.2);
-    expect(dragon.attackSteps![0][3].stance).toBeCloseTo(16 * 0.2);
-    const normal = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(normal.attackStancePerSecond).toBeGreaterThan(0);
-    expect(dragon.attackStancePerSecond).toBeCloseTo(normal.attackStancePerSecond! * 0.2);
-    // Palm Blast: uncharged 954 (20 stance), charged 1996 (36 stance)
-    const palmBlast = (level: string) => {
-      const palm = getAshAttack(weapon, withFollowUp("Palm Blast", level), false);
-      if (!("attack" in palm)) throw new Error(palm.unavailableReason);
-      return optimizeBuild({
+    const build = (stanceDamageRate?: number) =>
+      optimizeBuild({
         weapon,
         regularUpgradeLevel: 25,
         twoHanding: false,
@@ -3570,11 +3370,13 @@ describe("Ashes of War", () => {
         ),
         physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
         limits: { ...noLimits, maxLevels: 0 },
-        attack: palm.attack,
-      }).attackSteps!;
-    };
-    expect(palmBlast("Uncharged")).toMatchObject([[{ damage: 954, stance: 20 }]]);
-    expect(palmBlast("Charged")).toMatchObject([[{ damage: 1996, stance: 36 }]]);
+        attack: result.attack,
+        stanceDamageRate,
+      });
+    const dragon = build(0.2);
+    const normal = build();
+    expect(normal.attackStancePerSecond).toBeGreaterThan(0);
+    expect(dragon.attackStancePerSecond).toBeCloseTo(normal.attackStancePerSecond! * 0.2);
   });
 
   ng1DummyCases([
@@ -3616,33 +3418,16 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Cragblade in game", () => {
-    // Tested in game on a Longsword +25 with 99 in every stat on the training dummy: 490 (7.5 stance)
-    // and 370 (5 stance)
-    const weapon = getWeapon("Longsword");
-    const result = getAshAttack(weapon, "Cragblade", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const { attackSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(attackSteps![0].map((hit) => [hit.damage, hit.stance])).toEqual([
-      [490, 7.5],
-      [370, 5],
-    ]);
-  });
+  inGameCases([
+    {
+      name: "Cragblade on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy: 490 (7.5 stance) and 370 (5 stance)",
+      weapon: "Longsword",
+      ash: "Cragblade",
+      hits: [490, 370],
+      stance: [7.5, 5],
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -3662,59 +3447,23 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Divine Beast Frost Stomp in game", () => {
-    // Tested in game on a Longsword +25 with 99 in every stat on the training dummy, uncharged: the
-    // ice spikes 672 and the shatter 96 (768 in total), and 140 frost (70 each)
-    const weapon = getWeapon("Longsword");
-    const result = getAshAttack(
-      weapon,
-      withFollowUp("Divine Beast Frost Stomp", "Uncharged"),
-      false,
-    );
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const { attackSteps, attackStatus } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(attackSteps!.flat().map((hit) => hit.damage)).toEqual([672, 96]);
-    expect(attackStatus![AttackPowerType.FROST]).toBe(140);
-    const charged = getAshAttack(
-      weapon,
-      withFollowUp("Divine Beast Frost Stomp", "Charged"),
-      false,
-    );
-    if (!("attack" in charged)) throw new Error(charged.unavailableReason);
-    const chargedSteps = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: charged.attack,
-    }).attackSteps!;
-    // Charged: 954 and 181
-    expect(chargedSteps.flat().map((hit) => hit.damage)).toEqual([954, 181]);
-  });
+  inGameCases([
+    {
+      name: "Divine Beast Frost Stomp uncharged on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy, uncharged: the ice spikes 672 and the shatter 96 (768 in total), and 140 frost (70 each)",
+      weapon: "Longsword",
+      ash: { ash: "Divine Beast Frost Stomp", followUp: "Uncharged" },
+      steps: [[672, 96]],
+      attackStatus: { [AttackPowerType.FROST]: 140 },
+    },
+    {
+      name: "Divine Beast Frost Stomp charged on a Longsword",
+      note: "Charged: 954 and 181",
+      weapon: "Longsword",
+      ash: { ash: "Divine Beast Frost Stomp", followUp: "Charged" },
+      steps: [[954, 181]],
+    },
+  ]);
 
   ng1DummyCases([
     {

@@ -79,6 +79,12 @@ export function gameEnemy(
 
 /** The Boss Arena mod's training dummy (123.2 defense, no negation) */
 export const DUMMY: Enemy = { defense: 123.2 };
+/** The NG+1 training dummy once its negations were set in the mod (2026-11-26): 144.4 defense, slash -10, strike -20, pierce -30, magic -5, fire -15, lightning -25, holy -35 */
+export const NG1_DUMMY: Enemy = {
+  defense: 144.4,
+  negation: [0, -5, -15, -25, -35],
+  physicalNegation: { slash: -10, strike: -20, pierce: -30 },
+};
 /** Margit: 103.9 defense, -10% slash and 40% holy negation */
 export const MARGIT: Enemy = {
   defense: 103.9,
@@ -91,11 +97,15 @@ function ashAttackOf(
   weapon: Weapon,
   ash: string | { ash: string; followUp: string },
   twoHanding: boolean,
+  chainWeight?: number,
+  sumChains = false,
 ): AttackData {
   const result = getAshAttack(
     weapon,
     typeof ash === "string" ? ash : withFollowUp(ash.ash, ash.followUp),
     twoHanding,
+    chainWeight,
+    sumChains,
   );
   if (!("attack" in result)) throw new Error(result.unavailableReason);
   return result.attack;
@@ -114,7 +124,7 @@ export interface InGameCase {
   attack?: AttackChoice;
   /** An Ash of War by name, or one of its follow-ups or chains, instead of `attack` (`withFollowUp`) */
   ash?: string | { ash: string; followUp: string };
-  /** How much the attack's chain is weighted towards the first hit (getAttackData's argument); default 0 */
+  /** How much the attack's chain is weighted towards the first hit (getAttackData's argument); default 0 (0.5 for an Ash of War) */
   chainWeight?: number;
   /** Whether the attack's chains are summed (getAttackData's argument); default false */
   sumChains?: boolean;
@@ -154,6 +164,14 @@ export interface InGameCase {
   allTotal?: number;
   /** What each hit's object has beyond its damage (its kind, physical type, status), as a subset, in each step */
   hitProps?: Record<string, unknown>[][];
+  /** How many steps the attack has */
+  stepCount?: number;
+  /** The build's final value, that of the whole attack (not rounded) */
+  finalValue?: number;
+  /** The build's buildup of each status (e.g. [AttackPowerType.FROST]: 140), as a subset */
+  attackStatus?: Record<number, number>;
+  /** The build's attack stance damage (all hits' added up) */
+  attackStance?: number;
 }
 
 const noLimits = {
@@ -183,6 +201,10 @@ type Request = Omit<
   | "firstHits"
   | "allTotal"
   | "hitProps"
+  | "stepCount"
+  | "finalValue"
+  | "attackStance"
+  | "attackStatus"
 >;
 
 /** What each hit of each step does, as the engine has it (damage includes any percentage of max HP) */
@@ -191,7 +213,7 @@ function stepsOf(c: Request) {
   const twoHanding = c.twoHanding ?? false;
   const enemy = c.enemy ?? DUMMY;
   let attack: AttackData | undefined;
-  if (c.ash !== undefined) attack = ashAttackOf(weapon, c.ash, twoHanding);
+  if (c.ash !== undefined) attack = ashAttackOf(weapon, c.ash, twoHanding, c.chainWeight, c.sumChains);
   else if (c.attack !== undefined) {
     attack = getAttackData(weapon, c.attack, twoHanding, c.chainWeight ?? 0, c.sumChains ?? false);
   }
@@ -240,7 +262,7 @@ function stepsOf(c: Request) {
     limits: noLimits,
     attack,
   } as Parameters<typeof optimizeBuild>[0]);
-  return result.attackSteps!.map((step) =>
+  const steps = result.attackSteps!.map((step) =>
     step.map((hit) => ({
       damage: Math.floor(hit.damage + (hit.hpDamage?.damage ?? 0)),
       stance: hit.stance,
@@ -249,11 +271,12 @@ function stepsOf(c: Request) {
       hit,
     })),
   );
+  return { steps, build: result };
 }
 
 /** The first step's hits' damage, each rounded down */
 export function hitsOf(c: Request): number[] {
-  return stepsOf(c)[0].map((hit) => hit.damage);
+  return stepsOf(c).steps[0].map((hit) => hit.damage);
 }
 
 /** One test per case: "matches <name> in game" */
@@ -272,9 +295,14 @@ export function inGameCases(cases: InGameCase[]) {
         firstHits,
         allTotal,
         hitProps,
+        stepCount,
+        finalValue,
+        attackStance,
+        attackStatus,
         ...request
       } = rest;
-      const all = stepsOf(request).slice(0, stepLimit);
+      const { steps: allSteps, build } = stepsOf(request);
+      const all = allSteps.slice(0, stepLimit);
       const hitsOfStep = all[step];
       const round = (value: number) => (roundStance ? Math.round(value * 10) / 10 : value);
       if (hits) {
@@ -297,6 +325,10 @@ export function inGameCases(cases: InGameCase[]) {
         expect(all.flat().reduce((sum, hit) => sum + hit.damage, 0)).toBe(allTotal);
       }
       if (hitProps) expect(all.map((hits) => hits.map((hit) => hit.hit))).toMatchObject(hitProps);
+      if (stepCount !== undefined) expect(allSteps).toHaveLength(stepCount);
+      if (finalValue !== undefined) expect(build.finalValue).toBe(finalValue);
+      if (attackStance !== undefined) expect(round(build.attackStance!)).toBe(attackStance);
+      if (attackStatus) expect(build.attackStatus).toMatchObject(attackStatus);
       const checks = [
         hits,
         total,
@@ -308,6 +340,10 @@ export function inGameCases(cases: InGameCase[]) {
         firstHits,
         allTotal,
         hitProps,
+        stepCount,
+        finalValue,
+        attackStance,
+        attackStatus,
       ];
       if (checks.every((check) => check === undefined)) {
         throw new Error("A case needs something to check");
