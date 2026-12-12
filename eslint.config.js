@@ -13,6 +13,7 @@ export default tseslint.config(
       "target/",
       "prototype/",
       "public/",
+      "data/game/",
       "**/*.d.ts",
       "vite.config.js",
     ],
