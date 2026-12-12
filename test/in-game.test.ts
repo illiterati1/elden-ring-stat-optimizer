@@ -3764,47 +3764,28 @@ describe("Ashes of War", () => {
     }).toEqual({ hits: [[71, 72, 115]], stamina: [38] });
   });
 
-  it("matches Chilling Mist on a Magic Giant-Crusher in game", () => {
-    // On a Magic Giant-Crusher +25 with 99 in every stat on the NG+1 dummy (logs 2026-11-26 17-14-48
-    // and 17-19-19): the hit 1743 with 15 stance and 60 frost 69 frames after L2 (71 here), the
-    // mist's burst 60 frost at 71 (72 here), the cloud 120 frost at 113 (115 here) and 42 later
-    // (every 42 here), where the dummy was frostbitten; 38 stamina at 70-71
-    const weapon = getWeapon("Magic Giant-Crusher");
-    const result = getAshAttack(weapon, "Chilling Mist", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
-    expect({
-      hits: result.attack.stepTimes!.map((step) => step.hitTimes!.map(frames)),
-      stamina: result.attack.stamina,
-    }).toEqual({ hits: [[71, 72, 115]], stamina: [38] });
-    const { attackSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType, i) => [
-          damageType,
-          { defense: 144.4, negation: [0, -5, -15, -25, -35][i] },
-        ]),
-      ),
-      // The dummy's
-      physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(
-      attackSteps![0].map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.FROST]]),
-    ).toEqual([
-      [1743, 15, 60],
-      [0, 0, 60],
-      [0, 0, 120],
-    ]);
-    expect(frames(attackSteps![0][2].tickInterval)).toBe(42);
+  ng1DummyCases([
+    {
+      name: "Chilling Mist on a Magic Giant-Crusher",
+      note: "On a Magic Giant-Crusher +25 with 99 in every stat on the NG+1 dummy (logs 2026-11-26 17-14-48 and 17-19-19): the hit 1743 with 15 stance and 60 frost 69 frames after L2 (71 here), the mist's burst 60 frost at 71 (72 here), the cloud 120 frost at 113 (115 here) and 42 later (every 42 here), where the dummy was frostbitten; 38 stamina at 70-71",
+      weapon: "Magic Giant-Crusher",
+      ash: "Chilling Mist",
+      status: [AttackPowerType.FROST],
+      hits: [
+        [
+          [1743, 15, 60],
+          [0, 0, 60],
+          [0, 0, 120],
+        ],
+      ],
+      hitFrames: [[71, 72, 115]],
+      stamina: [38],
+    },
+  ]);
+
+  it("ticks Chilling Mist's cloud every 42 frames", () => {
+    const { build } = onNg1Dummy("Magic Giant-Crusher", "Chilling Mist");
+    expect(frames(build.attackSteps![0][2].tickInterval)).toBe(42);
   });
 
   inGameCases([
