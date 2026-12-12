@@ -492,6 +492,8 @@ export interface Ng1DummySpec {
   hitProps?: Record<string, unknown>[][] | Record<string, unknown>[];
   /** Each hit's damage alone (not rounded), in each step */
   damages?: number[][];
+  /** Each hit's whole status object (all its buildups, exactly), in each step */
+  statusObjects?: Record<number, number>[][];
   /** Whether the statuses are rounded down before they're compared */
   floorStatus?: boolean;
   /** Each hit's buildup of a status (by AttackPowerType; undefined where it has none), in each step */
@@ -680,6 +682,9 @@ function checkNg1Dummy(spec: Ng1DummySpec) {
       ),
     ).toEqual(expected);
   }
+  if (spec.statusObjects) {
+    expect(steps.map((hits) => hits.map((hit) => hit.status))).toEqual(spec.statusObjects);
+  }
   if (spec.hpDamages) {
     expect(steps.map((hits) => hits.map((hit) => hit.hpDamage?.damage))).toEqual(spec.hpDamages);
   }
@@ -690,6 +695,7 @@ function checkNg1Dummy(spec: Ng1DummySpec) {
     spec.hitProps,
     spec.damages,
     spec.statuses,
+    spec.statusObjects,
     spec.hpDamages,
     spec.hitFrames,
     spec.stamina,

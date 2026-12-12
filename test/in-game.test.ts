@@ -9826,139 +9826,104 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Dragonwound Slash and Weed Cutter in game", () => {
-    // Tested in game at +25 with 99 in every stat on the training dummy, Dragonwound Slash with the
-    // Godfrey Icon too (which only boosts the charged one)
-    const icon = getBuffEffects(
-      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Godfrey Icon"),
-      3,
-    );
-    const versions = (name: string, buffs: BuffEffect[] = []) => {
-      const weapon = getWeapon(name);
-      return getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-        if (!ash || !("attack" in ash)) throw new Error();
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-            buffs,
-          }).attackSteps![0].map((hit) => [
-            Math.floor(hit.damage),
-            hit.stance,
-            hit.status[AttackPowerType.BLEED],
-          ]),
-        ];
-      });
-    };
-    // The Dragon-Hunter's Great Katana's Dragonwound Slash: its slash, or charged its slash and wave
-    expect(versions("Dragon-Hunter's Great Katana")).toEqual([
-      ["Uncharged", [[1286, 22, 55]]],
-      [
-        "Charged",
-        [
-          [449, 16.5, 55],
-          [1453, 16.5, undefined],
-        ],
-      ],
-    ]);
-    expect(versions("Dragon-Hunter's Great Katana", icon)).toEqual([
-      ["Uncharged", [[1286, 22, 55]]],
-      [
-        "Charged",
-        [
-          [516, 16.5, 55],
-          [1671, 16.5, undefined],
-        ],
-      ],
-    ]);
-    // The Rakshasa's Great Katana's Weed Cutter
-    expect(versions("Rakshasa's Great Katana")).toEqual([
-      [
-        undefined,
-        [
-          [766, 5.5, 55],
-          [833, 5.5, 55],
-        ],
-      ],
-    ]);
+  inGameCases([
+    {
+      name: "Dragonwound Slash, uncharged, on a Dragon-Hunter's Great Katana",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy, Dragonwound Slash with the Godfrey Icon too (which only boosts the charged one) The Dragon-Hunter's Great Katana's Dragonwound Slash: its slash, or charged its slash and wave",
+      weapon: "Dragon-Hunter's Great Katana",
+      ash: { ash: "Dragonwound Slash", followUp: "Uncharged" },
+      hits: [1286],
+      stance: [22],
+      exactStatuses: { [AttackPowerType.BLEED]: [[55]] },
+    },
+    {
+      name: "Dragonwound Slash, charged, on a Dragon-Hunter's Great Katana",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy, Dragonwound Slash with the Godfrey Icon too (which only boosts the charged one) The Dragon-Hunter's Great Katana's Dragonwound Slash: its slash, or charged its slash and wave",
+      weapon: "Dragon-Hunter's Great Katana",
+      ash: { ash: "Dragonwound Slash", followUp: "Charged" },
+      hits: [449, 1453],
+      stance: [16.5, 16.5],
+      exactStatuses: { [AttackPowerType.BLEED]: [[55, undefined]] },
+    },
+    {
+      name: "Dragonwound Slash, uncharged, with the Godfrey Icon on a Dragon-Hunter's Great Katana",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy, Dragonwound Slash with the Godfrey Icon too (which only boosts the charged one) The Dragon-Hunter's Great Katana's Dragonwound Slash: its slash, or charged its slash and wave",
+      weapon: "Dragon-Hunter's Great Katana",
+      ash: { ash: "Dragonwound Slash", followUp: "Uncharged" },
+      buffs: ["Godfrey Icon"],
+      hits: [1286],
+      stance: [22],
+      exactStatuses: { [AttackPowerType.BLEED]: [[55]] },
+    },
+    {
+      name: "Dragonwound Slash, charged, with the Godfrey Icon on a Dragon-Hunter's Great Katana",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy, Dragonwound Slash with the Godfrey Icon too (which only boosts the charged one) The Dragon-Hunter's Great Katana's Dragonwound Slash: its slash, or charged its slash and wave",
+      weapon: "Dragon-Hunter's Great Katana",
+      ash: { ash: "Dragonwound Slash", followUp: "Charged" },
+      buffs: ["Godfrey Icon"],
+      hits: [516, 1671],
+      stance: [16.5, 16.5],
+      exactStatuses: { [AttackPowerType.BLEED]: [[55, undefined]] },
+    },
+    {
+      name: "Weed Cutter on a Rakshasa's Great Katana",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy, Dragonwound Slash with the Godfrey Icon too (which only boosts the charged one) The Rakshasa's Great Katana's Weed Cutter",
+      weapon: "Rakshasa's Great Katana",
+      ash: "Lion's Claw",
+      stepLimit: 1,
+      hits: [766, 833],
+      stance: [5.5, 5.5],
+      exactStatuses: { [AttackPowerType.BLEED]: [[55, 55]] },
+    },
+  ]);
+
+  it("has Dragonwound Slash as an uncharged and a charged version and Weed Cutter as one", () => {
+    const shorts = (name: string) =>
+      getAshAttacks(getWeapon(name), "Lion's Claw", false).map(({ variant }) => variant?.short);
+    expect(shorts("Dragon-Hunter's Great Katana")).toEqual(["Uncharged", "Charged"]);
+    expect(shorts("Rakshasa's Great Katana")).toEqual([undefined]);
   });
 
-  it("matches Dragonwound Slash on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-41-37, +10, one handed). Tapped, twice: its
-    // release (40001) 49-50 frames after L2 (51 here, its charging window's opening plus
-    // SKILL_CHARGING_LAG), 48 stamina 16 frames into it, the slash 1415 with 22 stance and 55 blood
-    // loss 20 frames into it, 70 after L2 (67 here, its window's start), 18 FP; rolled out 60 frames
-    // into its release, mashed (its roll cancel's 58 plus 2; 109 after L2 here). Charged, held 107
-    // and 98 frames: 63 stamina 83-84 frames after L2 (84 here), the slash 473 with 16.5 stance and
-    // 55 blood loss and the wave 1453 with 16.5 85-90 frames after L2, in either order (84 and 86
-    // here), 18 FP. Its cancels came early (in-game-tests.md): with L2 mashed, the tapped recast's
-    // release came 212 frames into the charged one, so its 40000 about 163 in (its L2 cancel's
-    // early window 166, plus 2 168 here), and mashed, it rolled out 126 frames in (130 plus 2, 132)
-    const slash = (version: string) => {
-      const { attack } = onNg1Dummy(
-        "Dragon-Hunter's Great Katana",
-        withFollowUp("Dragonwound Slash", version),
-      );
-      return {
-        ...loggedOnNg1Dummy(
-          "Dragon-Hunter's Great Katana",
-          withFollowUp("Dragonwound Slash", version),
-        ),
-        lead: frames(attack.stepTimes![0].lead),
-      };
-    };
-    const tapped = slash("Uncharged");
-    expect(tapped).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Dragonwound Slash on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-41-37, +10, one handed). Tapped, twice: its release (40001) 49-50 frames after L2 (51 here, its charging window's opening plus SKILL_CHARGING_LAG), 48 stamina 16 frames into it, the slash 1415 with 22 stance and 55 blood loss 20 frames into it, 70 after L2 (67 here, its window's start), 18 FP; rolled out 60 frames into its release, mashed (its roll cancel's 58 plus 2; 109 after L2 here). Charged, held 107 and 98 frames: 63 stamina 83-84 frames after L2 (84 here), the slash 473 with 16.5 stance and 55 blood loss and the wave 1453 with 16.5 85-90 frames after L2, in either order (84 and 86 here), 18 FP. Its cancels came early (in-game-tests.md): with L2 mashed, the tapped recast's release came 212 frames into the charged one, so its 40000 about 163 in (its L2 cancel's early window 166, plus 2 168 here), and mashed, it rolled out 126 frames in (130 plus 2, 132)",
+      weapon: "Dragon-Hunter's Great Katana",
+      ash: { ash: "Dragonwound Slash", followUp: "Uncharged" },
       hits: [[[1415, 22]]],
-      lead: 51,
+      leads: [51],
       hitFrames: [[67]],
       stamina: [48],
       cycles: [141],
       rolls: [109],
-    });
-    expect(tapped.steps[0][0].status).toEqual({ [AttackPowerType.BLEED]: 55 });
-    const charged = slash("Charged");
-    expect(charged).toMatchObject({
-      hits: [
-        [
-          [473, 16.5],
-          [1453, 16.5],
-        ],
+      statusObjects: [[{ [AttackPowerType.BLEED]: 55 }]],
+      and: [
+        {
+          weapon: "Dragon-Hunter's Great Katana",
+          ash: { ash: "Dragonwound Slash", followUp: "Charged" },
+          hits: [
+            [
+              [473, 16.5],
+              [1453, 16.5],
+            ],
+          ],
+          leads: [2],
+          hitFrames: [[84, 86]],
+          stamina: [63],
+          cycles: [168],
+          rolls: [132],
+          statusObjects: [[{ [AttackPowerType.BLEED]: 55 }, {}]],
+        },
       ],
-      lead: 2,
-      hitFrames: [[84, 86]],
-      stamina: [63],
-      cycles: [168],
-      rolls: [132],
-    });
-    expect(charged.steps[0].map((hit) => hit.status)).toEqual([
-      { [AttackPowerType.BLEED]: 55 },
-      {},
-    ]);
-  });
+    },
+  ]);
 
-  it("matches Weed Cutter on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-42-09, +10, one handed, L2 mashed). Recast, it's
-    // 40010 and 40020, back and forth (as Blood Blade): #1 (40000), #2 (40010) 113 frames into it (114
-    // here), #3 (40020) 99 into #2 (100), #2 again 89 into #3 (90). Each cast's slashes 822 and 902
-    // with 5.5 stance and 55 blood loss each (one set off blood loss, 38326), 13 stamina at each one's
-    // window and 8 FP: #1's 61 and 92 frames after L2 (60 and 90 here), #2's 35 and 69 frames into
-    // its animation (34 and 66 here: the second reaches the dummy 3 frames into its window), #3's 33
-    // and 64 (32 and 62). Rolled out 111 frames into #2, mashed (112 here)
-    expect(loggedOnNg1Dummy("Rakshasa's Great Katana", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Weed Cutter on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-42-09, +10, one handed, L2 mashed). Recast, it's 40010 and 40020, back and forth (as Blood Blade): #1 (40000), #2 (40010) 113 frames into it (114 here), #3 (40020) 99 into #2 (100), #2 again 89 into #3 (90). Each cast's slashes 822 and 902 with 5.5 stance and 55 blood loss each (one set off blood loss, 38326), 13 stamina at each one's window and 8 FP: #1's 61 and 92 frames after L2 (60 and 90 here), #2's 35 and 69 frames into its animation (34 and 66 here: the second reaches the dummy 3 frames into its window), #3's 33 and 64 (32 and 62). Rolled out 111 frames into #2, mashed (112 here)",
+      weapon: "Rakshasa's Great Katana",
+      ash: "Lion's Claw",
       hits: Array(3).fill([
         [822, 5.5],
         [902, 5.5],
@@ -9971,8 +9936,8 @@ describe("Ashes of War", () => {
       stamina: [26, 26, 26],
       cycles: [114, 100, 90],
       rolls: [128, 112, 116],
-    });
-  });
+    },
+  ]);
 
   it("matches Euporia Vortex in game", () => {
     // Euporia's skill and its separate Luster Tier 1 and 2 versions, whose first three hits get the
