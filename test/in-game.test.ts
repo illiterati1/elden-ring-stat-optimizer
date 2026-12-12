@@ -7411,38 +7411,31 @@ describe("Ashes of War", () => {
     });
   });
 
-  it("boosts only Lightning Slash's stomp and slash with skill buffs", () => {
-    // Tested in game on a Lightning Longsword +25 with 99 in every stat on the training dummy, with
-    // the Death Knight set (×1.08 for Dragon Cult skills): 1836 in all, and with the Shard of
-    // Alexander (×1.15 for skills): 1913, its projectile unboosted both times
-    const allBuffs = gameBuffs() as Buff[];
-    const weapon = getWeapon("Lightning Longsword");
-    const result = getAshAttack(weapon, "Lightning Slash", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const hits = (names: string[]) =>
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-        buffs: getBuffEffects(
-          allBuffs.filter((buff) => names.some((name) => buff.name.startsWith(name))),
-          1,
-        ),
-      }).attackSteps![0].map((hit) => Math.floor(hit.damage));
-    expect(hits(["Death Knight"])).toEqual([137, 1061, 638]);
-    expect(hits(["Shard of Alexander"])).toEqual([146, 1129, 638]);
-  });
+  inGameCases([
+    {
+      name: "Lightning Slash on a Lightning Longsword with the Death Knight set",
+      note: "Tested in game on a Lightning Longsword +25 with 99 in every stat on the training dummy, with the Death Knight set (×1.08 for Dragon Cult skills): 1836 in all, and with the Shard of Alexander (×1.15 for skills): 1913, its projectile unboosted both times",
+      weapon: "Lightning Longsword",
+      ash: "Lightning Slash",
+      buffTier: 1,
+      buffs: [
+        "Death Knight Helm",
+        "Death Knight Armor",
+        "Death Knight Gauntlets",
+        "Death Knight Greaves",
+      ],
+      hits: [137, 1061, 638],
+    },
+    {
+      name: "Lightning Slash on a Lightning Longsword with the Shard of Alexander",
+      note: "Tested in game on a Lightning Longsword +25 with 99 in every stat on the training dummy, with the Death Knight set (×1.08 for Dragon Cult skills): 1836 in all, and with the Shard of Alexander (×1.15 for skills): 1913, its projectile unboosted both times",
+      weapon: "Lightning Longsword",
+      ash: "Lightning Slash",
+      buffTier: 1,
+      buffs: ["Shard of Alexander"],
+      hits: [146, 1129, 638],
+    },
+  ]);
 
   inGameCases([
     {
