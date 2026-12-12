@@ -171,6 +171,10 @@ export interface InGameCase {
   steps?: number[][];
   /** Each step's hits' stance damage */
   stances?: number[][];
+  /** Each step's hits' stance damage, added up */
+  stepStances?: number[];
+  /** Each step's hits, not rounded */
+  exactHits?: number[][];
   /** Each step's hits' stamina */
   staminas?: (number | undefined)[][];
   /** Each step's hits' blood loss buildup, rounded down */
@@ -367,6 +371,7 @@ const notChecks = new Set([
   "stepLimit",
   "roundStance",
   "prefix",
+  "fromLead",
   "weapon",
   "ammo",
   "upgrade",
@@ -410,6 +415,14 @@ export function inGameCases(cases: InGameCase[]) {
       if (c.steps) expect(all.map((hits) => hits.map((hit) => hit.damage))).toEqual(c.steps);
       if (c.stances) {
         expect(all.map((hits) => hits.map((hit) => round(hit.stance)))).toEqual(c.stances);
+      }
+      if (c.stepStances) {
+        expect(all.map((hits) => hits.reduce((sum, hit) => sum + hit.stance, 0))).toEqual(
+          c.stepStances,
+        );
+      }
+      if (c.exactHits) {
+        expect(all.map((hits) => hits.map((hit) => hit.hit.damage))).toEqual(c.exactHits);
       }
       if (c.staminas) {
         expect(all.map((hits) => hits.map((hit) => hit.stamina))).toEqual(c.staminas);
@@ -532,7 +545,7 @@ export interface Ng1DummySpec extends Timings {
   /** Whether the statuses are rounded down before they're compared */
   floorStatus?: boolean;
   /** Each hit's buildup of a status (by AttackPowerType; undefined where it has none), in each step */
-  statuses?: Record<number, (number | undefined)[][]>;
+  statuses?: Record<number, Checked<Checked<number | undefined>>>;
   /** Each hit's damage as a percentage of max HP (undefined for hits with none), in each step */
   hpDamages?: (number | undefined)[][];
   /** The build's final value, that of the whole attack */
@@ -575,6 +588,8 @@ interface Timings {
    * The names of the lists above that only list the first steps (and the first hits of them) the
    * original check looked at
    */
+  /** Whether the hit frames and cycles count from each step's animation (its lead), not the press (the hits' times and cycle, not hitTimes) */
+  fromLead?: boolean;
   prefix?: (
     | "hits"
     | "hitFrames"
@@ -616,12 +631,19 @@ function checkTimings(attack: AttackData, spec: Timings, step?: number) {
     "hitFrames",
     oneStep(
       times.map((time) =>
-        (time.hitTimes ?? time.hits).map((seconds, i) => frames(seconds ?? time.hits[i])),
+        spec.fromLead
+          ? time.hits.map((seconds) => frames(seconds - time.lead!))
+          : (time.hitTimes ?? time.hits).map((seconds, i) => frames(seconds ?? time.hits[i])),
       ),
     ),
   );
   compare("stamina", attack.stamina);
-  compare("cycles", attack.cycleTimes?.map(frames));
+  compare(
+    "cycles",
+    spec.fromLead
+      ? times.map((time) => frames(time.cycle! + 2 / 60 - time.lead!))
+      : attack.cycleTimes?.map(frames),
+  );
   compare(
     "earliest",
     times.map((time) => time.earliest && { ...time.earliest, time: frames(time.earliest.time)! }),
@@ -751,11 +773,14 @@ function checkNg1Dummy(spec: Ng1DummySpec) {
     expect(steps.map((hits) => hits.map((hit) => hit.damage))).toEqual(spec.damages);
   for (const [type, expected] of Object.entries(spec.statuses ?? {})) {
     expect(
-      steps.map((hits) =>
-        hits.map((hit) => {
-          const buildup = hit.status[Number(type) as AttackPowerType];
-          return spec.floorStatus && buildup !== undefined ? Math.floor(buildup) : buildup;
-        }),
+      mask(
+        steps.map((hits) =>
+          hits.map((hit) => {
+            const buildup = hit.status[Number(type) as AttackPowerType];
+            return spec.floorStatus && buildup !== undefined ? Math.floor(buildup) : buildup;
+          }),
+        ),
+        expected,
       ),
     ).toEqual(expected);
   }
