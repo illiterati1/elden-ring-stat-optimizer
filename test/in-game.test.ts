@@ -9027,94 +9027,53 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Magma Guillotine in game", () => {
-    // The Magma Wyrm's Scalesword's skill, one chain: its slash and 5 hits of its lava (its explosion
-    // doesn't add to the slash), then its follow-up. Tested in game at +25 with 99 in every stat on
-    // the training dummy: 1566 for the slash, 2526 with the lava, 4841 with the follow-up
-    const weapon = getWeapon("Magma Wyrm's Scalesword");
-    const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "Magma Guillotine on a Magma Wyrm's Scalesword",
+      note: "The Magma Wyrm's Scalesword's skill, one chain: its slash and 5 hits of its lava (its explosion doesn't add to the slash), then its follow-up. Tested in game at +25 with 99 in every stat on the training dummy: 1566 for the slash, 2526 with the lava, 4841 with the follow-up Stance right too, and the lava hits are hits, not damage over time",
+      weapon: "Magma Wyrm's Scalesword",
+      ash: "Lion's Claw",
+      steps: [
+        [1566, 192, 192, 192, 192, 192],
+        [650, 1665],
+      ],
+      total: 2526,
+      allTotal: 4841,
+      stances: [
+        [16.5, 0, 0, 0, 0, 0],
+        [33, 5.5],
+      ],
+      noTicks: true,
+    },
+    {
+      name: "Magma Guillotine with the Talisman of the Dread on a Magma Wyrm's Scalesword",
+      note: "With the Talisman of the Dread (×1.15 for its hits, category 123), also right in game",
+      weapon: "Magma Wyrm's Scalesword",
+      ash: "Lion's Claw",
+      buffs: ["Talisman of the Dread"],
+      steps: [
+        [1801, 221, 221, 221, 221, 221],
+        [747, 1915],
+      ],
+    },
+  ]);
+
+  it("has Magma Guillotine as one chain of two steps", () => {
+    const variants = getAshAttacks(getWeapon("Magma Wyrm's Scalesword"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
     expect(result.attack.stepLabels).toEqual(["Magma Guillotine #1", "#2"]);
-    const steps = build.attackSteps!.map((step) => step.map((hit) => Math.floor(hit.damage)));
-    expect(steps).toEqual([
-      [1566, 192, 192, 192, 192, 192],
-      [650, 1665],
-    ]);
-    const total = (step: number[]) => step.reduce((sum, damage) => sum + damage, 0);
-    expect(total(steps[0])).toBe(2526);
-    expect(total(steps[0]) + total(steps[1])).toBe(4841);
-    // Stance right too, and the lava hits are hits, not damage over time
-    expect(build.attackSteps!.flat().map((hit) => hit.stance)).toEqual([
-      16.5, 0, 0, 0, 0, 0, 33, 5.5,
-    ]);
-    expect(build.attackSteps!.flat().some((hit) => hit.tick)).toBe(false);
-    // With the Talisman of the Dread (×1.15 for its hits, category 123), also right in game
-    const dread = getBuffEffects(
-      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Talisman of the Dread"),
-      3,
-    );
-    expect(
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-        buffs: dread,
-      }).attackSteps!.map((step) => step.map((hit) => Math.floor(hit.damage))),
-    ).toEqual([
-      [1801, 221, 221, 221, 221, 221],
-      [747, 1915],
-    ]);
   });
 
-  it("matches Magma Guillotine on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-29-27, +10, one handed, five casts): #1's slash
-    // 1725 with 16.5 stance 82 frames into its animation (84 after L2 here), 44 stamina at 81, 20
-    // FP; its lava 210 five times, 115, 176, 236, 296 and 356 frames in by wall clock (117 to 358
-    // here: HIT_TIME_FITS), with no stance. #2 109 frames into #1 with L2 pressed early (110 here),
-    // 695 with 33 and 1835 with 5.5, 63 and 99 frames into it by wall clock (61 and 92 by the
-    // logger's count; 64 and 100 here), 17 and 13 stamina, 10 FP; #1 again 213 frames into #2 by
-    // wall clock (200 by count; 214 here). Rolled out of #1 152 and 154 frames in and #2 177 by
-    // wall clock (151, 144 and 165 by count), mashed (153 and 178 here)
-    const guillotine = loggedOnNg1Dummy("Magma Wyrm's Scalesword", "Lion's Claw");
-    expect(guillotine).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Magma Guillotine on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-29-27, +10, one handed, five casts): #1's slash 1725 with 16.5 stance 82 frames into its animation (84 after L2 here), 44 stamina at 81, 20 FP; its lava 210 five times, 115, 176, 236, 296 and 356 frames in by wall clock (117 to 358 here: HIT_TIME_FITS), with no stance. #2 109 frames into #1 with L2 pressed early (110 here), 695 with 33 and 1835 with 5.5, 63 and 99 frames into it by wall clock (61 and 92 by the logger's count; 64 and 100 here), 17 and 13 stamina, 10 FP; #1 again 213 frames into #2 by wall clock (200 by count; 214 here). Rolled out of #1 152 and 154 frames in and #2 177 by wall clock (151, 144 and 165 by count), mashed (153 and 178 here)",
+      weapon: "Magma Wyrm's Scalesword",
+      ash: "Lion's Claw",
       hits: [
-        [
-          [1725, 16.5],
-          [210, 0],
-          [210, 0],
-          [210, 0],
-          [210, 0],
-          [210, 0],
-        ],
+        [[1725, 16.5], ...Array(5).fill([210, 0])],
         [
           [695, 33],
           [1835, 5.5],
@@ -9127,59 +9086,36 @@ describe("Ashes of War", () => {
       stamina: [44, 30],
       cycles: [110, 214],
       rolls: [153, 178],
-    });
-  });
+    },
+  ]);
 
-  it("matches Cursed-Blood Slice in game", () => {
-    // Morgott's Cursed Sword's skill, one chain: its slash, then its follow-up. Tested in game at +10
-    // with 99 in every stat on the training dummy (damage, stance, and blood loss; #1's slash lands
-    // 70 frames after L2 and its explosion 107, #2's slash 52)
-    const weapon = getWeapon("Morgott's Cursed Sword");
-    const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "Cursed-Blood Slice on a Morgott's Cursed Sword",
+      note: "Morgott's Cursed Sword's skill, one chain: its slash, then its follow-up. Tested in game at +10 with 99 in every stat on the training dummy (damage, stance, and blood loss; #1's slash lands 70 frames after L2 and its explosion 107, #2's slash 52)",
+      weapon: "Morgott's Cursed Sword",
+      ash: "Lion's Claw",
+      steps: [[851, 226], [851]],
+      stances: [[10.12, 8], [13.2]],
+      // (blood loss in 32-bit floats, as the game computes it)
+      exactStatuses: { [AttackPowerType.BLEED]: [[101, 64], [101]] },
+    },
+  ]);
+
+  it("has Cursed-Blood Slice as one chain of two steps", () => {
+    const variants = getAshAttacks(getWeapon("Morgott's Cursed Sword"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
     expect(result.attack.stepLabels).toEqual(["Cursed-Blood Slice #1", "#2"]);
-    expect(
-      build.attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), hit.stance, hit.status[AttackPowerType.BLEED]]),
-      ),
-    ).toEqual([
-      // (blood loss in 32-bit floats, as the game computes it)
-      [
-        [851, 10.12, 101],
-        [226, 8, 64],
-      ],
-      [[851, 13.2, 101]],
-    ]);
   });
 
-  it("matches Cursed-Blood Slice on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-30-22, +10, one handed, six casts of #1, four of
-    // #2): #1's slash 907 with 10.12 stance and 101 blood loss 68-69 frames into its animation (70
-    // after L2 here), 14 stamina at 66-68, 20 FP; its explosion 253 with 8 and 64, 106 frames in
-    // (107 here), but only when #1 ran that long (in-game-tests.md). #2 (its own animation, 40010:
-    // ANIMATION_SEQUENCES) 83-85 frames into #1 with L2 pressed early (84 here), 907 with 13.2 and
-    // 101 at 52 (52 here), 14 stamina at 49-50, 20 FP; #1 again 107-109 frames into #2 (110 here).
-    // Rolled out of #1 100 frames in and #2 84, B pressed early (102 and 86 here)
-    const slice = loggedOnNg1Dummy("Morgott's Cursed Sword", "Lion's Claw");
-    expect(slice).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Cursed-Blood Slice on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-30-22, +10, one handed, six casts of #1, four of #2): #1's slash 907 with 10.12 stance and 101 blood loss 68-69 frames into its animation (70 after L2 here), 14 stamina at 66-68, 20 FP; its explosion 253 with 8 and 64, 106 frames in (107 here), but only when #1 ran that long (in-game-tests.md). #2 (its own animation, 40010: ANIMATION_SEQUENCES) 83-85 frames into #1 with L2 pressed early (84 here), 907 with 13.2 and 101 at 52 (52 here), 14 stamina at 49-50, 20 FP; #1 again 107-109 frames into #2 (110 here). Rolled out of #1 100 frames in and #2 84, B pressed early (102 and 86 here)",
+      weapon: "Morgott's Cursed Sword",
+      ash: "Lion's Claw",
       hits: [
         [
           [907, 10.12],
@@ -9191,46 +9127,28 @@ describe("Ashes of War", () => {
       stamina: [14, 14],
       cycles: [84, 110],
       rolls: [102, 86],
-    });
-    expect(slice.steps.map((step) => step.map((hit) => hit.status[AttackPowerType.BLEED]))).toEqual(
-      [[101, 64], [101]],
-    );
-  });
+      statuses: { [AttackPowerType.BLEED]: [[101, 64], [101]] },
+    },
+  ]);
 
-  it("matches Onyx Lords' Repulsion in game", () => {
-    // The Onyx Lord's Greatsword's skill: its swing and one of its three rings. Tested in game at +10
-    // with 99 in every stat on the training dummy (damage and stance)
-    const weapon = getWeapon("Onyx Lord's Greatsword");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(
-      build.attackSteps!.map((step) => step.map((hit) => [Math.floor(hit.damage), hit.stance])),
-    ).toEqual([
-      [
-        [744, 5.5],
-        [1368, 20],
-      ],
-    ]);
+  inGameCases([
+    {
+      name: "Onyx Lords' Repulsion on an Onyx Lord's Greatsword",
+      note: "The Onyx Lord's Greatsword's skill: its swing and one of its three rings. Tested in game at +10 with 99 in every stat on the training dummy (damage and stance)",
+      weapon: "Onyx Lord's Greatsword",
+      ash: "Lion's Claw",
+      steps: [[744, 1368]],
+      stances: [[5.5, 20]],
+    },
+  ]);
+
+  it("times Onyx Lords' Repulsion as in game", () => {
     // er-logger 2026-11-22 (+10, NG+1 dummy at 144.4): hits 81 and 134 frames after L2 for 715 and
     // 1368, stance 5.5 and 20, 30 stamina at the swing and 9 at the ring, rolled out 178 after L2
     // (pressed at 173, buffered), and in another cast rolled out early 124 after L2 (pressed at 113,
     // buffered; a press at 99 did nothing), skipping the ring
+    const result = getAshAttack(getWeapon("Onyx Lord's Greatsword"), "Lion's Claw", false);
+    if (!("attack" in result)) throw new Error(result.unavailableReason);
     const frames = (seconds: number) => Math.round(seconds * 60);
     const step = result.attack.stepTimes![0];
     expect(step.hitTimes!.map((time) => frames(time!))).toEqual([80, 134]);
@@ -9239,17 +9157,12 @@ describe("Ashes of War", () => {
     expect(result.attack.stamina).toEqual([39]);
   });
 
-  it("matches Onyx Lords' Repulsion on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy with its negations (log 2026-11-28 21-31-08, +10, one handed, three
-    // casts): the swing 775 with 5.5 stance 79 frames into its animation (774 here, the off-by-one of
-    // hits mixing damage types; 80 after L2), 30 stamina at 78; the ring 1436 with 20 at 132 (134
-    // here), 9 stamina and 27 FP with it (39 stamina in all). Recast 196 frames into the first cast,
-    // L2 mashed (198 here); rolled out early 126 frames into the recast, before its ring, B pressed
-    // once 119 frames in and released at 125 (its early roll window is 120-125; 122 here), and the
-    // FP wasn't spent.
-    // Rolled out 176 frames into the third cast, mashed (178 here)
-    const repulsion = loggedOnNg1Dummy("Onyx Lord's Greatsword", "Lion's Claw");
-    expect(repulsion).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Onyx Lords' Repulsion on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy with its negations (log 2026-11-28 21-31-08, +10, one handed, three casts): the swing 775 with 5.5 stance 79 frames into its animation (774 here, the off-by-one of hits mixing damage types; 80 after L2), 30 stamina at 78; the ring 1436 with 20 at 132 (134 here), 9 stamina and 27 FP with it (39 stamina in all). Recast 196 frames into the first cast, L2 mashed (198 here); rolled out early 126 frames into the recast, before its ring, B pressed once 119 frames in and released at 125 (its early roll window is 120-125; 122 here), and the FP wasn't spent. Rolled out 176 frames into the third cast, mashed (178 here)",
+      weapon: "Onyx Lord's Greatsword",
+      ash: "Lion's Claw",
       hits: [
         [
           [774, 5.5],
@@ -9260,57 +9173,29 @@ describe("Ashes of War", () => {
       stamina: [39],
       cycles: [198],
       rolls: [178],
-    });
-    expect(
-      onNg1Dummy("Onyx Lord's Greatsword", "Lion's Claw").attack.stepTimes![0].earlyRolls!.map(
-        frames,
-      ),
-    ).toEqual([122]);
-  });
+      earlyRolls: [[122]],
+    },
+  ]);
 
-  it("matches Zamor Ice Storm in game", () => {
-    // The Zamor Curved Sword's skill: its swing and 5 projectile hits (one, and one that hits 4 times),
-    // without its lingering frost. Tested in game at +25 with 99 in every stat on the training dummy:
-    // 2075 and about 770 frost
-    const weapon = getWeapon("Zamor Curved Sword");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(build.attackSteps![0].map((hit) => Math.floor(hit.damage))).toEqual([
-      385, 338, 338, 338, 338, 338,
-    ]);
-    expect(build.finalValue).toBe(2075);
-    expect(build.attackStatus![AttackPowerType.FROST]).toBe(790);
-    // Stance right too: its projectiles' flat stance adds to their motion value's (Revenger's Blade)
-    expect(build.attackSteps![0].map((hit) => hit.stance)).toEqual([5.5, 7.5, 7.5, 7.5, 7.5, 7.5]);
-  });
+  inGameCases([
+    {
+      name: "Zamor Ice Storm on a Zamor Curved Sword",
+      note: "The Zamor Curved Sword's skill: its swing and 5 projectile hits (one, and one that hits 4 times), without its lingering frost. Tested in game at +25 with 99 in every stat on the training dummy: 2075 and about 770 frost Stance right too: its projectiles' flat stance adds to their motion value's (Revenger's Blade)",
+      weapon: "Zamor Curved Sword",
+      ash: "Lion's Claw",
+      hits: [385, 338, 338, 338, 338, 338],
+      finalValue: 2075,
+      attackStatus: { [AttackPowerType.FROST]: 790 },
+      stance: [5.5, 7.5, 7.5, 7.5, 7.5, 7.5],
+    },
+  ]);
 
-  it("matches Zamor Ice Storm on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-32-02, +10, one handed, four casts): the swing 405
-    // with 5.5 stance and 65 frost 49-50 frames into its animation (50 after L2 here), 8 stamina at
-    // 49; the storm 340 with 7.5 and 145 frost, 15 stamina and 15 FP at 91, then 4 more hits of 340
-    // with 7.5: 95, 112, 137, 162 and 187 frames in by wall clock, within a frame each cast (97 to 189
-    // here: HIT_TIME_FITS), the last two after a roll or recast too. Its third hit's frost gave
-    // Frostbite (25514, a tenth of the dummy's HP plus 30), and after it, ×1.2: 409 for the storm,
-    // 486 for the next swing. Recast 174 frames into the cast by wall clock (172 by the logger's
-    // count), L2 pressed early (176 here); rolled out 142 frames in twice, mashed (142 here)
-    const storm = loggedOnNg1Dummy("Zamor Curved Sword", "Lion's Claw");
-    expect(storm).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Zamor Ice Storm on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-32-02, +10, one handed, four casts): the swing 405 with 5.5 stance and 65 frost 49-50 frames into its animation (50 after L2 here), 8 stamina at 49; the storm 340 with 7.5 and 145 frost, 15 stamina and 15 FP at 91, then 4 more hits of 340 with 7.5: 95, 112, 137, 162 and 187 frames in by wall clock, within a frame each cast (97 to 189 here: HIT_TIME_FITS), the last two after a roll or recast too. Its third hit's frost gave Frostbite (25514, a tenth of the dummy's HP plus 30), and after it, ×1.2: 409 for the storm, 486 for the next swing. Recast 174 frames into the cast by wall clock (172 by the logger's count), L2 pressed early (176 here); rolled out 142 frames in twice, mashed (142 here)",
+      weapon: "Zamor Curved Sword",
+      ash: "Lion's Claw",
       hits: [
         [
           [405, 5.5],
@@ -9325,63 +9210,44 @@ describe("Ashes of War", () => {
       stamina: [23],
       cycles: [176],
       rolls: [142],
-    });
-    expect(storm.steps[0].map((hit) => hit.status[AttackPowerType.FROST])).toEqual([
-      65, 145, 145, 145, 145, 145,
-    ]);
-    const frostbite = onNg1Dummy(
-      "Zamor Curved Sword",
-      "Lion's Claw",
-      true,
-      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Frostbite"),
-    );
-    expect(frostbite.build.attackSteps![0].map((hit) => hit.damage)).toEqual([
-      486, 409, 409, 409, 409, 409,
-    ]);
-  });
+      statuses: { [AttackPowerType.FROST]: [[65, 145, 145, 145, 145, 145]] },
+      and: [
+        {
+          weapon: "Zamor Curved Sword",
+          ash: "Lion's Claw",
+          buffs: ["Frostbite"],
+          damages: [[486, 409, 409, 409, 409, 409]],
+        },
+      ],
+    },
+  ]);
 
-  it("matches Deadly Dance in game", () => {
-    // Curseblade's Cirque's skill, one chain: its dance, then its follow-up. Tested in game at +25 with
-    // 99 in every stat on the training dummy (damage, stance, and blood loss)
-    const weapon = getWeapon("Curseblade's Cirque");
-    const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "Deadly Dance on a Curseblade's Cirque",
+      note: "Curseblade's Cirque's skill, one chain: its dance, then its follow-up. Tested in game at +25 with 99 in every stat on the training dummy (damage, stance, and blood loss)",
+      weapon: "Curseblade's Cirque",
+      ash: "Lion's Claw",
+      steps: [[421, 421, 421, 421], [927]],
+      stances: [[4, 4, 4, 4], [20]],
+      exactStatuses: { [AttackPowerType.BLEED]: [[11, 11, 11, 11], [undefined]] },
+    },
+  ]);
+
+  it("has Deadly Dance as one chain of two steps", () => {
+    const variants = getAshAttacks(getWeapon("Curseblade's Cirque"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
     expect(result.attack.stepLabels).toEqual(["Deadly Dance #1", "#2"]);
-    const dance = [421, 4, 11];
-    expect(
-      build.attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), hit.stance, hit.status[AttackPowerType.BLEED]]),
-      ),
-    ).toEqual([[dance, dance, dance, dance], [[927, 20, undefined]]]);
   });
 
-  it("matches Deadly Dance on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-33-21, +10, one handed, four casts of #1, three
-    // of #2): #1's dances 444 with 4 stance and 11 blood loss each, 67, 75, 81 and 89 frames into its
-    // animation (68, 76, 82 and 90 after L2 here), 11 stamina at each (the first cast's first not
-    // seen, at full stamina), 15 FP; #2 116 frames into #1 with L2 pressed early (116 here), 1107
-    // with 20 at 37 (38 here), 11 stamina, 8 FP; #1 again 70 frames into #2 (70). Rolled out of #2
-    // 116 frames in and #1 152, B pressed early (116 and 152 here)
-    const dance = loggedOnNg1Dummy("Curseblade's Cirque", "Lion's Claw");
-    expect(dance).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Deadly Dance on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-33-21, +10, one handed, four casts of #1, three of #2): #1's dances 444 with 4 stance and 11 blood loss each, 67, 75, 81 and 89 frames into its animation (68, 76, 82 and 90 after L2 here), 11 stamina at each (the first cast's first not seen, at full stamina), 15 FP; #2 116 frames into #1 with L2 pressed early (116 here), 1107 with 20 at 37 (38 here), 11 stamina, 8 FP; #1 again 70 frames into #2 (70). Rolled out of #2 116 frames in and #1 152, B pressed early (116 and 152 here)",
+      weapon: "Curseblade's Cirque",
+      ash: "Lion's Claw",
       hits: [
         [
           [444, 4],
@@ -9395,50 +9261,28 @@ describe("Ashes of War", () => {
       stamina: [44, 11],
       cycles: [116, 70],
       rolls: [152, 116],
-    });
-    expect(dance.steps[0].map((hit) => hit.status[AttackPowerType.BLEED])).toEqual([
-      11, 11, 11, 11,
-    ]);
-  });
+      statuses: { [AttackPowerType.BLEED]: [[11, 11, 11, 11], [undefined]] },
+    },
+  ]);
 
-  it("matches Ice Lightning Sword in game", () => {
-    // The Dragonscale Blade's skill puts the Dragon Halberd's 160 lightning and 80 frost on it. Tested
-    // in game at +10 with 99 in every stat on the training dummy: 1792 damage (the stomp's 30 flat
-    // lightning 167, scaled by the blade's lightning curve 4, not its physical curve 0), about 148
-    // frost (its slash's own 70 and the buff's), and stance right
-    const weapon = getWeapon("Dragonscale Blade");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(build.attackStatus![AttackPowerType.FROST]).toBe(150);
-    expect(build.attackSteps![0].map((hit) => hit.stance)).toEqual([2, 15, 5]);
-    expect(build.attackSteps![0].map((hit) => Math.floor(hit.damage))).toEqual([167, 1359, 266]);
-  });
+  inGameCases([
+    {
+      name: "Ice Lightning Sword on a Dragonscale Blade",
+      note: "The Dragonscale Blade's skill puts the Dragon Halberd's 160 lightning and 80 frost on it. Tested in game at +10 with 99 in every stat on the training dummy: 1792 damage (the stomp's 30 flat lightning 167, scaled by the blade's lightning curve 4, not its physical curve 0), about 148 frost (its slash's own 70 and the buff's), and stance right",
+      weapon: "Dragonscale Blade",
+      ash: "Lion's Claw",
+      attackStatus: { [AttackPowerType.FROST]: 150 },
+      stance: [2, 15, 5],
+      hits: [167, 1359, 266],
+    },
+  ]);
 
-  it("matches Ice Lightning Sword on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-34-23, +10, one handed, two casts): the stomp's
-    // lightning 193 with 2 stance 38 frames into its animation (39 after L2 here), 10 stamina and 25
-    // FP at 37-38; the slash 1494 with 15 and 150 frost at 81 (82 here), 15 stamina at 80; the bolt
-    // 262 with 5 at 108 (110 here, 108 into the animation: HIT_TIME_FITS). Recast 143 frames into
-    // the first cast, L2 pressed early (144 here); rolled out 134 frames into the recast, B pressed
-    // at 127 and released at 133 (132 here)
-    const sword = loggedOnNg1Dummy("Dragonscale Blade", "Lion's Claw");
-    expect(sword).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Ice Lightning Sword on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-34-23, +10, one handed, two casts): the stomp's lightning 193 with 2 stance 38 frames into its animation (39 after L2 here), 10 stamina and 25 FP at 37-38; the slash 1494 with 15 and 150 frost at 81 (82 here), 15 stamina at 80; the bolt 262 with 5 at 108 (110 here, 108 into the animation: HIT_TIME_FITS). Recast 143 frames into the first cast, L2 pressed early (144 here); rolled out 134 frames into the recast, B pressed at 127 and released at 133 (132 here)",
+      weapon: "Dragonscale Blade",
+      ash: "Lion's Claw",
       hits: [
         [
           [193, 2],
@@ -9450,9 +9294,9 @@ describe("Ashes of War", () => {
       stamina: [25],
       cycles: [144],
       rolls: [132],
-    });
-    expect(sword.steps[0][1].status[AttackPowerType.FROST]).toBe(150);
-  });
+      hitProps: [[{}, { status: { [AttackPowerType.FROST]: 150 } }, {}]],
+    },
+  ]);
 
   it("matches Waterfowl Dance and the Meteoric Ore Blade's Gravitas in game", () => {
     // Tested in game at +10 with 99 in every stat on the training dummy (damage, stance, and status)

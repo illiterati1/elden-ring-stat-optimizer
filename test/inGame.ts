@@ -188,6 +188,8 @@ export interface InGameCase {
   plainHits?: number[];
   /** The build's percentage-of-HP damage (e.g. Destined Death's) */
   hpDamage?: { label: string; damage: number };
+  /** Whether no hit is a damage-over-time tick (the lava hits of a skill are hits) */
+  noTicks?: boolean;
   /** The build's attack stance damage (all hits' added up) */
   attackStance?: number;
 }
@@ -230,6 +232,7 @@ type Request = Omit<
   | "hpDamage"
   | "plainHits"
   | "allStance"
+  | "noTicks"
 >;
 
 /** What each hit of each step does, as the engine has it (damage includes any percentage of max HP) */
@@ -344,6 +347,7 @@ export function inGameCases(cases: InGameCase[]) {
         hpDamage,
         plainHits,
         allStance,
+        noTicks,
         ...request
       } = rest;
       const { steps: allSteps, build } = stepsOf(request);
@@ -392,6 +396,7 @@ export function inGameCases(cases: InGameCase[]) {
         expect(hitsOfStep.map((hit) => Math.floor(hit.hit.damage))).toEqual(plainHits);
       }
       if (hpDamage) expect(build.hpDamage).toEqual(hpDamage);
+      if (noTicks) expect(all.flat().some((hit) => hit.hit.tick)).toBe(false);
       if (attackNote) expect(build.attackNote).toMatch(attackNote);
       if (attackNote === false) expect(build.attackNote).toBeUndefined();
       for (const [type, expected] of Object.entries(statuses ?? {})) {
@@ -428,6 +433,7 @@ export function inGameCases(cases: InGameCase[]) {
         hpDamage,
         plainHits,
         allStance,
+        noTicks,
       ];
       if (checks.every((check) => check === undefined)) {
         throw new Error("A case needs something to check");
@@ -488,6 +494,8 @@ export interface Ng1DummySpec {
   earliest?: ({ attack: string; time: number } | undefined)[];
   /** Each step's roll-out time in frames */
   rolls?: (number | undefined)[];
+  /** Each step's early roll-out times in frames */
+  earlyRolls?: (number[] | undefined)[];
   /** Each step's lead (frames from the press to the start of its animation) */
   leads?: (number | undefined)[];
   /** The build's final value, that of the whole attack */
@@ -638,6 +646,9 @@ function checkNg1Dummy(spec: Ng1DummySpec) {
     "rolls",
     times.map((time) => frames(time.roll)),
   );
+  if (spec.earlyRolls) {
+    expect(times.map((time) => time.earlyRolls?.map(frames))).toEqual(spec.earlyRolls);
+  }
   compare(
     "leads",
     times.map((time) => frames(time.lead)),
@@ -667,6 +678,7 @@ function checkNg1Dummy(spec: Ng1DummySpec) {
     spec.earliest,
     spec.rolls,
     spec.leads,
+    spec.earlyRolls,
     spec.finalValue,
     spec.hpDamage,
   ];
