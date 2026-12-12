@@ -3991,7 +3991,19 @@ describe("Ashes of War", () => {
     });
   });
 
-  it("matches Rolling Sparks in game", () => {
+  inGameCases([
+    {
+      name: "Rolling Sparks on a Firespark Perfume Bottle",
+      note: "Tested in game on a Firespark Perfume Bottle +25 with 99 in every stat: 461 to 886, a spark 9 and the explosion 407, so 6 sparks and 1 explosion at least (2 explosions and 8 sparks at most). Its explosion lands 103 frames after L2; used again (L2 held from its skill input window), the next explosions land 103 and 110 later (287, 390, 500), so it's used again every 110 (its quick L2 cancel) and later casts' explosions land 96 after their press. Its animation starts moving 2 frames after L2 (STEP_START_DELAY) and takes stamina 34 after it, at its WeaponArtFPConsumption event (330, 32 frames in, when it fires its sparks), which takes stamina for skills without FP",
+      weapon: "Firespark Perfume Bottle",
+      ash: "Rolling Sparks",
+      hits: [9, 9, 9, 9, 9, 9, 407],
+      total: 461,
+      attackNote: /single explosion/,
+    },
+  ]);
+
+  it("times Rolling Sparks as in game", () => {
     // Tested in game on a Firespark Perfume Bottle +25 with 99 in every stat: 461 to 886, a spark 9
     // and the explosion 407, so 6 sparks and 1 explosion at least (2 explosions and 8 sparks at most).
     // Its explosion lands 103 frames after L2; used again (L2 held from its skill input window), the
@@ -4005,30 +4017,22 @@ describe("Ashes of War", () => {
     const frames = (time: number) => Math.round(time * 60);
     expect(result.attack.stepTimes![0].hitTimes!.map((time) => frames(time!)).at(-1)).toBe(103);
     expect(result.attack.cycleTimes!.map(frames)).toEqual([110]);
-    const { attackSteps, attackNote } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    const damage = attackSteps![0].map((hit) => hit.damage);
-    expect(damage).toEqual([9, 9, 9, 9, 9, 9, 407]);
-    expect(damage.reduce((sum, hit) => sum + hit, 0)).toBe(461);
-    // The result notes that only one explosion is counted
-    expect(attackNote).toMatch(/single explosion/);
   });
 
-  it("matches Rolling Sparks on a Chilling Perfume Bottle in game", () => {
+  inGameCases([
+    {
+      name: "Rolling Sparks on a Chilling Perfume Bottle",
+      note: "On a Chilling Perfume Bottle +25 with 99 in every stat on the NG+1 dummy (log 2026-11-27 19-54-19, three casts): sparks 8 with 5 frost each (5 to 8 of them a cast), the explosion 409 with 3.2 stance and 54 frost (twice in two casts), 96-112 frames after L2 (103 here); 10 stamina 33-34 frames after L2 and 10 more 52 later (20 here) Buildup rounded down, as the game shows it",
+      weapon: "Chilling Perfume Bottle",
+      ash: "Rolling Sparks",
+      enemy: NG1_DUMMY,
+      hits: [8, 8, 8, 8, 8, 8, 409],
+      stance: [0, 0, 0, 0, 0, 0, 3.2],
+      statuses: { [AttackPowerType.FROST]: [[5, 5, 5, 5, 5, 5, 54]] },
+    },
+  ]);
+
+  it("times Rolling Sparks on a Chilling Perfume Bottle as in game", () => {
     // On a Chilling Perfume Bottle +25 with 99 in every stat on the NG+1 dummy (log 2026-11-27
     // 19-54-19, three casts): sparks 8 with 5 frost each (5 to 8 of them a cast), the explosion 409
     // with 3.2 stance and 54 frost (twice in two casts), 96-112 frames after L2 (103 here); 10
@@ -4039,121 +4043,80 @@ describe("Ashes of War", () => {
     const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
     expect(frames(result.attack.stepTimes![0].hitTimes!.at(-1))).toBe(103);
     expect(result.attack.stamina).toEqual([20]);
-    const { attackSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType, i) => [
-          damageType,
-          { defense: 144.4, negation: [0, -5, -15, -25, -35][i] },
-        ]),
-      ),
-      // The dummy's
-      physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    // Buildup rounded down, as the game shows it
-    expect(
-      attackSteps![0].map((hit) => [
-        hit.damage,
-        hit.stance,
-        Math.floor(hit.status[AttackPowerType.FROST]!),
-      ]),
-    ).toEqual([...Array(6).fill([8, 0, 5]), [409, 3.2, 54]]);
   });
 
-  it("matches Repeating Thrust in game", () => {
-    // Tested in game on a Bloody Longsword +25 with 99 in every stat on the training dummy: 534, 266,
-    // 266, and 640, with 10, 2, 2, and 5 stance and 118, 59, 59, and 118 blood loss. Also as
-    // calculated on the NG+1 dummy (log 2026-11-27 19-40-18): a Keen Uchigatana +25's 669, 332, 332
-    // and 807 at 40, 64, 74 and 96 frames into its animation, and a Keen Great Katana +25's (609040200)
-    // 858, 428, 428 and 1026 at 51, 75, 85 and 107, both 33 stamina (7, 7, 7, 12)
-    const weapon = getWeapon("Bloody Longsword");
-    const result = getAshAttack(weapon, "Repeating Thrust", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const { attackSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(
-      attackSteps![0].map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
-    ).toEqual([
-      [534, 10, 117],
-      [266, 2, 58],
-      [266, 2, 58],
-      [640, 5, 117],
-    ]);
-  });
+  inGameCases([
+    {
+      name: "Repeating Thrust on a Bloody Longsword",
+      note: "Tested in game on a Bloody Longsword +25 with 99 in every stat on the training dummy: 534, 266, 266, and 640, with 10, 2, 2, and 5 stance and 118, 59, 59, and 118 blood loss. Also as calculated on the NG+1 dummy (log 2026-11-27 19-40-18): a Keen Uchigatana +25's 669, 332, 332 and 807 at 40, 64, 74 and 96 frames into its animation, and a Keen Great Katana +25's (609040200) 858, 428, 428 and 1026 at 51, 75, 85 and 107, both 33 stamina (7, 7, 7, 12)",
+      weapon: "Bloody Longsword",
+      ash: "Repeating Thrust",
+      stepLimit: 1,
+      hits: [534, 266, 266, 640],
+      stance: [10, 2, 2, 5],
+      bleeds: [[117, 58, 58, 117]],
+    },
+  ]);
 
-  it("matches Overhead Stance and Piercing Fang in game", () => {
-    // Tested in game on a Great Katana +25 with 99 in every stat on the training dummy: the R1 1008,
-    // and the R2 566, 645, and 692
-    const weapon = getWeapon("Great Katana");
-    const steps = (followUp: string) => {
-      const result = getAshAttack(weapon, withFollowUp("Overhead Stance", followUp), false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!;
-    };
-    expect(steps("R1")[0].map((hit) => hit.damage)).toEqual([1008]);
-    expect(steps("R2")[0].map((hit) => hit.damage)).toEqual([566, 645, 692]);
-    // Piercing Fang: one hit of 1454 (33 stance)
-    const fang = getAshAttack(weapon, "Piercing Fang", false);
-    if (!("attack" in fang)) throw new Error(fang.unavailableReason);
-    expect(
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: fang.attack,
-      }).attackSteps,
-    ).toMatchObject([[{ damage: 1454, stance: 33 }]]);
-  });
+  inGameCases([
+    {
+      name: "Overhead Stance's R1 on a Great Katana",
+      note: "Tested in game on a Great Katana +25 with 99 in every stat on the training dummy: the R1 1008, and the R2 566, 645, and 692",
+      weapon: "Great Katana",
+      ash: { ash: "Overhead Stance", followUp: "R1" },
+      hits: [1008],
+    },
+    {
+      name: "Overhead Stance's R2 on a Great Katana",
+      note: "Tested in game on a Great Katana +25 with 99 in every stat on the training dummy: the R1 1008, and the R2 566, 645, and 692",
+      weapon: "Great Katana",
+      ash: { ash: "Overhead Stance", followUp: "R2" },
+      hits: [566, 645, 692],
+    },
+    {
+      name: "Piercing Fang on a Great Katana",
+      note: "Piercing Fang: one hit of 1454 (33 stance)",
+      weapon: "Great Katana",
+      ash: "Piercing Fang",
+      steps: [[1454]],
+      stances: [[33]],
+    },
+  ]);
 
-  it("matches Overhead Stance and Piercing Fang on a Keen Great Katana in game", () => {
+  inGameCases([
+    {
+      name: "Overhead Stance's R1 on a Keen Great Katana",
+      note: "On a Keen Great Katana +25 with 99 in every stat on the NG+1 dummy (logs 2026-11-27 18-51-18 and 18-54-00): the stance R1 1136 with 11 stance and 55 blood loss 25-27 frames after the R1 (26 here), 20 stamina; back in the stance 82 and 84 frames after it (84 here). The R2 619, 708 and 761 with 5.5, 5.5 and 11 stance and 38, 41 and 46 blood loss, 20 stamina at its first hit (60 in all); back in the stance 145-146 frames after it (146 here). Its hits land 36, 60 and 100-101 frames into its animation, where the second is 56 here (see data/in-game-tests.md); the first and last 34 and 100 here. Piercing Fang (log 2026-11-27 19-03-32): 1937 with 33 stance and 55 blood loss 64 frames after L2 (64 here), 30 stamina; a buffered L2 started the next cast's animation 118 frames after the first's (120 here)",
+      weapon: "Keen Great Katana",
+      ash: { ash: "Overhead Stance", followUp: "R1" },
+      enemy: NG1_DUMMY,
+      steps: [[1136]],
+      stances: [[11]],
+      bleeds: [[55]],
+    },
+    {
+      name: "Overhead Stance's R2 on a Keen Great Katana",
+      note: "On a Keen Great Katana +25 with 99 in every stat on the NG+1 dummy (logs 2026-11-27 18-51-18 and 18-54-00): the stance R1 1136 with 11 stance and 55 blood loss 25-27 frames after the R1 (26 here), 20 stamina; back in the stance 82 and 84 frames after it (84 here). The R2 619, 708 and 761 with 5.5, 5.5 and 11 stance and 38, 41 and 46 blood loss, 20 stamina at its first hit (60 in all); back in the stance 145-146 frames after it (146 here). Its hits land 36, 60 and 100-101 frames into its animation, where the second is 56 here (see data/in-game-tests.md); the first and last 34 and 100 here. Piercing Fang (log 2026-11-27 19-03-32): 1937 with 33 stance and 55 blood loss 64 frames after L2 (64 here), 30 stamina; a buffered L2 started the next cast's animation 118 frames after the first's (120 here)",
+      weapon: "Keen Great Katana",
+      ash: { ash: "Overhead Stance", followUp: "R2" },
+      enemy: NG1_DUMMY,
+      steps: [[619, 708, 761]],
+      stances: [[5.5, 5.5, 11]],
+      bleeds: [[38, 41, 46]],
+    },
+    {
+      name: "Piercing Fang on a Keen Great Katana",
+      note: "On a Keen Great Katana +25 with 99 in every stat on the NG+1 dummy (logs 2026-11-27 18-51-18 and 18-54-00): the stance R1 1136 with 11 stance and 55 blood loss 25-27 frames after the R1 (26 here), 20 stamina; back in the stance 82 and 84 frames after it (84 here). The R2 619, 708 and 761 with 5.5, 5.5 and 11 stance and 38, 41 and 46 blood loss, 20 stamina at its first hit (60 in all); back in the stance 145-146 frames after it (146 here). Its hits land 36, 60 and 100-101 frames into its animation, where the second is 56 here (see data/in-game-tests.md); the first and last 34 and 100 here. Piercing Fang (log 2026-11-27 19-03-32): 1937 with 33 stance and 55 blood loss 64 frames after L2 (64 here), 30 stamina; a buffered L2 started the next cast's animation 118 frames after the first's (120 here)",
+      weapon: "Keen Great Katana",
+      ash: "Piercing Fang",
+      enemy: NG1_DUMMY,
+      steps: [[1937]],
+      stances: [[33]],
+      bleeds: [[55]],
+    },
+  ]);
+
+  it("times Overhead Stance and Piercing Fang on a Keen Great Katana as in game", () => {
     // On a Keen Great Katana +25 with 99 in every stat on the NG+1 dummy (logs 2026-11-27 18-51-18
     // and 18-54-00): the stance R1 1136 with 11 stance and 55 blood loss 25-27 frames after the R1
     // (26 here), 20 stamina; back in the stance 82 and 84 frames after it (84 here). The R2 619,
@@ -4165,147 +4128,73 @@ describe("Ashes of War", () => {
     // buffered L2 started the next cast's animation 118 frames after the first's (120 here)
     const weapon = getWeapon("Keen Great Katana");
     const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
-    const build = (ash: string) => {
+    const timing = (ash: string) => {
       const result = getAshAttack(weapon, ash, false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
-      const { attackSteps } = optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType, i) => [
-            damageType,
-            { defense: 144.4, negation: [0, -5, -15, -25, -35][i] },
-          ]),
-        ),
-        // The dummy's
-        physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      });
       return {
-        // Buildup rounded down, as the game shows it
-        damage: attackSteps!.map((step) =>
-          step.map((hit) => [
-            hit.damage,
-            hit.stance,
-            Math.floor(hit.status[AttackPowerType.BLEED]!),
-          ]),
-        ),
         hits: result.attack.stepTimes!.map((step) => step.hitTimes!.map(frames)),
         cycles: result.attack.cycleTimes!.map(frames),
         stamina: result.attack.stamina,
       };
     };
-    expect(build(withFollowUp("Overhead Stance", "R1"))).toEqual({
-      damage: [[[1136, 11, 55]]],
+    expect(timing(withFollowUp("Overhead Stance", "R1"))).toEqual({
       hits: [[26]],
       cycles: [84],
       stamina: [20],
     });
-    const r2 = build(withFollowUp("Overhead Stance", "R2"));
+    const r2 = timing(withFollowUp("Overhead Stance", "R2"));
     expect(r2).toEqual({
-      damage: [
-        [
-          [619, 5.5, 38],
-          [708, 5.5, 41],
-          [761, 11, 46],
-        ],
-      ],
       hits: [r2.hits[0]],
       cycles: [146],
       stamina: [60],
     });
     expect([r2.hits[0][0], r2.hits[0][2]]).toEqual([36, 102]);
-    expect(build("Piercing Fang")).toEqual({
-      damage: [[[1937, 33, 55]]],
+    expect(timing("Piercing Fang")).toEqual({
       hits: [[64]],
       cycles: [120],
       stamina: [30],
     });
   });
 
-  it("matches Ice Spear, Loretta's Slash, and Phantom Slash in game", () => {
-    // Tested in game on a Spear +25 with 99 in every stat on the training dummy: the startup spin 361
-    // (10 stance), and the bullet 1219 (25 stance) with 160 frost
-    const weapon = getWeapon("Spear");
-    const steps = (ash: string) => {
-      const result = getAshAttack(weapon, ash, false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!;
-    };
-    expect(
-      steps("Ice Spear")[0].map((hit) => [
-        hit.damage,
-        hit.stance,
-        hit.status[AttackPowerType.FROST],
-      ]),
-    ).toEqual([
-      [361, 10, undefined],
-      [1219, 25, 160],
-    ]);
-    // Phantom Slash is a chain: 905 (the phantom) and 671, then 931 and 701
-    expect(
-      steps(withFollowUp("Phantom Slash", " chain")).map((step) => step.map((hit) => hit.damage)),
-    ).toEqual([
-      [905, 671],
-      [931, 701],
-    ]);
-    // Loretta's Slash: 196 (12.5 stance) and 637 (10 stance)
-    expect(steps("Loretta's Slash")[0].map((hit) => [hit.damage, hit.stance])).toEqual([
-      [196, 12.5],
-      [637, 10],
-    ]);
-    // Loretta's War Sickle's own, also right in game at +25 with 99 in every stat: 572 and 1411
-    const sickle = getWeapon("Loretta's War Sickle");
-    const sickleResult = getAshAttack(sickle, "Lion's Claw", false);
-    if (!("attack" in sickleResult)) throw new Error(sickleResult.unavailableReason);
-    expect(
-      optimizeBuild({
-        weapon: sickle,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: sickleResult.attack,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
-      ),
-    ).toEqual([
-      [
-        [572, 12.5],
-        [1411, 10],
+  inGameCases([
+    {
+      name: "Ice Spear on a Spear",
+      note: "Tested in game on a Spear +25 with 99 in every stat on the training dummy: the startup spin 361 (10 stance), and the bullet 1219 (25 stance) with 160 frost",
+      weapon: "Spear",
+      ash: "Ice Spear",
+      stepLimit: 1,
+      hits: [361, 1219],
+      stance: [10, 25],
+      statuses: { [AttackPowerType.FROST]: [[0, 160]] },
+    },
+    {
+      name: "Phantom Slash on a Spear",
+      note: "Phantom Slash is a chain: 905 (the phantom) and 671, then 931 and 701",
+      weapon: "Spear",
+      ash: { ash: "Phantom Slash", followUp: " chain" },
+      steps: [
+        [905, 671],
+        [931, 701],
       ],
-    ]);
-  });
+    },
+    {
+      name: "Loretta's Slash on a Spear",
+      note: "Loretta's Slash: 196 (12.5 stance) and 637 (10 stance)",
+      weapon: "Spear",
+      ash: "Loretta's Slash",
+      hits: [196, 637],
+      stance: [12.5, 10],
+    },
+    {
+      name: "Loretta's War Sickle's Loretta's Slash",
+      note: "Loretta's War Sickle's own, also right in game at +25 with 99 in every stat: 572 and 1411",
+      weapon: "Loretta's War Sickle",
+      ash: "Lion's Claw",
+      steps: [[572, 1411]],
+      stances: [[12.5, 10]],
+      roundStance: true,
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -4361,31 +4250,17 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Piercing Throw in game", () => {
-    // Tested in game on a Blood Smithscript Dagger +25 with 99 in every stat on the training dummy:
-    // one hit of 571, 3 stance, and 50 blood loss
-    const weapon = getWeapon("Blood Smithscript Dagger");
-    const result = getAshAttack(weapon, "Piercing Throw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const { attackSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(attackSteps).toMatchObject([[{ damage: 571, stance: 3 }]]);
-    expect(attackSteps![0][0].status[AttackPowerType.BLEED]).toBe(50);
-  });
+  inGameCases([
+    {
+      name: "Piercing Throw on a Blood Smithscript Dagger",
+      note: "Tested in game on a Blood Smithscript Dagger +25 with 99 in every stat on the training dummy: one hit of 571, 3 stance, and 50 blood loss",
+      weapon: "Blood Smithscript Dagger",
+      ash: "Piercing Throw",
+      steps: [[571]],
+      stances: [[3]],
+      bleeds: [[50]],
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -4400,62 +4275,27 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Prayerful Strike in game", () => {
-    // Tested in game on Great Stars (fully upgraded) with 99 in every stat on the training dummy: one
-    // hit of 1600, 42 stance, and 55 blood loss. Also as calculated on a Sacred Mace +25 on the NG+1
-    // dummy (log 2026-11-27 19-31-24): 1945 and 39 stance, 100-101 frames into its animation, 42
-    // stamina
-    const weapon = getWeapon("Great Stars");
-    const result = getAshAttack(weapon, "Prayerful Strike", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const { attackSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(attackSteps).toMatchObject([
-      [{ damage: 1600, stance: 42, status: { [AttackPowerType.BLEED]: 55 } }],
-    ]);
-  });
+  inGameCases([
+    {
+      name: "Prayerful Strike on Great Stars",
+      note: "Tested in game on Great Stars (fully upgraded) with 99 in every stat on the training dummy: one hit of 1600, 42 stance, and 55 blood loss. Also as calculated on a Sacred Mace +25 on the NG+1 dummy (log 2026-11-27 19-31-24): 1945 and 39 stance, 100-101 frames into its animation, 42 stamina",
+      weapon: "Great Stars",
+      ash: "Prayerful Strike",
+      steps: [[1600]],
+      stances: [[42]],
+      bleeds: [[55]],
+    },
+  ]);
 
-  it("matches Raging Beast in game", () => {
-    // Raging Beast is a chain: the leap, then its R2 (two hits). Tested in game on the Beast Claw
-    // (fully upgraded) with 99 in every stat on the training dummy: 679, then 299 and 759. Also as
-    // calculated on a Keen Beast Claw +25 on the NG+1 dummy (log 2026-11-27 19-38-00): 745 (6 stance,
-    // 45 bleed) 54-56 frames into the leap, then 325 and 838 at 46-47 and 72-75, 15 then 30 (10, 20)
-    // stamina, and the R2 after it 590 at 40-43, 19 stamina
-    const weapon = getWeapon("Beast Claw");
-    const result = getAshAttack(weapon, withFollowUp("Raging Beast", " chain"), false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const { attackSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(attackSteps!.map((step) => step.map((hit) => hit.damage))).toEqual([[679], [299, 759]]);
-  });
+  inGameCases([
+    {
+      name: "Raging Beast on a Beast Claw",
+      note: "Raging Beast is a chain: the leap, then its R2 (two hits). Tested in game on the Beast Claw (fully upgraded) with 99 in every stat on the training dummy: 679, then 299 and 759. Also as calculated on a Keen Beast Claw +25 on the NG+1 dummy (log 2026-11-27 19-38-00): 745 (6 stance, 45 bleed) 54-56 frames into the leap, then 325 and 838 at 46-47 and 72-75, 15 then 30 (10, 20) stamina, and the R2 after it 590 at 40-43, 19 stamina",
+      weapon: "Beast Claw",
+      ash: { ash: "Raging Beast", followUp: " chain" },
+      steps: [[679], [299, 759]],
+    },
+  ]);
 
   it("matches Prelate's Charge in game", () => {
     // Tested in game on Great Stars (fully upgraded) with 99 in every stat on the training dummy, one

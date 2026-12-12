@@ -170,6 +170,10 @@ export interface InGameCase {
   finalValue?: number;
   /** The build's buildup of each status (e.g. [AttackPowerType.FROST]: 140), as a subset */
   attackStatus?: Record<number, number>;
+  /** The build's note (e.g. that only one explosion is counted) */
+  attackNote?: RegExp;
+  /** Each step's hits' buildup of a status, rounded down (by AttackPowerType) */
+  statuses?: Record<number, number[][]>;
   /** The build's attack stance damage (all hits' added up) */
   attackStance?: number;
 }
@@ -205,6 +209,8 @@ type Request = Omit<
   | "finalValue"
   | "attackStance"
   | "attackStatus"
+  | "attackNote"
+  | "statuses"
 >;
 
 /** What each hit of each step does, as the engine has it (damage includes any percentage of max HP) */
@@ -299,6 +305,8 @@ export function inGameCases(cases: InGameCase[]) {
         finalValue,
         attackStance,
         attackStatus,
+        attackNote,
+        statuses,
         ...request
       } = rest;
       const { steps: allSteps, build } = stepsOf(request);
@@ -329,6 +337,12 @@ export function inGameCases(cases: InGameCase[]) {
       if (finalValue !== undefined) expect(build.finalValue).toBe(finalValue);
       if (attackStance !== undefined) expect(round(build.attackStance!)).toBe(attackStance);
       if (attackStatus) expect(build.attackStatus).toMatchObject(attackStatus);
+      if (attackNote) expect(build.attackNote).toMatch(attackNote);
+      for (const [type, expected] of Object.entries(statuses ?? {})) {
+        expect(
+          all.map((hits) => hits.map((hit) => Math.floor(hit.hit.status[Number(type) as AttackPowerType] ?? 0))),
+        ).toEqual(expected);
+      }
       const checks = [
         hits,
         total,
@@ -344,6 +358,8 @@ export function inGameCases(cases: InGameCase[]) {
         finalValue,
         attackStance,
         attackStatus,
+        attackNote,
+        statuses,
       ];
       if (checks.every((check) => check === undefined)) {
         throw new Error("A case needs something to check");
