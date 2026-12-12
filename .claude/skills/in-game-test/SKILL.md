@@ -38,13 +38,18 @@ mismatch or report from the first cast alone.
 - `known-issues.md` — public list of what's wrong or untested in the app (linked from the page).
   Update it when a test fixes or confirms an issue listed there, or finds a new one that won't be
   fixed now.
-- `test/in-game.test.ts` — tested results, mostly as `it("matches <Skill> in game", …)`
-  in `describe("Ashes of War")`. The comment says what was seen in game, the assertions pin the
-  calculator's values (note when they're off by a frame or two: "164 … (162 here)"). It runs the
-  Rust engine through the WASM; its helpers (`getWeapon`, `getAttackData`, `getAshAttack`,
-  `getBuffEffects`, `optimizeBuild`, …) are in `test/engineApi.ts`, which takes no movesets or
-  ashes arguments and gives buffs, ammunition and enemies as `gameBuffs()`, `gameAmmo()` and
-  `gameEnemyAreas()`. After a change in `crates/`, run `npm run wasm` before the tests.
+- `test/in-game.test.ts` — tested results, mostly as case objects run by the harness in
+  `test/inGame.ts` (read its header comment: it has an example). `inGameCases([...])` is for
+  numbers seen on the training dummy or another enemy (damage, stance, status, stamina; weapon or
+  Ash of War attack); `ng1DummyCases([...])` is for er-logger logs on the NG+1 dummy (hits, stamina,
+  frames from the press). A case's `note` is the in-game comment verbatim (what was seen in game,
+  and when the calculator is off by a frame or two: "164 … (162 here)"); its other fields are the
+  calculator's values to pin. Logic (chain limits, the optimizer, comparisons between attacks) stays
+  a hand-written `it` in `describe("attacks")` and similar. It runs the Rust engine through the
+  WASM; its helpers (`getWeapon`, `getAttackData`, `getAshAttack`, `getBuffEffects`,
+  `optimizeBuild`, …) are in `test/engineApi.ts`, which takes no movesets or ashes arguments and
+  gives buffs, ammunition and enemies as `gameBuffs()`, `gameAmmo()` and `gameEnemyAreas()`. After
+  a change in `crates/`, run `npm run wasm` before the tests.
 - `scripts/build_ash_data.py` — skills' data and timing. Override tables, each with comments citing
   the in-game measurement: `HIT_TIME_FITS` and `MEASURED_HIT_TIMES` (projectile/AoE hit times),
   `CANCEL_FITS` (re-use and roll cancels), `ANIMATION_SEQUENCES` (several animations in a row, e.g. a
@@ -108,9 +113,8 @@ Use these instead of writing your own dumps:
   dummy. Older tests used it at NG (123.2 defense, no negation). er-logger logs are at NG+1:
   defense 144.4. Logs from 2026-11-26 on also have negations for every damage type: slash -10,
   strike -20, pierce -30, magic -5, fire -15, lightning -25, holy -35 (standard physical 0). Pass
-  all of them in new tests. In `describe("Ashes of War")`, `onNg1Dummy` builds
-  that, and `ng1DummySteps`, `loggedOnNg1Dummy` and `loggedSkill` shape its results. Reuse them; don't
-  write another copy.
+  all of them in new tests. `ng1DummyCases` (and `onNg1Dummy`, which builds the same
+  enemy) in `test/inGame.ts` already do; use them, don't write another copy.
 - Within 1–2 frames of the game counts as matching; record both numbers rather than fitting.
 - A timing about 2 frames off is often a cancel's early window (TAE event 300, "ActivateJumpTableEarly"):
   check `tae_windows.py --full` before fitting.
@@ -144,7 +148,11 @@ Use these instead of writing your own dumps:
    (rebuilds `public/game-data.rkyv`; `npm test` fails until you do). Every fitted or
    hand-set value gets a line in `data/fits.md` in the same commit, and "Fitted (data/fits.md)" in its
    code comment; when a test explains one, move it to that file's Explained section.
-4. **Lock it in:** add the in-game numbers to the test's comment and assert the calculator's values.
+4. **Lock it in:** add a case to the nearest `inGameCases` or `ng1DummyCases` table (or extend the
+   case already there), with the in-game numbers in `note` and the calculator's values in its
+   fields. Don't weaken an existing check to make a case fit: add a harness field when two tests
+   need it, otherwise keep a small hand-written test. Mutation-check it: change one expected
+   number by 1 and see exactly that test fail.
 5. **Update lists:** remove the row from `data/in-game-tests.md`; add rows for anything new left
    untested (e.g. the other version of a split skill); update `known-issues.md` if affected.
 6. **Verify:** `npx vitest run` (vite.config.ts skips `.claude/` worktrees),
