@@ -8174,88 +8174,58 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches the Carian Sorcery Sword's Impaling Thrust in game", () => {
-    // Its physical damage scales with Intelligence (AttackElementCorrectParam 20010800), at its staff
-    // upgrades' 202% at +25: 1035. The Boss Arena mod it was tested with gives it the standard
-    // scaling instead (10000: physical with Strength and Dexterity only), so the test does too.
-    // Vanilla's INT scaling is confirmed at +0 and +24 by the next test.
-    // Tested in game at +25 with 99 in every stat on the training dummy: 795 (damage and stance)
-    const vanilla = getWeapon("Carian Sorcery Sword");
-    expect(vanilla.attackElementCorrect[AttackPowerType.PHYSICAL]).toEqual({
+  it("scales the Carian Sorcery Sword's physical damage with Intelligence in vanilla", () => {
+    expect(
+      getWeapon("Carian Sorcery Sword").attackElementCorrect[AttackPowerType.PHYSICAL],
+    ).toEqual({
       str: true,
       dex: true,
       int: true,
     });
-    const weapon: Weapon = {
-      ...vanilla,
-      attackElementCorrect: {
-        ...vanilla.attackElementCorrect,
-        [AttackPowerType.PHYSICAL]: { str: true as const, dex: true as const },
-      },
-    };
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(build.attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance])).toEqual([
-      [795, 24],
-    ]);
-    // Its R1s too: the first does 345 in game. And unlike a staff's or seal's, its attack power isn't
-    // the menu's misleading catalyst scaling
-    const r1 = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(weapon, "R1", false, 0.5),
-    });
-    expect(Math.floor(r1.attackSteps![0][0].damage)).toBe(345);
-    expect(build.menuAttackPower).toBe(false);
-    // In vanilla, with Intelligence
-    expect(
-      Math.floor(
-        optimizeBuild({
-          weapon: vanilla,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: result.attack,
-        }).attackSteps![0][0].damage,
-      ),
-    ).toBe(1035);
   });
+
+  inGameCases([
+    {
+      name: "the Carian Sorcery Sword's Impaling Thrust",
+      note: "Its physical damage scales with Intelligence (AttackElementCorrectParam 20010800), at its staff upgrades' 202% at +25: 1035. The Boss Arena mod it was tested with gives it the standard scaling instead (10000: physical with Strength and Dexterity only), so the test does too. Vanilla's INT scaling is confirmed at +0 and +24 by the next test. Tested in game at +25 with 99 in every stat on the training dummy: 795 (damage and stance)",
+      weapon: "Carian Sorcery Sword",
+      weaponEdit: (vanilla) => ({
+        ...vanilla,
+        attackElementCorrect: {
+          ...vanilla.attackElementCorrect,
+          [AttackPowerType.PHYSICAL]: { str: true as const, dex: true as const },
+        },
+      }),
+      ash: "Lion's Claw",
+      hits: [795],
+      stance: [24],
+      extra: ({ build }) => {
+        expect(build.menuAttackPower).toBe(false);
+      },
+    },
+    {
+      name: "the Carian Sorcery Sword's R1",
+      note: "Its R1s too: the first does 345 in game. And unlike a staff's or seal's, its attack power isn't the menu's misleading catalyst scaling",
+      weapon: "Carian Sorcery Sword",
+      weaponEdit: (vanilla) => ({
+        ...vanilla,
+        attackElementCorrect: {
+          ...vanilla.attackElementCorrect,
+          [AttackPowerType.PHYSICAL]: { str: true as const, dex: true as const },
+        },
+      }),
+      attack: "R1",
+      chainWeight: 0.5,
+      hits: [345],
+    },
+    {
+      name: "the Carian Sorcery Sword's Impaling Thrust in vanilla",
+      note: "In vanilla, with Intelligence",
+      weapon: "Carian Sorcery Sword",
+      ash: "Lion's Claw",
+      hits: [1035],
+    },
+  ]);
 
   it("nearly matches the Carian Sorcery Sword's R1s and Impaling Thrust in vanilla", () => {
     // Tested in vanilla, two handed at +0 with 80 STR, 80 DEX, 23 INT, 43 FAI, 61 ARC, on an NG+
@@ -8292,24 +8262,57 @@ describe("Ashes of War", () => {
     const magic = build.breakdown!.find((row) => row.damageType === AttackPowerType.MAGIC)!;
     expect([physical.base, Math.floor(physical.total - physical.base)]).toEqual([38, 22]);
     expect([magic.base, Math.floor(magic.total - magic.base)]).toEqual([69, 14]);
-    const inGame = [25, 25, 26, 26, 27, 30];
-    // (1 below the game's on hits 1, 3, and 5)
-    expect(build.attackSteps!.map((step, i) => inGame[i] - Math.floor(step[0].damage))).toEqual([
-      1, 0, 1, 0, 1, 0,
-    ]);
-
-    const skill = getAshAttack(weapon, "Lion's Claw", true);
-    if (!("attack" in skill)) throw new Error(skill.unavailableReason);
-    expect(
-      Math.floor(optimizeBuild({ ...options, attack: skill.attack }).attackSteps![0][0].damage),
-    ).toBe(98);
-    expect(
-      Math.floor(
-        optimizeBuild({ ...options, regularUpgradeLevel: 24, attack: skill.attack })
-          .attackSteps![0][0].damage,
-      ),
-    ).toBe(560);
   });
+
+  inGameCases([
+    {
+      name: "the Carian Sorcery Sword's R1s in vanilla",
+      note: 'Tested in vanilla, two handed at +0 with 80 STR, 80 DEX, 23 INT, 43 FAI, 61 ARC, on an NG+ Haligtree Foot Soldier (147.6 defense, -10% pierce negation): R1s 25, 25, 26, 26, 27, 30, and Impaling Thrust 98; at +24, Impaling Thrust 560. The menu showed 38 + 22 physical and 69 + 14 magic at +0, as calculated (38 + 22.9, 69 + 14.3). Physical scales with INT in vanilla: without it, every R1 is 1-2 lower and Impaling Thrust 91 (472 at +24). R1s 1, 3, and 5 come out 1 low (24.9, 25.9, and 26.9): see "Off by one" in known-issues.md',
+      weapon: "Carian Sorcery Sword",
+      twoHanding: true,
+      upgrade: 0,
+      attributes: { str: 80, dex: 80, int: 23, fai: 43, arc: 61 },
+      enemy: {
+        defense: 147.6,
+        negation: [0, 0, 0, -20, 20],
+        physicalNegation: { pierce: -10 },
+      },
+      attack: "R1",
+      chainWeight: 0.5,
+      // (1 below the game's on hits 1, 3, and 5)
+      firstHits: [24, 25, 25, 26, 26, 30],
+    },
+    {
+      name: "the Carian Sorcery Sword's Impaling Thrust in vanilla at +0",
+      note: 'Tested in vanilla, two handed at +0 with 80 STR, 80 DEX, 23 INT, 43 FAI, 61 ARC, on an NG+ Haligtree Foot Soldier (147.6 defense, -10% pierce negation): R1s 25, 25, 26, 26, 27, 30, and Impaling Thrust 98; at +24, Impaling Thrust 560. The menu showed 38 + 22 physical and 69 + 14 magic at +0, as calculated (38 + 22.9, 69 + 14.3). Physical scales with INT in vanilla: without it, every R1 is 1-2 lower and Impaling Thrust 91 (472 at +24). R1s 1, 3, and 5 come out 1 low (24.9, 25.9, and 26.9): see "Off by one" in known-issues.md',
+      weapon: "Carian Sorcery Sword",
+      twoHanding: true,
+      upgrade: 0,
+      attributes: { str: 80, dex: 80, int: 23, fai: 43, arc: 61 },
+      enemy: {
+        defense: 147.6,
+        negation: [0, 0, 0, -20, 20],
+        physicalNegation: { pierce: -10 },
+      },
+      ash: "Lion's Claw",
+      firstHits: [98],
+    },
+    {
+      name: "the Carian Sorcery Sword's Impaling Thrust in vanilla at +24",
+      note: 'Tested in vanilla, two handed at +0 with 80 STR, 80 DEX, 23 INT, 43 FAI, 61 ARC, on an NG+ Haligtree Foot Soldier (147.6 defense, -10% pierce negation): R1s 25, 25, 26, 26, 27, 30, and Impaling Thrust 98; at +24, Impaling Thrust 560. The menu showed 38 + 22 physical and 69 + 14 magic at +0, as calculated (38 + 22.9, 69 + 14.3). Physical scales with INT in vanilla: without it, every R1 is 1-2 lower and Impaling Thrust 91 (472 at +24). R1s 1, 3, and 5 come out 1 low (24.9, 25.9, and 26.9): see "Off by one" in known-issues.md',
+      weapon: "Carian Sorcery Sword",
+      twoHanding: true,
+      upgrade: 24,
+      attributes: { str: 80, dex: 80, int: 23, fai: 43, arc: 61 },
+      enemy: {
+        defense: 147.6,
+        negation: [0, 0, 0, -20, 20],
+        physicalNegation: { pierce: -10 },
+      },
+      ash: "Lion's Claw",
+      firstHits: [560],
+    },
+  ]);
 
   inGameCases([
     {

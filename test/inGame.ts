@@ -126,6 +126,8 @@ export interface InGameCase {
   /** What was done in game, and why the numbers are what they are */
   note?: string;
   weapon: string;
+  /** Changes the weapon's data before the case is run (e.g. the scaling the Boss Arena mod gives it) */
+  weaponEdit?: (weapon: Weapon) => Weapon;
   /** For a bow or crossbow: the name of the ammunition it fires (any in its group) */
   ammo?: string;
   /** Default 25 */
@@ -254,6 +256,7 @@ type Request = Pick<
   | "chainWeight"
   | "sumChains"
   | "variant"
+  | "weaponEdit"
   | "enemy"
   | "attributes"
   | "buffs"
@@ -275,6 +278,7 @@ interface Hit {
 /** What each hit of each step does, as the engine has it (damage includes any percentage of max HP) */
 function stepsOf(c: Request) {
   let weapon: Weapon = getWeapon(c.weapon);
+  if (c.weaponEdit) weapon = c.weaponEdit(weapon);
   if (c.ammo !== undefined) {
     const group = gameAmmo().find((candidate) => candidate.names.includes(c.ammo!));
     if (!group) throw new Error(`No ammunition named ${c.ammo}`);
@@ -381,6 +385,7 @@ const notChecks = new Set([
   "chainWeight",
   "sumChains",
   "variant",
+  "weaponEdit",
   "enemy",
   "attributes",
   "buffs",
