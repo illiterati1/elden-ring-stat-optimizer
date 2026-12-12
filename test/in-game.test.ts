@@ -9536,62 +9536,48 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Onze's Line of Stars in game", () => {
-    // The Star-Lined Sword's skill, one chain of its three steps. Tested in game at +25 with 99 in
-    // every stat on the training dummy (damage, stance, and blood loss)
+  inGameCases([
+    {
+      name: "Onze's Line of Stars on a Star-Lined Sword",
+      note: "The Star-Lined Sword's skill, one chain of its three steps. Tested in game at +25 with 99 in every stat on the training dummy (damage, stance, and blood loss)",
+      weapon: "Star-Lined Sword",
+      ash: "Lion's Claw",
+      steps: [
+        [489, 497],
+        [604, 619],
+        [435, 954],
+      ],
+      stances: [
+        [5, 2.5],
+        [3.75, 3.75],
+        [2.5, 12.5],
+      ],
+      exactStatuses: {
+        [AttackPowerType.BLEED]: [
+          [45, 45],
+          [45, 45],
+          [45, 45],
+        ],
+      },
+    },
+  ]);
+
+  it("has Onze's Line of Stars as one chain of its three steps", () => {
+    // The Star-Lined Sword's skill, one chain of its three steps
     const variants = getAshAttacks(getWeapon("Star-Lined Sword"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
     expect(result.attack.stepLabels).toEqual(["Onze's Line of Stars #1", "#2", "#3"]);
     expect(result.attack.steps.map((step) => step.length)).toEqual([2, 2, 2]);
-    const weapon = getWeapon("Star-Lined Sword");
-    expect(
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), hit.stance, hit.status[AttackPowerType.BLEED]]),
-      ),
-    ).toEqual([
-      [
-        [489, 5, 45],
-        [497, 2.5, 45],
-      ],
-      [
-        [604, 3.75, 45],
-        [619, 3.75, 45],
-      ],
-      [
-        [435, 2.5, 45],
-        [954, 12.5, 45],
-      ],
-    ]);
   });
 
-  it("matches Onze's Line of Stars on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-39-57, +10, one handed, four casts, L2
-    // mashed). By the log's wall clock (its frame count fell up to 5 frames behind in #3): #1 502
-    // and 511 with 5 and 2.5 stance, 44-45 and 70-71 frames into its animation (44 and 70 here), 9
-    // stamina each, 10 FP; #2 81-82 frames into #1 (82), 629 and 645 with 3.75 each, 27-29 and
-    // 96-97 in (28 and 96), 15 stamina each, 8 FP; #3 121 into #2 (122), 444 with 2.5 56 frames
-    // in, 4 late (52 here: recorded, not fitted, like other swings), 994 with 12.5 71-72 in (70), 7
-    // and 35 stamina, 8 FP; #1 again 96 into #3 (96). 45 blood loss a hit. Rolls 117 into #1 (118),
-    // 121 into #2 (122) and 96 into #3 (96)
-    const chain = loggedOnNg1Dummy("Star-Lined Sword", "Lion's Claw");
-    expect(chain).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Onze's Line of Stars on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-39-57, +10, one handed, four casts, L2 mashed). By the log's wall clock (its frame count fell up to 5 frames behind in #3): #1 502 and 511 with 5 and 2.5 stance, 44-45 and 70-71 frames into its animation (44 and 70 here), 9 stamina each, 10 FP; #2 81-82 frames into #1 (82), 629 and 645 with 3.75 each, 27-29 and 96-97 in (28 and 96), 15 stamina each, 8 FP; #3 121 into #2 (122), 444 with 2.5 56 frames in, 4 late (52 here: recorded, not fitted, like other swings), 994 with 12.5 71-72 in (70), 7 and 35 stamina, 8 FP; #1 again 96 into #3 (96). 45 blood loss a hit. Rolls 117 into #1 (118), 121 into #2 (122) and 96 into #3 (96)",
+      weapon: "Star-Lined Sword",
+      ash: "Lion's Claw",
       hits: [
         [
           [502, 5],
@@ -9614,63 +9600,43 @@ describe("Ashes of War", () => {
       ],
       cycles: [82, 122, 96],
       rolls: [118, 122, 96],
-    });
-    expect(
-      chain.steps.flat().every((hit) => Math.floor(hit.status[AttackPowerType.BLEED]!) === 45),
-    ).toBe(true);
-  });
+      floorStatus: true,
+      statuses: {
+        [AttackPowerType.BLEED]: [
+          [45, 45],
+          [45, 45],
+          [45, 45],
+        ],
+      },
+    },
+  ]);
 
-  it("matches the Serpentbone Blade's Double Slash in game", () => {
-    // Its fixed skill, the Double Slash chain. Tested in game at +25 with 99 in every stat on the
-    // training dummy (damage, stance, and poison)
-    const weapon = getWeapon("Serpentbone Blade");
-    const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "the Serpentbone Blade's Double Slash",
+      note: "Its fixed skill, the Double Slash chain. Tested in game at +25 with 99 in every stat on the training dummy (damage, stance, and poison)",
+      weapon: "Serpentbone Blade",
+      ash: "Lion's Claw",
+      steps: [[500, 588], [446, 460, 656], [849]],
+      stances: [[3.75, 5], [3.75, 3.75, 5], [10]],
+      exactStatuses: { [AttackPowerType.POISON]: [[49, 66], [49, 49, 66], [66]] },
+    },
+  ]);
+
+  it("has the Serpentbone Blade's Double Slash as one chain of three steps", () => {
+    const variants = getAshAttacks(getWeapon("Serpentbone Blade"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
     expect(result.attack.stepLabels).toEqual(["Double Slash #1", "#2", "#3"]);
-    expect(
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), hit.stance, hit.status[AttackPowerType.POISON]]),
-      ),
-    ).toEqual([
-      [
-        [500, 3.75, 49],
-        [588, 5, 66],
-      ],
-      [
-        [446, 3.75, 49],
-        [460, 3.75, 49],
-        [656, 5, 66],
-      ],
-      [[849, 10, 66]],
-    ]);
   });
 
-  it("matches the Serpentbone Blade's Double Slash on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-39-05, +25, one handed, the chain twice, L2
-    // mashed): #1 529 and 624 with 3.75 and 5 stance and 49 and 66 poison, 39 and 53 frames into
-    // its animation (38 and 52 here); #2 72 frames into #1 (72), 471, 485 and 698 with 3.75, 3.75
-    // and 5 and 49, 49 and 66 poison, 25, 41 and 59 into it (24, 40 and 58); #3 76 into #2 (76),
-    // 920 with 10, 42-43 into it (42); #1 again 94 into #3 (94). Stamina 14 a hit, 20 for #3; FP 6,
-    // 3 and 3. The poison's ticks did 370 a second (not modeled here)
-    const chain = loggedOnNg1Dummy("Serpentbone Blade", "Lion's Claw");
-    expect(chain).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "the Serpentbone Blade's Double Slash on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-39-05, +25, one handed, the chain twice, L2 mashed): #1 529 and 624 with 3.75 and 5 stance and 49 and 66 poison, 39 and 53 frames into its animation (38 and 52 here); #2 72 frames into #1 (72), 471, 485 and 698 with 3.75, 3.75 and 5 and 49, 49 and 66 poison, 25, 41 and 59 into it (24, 40 and 58); #3 76 into #2 (76), 920 with 10, 42-43 into it (42); #1 again 94 into #3 (94). Stamina 14 a hit, 20 for #3; FP 6, 3 and 3. The poison's ticks did 370 a second (not modeled here)",
+      weapon: "Serpentbone Blade",
+      ash: "Lion's Claw",
       hits: [
         [
           [529, 3.75],
@@ -9686,23 +9652,17 @@ describe("Ashes of War", () => {
       stamina: [28, 42, 20],
       hitFrames: [[40, 54], [26, 42, 60], [44]],
       cycles: [72, 76, 94],
-    });
-    expect(
-      chain.steps.map((step) => step.map((hit) => Math.floor(hit.status[AttackPowerType.POISON]!))),
-    ).toEqual([[49, 66], [49, 49, 66], [66]]);
-  });
+      floorStatus: true,
+      statuses: { [AttackPowerType.POISON]: [[49, 66], [49, 49, 66], [66]] },
+    },
+  ]);
 
-  it("matches the Double Slash chain on four weapons in game", () => {
-    // On the NG+1 dummy (logs 2026-11-26 17-37-47, 17-45-25 and 17-47-10), the chain #1, #2, #3,
-    // then #1 again, each with L2 pressed as soon as it could be. Damage, stance and stamina match
-    // on all four, and each step's animation started 0-1 frames before the calculated cycle after
-    // the last's. On a Quality Gargoyle's Halberd +25 every hit landed within 1 frame of the
-    // calculated time. The others had a hit or two land 2-3 frames late (in data/in-game-tests.md):
-    // the Twinned Knight Swords' #1 second hit, the Uchigatana's #1 second and #2 third, the
-    // Beastman's Cleaver's #2 first
-    const doubleSlash = withFollowUp("Double Slash", " chain");
-    const halberd = loggedSkill("Gargoyle's Quality Halberd", doubleSlash);
-    expect(halberd).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "the Double Slash chain on four weapons",
+      note: "On the NG+1 dummy (logs 2026-11-26 17-37-47, 17-45-25 and 17-47-10), the chain #1, #2, #3, then #1 again, each with L2 pressed as soon as it could be. Damage, stance and stamina match on all four, and each step's animation started 0-1 frames before the calculated cycle after the last's. On a Quality Gargoyle's Halberd +25 every hit landed within 1 frame of the calculated time. The others had a hit or two land 2-3 frames late (in data/in-game-tests.md): the Twinned Knight Swords' #1 second hit, the Uchigatana's #1 second and #2 third, the Beastman's Cleaver's #2 first",
+      weapon: "Gargoyle's Quality Halberd",
+      ash: { ash: "Double Slash", followUp: " chain" },
       hits: [
         [
           [643, 3.75],
@@ -9716,148 +9676,126 @@ describe("Ashes of War", () => {
         [[1074, 10]],
       ],
       // In game 47 and 65; 50, 72 and 95; 45 (from the animation's start + 2)
-      hitTimes: [[46, 66], [50, 72, 94], [44]],
+      hitFrames: [[46, 66], [50, 72, 94], [44]],
       // In game 77, 115 and 101 from animation to animation
       cycles: [78, 116, 102],
       stamina: [30, 45, 21],
-    });
-    // Twinned Knight Swords: in game 78, 116 and 102 apart, 14 + 14, 14 × 3 and 20 stamina
-    expect(loggedSkill("Quality Twinned Knight Swords", doubleSlash)).toMatchObject({
-      hits: [
-        [
-          [535, 3.75],
-          [630, 5],
-        ],
-        [
-          [477, 3.75],
-          [491, 3.75],
-          [704, 5],
-        ],
-        [[920, 10]],
+      and: [
+        {
+          // Twinned Knight Swords: in game 78, 116 and 102 apart, 14 + 14, 14 × 3 and 20 stamina
+          weapon: "Quality Twinned Knight Swords",
+          ash: { ash: "Double Slash", followUp: " chain" },
+          hits: [
+            [
+              [535, 3.75],
+              [630, 5],
+            ],
+            [
+              [477, 3.75],
+              [491, 3.75],
+              [704, 5],
+            ],
+            [[920, 10]],
+          ],
+          cycles: [78, 116, 102],
+          stamina: [28, 42, 20],
+        },
+        {
+          // Uchigatana: 33 or 45 blood loss a hit; in game 71, 76 and 94 apart
+          weapon: "Quality Uchigatana",
+          ash: { ash: "Double Slash", followUp: " chain" },
+          hits: [
+            [
+              [587, 3.75],
+              [691, 5],
+            ],
+            [
+              [523, 3.75],
+              [539, 3.75],
+              [772, 5],
+            ],
+            [[1010, 10]],
+          ],
+          cycles: [72, 76, 94],
+          stamina: [28, 42, 20],
+          floorStatus: true,
+          statuses: { [AttackPowerType.BLEED]: [[33, 45], [33, 33, 45], [45]] },
+        },
+        {
+          // Beastman's Cleaver: 4.12-4.13 stance in game (4.125); 88, 110 and 121 apart
+          weapon: "Beastman's Quality Cleaver",
+          ash: { ash: "Double Slash", followUp: " chain" },
+          hits: [
+            [
+              [748, 4.125],
+              [875, 5.5],
+            ],
+            [
+              [669, 4.125],
+              [688, 4.125],
+              [971, 5.5],
+            ],
+            [[1236, 11]],
+          ],
+          cycles: [88, 110, 122],
+          stamina: [34, 51, 25],
+        },
       ],
-      cycles: [78, 116, 102],
-      stamina: [28, 42, 20],
-    });
-    // Uchigatana: 33 or 45 blood loss a hit; in game 71, 76 and 94 apart
-    const uchigatana = loggedSkill("Quality Uchigatana", doubleSlash);
-    expect(uchigatana).toMatchObject({
-      hits: [
-        [
-          [587, 3.75],
-          [691, 5],
-        ],
-        [
-          [523, 3.75],
-          [539, 3.75],
-          [772, 5],
-        ],
-        [[1010, 10]],
-      ],
-      cycles: [72, 76, 94],
-      stamina: [28, 42, 20],
-    });
-    expect(
-      uchigatana.steps.map((step) =>
-        step.map((hit) => Math.floor(hit.status[AttackPowerType.BLEED]!)),
-      ),
-    ).toEqual([[33, 45], [33, 33, 45], [45]]);
-    // Beastman's Cleaver: 4.12-4.13 stance in game (4.125); 88, 110 and 121 apart
-    expect(loggedSkill("Beastman's Quality Cleaver", doubleSlash)).toMatchObject({
-      hits: [
-        [
-          [748, 4.125],
-          [875, 5.5],
-        ],
-        [
-          [669, 4.125],
-          [688, 4.125],
-          [971, 5.5],
-        ],
-        [[1236, 11]],
-      ],
-      cycles: [88, 110, 122],
-      stamina: [34, 51, 25],
-    });
+    },
+  ]);
+
+  inGameCases([
+    {
+      name: "Witching Hour Slash, uncharged, on a Sword of Night",
+      note: "The Sword of Night's skill, uncharged and charged. Tested in game at +10 with 99 in every stat on the training dummy (damage, stance, and blood loss), and with the Godfrey Icon, which only boosts the charged one",
+      weapon: "Sword of Night",
+      ash: { ash: "Witching Hour Slash", followUp: "Uncharged" },
+      hits: [444, 451, 480],
+      stance: [3.5, 3.5, 6.5],
+      exactStatuses: { [AttackPowerType.BLEED]: [[45, 45, 45]] },
+    },
+    {
+      name: "Witching Hour Slash, charged, on a Sword of Night",
+      note: "The Sword of Night's skill, uncharged and charged. Tested in game at +10 with 99 in every stat on the training dummy (damage, stance, and blood loss), and with the Godfrey Icon, which only boosts the charged one",
+      weapon: "Sword of Night",
+      ash: { ash: "Witching Hour Slash", followUp: "Charged" },
+      hits: [531, 539, 673],
+      stance: [7, 7, 13],
+      exactStatuses: { [AttackPowerType.BLEED]: [[45, 45, 45]] },
+    },
+    {
+      name: "Witching Hour Slash, uncharged, with the Godfrey Icon on a Sword of Night",
+      note: "The Sword of Night's skill, uncharged and charged. Tested in game at +10 with 99 in every stat on the training dummy (damage, stance, and blood loss), and with the Godfrey Icon, which only boosts the charged one",
+      weapon: "Sword of Night",
+      ash: { ash: "Witching Hour Slash", followUp: "Uncharged" },
+      buffs: ["Godfrey Icon"],
+      hits: [444, 451, 480],
+      stance: [3.5, 3.5, 6.5],
+      exactStatuses: { [AttackPowerType.BLEED]: [[45, 45, 45]] },
+    },
+    {
+      name: "Witching Hour Slash, charged, with the Godfrey Icon on a Sword of Night",
+      note: "The Sword of Night's skill, uncharged and charged. Tested in game at +10 with 99 in every stat on the training dummy (damage, stance, and blood loss), and with the Godfrey Icon, which only boosts the charged one",
+      weapon: "Sword of Night",
+      ash: { ash: "Witching Hour Slash", followUp: "Charged" },
+      buffs: ["Godfrey Icon"],
+      hits: [611, 620, 774],
+      stance: [7, 7, 13],
+      exactStatuses: { [AttackPowerType.BLEED]: [[45, 45, 45]] },
+    },
+  ]);
+
+  it("has Witching Hour Slash as an uncharged and a charged version", () => {
+    const variants = getAshAttacks(getWeapon("Sword of Night"), "Lion's Claw", false);
+    expect(variants.map(({ variant }) => variant?.short)).toEqual(["Uncharged", "Charged"]);
   });
 
-  it("matches Witching Hour Slash in game", () => {
-    // The Sword of Night's skill, uncharged and charged. Tested in game at +10 with 99 in every stat
-    // on the training dummy (damage, stance, and blood loss), and with the Godfrey Icon, which only
-    // boosts the charged one
-    const weapon = getWeapon("Sword of Night");
-    const icon = getBuffEffects(
-      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Godfrey Icon"),
-      3,
-    );
-    const versions = (buffs: BuffEffect[]) =>
-      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-        if (!ash || !("attack" in ash)) throw new Error();
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-            buffs,
-          }).attackSteps![0].map((hit) => [
-            Math.floor(hit.damage),
-            hit.stance,
-            hit.status[AttackPowerType.BLEED],
-          ]),
-        ];
-      });
-    const uncharged = [
-      [444, 3.5, 45],
-      [451, 3.5, 45],
-      [480, 6.5, 45],
-    ];
-    expect(versions([])).toEqual([
-      ["Uncharged", uncharged],
-      [
-        "Charged",
-        [
-          [531, 7, 45],
-          [539, 7, 45],
-          [673, 13, 45],
-        ],
-      ],
-    ]);
-    expect(versions(icon)).toEqual([
-      ["Uncharged", uncharged],
-      [
-        "Charged",
-        [
-          [611, 7, 45],
-          [620, 7, 45],
-          [774, 13, 45],
-        ],
-      ],
-    ]);
-  });
-
-  it("matches Witching Hour Slash on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-40-45, +10, one handed, six casts). Uncharged:
-    // the tapped release (927040001) 33 frames into the start (040000; 35 here from the press),
-    // 458, 465 and 495 with 3.5, 3.5 and 6.5 stance and 45 blood loss each, 19, 30-31 and 57 frames
-    // into it (18, 30 and 56 here), 9 stamina each, 21 FP; the next cast's start 84 frames into the
-    // release, L2 mashed, twice (its quick L2 cancel 82, 84 with the press's 2: a 117 cycle); a
-    // roll 80 into it (80). Charged: 548, 556 and 699 with 7, 7 and 13, 109-110, 121-122 and
-    // 147-148 frames into the start (108, 120 and 146 here), 12 stamina each, 21 FP
-    const logged = (version: string) =>
-      loggedOnNg1Dummy("Sword of Night", withFollowUp("Witching Hour Slash", version));
-    const uncharged = logged("Uncharged");
-    expect(uncharged).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Witching Hour Slash on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-40-45, +10, one handed, six casts). Uncharged: the tapped release (927040001) 33 frames into the start (040000; 35 here from the press), 458, 465 and 495 with 3.5, 3.5 and 6.5 stance and 45 blood loss each, 19, 30-31 and 57 frames into it (18, 30 and 56 here), 9 stamina each, 21 FP; the next cast's start 84 frames into the release, L2 mashed, twice (its quick L2 cancel 82, 84 with the press's 2: a 117 cycle); a roll 80 into it (80). Charged: 548, 556 and 699 with 7, 7 and 13, 109-110, 121-122 and 147-148 frames into the start (108, 120 and 146 here), 12 stamina each, 21 FP",
+      weapon: "Sword of Night",
+      ash: { ash: "Witching Hour Slash", followUp: "Uncharged" },
       hits: [
         [
           [458, 3.5],
@@ -9869,22 +9807,24 @@ describe("Ashes of War", () => {
       hitFrames: [[53, 65, 91]],
       cycles: [117],
       rolls: [113],
-    });
-    expect(uncharged.steps[0].map((hit) => hit.status[AttackPowerType.BLEED])).toEqual([
-      45, 45, 45,
-    ]);
-    expect(logged("Charged")).toMatchObject({
-      hits: [
-        [
-          [548, 7],
-          [556, 7],
-          [699, 13],
-        ],
+      statuses: { [AttackPowerType.BLEED]: [[45, 45, 45]] },
+      and: [
+        {
+          weapon: "Sword of Night",
+          ash: { ash: "Witching Hour Slash", followUp: "Charged" },
+          hits: [
+            [
+              [548, 7],
+              [556, 7],
+              [699, 13],
+            ],
+          ],
+          stamina: [36],
+          hitFrames: [[110, 122, 148]],
+        },
       ],
-      stamina: [36],
-      hitFrames: [[110, 122, 148]],
-    });
-  });
+    },
+  ]);
 
   it("matches Dragonwound Slash and Weed Cutter in game", () => {
     // Tested in game at +25 with 99 in every stat on the training dummy, Dragonwound Slash with the
