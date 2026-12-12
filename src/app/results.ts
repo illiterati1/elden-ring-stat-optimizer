@@ -35,7 +35,18 @@ export function getValueAtLevel({ startLevel, values }: ValueCurve, level: numbe
  */
 export function getPathCurve(curve: ValueCurve): ValueCurve | null {
   const { path } = curve;
-  return path ? { startLevel: curve.startLevel, values: path.values, allocations: path.allocations } : null;
+  return path
+    ? { startLevel: curve.startLevel, values: path.values, allocations: path.allocations }
+    : null;
+}
+
+/**
+ * @returns what the no-respec path loses against the best value at a level, as "−x.x%" of it, or
+ * null if it loses nothing or less than 0.1%
+ */
+export function formatNoRespecGap(pathValue: number, value: number) {
+  const percent = ((value - pathValue) / value) * 100;
+  return percent > 0 && percent.toFixed(1) !== "0.0" ? `−${percent.toFixed(1)}%` : null;
 }
 
 /**

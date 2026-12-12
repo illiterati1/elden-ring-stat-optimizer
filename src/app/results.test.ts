@@ -6,6 +6,7 @@ import {
   getAttacksToBreak,
   getDamagePerStamina,
   getPathCurve,
+  formatNoRespecGap,
   getResultStatus,
   getStancePerStamina,
   getValueAtLevel,
@@ -29,6 +30,20 @@ describe("getValueAtLevel", () => {
   });
 });
 
+describe("formatNoRespecGap", () => {
+  it("is the path's loss as a percentage of the value, with one decimal", () => {
+    expect(formatNoRespecGap(95, 100)).toBe("−5.0%");
+    expect(formatNoRespecGap(99.5, 100)).toBe("−0.5%");
+  });
+
+  it("is null when there's no loss or it rounds to 0.0%", () => {
+    expect(formatNoRespecGap(100, 100)).toBeNull();
+    expect(formatNoRespecGap(99.99, 100)).toBeNull();
+    expect(formatNoRespecGap(99.96, 100)).toBeNull();
+    expect(formatNoRespecGap(99.94, 100)).toBe("−0.1%");
+  });
+});
+
 describe("getPathCurve", () => {
   const base = { startLevel: 10, values: Float64Array.of(100, 110, 120) };
 
@@ -38,7 +53,10 @@ describe("getPathCurve", () => {
 
   it("reads the path's values and allocations from the curve's start level", () => {
     const allocations = packAllocations([stats(10), stats(11), stats(12)]);
-    const path = getPathCurve({ ...base, path: { values: Float64Array.of(90, 95, 105), allocations } })!;
+    const path = getPathCurve({
+      ...base,
+      path: { values: Float64Array.of(90, 95, 105), allocations },
+    })!;
     expect(getValueAtLevel(path, 12)).toBe(105);
     expect(getValueAtLevel(path, 50)).toBe(105);
     expect(getAllocationAtLevel(path, 11)).toEqual(stats(11));

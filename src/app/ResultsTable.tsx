@@ -42,6 +42,7 @@ import {
 import { getStatLabel } from "./uiUtils.ts";
 import { damageTypeLabels, limitReasonLabels, physicalTypeLabels, statusTypes } from "./uiUtils.ts";
 import {
+  formatNoRespecGap,
   getChainTimes,
   getDamagePerStamina,
   getAttacksToBreak,
@@ -271,11 +272,6 @@ function formatAttacksToBreak(attacks: number | undefined) {
 /** A fraction as a whole percentage */
 function formatPercent(fraction: number) {
   return `${Math.round(fraction * 100)}%`;
-}
-
-/** The no-respec path's loss against the best value, as a percentage of it with one decimal */
-function formatNoRespecLoss(pathValue: number, value: number) {
-  return `${(((value - pathValue) / value) * 100).toFixed(1)}%`;
 }
 
 /** A value per point of stamina, blank if the attack's stamina cost isn't known */
@@ -1214,14 +1210,19 @@ const ResultRow = memo(function ResultRow({
               ) : (
                 <>
                   {formatValue(result.pathFinalValue)}
-                  {result.pathFinalValue < result.finalValue - 0.005 && (
-                    <LazyTooltip title="Damage lost at this level by never respeccing.">
-                      <Typography component="span" variant="body2" color="text.secondary">
-                        {" "}
-                        −{formatNoRespecLoss(result.pathFinalValue, result.finalValue)}
-                      </Typography>
-                    </LazyTooltip>
-                  )}
+                  {(() => {
+                    const gap = formatNoRespecGap(result.pathFinalValue, result.finalValue);
+                    return (
+                      gap && (
+                        <LazyTooltip title="Damage lost at this level by never respeccing.">
+                          <Typography component="span" variant="body2" color="text.secondary">
+                            {" "}
+                            {gap}
+                          </Typography>
+                        </LazyTooltip>
+                      )
+                    );
+                  })()}
                 </>
               )}
             </TableCell>

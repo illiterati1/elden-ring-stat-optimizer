@@ -3,9 +3,14 @@ import { Box, Button, Typography } from "@mui/material";
 import NumberTextField from "./NumberTextField.tsx";
 import { colors } from "./theme.ts";
 import type { AppState, UpdateAppState } from "./useAppState.ts";
-import { type BuildResult, allAttributes } from "../engine/types.ts";
+import { type BuildResult, type ValueCurve, allAttributes } from "../engine/types.ts";
 import { getStatLabel } from "./uiUtils.ts";
-import { getAllocationAtLevel, getValueAtLevel } from "./results.ts";
+import {
+  formatNoRespecGap,
+  getAllocationAtLevel,
+  getPathCurve,
+  getValueAtLevel,
+} from "./results.ts";
 import { countRender } from "./perfProbe.ts";
 import RowName from "./RowName.tsx";
 import { maxCharacterLevel } from "../engine/constants.ts";
@@ -148,8 +153,7 @@ function ValueChart({ results, startLevel, valueLabel, range, onChange }: Props)
   const y = (value: number) =>
     plotBottom - ((value - yMin) / (yMax - yMin)) * (plotBottom - margin.top);
 
-  const paths = series.map((result) => {
-    const { startLevel: curveStart, values } = result.curve;
+  const linePath = ({ startLevel: curveStart, values }: ValueCurve) => {
     const points = Array.from(values, (value, i) => [curveStart + i, value] as const).filter(
       ([level]) => level >= minLevel && level <= maxLevel,
     );
@@ -160,6 +164,20 @@ function ValueChart({ results, startLevel, valueLabel, range, onChange }: Props)
       points.push([maxLevel, values[values.length - 1]]);
     }
     return points.map(([level, value], i) => `${i ? "L" : "M"}${x(level)},${y(value)}`).join("");
+  };
+  const paths = series.map((result) => linePath(result.curve));
+  // The no-respec path, if it's worth drawing: some level in range where it's below the curve
+  const pathLines = series.map((result) => {
+    const pathCurve = getPathCurve(result.curve);
+    if (!pathCurve) return null;
+    for (let level = minLevel; level <= maxLevel; level++) {
+      const value = getValueAtLevel(result.curve, level);
+      const pathValue = getValueAtLevel(pathCurve, level);
+      if (value != null && pathValue != null && Math.abs(value - pathValue) > 0.005) {
+        return { pathCurve, d: linePath(pathCurve) };
+      }
+    }
+    return null;
   });
 
   const handlePointer = (evt: React.PointerEvent<SVGRectElement>) => {
@@ -176,6 +194,7 @@ function ValueChart({ results, startLevel, valueLabel, range, onChange }: Props)
             result,
             value: getValueAtLevel(result.curve, hoverLevel),
             allocation: getAllocationAtLevel(result.curve, hoverLevel),
+            path: getPathCurve(result.curve),
           }))
           .filter((entry) => entry.value != null)
           .sort((a, b) => b.value! - a.value!);
@@ -294,6 +313,39 @@ function ValueChart({ results, startLevel, valueLabel, range, onChange }: Props)
           />
         ))}
 
+        {pathLines.map(
+          (line, i) =>
+            line && (
+              <path
+                key={`${series[i].weaponName}-path`}
+                d={line.d}
+                fill="none"
+                stroke={seriesColors[slots.get(series[i].weaponName)!]}
+                strokeWidth={2}
+                strokeLinejoin="round"
+                strokeDasharray="4 3"
+              />
+            ),
+        )}
+
+        {/* Where each curve stops: its final level, and its path's if that's drawn */}
+        {series.map((result, i) => {
+          const color = seriesColors[slots.get(result.weaponName)!];
+          const { finalLevel } = result;
+          if (finalLevel < minLevel || finalLevel > maxLevel) return null;
+          const value = getValueAtLevel(result.curve, finalLevel);
+          const pathLine = pathLines[i];
+          const pathValue = pathLine && getValueAtLevel(pathLine.pathCurve, finalLevel);
+          return (
+            <g key={`${result.weaponName}-stop`} pointerEvents="none">
+              {value != null && <circle cx={x(finalLevel)} cy={y(value)} r={3} fill={color} />}
+              {pathValue != null && (
+                <circle cx={x(finalLevel)} cy={y(pathValue)} r={3} fill={color} />
+              )}
+            </g>
+          );
+        })}
+
         {hoverLevel != null && (
           <g pointerEvents="none">
             <line
@@ -376,33 +428,53 @@ function ValueChart({ results, startLevel, valueLabel, range, onChange }: Props)
                 {getStatLabel(attribute).slice(0, 3)}
               </Typography>
             ))}
-            {hoverValues.map(({ result, value, allocation }) => [
-              <Box
-                key={`${result.weaponName}-dot`}
-                sx={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: "50%",
-                  bgcolor: seriesColors[slots.get(result.weaponName)!],
-                }}
-              />,
-              <Typography key={`${result.weaponName}-name`} variant="caption" noWrap={narrow}>
-                <RowName name={result.weaponName} />
-              </Typography>,
-              <Typography key={`${result.weaponName}-value`} variant="caption" align="right">
-                {Math.floor(value! + 1e-9)}
-              </Typography>,
-              ...allAttributes.map((attribute) => (
-                <Typography
-                  key={`${result.weaponName}-${attribute}`}
-                  variant="caption"
-                  align="right"
-                  sx={{ color: textSecondary }}
-                >
-                  {allocation?.[attribute] ?? "–"}
-                </Typography>
-              )),
-            ])}
+            {hoverValues.map(({ result, value, allocation, path }) => {
+              const pathValue = path && getValueAtLevel(path, hoverLevel);
+              const gap =
+                pathValue != null && Math.abs(pathValue - value!) > 0.005
+                  ? formatNoRespecGap(pathValue, value!)
+                  : null;
+              return [
+                <Box
+                  key={`${result.weaponName}-dot`}
+                  sx={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: "50%",
+                    bgcolor: seriesColors[slots.get(result.weaponName)!],
+                  }}
+                />,
+                <Typography key={`${result.weaponName}-name`} variant="caption" noWrap={narrow}>
+                  <RowName name={result.weaponName} />
+                </Typography>,
+                <Typography key={`${result.weaponName}-value`} variant="caption" align="right">
+                  {Math.floor(value! + 1e-9)}
+                </Typography>,
+                ...allAttributes.map((attribute) => (
+                  <Typography
+                    key={`${result.weaponName}-${attribute}`}
+                    variant="caption"
+                    align="right"
+                    sx={{ color: textSecondary }}
+                  >
+                    {allocation?.[attribute] ?? "–"}
+                  </Typography>
+                )),
+                // (a second line when the path is noticeably below the curve)
+                ...(pathValue != null && gap
+                  ? [
+                      <Typography
+                        key={`${result.weaponName}-nr`}
+                        variant="caption"
+                        sx={{ color: textSecondary, gridColumn: "2 / -1" }}
+                      >
+                        no respec: {Math.floor(pathValue + 1e-9)}
+                        {` (${gap})`}
+                      </Typography>,
+                    ]
+                  : []),
+              ];
+            })}
           </Box>
         </Box>
       )}
