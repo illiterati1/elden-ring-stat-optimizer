@@ -5642,13 +5642,46 @@ describe("Ashes of War", () => {
     });
   });
 
+  inGameCases([
+    {
+      name: "The Poison Flower Blooms Twice with the Shattered Stone Talisman on a Longsword",
+      note: "With the Shattered Stone Talisman (×1.1 for kicks and stomps): 842 and 330 (tested in game)",
+      weapon: "Longsword",
+      ash: { ash: "The Poison Flower Blooms Twice", followUp: "Unafflicted target" },
+      enemy: { defense: 123.2, hp: 74212 },
+      buffs: ["Shattered Stone Talisman"],
+      steps: [[842, 330]],
+    },
+    {
+      name: "The Poison Flower Blooms Twice on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy: the kick 765 with 11 stance and 160 scarlet rot, and the projectile 300 with 9. On a poisoned or rotted target the kick does 5% of its max HP plus 250 instead of the rot (3960 on the dummy's 74212 HP), about 5025 in all in game.",
+      weapon: "Longsword",
+      ash: { ash: "The Poison Flower Blooms Twice", followUp: "Unafflicted target" },
+      enemy: { defense: 123.2, hp: 74212 },
+      hitProps: [
+        [
+          { damage: 765, stance: 11, status: { [AttackPowerType.SCARLET_ROT]: 160 } },
+          { damage: 300, stance: 9, status: {} },
+        ],
+      ],
+    },
+    {
+      name: "The Poison Flower Blooms Twice on a poisoned or rotted Longsword target",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy: the kick 765 with 11 stance and 160 scarlet rot, and the projectile 300 with 9. On a poisoned or rotted target the kick does 5% of its max HP plus 250 instead of the rot (3960 on the dummy's 74212 HP), about 5025 in all in game.",
+      weapon: "Longsword",
+      ash: { ash: "The Poison Flower Blooms Twice", followUp: "Poisoned or rotted target" },
+      enemy: { defense: 123.2, hp: 74212 },
+      finalValue: 5025,
+    },
+  ]);
+
   it("matches The Poison Flower Blooms Twice in game", () => {
     // Tested in game on a Longsword +25 with 99 in every stat on the training dummy: the kick 765 with
     // 11 stance and 160 scarlet rot, and the projectile 300 with 9. On a poisoned or rotted target the
     // kick does 5% of its max HP plus 250 instead of the rot (3960 on the dummy's 74212 HP), about
     // 5025 in all in game.
     const weapon = getWeapon("Longsword");
-    const flower = (target: string, buffs: BuffEffect[] = []) => {
+    const flower = (target: string) => {
       const result = getAshAttack(
         weapon,
         withFollowUp("The Poison Flower Blooms Twice", target),
@@ -5671,27 +5704,9 @@ describe("Ashes of War", () => {
         limits: { ...noLimits, maxLevels: 0 },
         attack: result.attack,
         enemyHp: 74212,
-        buffs,
       });
     };
-    const talisman = getBuffEffects(
-      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Shattered Stone Talisman"),
-      3,
-    );
-    // With the Shattered Stone Talisman (×1.1 for kicks and stomps): 842 and 330 (tested in game)
-    expect(
-      flower("Unafflicted target", talisman).attackSteps!.map((step) =>
-        step.map((hit) => hit.damage),
-      ),
-    ).toEqual([[842, 330]]);
-    const plain = flower("Unafflicted target");
     const bonus = flower("Poisoned or rotted target");
-    expect(plain.attackSteps).toMatchObject([
-      [
-        { damage: 765, stance: 11, status: { [AttackPowerType.SCARLET_ROT]: 160 } },
-        { damage: 300, stance: 9, status: {} },
-      ],
-    ]);
     expect(bonus.finalValue).toBe(5025);
     expect(bonus.attackStatus?.[AttackPowerType.SCARLET_ROT]).toBeFalsy();
     expect(
@@ -5739,38 +5754,25 @@ describe("Ashes of War", () => {
     expect(rotted.hitTimes).toEqual([[72, 84, 73]]);
   });
 
-  it("matches Thunderbolt in game", () => {
-    // Tested in game on a Longsword +25 with 99 in every stat on the training dummy: the bolt 554 with
-    // 5 stance, 621 with the Lightning Scorpion Charm (×1.12 lightning)
-    const weapon = getWeapon("Longsword");
-    const result = getAshAttack(weapon, "Thunderbolt", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const charm = getBuffEffects(
-      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Lightning Scorpion Charm"),
-      3,
-    );
-    const build = (buffs: BuffEffect[] = []) =>
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-        buffs,
-      }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance]));
-    // Its first cast, then its recast (the same bolt)
-    expect(build()).toEqual([[[554, 5]], [[554, 5]]]);
-    expect(build(charm)).toEqual([[[621, 5]], [[621, 5]]]);
-  });
+  inGameCases([
+    {
+      name: "Thunderbolt on a Longsword",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy: the bolt 554 with 5 stance, 621 with the Lightning Scorpion Charm (×1.12 lightning) Its first cast, then its recast (the same bolt)",
+      weapon: "Longsword",
+      ash: "Thunderbolt",
+      steps: [[554], [554]],
+      stances: [[5], [5]],
+    },
+    {
+      name: "Thunderbolt on a Longsword with the Lightning Scorpion Charm",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy: the bolt 554 with 5 stance, 621 with the Lightning Scorpion Charm (×1.12 lightning)",
+      weapon: "Longsword",
+      ash: "Thunderbolt",
+      buffs: ["Lightning Scorpion Charm"],
+      steps: [[621], [621]],
+      stances: [[5], [5]],
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -5785,36 +5787,22 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Troll's Roar in game", () => {
-    // One chain entry: the roar, then the R2. The inner and outer roars hit one or the other, so only
-    // the inner one counts, and so do the R2's direct hit and shockwave, so only the direct hit
-    // counts. Tested in game on Great Stars +25 with 99 in every stat on the training dummy: the roar
-    // 953, then the R2's direct hit 1226 (or its shockwave 506).
+  inGameCases([
+    {
+      name: "Troll's Roar on Great Stars",
+      note: "One chain entry: the roar, then the R2. The inner and outer roars hit one or the other, so only the inner one counts, and so do the R2's direct hit and shockwave, so only the direct hit counts. Tested in game on Great Stars +25 with 99 in every stat on the training dummy: the roar 953, then the R2's direct hit 1226 (or its shockwave 506).",
+      weapon: "Great Stars",
+      ash: { ash: "Troll's Roar", followUp: " chain" },
+      steps: [[953], [1226]],
+    },
+  ]);
+
+  it("lists Troll's Roar as one chain entry", () => {
     expect(
       getAshChoices()
         .map(({ label }) => label)
         .filter((label) => label.startsWith("Troll's Roar")),
     ).toEqual(["Troll's Roar"]);
-    const weapon = getWeapon("Great Stars");
-    const result = getAshAttack(weapon, withFollowUp("Troll's Roar", " chain"), false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const { attackSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(attackSteps!.map((step) => step.map((hit) => hit.damage))).toEqual([[953], [1226]]);
   });
 
   ng1DummyCases([
@@ -5830,35 +5818,26 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Unsheathe in game", () => {
-    // Tested in game on an Uchigatana +25 with 99 in every stat on the training dummy: the R1 1109 with
-    // 15 stance, the R2 1430 with 30, and 45 blood loss each
-    const weapon = getWeapon("Uchigatana");
-    const build = (followUp: string) => {
-      const result = getAshAttack(weapon, withFollowUp("Unsheathe", followUp), false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
-      );
-    };
-    expect(build("R1")).toEqual([[[1109, 15, 45]]]);
-    expect(build("R2")).toEqual([[[1430, 30, 45]]]);
-  });
+  inGameCases([
+    {
+      name: "Unsheathe's R1 on an Uchigatana",
+      note: "Tested in game on an Uchigatana +25 with 99 in every stat on the training dummy: the R1 1109 with 15 stance, the R2 1430 with 30, and 45 blood loss each",
+      weapon: "Uchigatana",
+      ash: { ash: "Unsheathe", followUp: "R1" },
+      steps: [[1109]],
+      stances: [[15]],
+      bleeds: [[45]],
+    },
+    {
+      name: "Unsheathe's R2 on an Uchigatana",
+      note: "Tested in game on an Uchigatana +25 with 99 in every stat on the training dummy: the R1 1109 with 15 stance, the R2 1430 with 30, and 45 blood loss each",
+      weapon: "Uchigatana",
+      ash: { ash: "Unsheathe", followUp: "R2" },
+      steps: [[1430]],
+      stances: [[30]],
+      bleeds: [[45]],
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -5887,39 +5866,17 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Vacuum Slice in game", () => {
-    // Tested in game on an Uchigatana +25 with 99 in every stat on the training dummy: the slash 385
-    // with 7.5 stance and 45 blood loss, and the projectile 1029 with 20 stance
-    const weapon = getWeapon("Uchigatana");
-    const result = getAshAttack(weapon, "Vacuum Slice", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const { attackSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(
-      attackSteps!.map((step) =>
-        step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
-      ),
-    ).toEqual([
-      [
-        [385, 7.5, 45],
-        [1029, 20, undefined],
-      ],
-    ]);
-  });
+  inGameCases([
+    {
+      name: "Vacuum Slice on an Uchigatana",
+      note: "Tested in game on an Uchigatana +25 with 99 in every stat on the training dummy: the slash 385 with 7.5 stance and 45 blood loss, and the projectile 1029 with 20 stance",
+      weapon: "Uchigatana",
+      ash: "Vacuum Slice",
+      steps: [[385, 1029]],
+      stances: [[7.5, 20]],
+      bleeds: [[45, 0]],
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -5940,7 +5897,29 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Wall of Sparks in game", () => {
+  inGameCases([
+    {
+      name: "Wall of Sparks uncharged on a Firespark Perfume Bottle",
+      note: "Tested in game on a Firespark Perfume Bottle +25 with 99 in every stat on the training dummy: 245, 490, 735, or 989 in all, explosions of 245 (1 to 4) and the odd spark of 9, so 1 explosion counts, with a note; charged, its explosions do the same. Tapped (uncharged), it costs 20 stamina, its explosion lands 137 frames after L2, and it's used again every 137 (136 here); charged, it costs 30, its explosion lands 174 frames after L2, and it's used again every 214 (only its first wall's explosions reached the dummy up close: its second's 165 lands farther out, seen from a distance, though hard to get to hit)",
+      weapon: "Firespark Perfume Bottle",
+      ash: { ash: "Wall of Sparks", followUp: "Uncharged" },
+      steps: [[245]],
+      stances: [[1.2]],
+      finalValue: 245,
+      attackNote: /^Counts a single explosion: it can do more, and some sparks$/,
+    },
+    {
+      name: "Wall of Sparks charged on a Firespark Perfume Bottle",
+      note: "Tested in game on a Firespark Perfume Bottle +25 with 99 in every stat on the training dummy: 245, 490, 735, or 989 in all, explosions of 245 (1 to 4) and the odd spark of 9, so 1 explosion counts, with a note; charged, its explosions do the same. Tapped (uncharged), it costs 20 stamina, its explosion lands 137 frames after L2, and it's used again every 137 (136 here); charged, it costs 30, its explosion lands 174 frames after L2, and it's used again every 214 (only its first wall's explosions reached the dummy up close: its second's 165 lands farther out, seen from a distance, though hard to get to hit)",
+      weapon: "Firespark Perfume Bottle",
+      ash: { ash: "Wall of Sparks", followUp: "Charged" },
+      steps: [[245]],
+      stances: [[1.2]],
+      attackNote: /second, farther wall/,
+    },
+  ]);
+
+  it("times Wall of Sparks as in game", () => {
     // Tested in game on a Firespark Perfume Bottle +25 with 99 in every stat on the training dummy:
     // 245, 490, 735, or 989 in all, explosions of 245 (1 to 4) and the odd spark of 9, so 1 explosion
     // counts, with a note; charged, its explosions do the same. Tapped (uncharged), it costs 20
@@ -5953,26 +5932,7 @@ describe("Ashes of War", () => {
       const result = getAshAttack(weapon, withFollowUp("Wall of Sparks", label), false);
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       const frames = (time: number) => Math.round(time * 60);
-      const { attackSteps, finalValue, attackNote } = optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      });
       return {
-        damage: attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-        finalValue,
-        attackNote,
         stamina: result.attack.stamina,
         hitTimes: result.attack.stepTimes!.map((step) =>
           step.hitTimes!.map((time) => frames(time!)),
@@ -5980,14 +5940,12 @@ describe("Ashes of War", () => {
         cycleTimes: result.attack.cycleTimes!.map(frames),
       };
     };
-    const uncharged = build("Uncharged");
-    expect(uncharged).toMatchObject({ finalValue: 245, stamina: [20] });
-    expect(uncharged.damage.flat().map(([damage]) => damage)).toEqual([245]);
-    expect(uncharged.attackNote).toBe("Counts a single explosion: it can do more, and some sparks");
-    expect(uncharged).toMatchObject({ hitTimes: [[137]], cycleTimes: [136] });
+    expect(build("Uncharged")).toMatchObject({
+      stamina: [20],
+      hitTimes: [[137]],
+      cycleTimes: [136],
+    });
     expect(build("Charged")).toMatchObject({
-      damage: uncharged.damage,
-      attackNote: expect.stringMatching(/second, farther wall/),
       stamina: [30],
       hitTimes: [[174]],
       cycleTimes: [214],
@@ -6018,37 +5976,22 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Waves of Darkness in game", () => {
-    // One chain entry. Tested in game on Great Stars +25 with 99 in every stat on the training dummy:
-    // 822, 352, then the waves' three rings 590 each (2944), then the R2 953
+  inGameCases([
+    {
+      name: "Waves of Darkness on Great Stars",
+      note: "One chain entry. Tested in game on Great Stars +25 with 99 in every stat on the training dummy: 822, 352, then the waves' three rings 590 each (2944), then the R2 953",
+      weapon: "Great Stars",
+      ash: { ash: "Waves of Darkness", followUp: " chain" },
+      steps: [[822, 352, 590, 590, 590], [953]],
+    },
+  ]);
+
+  it("lists Waves of Darkness as one chain entry and matches its logs", () => {
     expect(
       getAshChoices()
         .map(({ label }) => label)
         .filter((label) => label.startsWith("Waves of Darkness")),
     ).toEqual(["Waves of Darkness"]);
-    const weapon = getWeapon("Great Stars");
-    const result = getAshAttack(weapon, withFollowUp("Waves of Darkness", " chain"), false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const { attackSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(attackSteps!.map((step) => step.map((hit) => hit.damage))).toEqual([
-      [822, 352, 590, 590, 590],
-      [953],
-    ]);
     // Logged with er-logger on a Magic Giant-Crusher +25, one handed (2026-11-28 16-56-52, 6 casts, 3
     // with the R2): 1448 (7.5 stance) 73-75 frames into L2's animation, 475 (4.5) 105-107, the waves
     // 680 (8) each at 114-115, 163-165 and 246-249 (fitted on a Greataxe: 116, 165, 248). 45 stamina
