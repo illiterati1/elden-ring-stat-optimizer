@@ -3749,24 +3749,9 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("times Chilling Mist on a Magic Giant-Crusher as in game", () => {
-    // On a Magic Giant-Crusher +25 with 99 in every stat on the NG+1 dummy (logs 2026-11-26 17-14-48
-    // and 17-19-19): the hit 1743 with 15 stance and 60 frost 69 frames after L2 (71 here), the
-    // mist's burst 60 frost at 71 (72 here), the cloud 120 frost at 113 (115 here) and 42 later
-    // (every 42 here), where the dummy was frostbitten; 38 stamina at 70-71
-    const weapon = getWeapon("Magic Giant-Crusher");
-    const result = getAshAttack(weapon, "Chilling Mist", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
-    expect({
-      hits: result.attack.stepTimes!.map((step) => step.hitTimes!.map(frames)),
-      stamina: result.attack.stamina,
-    }).toEqual({ hits: [[71, 72, 115]], stamina: [38] });
-  });
-
   ng1DummyCases([
     {
-      name: "Chilling Mist on a Magic Giant-Crusher",
+      name: "Chilling Mist's buildup, timing and stamina on a Magic Giant-Crusher",
       note: "On a Magic Giant-Crusher +25 with 99 in every stat on the NG+1 dummy (logs 2026-11-26 17-14-48 and 17-19-19): the hit 1743 with 15 stance and 60 frost 69 frames after L2 (71 here), the mist's burst 60 frost at 71 (72 here), the cloud 120 frost at 113 (115 here) and 42 later (every 42 here), where the dummy was frostbitten; 38 stamina at 70-71",
       weapon: "Magic Giant-Crusher",
       ash: "Chilling Mist",
