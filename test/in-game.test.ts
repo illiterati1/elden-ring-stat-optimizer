@@ -7705,85 +7705,52 @@ describe("Ashes of War", () => {
     }
   });
 
-  it("matches Lightspeed Slash in game", () => {
-    // The Greatsword of Radahn (Light)'s skill, its swing without its fixed 20 holy (the game doesn't
-    // add fixed flat attack to weapon hits). Tested in game at +10 with 99 in every stat on the
-    // training dummy: 829 uncharged, 1147 charged. Its light beams strike at random, so it's noted
+  inGameCases([
+    {
+      name: "Lightspeed Slash uncharged on the Greatsword of Radahn (Light)",
+      note: "The Greatsword of Radahn (Light)'s skill, its swing without its fixed 20 holy (the game doesn't add fixed flat attack to weapon hits). Tested in game at +10 with 99 in every stat on the training dummy: 829 uncharged, 1147 charged. Its light beams strike at random, so it's noted",
+      weapon: "Greatsword of Radahn (Light)",
+      ash: { ash: "Lightspeed Slash", followUp: "Uncharged" },
+      hits: [829, null, null],
+    },
+    {
+      name: "Lightspeed Slash charged on the Greatsword of Radahn (Light)",
+      note: "The Greatsword of Radahn (Light)'s skill, its swing without its fixed 20 holy (the game doesn't add fixed flat attack to weapon hits). Tested in game at +10 with 99 in every stat on the training dummy: 829 uncharged, 1147 charged. Its light beams strike at random, so it's noted",
+      weapon: "Greatsword of Radahn (Light)",
+      ash: { ash: "Lightspeed Slash", followUp: "Charged" },
+      hits: [1147, null, null],
+    },
+    {
+      name: "Lightspeed Slash charged on the Greatsword of Radahn (Light) with the Godfrey Icon",
+      note: "The Godfrey Icon and the Shard of Alexander boost the charged swing but not its light beams: totals of 2012, 2243, 2315, and 2474 with the icon are the swing's 1319 and three to five 231 beams (and a 72), and 2690 with the shard is 1319, five 231 beams, and three 72s",
+      weapon: "Greatsword of Radahn (Light)",
+      ash: { ash: "Lightspeed Slash", followUp: "Charged" },
+      buffs: ["Godfrey Icon"],
+      hits: [1319, 231, 72],
+    },
+    {
+      name: "Lightspeed Slash charged on the Greatsword of Radahn (Light) with the Shard of Alexander",
+      note: "The Godfrey Icon and the Shard of Alexander boost the charged swing but not its light beams: totals of 2012, 2243, 2315, and 2474 with the icon are the swing's 1319 and three to five 231 beams (and a 72), and 2690 with the shard is 1319, five 231 beams, and three 72s",
+      weapon: "Greatsword of Radahn (Light)",
+      ash: { ash: "Lightspeed Slash", followUp: "Charged" },
+      buffs: ["Shard of Alexander"],
+      hits: [1319, 231, 72],
+    },
+    {
+      name: "Lightspeed Slash uncharged on the Greatsword of Radahn (Light) with the Shard of Alexander",
+      note: "Nor the uncharged ones: 1835 with the shard is the swing's 953, four 206 beams, and a 58 (the calculator's big beam is 205.999, a hair under the game's 206: see the precision note)",
+      weapon: "Greatsword of Radahn (Light)",
+      ash: { ash: "Lightspeed Slash", followUp: "Uncharged" },
+      buffs: ["Shard of Alexander"],
+      hits: [953, 205, 58],
+    },
+  ]);
+
+  it("notes that Lightspeed Slash's light beams strike at random", () => {
     const weapon = getWeapon("Greatsword of Radahn (Light)");
-    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash }) => {
-      if (!ash || !("attack" in ash)) throw new Error();
-      return ash.attack;
-    });
-    const swings = results.map(
-      (attack) =>
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack,
-        }).attackSteps![0][0].damage,
-    );
-    expect(swings.map(Math.floor)).toEqual([829, 1147]);
-    // The Godfrey Icon and the Shard of Alexander boost the charged swing but not its light beams:
-    // totals of 2012, 2243, 2315, and 2474 with the icon are the swing's 1319 and three to five 231
-    // beams (and a 72), and 2690 with the shard is 1319, five 231 beams, and three 72s
-    const talisman = (name: string) =>
-      getBuffEffects(
-        (gameBuffs() as Buff[]).filter((buff) => buff.name === name),
-        3,
-      );
-    const chargedWith = (buffs: BuffEffect[]) =>
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: results[1],
-        buffs,
-      }).attackSteps![0].map((hit) => Math.floor(hit.damage));
-    expect(chargedWith(talisman("Godfrey Icon"))).toEqual([1319, 231, 72]);
-    expect(chargedWith(talisman("Shard of Alexander"))).toEqual([1319, 231, 72]);
-    // Nor the uncharged ones: 1835 with the shard is the swing's 953, four 206 beams, and a 58 (the
-    // calculator's big beam is 205.999, a hair under the game's 206: see the precision note)
-    expect(
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: results[0],
-        buffs: talisman("Shard of Alexander"),
-      }).attackSteps![0].map((hit) => Math.floor(hit.damage)),
-    ).toEqual([953, 205, 58]);
-    expect(results[0].note).toMatch(/at random/);
+    const [{ ash }] = getAshAttacks(weapon, "Lion's Claw", false);
+    if (!ash || !("attack" in ash)) throw new Error();
+    expect(ash.attack.note).toMatch(/at random/);
   });
 
   it("matches Lightspeed Slash on the NG+1 dummy in game", () => {
@@ -7838,10 +7805,25 @@ describe("Ashes of War", () => {
     });
   });
 
-  it("matches Promised Consort in game", () => {
-    // The Greatsword of Radahn (Lord)'s skill, one chain: three steps, the first two with the same hits.
-    // Its stamina, seen in game: 42, 42, then 48 (#3's two slash windows at once both charged, having
-    // different AttackIndex)
+  inGameCases([
+    {
+      name: "Promised Consort on the Greatsword of Radahn (Lord)",
+      note: "Tested in game at +10 with 99 in every stat on the training dummy: 4135 and 52 stance for the whole chain, with only #3's last projectile hitting. The small ones are left out, and their damage is in the note.",
+      weapon: "Greatsword of Radahn (Lord)",
+      ash: "Lion's Claw",
+      steps: [
+        [644, 664],
+        [644, 664],
+        [400, 440, 679],
+      ],
+      allTotal: 4135,
+      allStance: 52,
+      attackNote: /^Doesn't count its small light beams, which may miss: 97 damage each$/,
+    },
+  ]);
+
+  it("has Promised Consort as one chain of three steps with their stamina", () => {
+    // The Greatsword of Radahn (Lord)'s skill, one chain: three steps, the first two with the same hits. Its stamina, seen in game: 42, 42, then 48 (#3's two slash windows at once both charged, having different AttackIndex)
     const weapon = getWeapon("Greatsword of Radahn (Lord)");
     const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
@@ -7849,36 +7831,6 @@ describe("Ashes of War", () => {
     if (!result || !("attack" in result)) throw new Error();
     expect(result.attack.stepLabels).toEqual(["Promised Consort #1", "#2", "#3"]);
     expect(result.attack.stamina).toEqual([42, 42, 48]);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    // Tested in game at +10 with 99 in every stat on the training dummy: 4135 and 52 stance for the
-    // whole chain, with only #3's last projectile hitting. The small ones are left out, and their
-    // damage is in the note.
-    const steps = build.attackSteps!;
-    expect(steps.map((step) => step.map((hit) => Math.floor(hit.damage)))).toEqual([
-      [644, 664],
-      [644, 664],
-      [400, 440, 679],
-    ]);
-    expect(steps.flat().reduce((sum, hit) => sum + Math.floor(hit.damage), 0)).toBe(4135);
-    expect(steps.flat().reduce((sum, hit) => sum + hit.stance, 0)).toBe(52);
-    expect(build.attackNote).toBe(
-      "Doesn't count its small light beams, which may miss: 97 damage each",
-    );
   });
 
   it("matches Promised Consort on the NG+1 dummy in game", () => {
@@ -7918,37 +7870,22 @@ describe("Ashes of War", () => {
     });
   });
 
-  it("matches Maliketh's Black Blade's Destined Death in game", () => {
-    // Its swings and projectiles each apply Destined Death (21 ticks), and the projectiles lower the
-    // enemy's max HP to 90%, which most of the swings' ticks are of. Tested in game at +10 with 99 in
-    // every stat on the training dummy (74212 HP): 9509 to 9726, more when the projectiles hit later.
-    // Overlapping ticks that land together are added up before rounding down (getStepHpDamages)
-    const weapon = getWeapon("Maliketh's Black Blade");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "Maliketh's Black Blade's Destined Death",
+      note: "Its swings and projectiles each apply Destined Death (21 ticks), and the projectiles lower the enemy's max HP to 90%, which most of the swings' ticks are of. Tested in game at +10 with 99 in every stat on the training dummy (74212 HP): 9509 to 9726, more when the projectiles hit later. Overlapping ticks that land together are added up before rounding down (getStepHpDamages) Each a tick of 67.79 (0.1% of the lowered max HP, plus 1): 5 × 21 × 67 rounding each down",
+      weapon: "Maliketh's Black Blade",
+      ash: "Lion's Claw",
+      enemy: { defense: 123.2, hp: 74212 },
+      plainHits: [692, 801, 323, 323, 323],
+      hpDamage: { label: "Destined Death", damage: 7098 },
+      finalValue: 9560,
+    },
+  ]);
+
+  it("notes that Destined Death does a little more", () => {
+    const result = getAshAttack(getWeapon("Maliketh's Black Blade"), "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-      enemyHp: 74212,
-    });
-    expect(build.attackSteps![0].map((hit) => Math.floor(hit.damage))).toEqual([
-      692, 801, 323, 323, 323,
-    ]);
-    // Each a tick of 67.79 (0.1% of the lowered max HP, plus 1): 5 × 21 × 67 rounding each down
-    expect(build.hpDamage).toEqual({ label: "Destined Death", damage: 7098 });
-    expect(build.finalValue).toBe(9560);
     expect(result.attack.note).toMatch(/a little more/);
   });
 
