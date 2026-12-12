@@ -6599,40 +6599,27 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Storm Blade with the Divine Beast buffs in game", () => {
-    // Tested in game on a Longsword +25 with 99 in every stat on the training dummy: Storm Blade's
-    // first hit 1091 with the Divine Beast Head (×1.04 in game, fitted: the data says ×1.05), and
-    // with the Enraged Divine Beast too, 1201, then 3622 for all three (the same in vanilla)
-    const allBuffs = gameBuffs() as Buff[];
-    const weapon = getWeapon("Longsword");
-    const result = getAshAttack(weapon, withFollowUp("Storm Blade", " chain"), false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const steps = (names: string[]) =>
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-        buffs: getBuffEffects(
-          allBuffs.filter((buff) => names.includes(buff.name)),
-          1,
-        ),
-      }).attackSteps!.map((step) => step.reduce((sum, hit) => sum + Math.floor(hit.damage), 0));
-    expect(steps(["Divine Beast Head"])[0]).toBe(1091);
-    const both = steps(["Divine Beast Head", "Enraged Divine Beast"]);
-    expect(both[0]).toBe(1201);
-    expect(both.reduce((sum, step) => sum + step, 0)).toBe(3622);
-  });
+  inGameCases([
+    {
+      name: "Storm Blade's first hit on a Longsword with the Divine Beast Head",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy: Storm Blade's first hit 1091 with the Divine Beast Head (×1.04 in game, fitted: the data says ×1.05), and with the Enraged Divine Beast too, 1201, then 3622 for all three (the same in vanilla)",
+      weapon: "Longsword",
+      ash: { ash: "Storm Blade", followUp: " chain" },
+      buffs: ["Divine Beast Head"],
+      buffTier: 1,
+      total: 1091,
+    },
+    {
+      name: "Storm Blade on a Longsword with the Divine Beast Head and the Enraged Divine Beast",
+      note: "Tested in game on a Longsword +25 with 99 in every stat on the training dummy: Storm Blade's first hit 1091 with the Divine Beast Head (×1.04 in game, fitted: the data says ×1.05), and with the Enraged Divine Beast too, 1201, then 3622 for all three (the same in vanilla)",
+      weapon: "Longsword",
+      ash: { ash: "Storm Blade", followUp: " chain" },
+      buffs: ["Divine Beast Head", "Enraged Divine Beast"],
+      buffTier: 1,
+      total: 1201,
+      allTotal: 3622,
+    },
+  ]);
 
   describe("buffs confirmed in game", () => {
     // Confirmed right in game at +25 (+10 somber) with 99 in every stat on the training dummy; the
@@ -6975,52 +6962,81 @@ describe("Ashes of War", () => {
     expect(hits(["Shard of Alexander"])).toEqual([146, 1129, 638]);
   });
 
-  it("matches weapon class versions of skills in game", () => {
-    // Skills whose motion values differ by weapon class, each tested in game on a weapon of a class
-    // with its own version, at +25 with 99 in every stat on the training dummy: the totals of the
-    // steps given
-    const total = (name: string, ash: string, steps?: number) => {
-      const weapon = getWeapon(name);
-      const result = getAshAttack(weapon, ash, false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      })
-        .attackSteps!.slice(0, steps)
-        .flat()
-        .reduce((sum, hit) => sum + Math.floor(hit.damage), 0);
-    };
-    const swordDance = withFollowUp("Sword Dance", " chain");
-    const flameSkewer = withFollowUp("Flame Skewer", " chain");
-    // Sword Dance's Great Katana version, its first move
-    expect(total("Cold Reed Great Katana", swordDance, 1)).toBe(2054);
-    // Its Spear version, both moves
-    expect(total("Clayman's Harpoon", swordDance)).toBe(2233);
-    // Flame Skewer's general version (a Thrusting Shield) and its Heavy Thrusting Sword one
-    expect(total("Flame Art Dueling Shield", flameSkewer)).toBe(1708);
-    expect(total("Flame Art Great Épée", flameSkewer)).toBe(1757);
-    // Bloody Slash's Curved Greatsword version
-    expect(total("Dismounter", "Bloody Slash")).toBe(1775);
-    // Blood Tax's Dagger version
-    expect(total("Occult Wakizashi", "Blood Tax")).toBe(906);
-    // Shield Bash's Thrusting Shield version
-    expect(total("Magic Carian Thrusting Shield", "Shield Bash")).toBe(640);
-  });
+  inGameCases([
+    {
+      name: "Sword Dance's Great Katana version",
+      note: "Skills whose motion values differ by weapon class, each tested in game on a weapon of a class with its own version, at +25 with 99 in every stat on the training dummy: the totals of the steps given Sword Dance's Great Katana version, its first move",
+      weapon: "Cold Reed Great Katana",
+      ash: { ash: "Sword Dance", followUp: " chain" },
+      stepLimit: 1,
+      allTotal: 2054,
+    },
+    {
+      name: "Sword Dance's Spear version",
+      note: "Skills whose motion values differ by weapon class, each tested in game on a weapon of a class with its own version, at +25 with 99 in every stat on the training dummy: the totals of the steps given Its Spear version, both moves",
+      weapon: "Clayman's Harpoon",
+      ash: { ash: "Sword Dance", followUp: " chain" },
+      allTotal: 2233,
+    },
+    {
+      name: "Flame Skewer's general version",
+      note: "Skills whose motion values differ by weapon class, each tested in game on a weapon of a class with its own version, at +25 with 99 in every stat on the training dummy: the totals of the steps given Flame Skewer's general version (a Thrusting Shield) and its Heavy Thrusting Sword one",
+      weapon: "Flame Art Dueling Shield",
+      ash: { ash: "Flame Skewer", followUp: " chain" },
+      allTotal: 1708,
+    },
+    {
+      name: "Flame Skewer's Heavy Thrusting Sword version",
+      note: "Skills whose motion values differ by weapon class, each tested in game on a weapon of a class with its own version, at +25 with 99 in every stat on the training dummy: the totals of the steps given Flame Skewer's general version (a Thrusting Shield) and its Heavy Thrusting Sword one",
+      weapon: "Flame Art Great Épée",
+      ash: { ash: "Flame Skewer", followUp: " chain" },
+      allTotal: 1757,
+    },
+    {
+      name: "Bloody Slash's Curved Greatsword version",
+      note: "Skills whose motion values differ by weapon class, each tested in game on a weapon of a class with its own version, at +25 with 99 in every stat on the training dummy: the totals of the steps given Bloody Slash's Curved Greatsword version",
+      weapon: "Dismounter",
+      ash: "Bloody Slash",
+      allTotal: 1775,
+    },
+    {
+      name: "Blood Tax's Dagger version",
+      note: "Skills whose motion values differ by weapon class, each tested in game on a weapon of a class with its own version, at +25 with 99 in every stat on the training dummy: the totals of the steps given Blood Tax's Dagger version",
+      weapon: "Occult Wakizashi",
+      ash: "Blood Tax",
+      allTotal: 906,
+    },
+    {
+      name: "Shield Bash's Thrusting Shield version",
+      note: "Skills whose motion values differ by weapon class, each tested in game on a weapon of a class with its own version, at +25 with 99 in every stat on the training dummy: the totals of the steps given Shield Bash's Thrusting Shield version",
+      weapon: "Magic Carian Thrusting Shield",
+      ash: "Shield Bash",
+      allTotal: 640,
+    },
+  ]);
 
-  it("matches Wing Stance in game", () => {
+  inGameCases([
+    {
+      name: "Wing Stance's R1 on a Blood Milady",
+      note: "Tested in game on a Blood Milady +25 with 99 in every stat on the training dummy: the R1 472, 480, and 501 with 5.5, 2.75, and 8.25 stance and 94 blood loss each; the R2 1558 with 30.25 stance and 118 blood loss",
+      weapon: "Blood Milady",
+      ash: { ash: "Wing Stance", followUp: "R1" },
+      steps: [[472, 480, 501]],
+      stances: [[5.5, 2.75, 8.25]],
+      bleeds: [[94, 94, 94]],
+    },
+    {
+      name: "Wing Stance's R2 on a Blood Milady",
+      note: "Tested in game on a Blood Milady +25 with 99 in every stat on the training dummy: the R1 472, 480, and 501 with 5.5, 2.75, and 8.25 stance and 94 blood loss each; the R2 1558 with 30.25 stance and 118 blood loss",
+      weapon: "Blood Milady",
+      ash: { ash: "Wing Stance", followUp: "R2" },
+      steps: [[1558]],
+      stances: [[30.25]],
+      bleeds: [[117]],
+    },
+  ]);
+
+  it("times Wing Stance and matches its logs in game", () => {
     // Tested in game on a Blood Milady +25 with 99 in every stat on the training dummy: the R1 472, 480,
     // and 501 with 5.5, 2.75, and 8.25 stance and 94 blood loss each; the R2 1558 with 30.25 stance and
     // 118 blood loss
@@ -7035,38 +7051,6 @@ describe("Ashes of War", () => {
     expect(frames(r1.attack.stepTimes![0].opening!)).toBe(34);
     expect(r1.attack.stepTimes![0].hits.map(frames)).toEqual([36, 52, 72]);
     expect(r1.attack.cycleTimes!.map(frames)).toEqual([104]);
-    const build = (followUp: string) => {
-      const result = getAshAttack(weapon, withFollowUp("Wing Stance", followUp), false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
-      );
-    };
-    const bleed = 94;
-    expect(build("R1")).toEqual([
-      [
-        [472, 5.5, bleed],
-        [480, 2.75, bleed],
-        [501, 8.25, bleed],
-      ],
-    ]);
-    expect(build("R2")).toEqual([[[1558, 30.25, 117]]]);
-
     // Retested on a Quality Milady +25, one handed, on the NG+1 dummy (log 2026-11-28 17-15-47): the
     // R1 458, 465 and 486 with 5.5, 2.75 and 8.25 stance and 6 stamina at each of its windows,
     // 37, 53 and 75 frames after its press (36, 52 and 72 here: 2, 2 and 4 frames into the windows),
@@ -7146,49 +7130,49 @@ describe("Ashes of War", () => {
     ).toBe(132);
   });
 
-  it("matches Glintstone Dart in game", () => {
-    // The Glintstone Kris has a chain for its uncharged and charged dart, each then its R2.
-    // Tested in game on a Glintstone Kris +10 with 99 in every stat on the training dummy: the dart
-    // 959 with 3 stance or charged 1176 with 5.5, then the R2 746 with 30. With the Godfrey Icon, the
-    // charged dart 1352 (×1.15), the rest the same.
-    const weapon = getWeapon("Glintstone Kris");
-    const icon = getBuffEffects(
-      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Godfrey Icon"),
-      3,
-    );
-    const build = (buffs: BuffEffect[] = []) =>
-      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-            buffs,
-          }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-        ];
-      });
-    expect(build()).toEqual([
-      ["Uncharged chain", [[[959, 3]], [[746, 30]]]],
-      ["Charged chain", [[[1176, 5.5]], [[746, 30]]]],
-    ]);
-    expect(build(icon)).toEqual([
-      ["Uncharged chain", [[[959, 3]], [[746, 30]]]],
-      ["Charged chain", [[[1352, 5.5]], [[746, 30]]]],
-    ]);
+  inGameCases([
+    {
+      name: "Glintstone Dart's uncharged chain on a Glintstone Kris",
+      note: "The Glintstone Kris has a chain for its uncharged and charged dart, each then its R2. Tested in game on a Glintstone Kris +10 with 99 in every stat on the training dummy: the dart 959 with 3 stance or charged 1176 with 5.5, then the R2 746 with 30. With the Godfrey Icon, the charged dart 1352 (×1.15), the rest the same.",
+      weapon: "Glintstone Kris",
+      ash: { ash: "Glintstone Dart", followUp: "Uncharged chain" },
+      steps: [[959], [746]],
+      stances: [[3], [30]],
+    },
+    {
+      name: "Glintstone Dart's charged chain on a Glintstone Kris",
+      note: "The Glintstone Kris has a chain for its uncharged and charged dart, each then its R2. Tested in game on a Glintstone Kris +10 with 99 in every stat on the training dummy: the dart 959 with 3 stance or charged 1176 with 5.5, then the R2 746 with 30. With the Godfrey Icon, the charged dart 1352 (×1.15), the rest the same.",
+      weapon: "Glintstone Kris",
+      ash: { ash: "Glintstone Dart", followUp: "Charged chain" },
+      steps: [[1176], [746]],
+      stances: [[5.5], [30]],
+    },
+    {
+      name: "Glintstone Dart's uncharged chain on a Glintstone Kris with the Godfrey Icon",
+      note: "The Glintstone Kris has a chain for its uncharged and charged dart, each then its R2. Tested in game on a Glintstone Kris +10 with 99 in every stat on the training dummy: the dart 959 with 3 stance or charged 1176 with 5.5, then the R2 746 with 30. With the Godfrey Icon, the charged dart 1352 (×1.15), the rest the same.",
+      weapon: "Glintstone Kris",
+      ash: { ash: "Glintstone Dart", followUp: "Uncharged chain" },
+      buffs: ["Godfrey Icon"],
+      steps: [[959], [746]],
+      stances: [[3], [30]],
+    },
+    {
+      name: "Glintstone Dart's charged chain on a Glintstone Kris with the Godfrey Icon",
+      note: "The Glintstone Kris has a chain for its uncharged and charged dart, each then its R2. Tested in game on a Glintstone Kris +10 with 99 in every stat on the training dummy: the dart 959 with 3 stance or charged 1176 with 5.5, then the R2 746 with 30. With the Godfrey Icon, the charged dart 1352 (×1.15), the rest the same.",
+      weapon: "Glintstone Kris",
+      ash: { ash: "Glintstone Dart", followUp: "Charged chain" },
+      buffs: ["Godfrey Icon"],
+      steps: [[1352], [746]],
+      stances: [[5.5], [30]],
+    },
+  ]);
 
+  it("matches Glintstone Dart's logs in game and has its two chains", () => {
+    expect(
+      getAshAttacks(getWeapon("Glintstone Kris"), "Lion's Claw", false).map(
+        ({ variant }) => variant?.short,
+      ),
+    ).toEqual(["Uncharged chain", "Charged chain"]);
     // Retested on the NG+1 dummy (log 2026-11-28 17-20-55): the dart 1004 with 3 stance and 12
     // stamina, 69 frames after L2 (its release, 40001, 28 frames in), recast 107-108 frames apart;
     // charged, 1235 with 5.5 and 20 stamina, 115-116 frames into 40000; the R2 836 with 30 and 24
@@ -7219,30 +7203,18 @@ describe("Ashes of War", () => {
     });
   });
 
-  it("matches Blade of Gold in game", () => {
-    // The Blade of Calling's skill. Tested in game on a Blade of Calling +10 with 99 in every stat on
-    // the training dummy: one hit of 1226 with 10 stance.
-    const weapon = getWeapon("Blade of Calling");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const { attackSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(attackSteps).toMatchObject([[{ damage: 1226, stance: 10 }]]);
+  inGameCases([
+    {
+      name: "Blade of Gold on a Blade of Calling",
+      note: "The Blade of Calling's skill. Tested in game on a Blade of Calling +10 with 99 in every stat on the training dummy: one hit of 1226 with 10 stance.",
+      weapon: "Blade of Calling",
+      ash: "Lion's Claw",
+      steps: [[1226]],
+      stances: [[10]],
+    },
+  ]);
 
+  it("matches Blade of Gold on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-28 17-22-30): 1656 with 10 stance and 37 stamina, the
     // hit 103-104 frames into its animation (102 here), recast 176 frames later (178 here)
     expect(loggedOnNg1Dummy("Blade of Calling", "Lion's Claw")).toMatchObject({
@@ -7253,41 +7225,19 @@ describe("Ashes of War", () => {
     });
   });
 
-  it("matches Repeating Thrust on the Scorpion's Stinger in game", () => {
-    // Its fixed skill. Tested in game on a Scorpion's Stinger +10 with 99 in every stat on the training
-    // dummy: 320, 209, 209, and 320, with 6, 1.2, 1.2, and 2.4 stance and 50, 25, 25, and 50 scarlet rot
-    const weapon = getWeapon("Scorpion's Stinger");
-    const result = getAshAttack(weapon, "Repeating Thrust", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const { attackSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(
-      attackSteps!.map((step) =>
-        step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.SCARLET_ROT]]),
-      ),
-    ).toEqual([
-      [
-        [320, 6, 50],
-        [209, 1.2, 25],
-        [209, 1.2, 25],
-        [320, 2.4, 50],
-      ],
-    ]);
+  inGameCases([
+    {
+      name: "Repeating Thrust on the Scorpion's Stinger",
+      note: "Its fixed skill. Tested in game on a Scorpion's Stinger +10 with 99 in every stat on the training dummy: 320, 209, 209, and 320, with 6, 1.2, 1.2, and 2.4 stance and 50, 25, 25, and 50 scarlet rot",
+      weapon: "Scorpion's Stinger",
+      ash: "Repeating Thrust",
+      steps: [[320, 209, 209, 320]],
+      stances: [[6, 1.2, 1.2, 2.4]],
+      statuses: { [AttackPowerType.SCARLET_ROT]: [[50, 25, 25, 50]] },
+    },
+  ]);
 
+  it("matches Repeating Thrust on the Scorpion's Stinger on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-28 17-24-48): 398, 263, 263 and 398 with the same
     // stance and scarlet rot, 42, 65-66, 76-77 and 95-96 frames into its animation (40, 64, 74 and
     // 96 here), 5, 5, 5 and 11 stamina at its windows (the first cast's first cost none), recast
