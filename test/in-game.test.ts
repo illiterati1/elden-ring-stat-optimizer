@@ -59,7 +59,7 @@ import {
   withFollowUp,
   withOffhandRows,
 } from "./engineApi.ts";
-import { MARGIT, hitsOf, inGameCases } from "./inGame.ts";
+import { MARGIT, hitsOf, inGameCases, type Enemy } from "./inGame.ts";
 
 /** The game data's movesets as movesets.json has them (for their own stance and physical type) */
 const movesets = readGameData<{ weapons: Record<string, { stance: number; type: number }> }>(
@@ -125,6 +125,13 @@ function bruteForce(options: OptimizeOptions, maxLevels: number) {
 const crucibleKnightEffects = (gameEnemyAreas() as EnemyArea[])
   .flatMap((area) => area.enemies)
   .find((enemy) => enemy.name === "Crucible Knight [Boss]")!.criticalEffects;
+
+/** A Crucible Knight as the Stormhill Evergaol's: 104 defense and 35% physical negation */
+const CRUCIBLE_KNIGHT: Enemy = {
+  defense: 104,
+  physicalNegation: { standard: 35, slash: 35, strike: 35, pierce: 35 },
+  criticalEffects: crucibleKnightEffects,
+};
 
 describe("bows", () => {
   const ammo: AmmoGroup[] = gameAmmo();
@@ -707,26 +714,6 @@ describe("attacks", () => {
     const attack = getAttackData(wing, "R2", true, 0.5)!;
     const [blade, projectile] = attack.steps[0];
     expect(projectile.motionValues).toEqual([0, 150, 0, 0, 0]);
-    const result = optimizeBuild({
-      weapon: wing,
-      regularUpgradeLevel: 25,
-      twoHanding: true,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: {
-        [AttackPowerType.PHYSICAL]: { defense: 123.2, negation: 0 },
-        [AttackPowerType.MAGIC]: { defense: 123.2, negation: 0 },
-      },
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack,
-    });
-    const [bladeHit, projectileHit] = result.attackSteps![0];
-    expect(Math.floor(projectileHit.damage)).toBe(470);
-    expect(Math.floor(bladeHit.damage) + Math.floor(projectileHit.damage)).toBe(881);
     expect(blade.motionValues).toBeUndefined();
   });
 
@@ -739,6 +726,370 @@ describe("attacks", () => {
       attack: "Jumping R2",
       chainWeight: 0.5,
       hits: [708],
+    },
+    {
+      name: "the Wing of Astel's two handed R2",
+      note: "Wing of Astel's R2 projectile is magic only. Tested in game at +10 with 99 in every stat, two handed, on a training dummy with 123.2 defense and no negation: the projectile does 470, and the blade and projectile together 881 (each hit is rounded down)",
+      weapon: "Wing of Astel",
+      twoHanding: true,
+      attack: "R2",
+      chainWeight: 0.5,
+      hits: [null, 470],
+      total: 881,
+    },
+    {
+      name: "the Lizard Greatsword's two handed R2 projectile",
+      note: "Tested in game: the Lizard Greatsword's two handed R2 projectile does 328 at +25 with 99 in every stat on the training dummy (340 with the bonus)",
+      weapon: "Lizard Greatsword",
+      twoHanding: true,
+      attack: "R2",
+      chainWeight: 0.5,
+      hits: [null, 328],
+    },
+    {
+      name: "the Black Steel Greathammer's two handed guard counter",
+      note: "Black Steel Greathammer +25, 99 in every stat, two handed guard counter on the Weeping Peninsula Erdtree Avatar (105.3 defense; 0% strike and 40% holy negation): 148 from the area attack and 964 in total. Its 58 holy scales with Faith at an overwritten 25% (AttackElementCorrectParam 51070), not the weapon's own Faith scaling.",
+      weapon: "Black Steel Greathammer",
+      twoHanding: true,
+      attack: "Guard Counter",
+      chainWeight: 0.5,
+      enemy: {
+        defense: 105.3,
+        negation: [0, 20, -40, 20, 40],
+        physicalNegation: { standard: 10, slash: 10, strike: 0, pierce: 10 },
+      },
+      hits: [null, 148],
+      total: 964,
+    },
+    {
+      name: "the Golem Fist's two handed charged R2",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy: the Golem Fist's two handed charged R2 (punch, projectile, punch, projectile) does 1734 in total on a Standard Golem Fist and 1662 on a Blood one. These hits get two handing's Strength bonus even though it's a paired weapon, unlike its two handed R1s.",
+      weapon: "Golem Fist",
+      twoHanding: true,
+      attack: "Charged R2",
+      chainWeight: 0.5,
+      total: 1734,
+    },
+    {
+      name: "the Blood Golem Fist's two handed charged R2",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy: the Golem Fist's two handed charged R2 (punch, projectile, punch, projectile) does 1734 in total on a Standard Golem Fist and 1662 on a Blood one. These hits get two handing's Strength bonus even though it's a paired weapon, unlike its two handed R1s.",
+      weapon: "Blood Golem Fist",
+      twoHanding: true,
+      attack: "Charged R2",
+      chainWeight: 0.5,
+      total: 1662,
+    },
+    {
+      name: "the Death Knight's Twin Axes' one handed R2",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy: R2 844 one handed and 880 two handed, charged R2 1255 and 1298",
+      weapon: "Death Knight's Twin Axes",
+      attack: "R2",
+      chainWeight: 0.5,
+      total: 844,
+    },
+    {
+      name: "the Death Knight's Twin Axes' two handed R2",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy: R2 844 one handed and 880 two handed, charged R2 1255 and 1298",
+      weapon: "Death Knight's Twin Axes",
+      twoHanding: true,
+      attack: "R2",
+      chainWeight: 0.5,
+      total: 880,
+    },
+    {
+      name: "the Death Knight's Twin Axes' one handed charged R2",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy: R2 844 one handed and 880 two handed, charged R2 1255 and 1298",
+      weapon: "Death Knight's Twin Axes",
+      attack: "Charged R2",
+      chainWeight: 0.5,
+      total: 1255,
+    },
+    {
+      name: "the Death Knight's Twin Axes' two handed charged R2",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy: R2 844 one handed and 880 two handed, charged R2 1255 and 1298",
+      weapon: "Death Knight's Twin Axes",
+      twoHanding: true,
+      attack: "Charged R2",
+      chainWeight: 0.5,
+      total: 1298,
+    },
+    {
+      name: "the Starscourge Greatsword's two handed R2",
+      note: "Tested in game at +10 with 99 in every stat on the training dummy: R2 1140, charged R2 1530 (and 1580 for the second), running R2 1091, and jumping R2 1188",
+      weapon: "Starscourge Greatsword",
+      twoHanding: true,
+      attack: "R2",
+      chainWeight: 0.5,
+      stepLimit: 1,
+      firstHits: [1140],
+    },
+    {
+      name: "the Starscourge Greatsword's two handed charged R2",
+      note: "Tested in game at +10 with 99 in every stat on the training dummy: R2 1140, charged R2 1530 (and 1580 for the second), running R2 1091, and jumping R2 1188",
+      weapon: "Starscourge Greatsword",
+      twoHanding: true,
+      attack: "Charged R2",
+      chainWeight: 0.5,
+      stepLimit: 1,
+      firstHits: [1530],
+    },
+    {
+      name: "the Starscourge Greatsword's two handed charged R2 chain",
+      note: "Tested in game at +10 with 99 in every stat on the training dummy: R2 1140, charged R2 1530 (and 1580 for the second), running R2 1091, and jumping R2 1188",
+      weapon: "Starscourge Greatsword",
+      twoHanding: true,
+      attack: "Charged R2",
+      chainWeight: 0.5,
+      firstHits: [1530, 1580],
+    },
+    {
+      name: "the Starscourge Greatsword's two handed running R2",
+      note: "Tested in game at +10 with 99 in every stat on the training dummy: R2 1140, charged R2 1530 (and 1580 for the second), running R2 1091, and jumping R2 1188",
+      weapon: "Starscourge Greatsword",
+      twoHanding: true,
+      attack: "Running R2",
+      chainWeight: 0.5,
+      stepLimit: 1,
+      firstHits: [1091],
+    },
+    {
+      name: "the Starscourge Greatsword's two handed jumping R2",
+      note: "Tested in game at +10 with 99 in every stat on the training dummy: R2 1140, charged R2 1530 (and 1580 for the second), running R2 1091, and jumping R2 1188",
+      weapon: "Starscourge Greatsword",
+      twoHanding: true,
+      attack: "Jumping R2",
+      chainWeight: 0.5,
+      stepLimit: 1,
+      firstHits: [1188],
+    },
+    {
+      name: "the Dryleaf Arts' two handed R1 chain",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy: 4428 for the Dryleaf Arts' whole chain, whose sixth step hits twice, and 4019 for Dane's Footwork's, whose doesn't",
+      weapon: "Dryleaf Arts",
+      twoHanding: true,
+      attack: "R1",
+      chainWeight: 0.5,
+      allTotal: 4428,
+    },
+    {
+      name: "Dane's Footwork's two handed R1 chain",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy: 4428 for the Dryleaf Arts' whole chain, whose sixth step hits twice, and 4019 for Dane's Footwork's, whose doesn't",
+      weapon: "Dane's Footwork",
+      twoHanding: true,
+      attack: "R1",
+      chainWeight: 0.5,
+      allTotal: 4019,
+    },
+    {
+      name: "Lusat's Glintstone Staff's one handed bonk",
+      note: "Tested in game: Lusat's Glintstone Staff +10 with 99 in every stat bonks the training dummy for 30 one handed and 34 two handed. Its melee hits use standard weapon scaling (AttackElementCorrectParam 10000), not the staff's Intelligence scaling.",
+      weapon: "Lusat's Glintstone Staff",
+      attack: "R2",
+      chainWeight: 0.5,
+      stepLimit: 1,
+      firstHits: [30],
+    },
+    {
+      name: "Lusat's Glintstone Staff's two handed bonk",
+      note: "Tested in game: Lusat's Glintstone Staff +10 with 99 in every stat bonks the training dummy for 30 one handed and 34 two handed. Its melee hits use standard weapon scaling (AttackElementCorrectParam 10000), not the staff's Intelligence scaling.",
+      weapon: "Lusat's Glintstone Staff",
+      twoHanding: true,
+      attack: "R2",
+      chainWeight: 0.5,
+      stepLimit: 1,
+      firstHits: [34],
+    },
+    {
+      name: "a Dagger's powerstance L1 with Holy Grease on both",
+      note: "A grease on powerstance hits gets AtkParam spEffectAtkPowerCorrectRate_byPoint's rate (88% on a dagger's L1 #1 and #4, 90% on #2 and #3). Tested in game with er-logger (2026-11-25): a Dagger +25 in each hand, both with Holy Grease, 99 in every stat, on the NG+1 dummy (144.4), the L1 chain hits for 258, 329, 338 and 272 (#3's 337.x rounds down to 337, 1 under the game's)",
+      weapon: "Dagger",
+      attack: "Powerstance L1",
+      chainWeight: 0.5,
+      buffs: ["Holy Grease"],
+      enemy: { defense: 144.4 },
+      firstHits: [258, 329, 337, 272],
+    },
+    {
+      name: "a Beast Claw's powerstance L1 with Lightning Grease on both",
+      note: "82% on a beast claw's L1 #2. Tested in game with er-logger (2026-11-25): a Beast Claw +25 in each hand, both with Lightning Grease, 99 in every stat, on the NG+1 dummy, the L1 chain hits for 333 and 374, 273, 282 and 312, 333 and 400, and 729 (#2's 3rd hit and #3's 2nd round down to 311 and 399, 1 under the game's) Blood loss in game (er-logger, 2026-11-25): 29 a hit, #2's 17 (40% of 45 in 32-bit floats, 17.999998), then 45",
+      weapon: "Beast Claw",
+      attack: "Powerstance L1",
+      chainWeight: 0.5,
+      buffs: ["Lightning Grease"],
+      enemy: { defense: 144.4 },
+      steps: [[333, 374], [273, 282, 311], [333, 399], [729]],
+      bleeds: [[29, 29], [17, 17, 17], [29, 29], [45]],
+    },
+    {
+      name: "the Death Knight's Twin Axes' two handed jumping R2",
+      note: "99 in every stat, on the training dummy unless noted: the Death Knight's Twin Axes +10 two handed jumping R2 does 855 (127, with two handing's Strength bonus), and Rakshasa's Great Katana +25's powerstance L1 2 1426 (92 + 92)",
+      weapon: "Death Knight's Twin Axes",
+      twoHanding: true,
+      attack: "Jumping R2",
+      total: 855,
+    },
+    {
+      name: "Rakshasa's Great Katana's powerstance L1 2",
+      note: "99 in every stat, on the training dummy unless noted: the Death Knight's Twin Axes +10 two handed jumping R2 does 855 (127, with two handing's Strength bonus), and Rakshasa's Great Katana +25's powerstance L1 2 1426 (92 + 92)",
+      weapon: "Rakshasa's Great Katana",
+      attack: "Powerstance L1",
+      step: 1,
+      total: 1426,
+    },
+    {
+      name: "the Death Knight's Twin Axes' two handed guard counter",
+      note: "The Death Knight's Twin Axes' two handed guard counter does 866 on Margit (125, with the bonus)",
+      weapon: "Death Knight's Twin Axes",
+      twoHanding: true,
+      attack: "Guard Counter",
+      enemy: MARGIT,
+      total: 866,
+    },
+    {
+      name: "Dane's Footwork's two handed guard counter",
+      note: "Dane's Footwork +10's two handed guard counter does 1616 on Margit: both kicks and one AoE",
+      weapon: "Dane's Footwork",
+      twoHanding: true,
+      attack: "Guard Counter",
+      enemy: MARGIT,
+      total: 1616,
+    },
+    {
+      name: "a Firespark Perfume Bottle's powerstance jumping L1",
+      note: "A Firespark Perfume Bottle +25's powerstance jumping L1 does 814: each bottle's spray, 82 + 82",
+      weapon: "Firespark Perfume Bottle",
+      attack: "Powerstance Jumping L1",
+      total: 814,
+    },
+    {
+      name: "the Dancing Blade of Ranah's two handed R2",
+      note: "+10, 99 in every stat, on the training dummy: 699 in all. Its two handed R2 1 is the one handed one's rows (85 + 74), as in the animations, not the sheet's 87 + 76 (about 718).",
+      weapon: "Dancing Blade of Ranah",
+      twoHanding: true,
+      attack: "R2",
+      total: 699,
+    },
+    {
+      name: "a Longsword's one handed backstab",
+      note: "Tested in game: a Longsword +25 with 99 in every stat backstabs the training dummy for 1220, the same two handed (no Strength bonus), and a Cold Dagger +25 for 1879 (its critical multiplier is in the motion value, and applies to its physical and magic damage)",
+      weapon: "Longsword",
+      attack: "Backstab",
+      chainWeight: 0.5,
+      total: 1220,
+    },
+    {
+      name: "a Longsword's two handed backstab",
+      note: "Tested in game: a Longsword +25 with 99 in every stat backstabs the training dummy for 1220, the same two handed (no Strength bonus), and a Cold Dagger +25 for 1879 (its critical multiplier is in the motion value, and applies to its physical and magic damage)",
+      weapon: "Longsword",
+      twoHanding: true,
+      attack: "Backstab",
+      chainWeight: 0.5,
+      total: 1220,
+    },
+    {
+      name: "a Cold Dagger's backstab",
+      note: "Tested in game: a Longsword +25 with 99 in every stat backstabs the training dummy for 1220, the same two handed (no Strength bonus), and a Cold Dagger +25 for 1879 (its critical multiplier is in the motion value, and applies to its physical and magic damage)",
+      weapon: "Cold Dagger",
+      attack: "Backstab",
+      chainWeight: 0.5,
+      total: 1879,
+    },
+    {
+      name: "a Stone Club's two-hit backstab on the NG+1 dummy",
+      note: "Two-hit backstabs (er-logger, 2026-11-25): a Stone Club +25's did 266 and 1181 on the NG+1 dummy (144.4 defense; the big hits above are capped at 90% of attack, so they don't show which). 32 weapons' backstabs matched like this, or ×1.2 when the dummy was unaware.",
+      weapon: "Stone Club",
+      attack: "Backstab",
+      chainWeight: 0.5,
+      enemy: { defense: 144.4 },
+      hits: [266, 1181],
+    },
+    {
+      name: "a Longsword's large riposte on a Putrid Avatar",
+      note: "A Longsword +25 large riposte on the Dragonbarrow Putrid Avatar (122 defense, 10% pierce negation in the enemy picker) does 2199 in game",
+      weapon: "Longsword",
+      attack: "Large Riposte",
+      chainWeight: 0.5,
+      enemy: { defense: 122, physicalNegation: { standard: 10, slash: 10, strike: 0, pierce: 10 } },
+      total: 2199,
+    },
+    {
+      name: "a Longsword +0's riposte on a Sanguine Noble",
+      note: "A Longsword +0 riposte on the Writheblood Ruins Sanguine Noble (111 defense, 0% pierce negation) does 596 in game",
+      weapon: "Longsword",
+      upgrade: 0,
+      attack: "Riposte",
+      chainWeight: 0.5,
+      enemy: { defense: 111, physicalNegation: { slash: -10 } },
+      total: 596,
+    },
+    {
+      name: "a Longsword's riposte on a Crucible Knight",
+      note: "Crucible Knights take 30% less critical damage, after defenses: a Longsword +25 riposte does 833 to the Stormhill Evergaol one in game (104 defense, 35% pierce negation), and +0 does 274 (254 before defenses), though other attacks are unaffected",
+      weapon: "Longsword",
+      attack: "Riposte",
+      chainWeight: 0.5,
+      enemy: CRUCIBLE_KNIGHT,
+      total: 833,
+    },
+    {
+      name: "a Longsword +0's riposte on a Crucible Knight",
+      note: "Crucible Knights take 30% less critical damage, after defenses: a Longsword +25 riposte does 833 to the Stormhill Evergaol one in game (104 defense, 35% pierce negation), and +0 does 274 (254 before defenses), though other attacks are unaffected",
+      weapon: "Longsword",
+      upgrade: 0,
+      attack: "Riposte",
+      chainWeight: 0.5,
+      enemy: CRUCIBLE_KNIGHT,
+      total: 274,
+    },
+    {
+      name: "a Longsword's R1 on a Crucible Knight",
+      note: "Crucible Knights take 30% less critical damage, after defenses: a Longsword +25 riposte does 833 to the Stormhill Evergaol one in game (104 defense, 35% pierce negation), and +0 does 274 (254 before defenses), though other attacks are unaffected",
+      weapon: "Longsword",
+      attack: "R1",
+      chainWeight: 0.5,
+      enemy: CRUCIBLE_KNIGHT,
+      stepLimit: 1,
+      firstHits: [331],
+    },
+    {
+      name: "a Quality Miséricorde's riposte on the Leonine Misbegotten",
+      note: "The Miséricorde's Critical 140: a Quality Miséricorde +25 riposte (after Buckler Parry) does 2261 to the Boss Arena's Leonine Misbegotten (NpcParam 34600913), er-logger 2026-11-23. The Leonine Misbegotten's defenses and negation, as the enemy picker sets them",
+      weapon: "Quality Miséricorde",
+      attack: "Riposte",
+      chainWeight: 0.5,
+      enemy: {
+        defense: 104,
+        negation: [0, 0, 10, 10, 20],
+        physicalNegation: { standard: 10, slash: 0, strike: 10, pierce: 10 },
+      },
+      total: 2261,
+    },
+    {
+      name: "a Longsword's R1 on a Crucible Knight without its critical effects",
+      note: "The same Longsword +25 R1 that does 331 to the Stormhill Evergaol Crucible Knight, at +20 (each hit is rounded down after the multiplier)",
+      weapon: "Longsword",
+      attack: "R1",
+      chainWeight: 0.5,
+      enemy: {
+        defense: 104,
+        physicalNegation: { standard: 35, slash: 35, strike: 35, pierce: 35 },
+      },
+      stepLimit: 1,
+      firstHits: [331],
+    },
+    {
+      name: "a Longsword's R1 at Scadutree Blessing 20",
+      note: "The same Longsword +25 R1 that does 331 to the Stormhill Evergaol Crucible Knight, at +20 (each hit is rounded down after the multiplier)",
+      weapon: "Longsword",
+      attack: "R1",
+      chainWeight: 0.5,
+      enemy: {
+        defense: 104,
+        physicalNegation: { standard: 35, slash: 35, strike: 35, pierce: 35 },
+      },
+      scadutreeBlessingRate: scadutreeBlessingRates[20],
+      stepLimit: 1,
+      firstHits: [678],
     },
   ]);
 
@@ -803,8 +1154,6 @@ describe("attacks", () => {
   });
 
   it("leaves out two handing's Strength bonus for hits that don't get it", () => {
-    // Tested in game: the Lizard Greatsword's two handed R2 projectile does 328 at +25 with 99 in
-    // every stat on the training dummy (340 with the bonus)
     const lizard = getWeapon("Lizard Greatsword");
     const attack = getAttackData(lizard, "R2", true, 0.5)!;
     expect(attack.steps[0][1].noTwoHandBonus).toBe(true);
@@ -821,13 +1170,6 @@ describe("attacks", () => {
       physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
       attack,
     };
-    const maxed = optimizeBuild({
-      ...request,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      limits: { ...noLimits, maxLevels: 0 },
-    });
-    expect(Math.floor(maxed.attackSteps![0][1].damage)).toBe(328);
-
     // The optimizer finds the best allocations, with and without defenses, including for hits
     // split between scaling with and without the bonus
     const hits = attack.steps.flatMap((step, i) =>
@@ -851,44 +1193,6 @@ describe("attacks", () => {
         expect(curve.values[n]).toBeCloseTo(expected[n], 6);
       }
     }
-  });
-
-  it("scales flat attack with a hit's own attack element correction", () => {
-    // Black Steel Greathammer +25, 99 in every stat, two handed guard counter on the Weeping
-    // Peninsula Erdtree Avatar (105.3 defense; 0% strike and 40% holy negation): 148 from the area
-    // attack and 964 in total. Its 58 holy scales with Faith at an overwritten 25%
-    // (AttackElementCorrectParam 51070), not the weapon's own Faith scaling.
-    const weapon = getWeapon("Black Steel Greathammer");
-    const defense = 105.3;
-    const negation: Partial<Record<AttackPowerType, number>> = {
-      0: 0,
-      1: 20,
-      2: -40,
-      3: 20,
-      4: 40,
-    };
-    const result = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: true,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [
-          damageType,
-          { defense, negation: negation[damageType] },
-        ]),
-      ),
-      physicalNegation: { standard: 10, slash: 10, strike: 0, pierce: 10 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(weapon, "Guard Counter", true, 0.5)!,
-    });
-    const [punch, areaAttack] = result.attackSteps![0];
-    expect(Math.floor(areaAttack.damage)).toBe(148);
-    expect(Math.floor(punch.damage) + Math.floor(areaAttack.damage)).toBe(964);
   });
 
   it("finds the best allocations with flat attack", () => {
@@ -933,28 +1237,6 @@ describe("attacks", () => {
     // handed charged R2 (punch, projectile, punch, projectile) does 1734 in total on a Standard
     // Golem Fist and 1662 on a Blood one. These hits get two handing's Strength bonus even though
     // it's a paired weapon, unlike its two handed R1s.
-    const total = (name: string) => {
-      const weapon = getWeapon(name);
-      const result = optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: true,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: getAttackData(weapon, "Charged R2", true, 0.5)!,
-      });
-      return result.attackSteps![0].reduce((sum, hit) => sum + Math.floor(hit.damage), 0);
-    };
-    expect(total("Golem Fist")).toBe(1734);
-    expect(total("Blood Golem Fist")).toBe(1662);
     const r1 = getAttackData(getWeapon("Golem Fist"), "R1", true, 0.5)!;
     expect(r1.steps[0].every((hit) => hit.noTwoHandBonus)).toBe(true);
   });
@@ -980,114 +1262,11 @@ describe("attacks", () => {
     }
   });
 
-  it("gives the Death Knight's Twin Axes' two handed R2 the Strength bonus", () => {
-    // Tested in game at +25 with 99 in every stat on the training dummy: R2 844 one handed and 880
-    // two handed, charged R2 1255 and 1298
-    const weapon = getWeapon("Death Knight's Twin Axes");
-    const damage = (twoHanding: boolean, attack: "R2" | "Charged R2" = "R2") =>
-      Math.floor(
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: getAttackData(weapon, attack, twoHanding, 0.5)!,
-        }).attackSteps![0].reduce((sum, hit) => sum + Math.floor(hit.damage), 0),
-      );
-    expect(damage(false)).toBe(844);
-    expect(damage(true)).toBe(880);
-    expect(damage(false, "Charged R2")).toBe(1255);
-    expect(damage(true, "Charged R2")).toBe(1298);
-  });
-
-  it("gives the Starscourge Greatsword's two handed R2s the Strength bonus", () => {
-    // Tested in game at +10 with 99 in every stat on the training dummy: R2 1140, charged R2 1530
-    // (and 1580 for the second), running R2 1091, and jumping R2 1188
-    const weapon = getWeapon("Starscourge Greatsword");
-    const firstHit = (attack: AttackChoice) =>
-      Math.floor(
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: true,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: getAttackData(weapon, attack, true, 0.5)!,
-        }).attackSteps![0][0].damage,
-      );
-    expect(
-      (["R2", "Charged R2", "Running R2", "Jumping R2"] as const).map((attack) => firstHit(attack)),
-    ).toEqual([1140, 1530, 1091, 1188]);
-    const charged = getAttackData(weapon, "Charged R2", true, 0.5)!;
-    expect(
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: true,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: charged,
-      }).attackSteps!.map((step) => Math.floor(step[0].damage)),
-    ).toEqual([1530, 1580]);
-  });
-
   it("has four steps in the Ornamental Straight Sword's two handed R1", () => {
     // Tested in game: the sheet lists a fifth step, but there isn't one
     const weapon = getWeapon("Ornamental Straight Sword");
     expect(getAttackData(weapon, "R1", true, 0.5)!.steps).toHaveLength(4);
     expect(getAttackData(weapon, "R1", false, 0.5)!.steps).toHaveLength(5);
-  });
-
-  it("matches the hand-to-hand arts' two handed R1 chains in game", () => {
-    // Tested in game at +25 with 99 in every stat on the training dummy: 4428 for the Dryleaf Arts'
-    // whole chain, whose sixth step hits twice, and 4019 for Dane's Footwork's, whose doesn't
-    const chainTotal = (name: string) => {
-      const weapon = getWeapon(name);
-      const result = optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: true,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: getAttackData(weapon, "R1", true, 0.5)!,
-      });
-      return result.attackSteps!.flat().reduce((sum, hit) => sum + Math.floor(hit.damage), 0);
-    };
-    expect(chainTotal("Dryleaf Arts")).toBe(4428);
-    expect(chainTotal("Dane's Footwork")).toBe(4019);
   });
 
   it("scales staves' melee hits like regular weapons", () => {
@@ -1096,29 +1275,6 @@ describe("attacks", () => {
     // (AttackElementCorrectParam 10000), not the staff's Intelligence scaling.
     const weapon = getWeapon("Lusat's Glintstone Staff");
     expect(getAttackData(weapon, "R1", false, 0.5)).toBeUndefined();
-    const bonk = (twoHanding: boolean) =>
-      Math.floor(
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          // (a catalyst's melee strikes are its R2, its R1 casting)
-          attack: getAttackData(weapon, "R2", twoHanding, 0.5)!,
-        }).attackSteps![0][0].damage,
-      );
-    expect(bonk(false)).toBe(30);
-    expect(bonk(true)).toBe(34);
-
     // The breakdown shows the attack's scaling: about 103 physical attack power, not the 252 the
     // game's menu shows with the staff's own Intelligence scaling
     const breakdown = optimizeBuild({
@@ -1291,62 +1447,6 @@ describe("attacks", () => {
     const stonebarb = buildResult("R1", effectsOf("Stonebarb Cracked Tear"));
     expect(stonebarb.curve.values[0]).toBeCloseTo(r1, 1);
     expect(stonebarb.attackStance).toBeCloseTo(buildResult("R1", []).attackStance! * 1.3);
-    // A grease on powerstance hits gets AtkParam spEffectAtkPowerCorrectRate_byPoint's rate (88% on
-    // a dagger's L1 #1 and #4, 90% on #2 and #3). Tested in game with er-logger (2026-11-25): a
-    // Dagger +25 in each hand, both with Holy Grease, 99 in every stat, on the NG+1 dummy (144.4),
-    // the L1 chain hits for 258, 329, 338 and 272
-    const greasedDaggers = optimizeBuild({
-      weapon: getWeapon("Dagger"),
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 144.4, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(getWeapon("Dagger"), "Powerstance L1", false, 0.5),
-      buffs: effectsOf("Holy Grease"),
-    });
-    // (#3's 337.x rounds down to 337, 1 under the game's)
-    expect(greasedDaggers.attackSteps!.map((step) => Math.floor(step[0].damage))).toEqual([
-      258, 329, 337, 272,
-    ]);
-    // 82% on a beast claw's L1 #2. Tested in game with er-logger (2026-11-25): a Beast Claw +25 in
-    // each hand, both with Lightning Grease, 99 in every stat, on the NG+1 dummy, the L1 chain hits
-    // for 333 and 374, 273, 282 and 312, 333 and 400, and 729
-    const greasedClaws = optimizeBuild({
-      weapon: getWeapon("Beast Claw"),
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 144.4, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(getWeapon("Beast Claw"), "Powerstance L1", false, 0.5),
-      buffs: effectsOf("Lightning Grease"),
-    });
-    // (#2's 3rd hit and #3's 2nd round down to 311 and 399, 1 under the game's)
-    expect(
-      greasedClaws.attackSteps!.map((step) => step.map((hit) => Math.floor(hit.damage))),
-    ).toEqual([[333, 374], [273, 282, 311], [333, 399], [729]]);
-    // Blood loss in game (er-logger, 2026-11-25): 29 a hit, #2's 17 (40% of 45 in 32-bit floats,
-    // 17.999998), then 45
-    expect(
-      greasedClaws.attackSteps!.map((step) =>
-        step.map((hit) => Math.floor(hit.status[AttackPowerType.BLEED]!)),
-      ),
-    ).toEqual([[29, 29], [17, 17, 17], [29, 29], [45]]);
   });
 
   it("applies multipliers to hits that get none of a weapon buff", () => {
@@ -1619,39 +1719,6 @@ describe("attacks", () => {
     ).toEqual([100, 99, 84, 54, 29, 19]);
   });
 
-  it("multiplies successive attack stacks at the chosen tier", () => {
-    // A Dagger +0's one handed R2 with the Rotten Winged Sword Insignia and the Thorny Cracked Tear
-    // on the training dummy, 99 in every stat: 108, 114, 127 at tiers 1-3 (adding the two
-    // multipliers would give 108, 113, 124)
-    const allBuffs = gameBuffs() as Buff[];
-    const stacking = allBuffs.filter((buff) =>
-      ["Rotten Winged Sword Insignia", "Thorny Cracked Tear"].includes(buff.name),
-    );
-    const dagger = getWeapon("Dagger");
-    const damage = ([1, 2, 3] as const).map((tier) =>
-      Math.floor(
-        optimizeBuild({
-          weapon: dagger,
-          regularUpgradeLevel: 0,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: getAttackData(dagger, "R2", false, 0),
-          buffs: getBuffEffects(stacking, tier),
-        }).finalValue,
-      ),
-    );
-    expect(damage).toEqual([108, 114, 127]);
-  });
-
   it("gives attacks' damage per second from their animations", () => {
     // Longsword +25, 99 in every stat, on the training dummy, each attack repeated as fast as the
     // timings allow: the one handed R1 chain takes 3.967s (0.567 + 0.6 + 0.633 + 0.533 + 1.467, and
@@ -1787,84 +1854,6 @@ describe("attacks", () => {
     },
   ]);
 
-  it("matches the Death Knight's Twin Axes' and Rakshasa's Great Katana's fixed attacks in game", () => {
-    // 99 in every stat, on the training dummy unless noted: the Death Knight's Twin Axes +10 two
-    // handed jumping R2 does 855 (127, with two handing's Strength bonus), and Rakshasa's Great
-    // Katana +25's powerstance L1 2 1426 (92 + 92)
-    const dummy = {
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-    };
-    // 103.9 defense, -10% slash and 40% holy negation
-    const margit = {
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType, i) => [
-          damageType,
-          { defense: 103.9, negation: [0, 0, 0, 0, 40][i] },
-        ]),
-      ),
-      physicalNegation: { standard: 0, slash: -10, strike: 0, pierce: 0 },
-    };
-    const total = (
-      name: string,
-      attack: Parameters<typeof getAttackData>[1],
-      twoHanding: boolean,
-      step: number,
-      enemy = dummy,
-    ) => {
-      const weapon = getWeapon(name);
-      const data = getAttackData(weapon, attack, twoHanding, 0)!;
-      const result = optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        ...enemy,
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: { ...data, steps: [data.steps[step]], weights: [1] },
-      });
-      return result.attackSteps![0].reduce((sum, hit) => sum + Math.floor(hit.damage), 0);
-    };
-    expect(total("Death Knight's Twin Axes", "Jumping R2", true, 0)).toBe(855);
-    expect(total("Rakshasa's Great Katana", "Powerstance L1", false, 1)).toBe(1426);
-    // The Death Knight's Twin Axes' two handed guard counter does 866 on Margit (125, with the bonus)
-    expect(total("Death Knight's Twin Axes", "Guard Counter", true, 0, margit)).toBe(866);
-    // Dane's Footwork +10's two handed guard counter does 1616 on Margit: both kicks and one AoE
-    expect(total("Dane's Footwork", "Guard Counter", true, 0, margit)).toBe(1616);
-    // A Firespark Perfume Bottle +25's powerstance jumping L1 does 814: each bottle's spray, 82 + 82
-    expect(total("Firespark Perfume Bottle", "Powerstance Jumping L1", false, 0)).toBe(814);
-  });
-
-  it("matches the Dancing Blade of Ranah's two handed R2 in game", () => {
-    // +10, 99 in every stat, on the training dummy: 699 in all. Its two handed R2 1 is the one handed
-    // one's rows (85 + 74), as in the animations, not the sheet's 87 + 76 (about 718).
-    const weapon = getWeapon("Dancing Blade of Ranah");
-    const result = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: true,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(weapon, "R2", true, 0),
-    });
-    const hits = result.attackSteps![0].map((hit) => Math.floor(hit.damage));
-    expect(hits.reduce((sum, damage) => sum + damage, 0)).toBe(699);
-  });
-
   it("meets requirements with two handing for hits without its Strength bonus", () => {
     // A Wretch's 10 Strength two handed (15) meets a Lightning Milady's 12, even for a riposte,
     // which doesn't scale with the bonus, so Strength isn't needed until Dexterity is maxed
@@ -1900,155 +1889,10 @@ describe("attacks", () => {
     // Powerstance is always one handed
     expect(canTwoHand(dagger, "Powerstance L1")).toBe(false);
     expect(motionValues("Powerstance L1", true)[0]).toEqual([80, 80, 80]);
-
-    // Tested in game: a Longsword +25 with 99 in every stat backstabs the training dummy for 1220,
-    // the same two handed (no Strength bonus), and a Cold Dagger +25 for 1879 (its critical
-    // multiplier is in the motion value, and applies to its physical and magic damage)
-    const backstab = (twoHanding: boolean, weapon = longsword, defense = 123.2) =>
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: getAttackData(weapon, "Backstab", twoHanding, 0.5),
-      });
-    expect(Math.floor(backstab(false).finalValue)).toBe(1220);
-    expect(Math.floor(backstab(true).finalValue)).toBe(1220);
-    expect(Math.floor(backstab(false, getWeapon("Cold Dagger")).finalValue)).toBe(1879);
-
-    // Two-hit backstabs (er-logger, 2026-11-25): a Stone Club +25's did 266 and 1181 on the
-    // NG+1 dummy (144.4 defense; the big hits above are capped at 90% of attack, so they don't show
-    // which). 32 weapons' backstabs matched like this, or ×1.2 when the dummy was unaware.
-    const stoneClub = backstab(false, getWeapon("Stone Club"), 144.4);
-    expect(stoneClub.attackSteps![0].map((hit) => Math.floor(hit.damage))).toEqual([266, 1181]);
-
-    // A Longsword +25 large riposte on the Dragonbarrow Putrid Avatar (122 defense, 10% pierce
-    // negation in the enemy picker) does 2199 in game
-    const largeRiposte = optimizeBuild({
-      weapon: longsword,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 122, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 10, slash: 10, strike: 0, pierce: 10 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(longsword, "Large Riposte", false, 0.5),
-    });
-    expect(largeRiposte.attackSteps![0].reduce((sum, hit) => sum + Math.floor(hit.damage), 0)).toBe(
-      2199,
-    );
-
-    // A Longsword +0 riposte on the Writheblood Ruins Sanguine Noble (111 defense, 0% pierce
-    // negation) does 596 in game
-    const riposte = optimizeBuild({
-      weapon: longsword,
-      regularUpgradeLevel: 0,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 111, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: -10, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(longsword, "Riposte", false, 0.5),
-    });
-    expect(Math.floor(riposte.finalValue)).toBe(596);
-
-    // Crucible Knights take 30% less critical damage, after defenses: a Longsword +25 riposte does
-    // 833 to the Stormhill Evergaol one in game (104 defense, 35% pierce negation), and +0 does 274
-    // (254 before defenses), though other attacks are unaffected
-    const crucibleKnight = (attack: "Riposte" | "R1", upgradeLevel = 25) =>
-      optimizeBuild({
-        weapon: longsword,
-        regularUpgradeLevel: upgradeLevel,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 104, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 35, slash: 35, strike: 35, pierce: 35 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: getAttackData(longsword, attack, false, 0.5),
-        criticalEffects: crucibleKnightEffects,
-      });
-    expect(Math.floor(crucibleKnight("Riposte").finalValue)).toBe(833);
-    expect(Math.floor(crucibleKnight("Riposte", 0).finalValue)).toBe(274);
-    expect(Math.floor(crucibleKnight("R1").attackSteps![0][0].damage)).toBe(331);
-
-    // The Miséricorde's Critical 140: a Quality Miséricorde +25 riposte (after Buckler Parry) does
-    // 2261 to the Boss Arena's Leonine Misbegotten (NpcParam 34600913), er-logger 2026-11-23
-    const misericorde = getWeapon("Quality Miséricorde");
-    const misericordeRiposte = optimizeBuild({
-      weapon: misericorde,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      // The Leonine Misbegotten's defenses and negation, as the enemy picker sets them
-      defenses: {
-        [AttackPowerType.PHYSICAL]: { defense: 104, negation: 0 },
-        [AttackPowerType.MAGIC]: { defense: 104, negation: 0 },
-        [AttackPowerType.FIRE]: { defense: 104, negation: 10 },
-        [AttackPowerType.LIGHTNING]: { defense: 104, negation: 10 },
-        [AttackPowerType.HOLY]: { defense: 104, negation: 20 },
-      },
-      physicalNegation: { standard: 10, slash: 0, strike: 10, pierce: 10 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(misericorde, "Riposte", false, 0.5),
-    });
-    expect(Math.floor(misericordeRiposte.finalValue)).toBe(2261);
   });
 
   it("multiplies damage by the Scadutree Blessing's rate", () => {
-    const r1 = (scadutreeBlessingRate?: number) =>
-      optimizeBuild({
-        weapon: longsword,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 104, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 35, slash: 35, strike: 35, pierce: 35 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: getAttackData(longsword, "R1", false, 0.5),
-        scadutreeBlessingRate,
-      });
-    // The same Longsword +25 R1 that does 331 to the Stormhill Evergaol Crucible Knight, at +20
-    // (each hit is rounded down after the multiplier)
     expect(scadutreeBlessingRates[20]).toBe(2.05);
-    expect(Math.floor(r1().attackSteps![0][0].damage)).toBe(331);
-    expect(Math.floor(r1(scadutreeBlessingRates[20]).attackSteps![0][0].damage)).toBe(678);
   });
 
   it("applies defenses to each hit separately", () => {
