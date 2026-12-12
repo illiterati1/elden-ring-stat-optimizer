@@ -4807,75 +4807,42 @@ describe("Ashes of War", () => {
     expect(r1.weights.every((weight) => weight === 1)).toBe(true);
   });
 
-  it("matches the Dragon Halberd's Spinning Slash at other stats in game", () => {
-    // Tested in game on the training dummy: at +0 with 99 Strength and Dexterity (256, then 151, 267,
-    // and 140), and two handed at +10 with 15 Strength and 10 Dexterity (1416 in all, two handing
-    // meeting its 22 Strength requirement; the projectile's physical attack doesn't scale with stats)
-    const weapon = getWeapon("Dragon Halberd");
-    const damage = (upgradeLevel: number, str: number, dex: number, twoHanding: boolean) => {
-      const result = getAshAttack(weapon, withFollowUp("Spinning Slash", " chain"), twoHanding);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: upgradeLevel,
-        twoHanding,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str, dex, int: 10, fai: 10, arc: 10 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) => step.map((hit) => hit.damage));
-    };
-    expect(damage(0, 99, 99, false)).toEqual([[256], [151, 267, 140]]);
-    // Stance: 31.75 for the whole chain, the projectile's stance motion value alone (5, not its flat 10)
-    const steps = getAshAttack(weapon, withFollowUp("Spinning Slash", " chain"), false, 0.5, true);
-    if (!("attack" in steps)) throw new Error(steps.unavailableReason);
-    const { attackStance } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: steps.attack,
-    });
-    expect(attackStance).toBe(31.75);
-    // Frost: only the weapon hits apply it (70 times their status motion values, 45 for the first in
-    // game), not the projectile, whose 80 is times its status motion value of 0 (3 frost hits in game)
-    const { attackSteps: frostSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: steps.attack,
-    });
-    expect(frostSteps!.flat().map((hit) => hit.status[AttackPowerType.FROST] ?? 0)).toEqual([
-      45, 35, 49, 0,
-    ]);
-    expect(damage(25, 15, 10, true)).toEqual([[416], [247, 436, 317]]);
-  });
+  inGameCases([
+    {
+      name: "the Dragon Halberd's Spinning Slash at +0",
+      note: "Tested in game on the training dummy: at +0 with 99 Strength and Dexterity (256, then 151, 267, and 140), and two handed at +10 with 15 Strength and 10 Dexterity (1416 in all, two handing meeting its 22 Strength requirement; the projectile's physical attack doesn't scale with stats)",
+      weapon: "Dragon Halberd",
+      ash: { ash: "Spinning Slash", followUp: " chain" },
+      upgrade: 0,
+      attributes: { int: 10, fai: 10, arc: 10 },
+      steps: [[256], [151, 267, 140]],
+    },
+    {
+      name: "the Dragon Halberd's Spinning Slash two handed with low stats",
+      note: "Tested in game on the training dummy: at +0 with 99 Strength and Dexterity (256, then 151, 267, and 140), and two handed at +10 with 15 Strength and 10 Dexterity (1416 in all, two handing meeting its 22 Strength requirement; the projectile's physical attack doesn't scale with stats)",
+      weapon: "Dragon Halberd",
+      ash: { ash: "Spinning Slash", followUp: " chain" },
+      twoHanding: true,
+      attributes: { str: 15, dex: 10, int: 10, fai: 10, arc: 10 },
+      steps: [[416], [247, 436, 317]],
+    },
+    {
+      name: "the Dragon Halberd's Spinning Slash's stance",
+      note: "Stance: 31.75 for the whole chain, the projectile's stance motion value alone (5, not its flat 10)",
+      weapon: "Dragon Halberd",
+      ash: { ash: "Spinning Slash", followUp: " chain" },
+      sumChains: true,
+      attackStance: 31.75,
+    },
+    {
+      name: "the Dragon Halberd's Spinning Slash's frost",
+      note: "Frost: only the weapon hits apply it (70 times their status motion values, 45 for the first in game), not the projectile, whose 80 is times its status motion value of 0 (3 frost hits in game)",
+      weapon: "Dragon Halberd",
+      ash: { ash: "Spinning Slash", followUp: " chain" },
+      sumChains: true,
+      statuses: { [AttackPowerType.FROST]: [[45], [35, 49, 0]] },
+    },
+  ]);
 
   it("uses each weapon's Spinning Slash", () => {
     const steps = (name: string) => {
@@ -4891,7 +4858,46 @@ describe("Ashes of War", () => {
     expect(steps("Dragon Halberd")).toEqual([1, 3]);
   });
 
-  it("matches Spinning Strikes in game", () => {
+  inGameCases([
+    {
+      name: "Spinning Strikes on a Scythe",
+      note: "Tested in game on a Scythe +25 with 99 in every stat on the training dummy: the spin 717, with 5.6 stance and 55 blood loss, then its R1 481 and 703, or its R2 589 and 1177 Its opening's two spins, then a pass of its loop's two (LOOP_HIT_ORDERS)",
+      weapon: "Scythe",
+      ash: "Spinning Strikes",
+      steps: [
+        [717, 717],
+        [717, 717],
+      ],
+      stances: [
+        [5.6, 5.6],
+        [5.6, 5.6],
+      ],
+      bleeds: [
+        [55, 55],
+        [55, 55],
+      ],
+    },
+    {
+      name: "Spinning Strikes's R1 follow-up on a Scythe",
+      note: "Tested in game on a Scythe +25 with 99 in every stat on the training dummy: the spin 717, with 5.6 stance and 55 blood loss, then its R1 481 and 703, or its R2 589 and 1177",
+      weapon: "Scythe",
+      ash: { ash: "Spinning Strikes", followUp: "R1" },
+      steps: [[481, 703]],
+      stances: [[4, 5.5]],
+      bleeds: [[55, 55]],
+    },
+    {
+      name: "Spinning Strikes's R2 follow-up on a Scythe",
+      note: "Tested in game on a Scythe +25 with 99 in every stat on the training dummy: the spin 717, with 5.6 stance and 55 blood loss, then its R1 481 and 703, or its R2 589 and 1177",
+      weapon: "Scythe",
+      ash: { ash: "Spinning Strikes", followUp: "R2" },
+      steps: [[589, 1177]],
+      stances: [[4.75, 9]],
+      bleeds: [[55, 55]],
+    },
+  ]);
+
+  it("lists and times Spinning Strikes as in game", () => {
     // A loop, offered on its own and each follow-up on its own (Ghostflame Call only with its
     // follow-ups)
     expect(
@@ -4904,42 +4910,6 @@ describe("Ashes of War", () => {
       "Spinning Strikes",
       "Spinning Strikes (R1 follow-up)",
       "Spinning Strikes (R2 follow-up)",
-    ]);
-    // Tested in game on a Scythe +25 with 99 in every stat on the training dummy: the spin 717, with
-    // 5.6 stance and 55 blood loss, then its R1 481 and 703, or its R2 589 and 1177
-    const weapon = getWeapon("Scythe");
-    const build = (choice: string) => {
-      const result = getAshAttack(weapon, choice, false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
-      );
-    };
-    // Its opening's two spins, then a pass of its loop's two (LOOP_HIT_ORDERS)
-    expect(build("Spinning Strikes")).toEqual([
-      [
-        [717, 5.6, 55],
-        [717, 5.6, 55],
-      ],
-      [
-        [717, 5.6, 55],
-        [717, 5.6, 55],
-      ],
     ]);
     // Timed in game on a Quality Glaive +25 (er-logger 2026-11-27 21-12-36, three casts; 925 a hit
     // with 5.6 stance on the NG+1 dummy, as calculated), from L2: the opening's spins at 50-51 and
@@ -4981,21 +4951,40 @@ describe("Ashes of War", () => {
       hits: [[29, 90]],
       stamina: [26],
     });
-    expect(build(withFollowUp("Spinning Strikes", "R1"))).toEqual([
-      [
-        [481, 4, 55],
-        [703, 5.5, 55],
-      ],
-    ]);
-    expect(build(withFollowUp("Spinning Strikes", "R2"))).toEqual([
-      [
-        [589, 4.75, 55],
-        [1177, 9, 55],
-      ],
-    ]);
   });
 
-  it("matches Spinning Weapon in game", () => {
+  inGameCases([
+    {
+      name: "Spinning Weapon on a Digger's Staff on the NG+1 dummy",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy: on a Longsword 312, 246 five times, and 312, with 2 stance each; on the Staff of the Guilty 74, 51 five times, and 74, with 1.2 stance and 22.5 blood loss each. On a Digger's Staff +25 on the NG+1 dummy (log 2026-11-27 21-25-54, four casts): 77, 48 five times, and 77, 1.2 stance each, landing 46, 60, 74, 88, 102, 116 and 130 frames after L2 (±1), stamina 38; the next L2's animation 161 and 160 frames after the last's, and a roll 166 after L2",
+      weapon: "Digger's Staff",
+      ash: "Spinning Weapon",
+      enemy: { defense: 144.4, physicalNegation: { slash: -10, strike: -20, pierce: -30 } },
+      steps: [[77, 48, 48, 48, 48, 48, 77]],
+      stances: [[1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2]],
+      bleeds: [[0, 0, 0, 0, 0, 0, 0]],
+    },
+    {
+      name: "Spinning Weapon on a Longsword",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy: on a Longsword 312, 246 five times, and 312, with 2 stance each; on the Staff of the Guilty 74, 51 five times, and 74, with 1.2 stance and 22.5 blood loss each. On a Digger's Staff +25 on the NG+1 dummy (log 2026-11-27 21-25-54, four casts): 77, 48 five times, and 77, 1.2 stance each, landing 46, 60, 74, 88, 102, 116 and 130 frames after L2 (±1), stamina 38; the next L2's animation 161 and 160 frames after the last's, and a roll 166 after L2",
+      weapon: "Longsword",
+      ash: "Spinning Weapon",
+      steps: [[312, 246, 246, 246, 246, 246, 312]],
+      stances: [[2, 2, 2, 2, 2, 2, 2]],
+      bleeds: [[0, 0, 0, 0, 0, 0, 0]],
+    },
+    {
+      name: "Spinning Weapon on the Staff of the Guilty",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy: on a Longsword 312, 246 five times, and 312, with 2 stance each; on the Staff of the Guilty 74, 51 five times, and 74, with 1.2 stance and 22.5 blood loss each. On a Digger's Staff +25 on the NG+1 dummy (log 2026-11-27 21-25-54, four casts): 77, 48 five times, and 77, 1.2 stance each, landing 46, 60, 74, 88, 102, 116 and 130 frames after L2 (±1), stamina 38; the next L2's animation 161 and 160 frames after the last's, and a roll 166 after L2",
+      weapon: "Staff of the Guilty",
+      ash: "Spinning Weapon",
+      steps: [[74, 51, 51, 51, 51, 51, 74]],
+      stances: [[1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2]],
+      bleeds: [[22, 22, 22, 22, 22, 22, 22]],
+    },
+  ]);
+
+  it("times Spinning Weapon on a Digger's Staff as in game", () => {
     // Tested in game at +25 with 99 in every stat on the training dummy: on a Longsword 312, 246 five
     // times, and 312, with 2 stance each; on the Staff of the Guilty 74, 51 five times, and 74, with
     // 1.2 stance and 22.5 blood loss each. On a Digger's Staff +25 on the NG+1 dummy (log 2026-11-27
@@ -5003,58 +4992,72 @@ describe("Ashes of War", () => {
     // 102, 116 and 130 frames after L2 (±1), stamina 38; the next L2's animation 161 and 160 frames
     // after the last's, and a roll 166 after L2
     const frames = (seconds: number) => Math.round(seconds * 60);
-    const build = (name: string, ng1 = false) => {
-      const weapon = getWeapon(name);
-      const result = getAshAttack(weapon, "Spinning Weapon", false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      if (ng1) {
-        const { stepTimes, cycleTimes, stamina } = result.attack;
-        expect({
-          hits: stepTimes![0].hits.map(frames),
-          cycles: cycleTimes!.map(frames),
-          roll: frames(stepTimes![0].roll!),
-          stamina,
-        }).toEqual({
-          hits: [46, 60, 74, 88, 102, 116, 130],
-          cycles: [160],
-          roll: 166,
-          stamina: [38],
-        });
-      }
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [
-            damageType,
-            { defense: ng1 ? 144.4 : 123.2, negation: 0 },
-          ]),
-        ),
-        physicalNegation: ng1
-          ? { standard: 0, slash: -10, strike: -20, pierce: -30 }
-          : { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance, hit.status]));
-    };
-    expect(build("Digger's Staff", true)).toEqual([
-      [77, 48, 48, 48, 48, 48, 77].map((damage) => [damage, 1.2, {}]),
-    ]);
-    expect(build("Longsword")).toEqual([
-      [312, 246, 246, 246, 246, 246, 312].map((damage) => [damage, 2, {}]),
-    ]);
-    expect(build("Staff of the Guilty")).toEqual([
-      [74, 51, 51, 51, 51, 51, 74].map((damage) => [damage, 1.2, { [AttackPowerType.BLEED]: 22 }]),
-    ]);
+    const result = getAshAttack(getWeapon("Digger's Staff"), "Spinning Weapon", false);
+    if (!("attack" in result)) throw new Error(result.unavailableReason);
+    const { stepTimes, cycleTimes, stamina } = result.attack;
+    expect({
+      hits: stepTimes![0].hits.map(frames),
+      cycles: cycleTimes!.map(frames),
+      roll: frames(stepTimes![0].roll!),
+      stamina,
+    }).toEqual({
+      hits: [46, 60, 74, 88, 102, 116, 130],
+      cycles: [160],
+      roll: 166,
+      stamina: [38],
+    });
   });
 
-  it("matches Square Off in game", () => {
+  inGameCases([
+    {
+      name: "Square Off's R1 on a Bloody Longsword",
+      note: "Tested in game on a Bloody Longsword +25 with 99 in every stat on the training dummy: the R1 1149 with 30 stance, the R2 1379 with 40, 2000 with Rellana's Cameo (×1.45), and 118 blood loss each. On a Broadsword +25 (log 2026-11-27 21-29-35, R1 twice, R2 once, each from the stance's loop): the R1 1084 with 30 stance, landing 32 frames after its press, 24 stamina at 31 (its TAE window); the R2 1692 with 39.78, landing 51 after its press (50 here), 41 stamina at 51 (TAE 50). Rolls buffered from 47 and 66 after the press came out 77 after the R1 and 98 after the R2 (76 and 96 here, their windows). An R1 pressed 72 after the R1 was a plain R1 (earliest 70 here)",
+      weapon: "Bloody Longsword",
+      ash: { ash: "Square Off", followUp: "R1" },
+      steps: [[1149]],
+      stances: [[30]],
+      bleeds: [[117]],
+    },
+    {
+      name: "Square Off's R2 on a Bloody Longsword",
+      note: "Tested in game on a Bloody Longsword +25 with 99 in every stat on the training dummy: the R1 1149 with 30 stance, the R2 1379 with 40, 2000 with Rellana's Cameo (×1.45), and 118 blood loss each. On a Broadsword +25 (log 2026-11-27 21-29-35, R1 twice, R2 once, each from the stance's loop): the R1 1084 with 30 stance, landing 32 frames after its press, 24 stamina at 31 (its TAE window); the R2 1692 with 39.78, landing 51 after its press (50 here), 41 stamina at 51 (TAE 50). Rolls buffered from 47 and 66 after the press came out 77 after the R1 and 98 after the R2 (76 and 96 here, their windows). An R1 pressed 72 after the R1 was a plain R1 (earliest 70 here)",
+      weapon: "Bloody Longsword",
+      ash: { ash: "Square Off", followUp: "R2" },
+      steps: [[1379]],
+      stances: [[40]],
+      bleeds: [[117]],
+    },
+    {
+      name: "Square Off's R2 on a Bloody Longsword with Rellana's Cameo",
+      note: "Tested in game on a Bloody Longsword +25 with 99 in every stat on the training dummy: the R1 1149 with 30 stance, the R2 1379 with 40, 2000 with Rellana's Cameo (×1.45), and 118 blood loss each. On a Broadsword +25 (log 2026-11-27 21-29-35, R1 twice, R2 once, each from the stance's loop): the R1 1084 with 30 stance, landing 32 frames after its press, 24 stamina at 31 (its TAE window); the R2 1692 with 39.78, landing 51 after its press (50 here), 41 stamina at 51 (TAE 50). Rolls buffered from 47 and 66 after the press came out 77 after the R1 and 98 after the R2 (76 and 96 here, their windows). An R1 pressed 72 after the R1 was a plain R1 (earliest 70 here)",
+      weapon: "Bloody Longsword",
+      ash: { ash: "Square Off", followUp: "R2" },
+      buffs: ["Rellana's Cameo"],
+      steps: [[2000]],
+      stances: [[40]],
+      bleeds: [[117]],
+    },
+    {
+      name: "Square Off's R1 on a Broadsword",
+      note: "The Broadsword was tested on the dummy with its negations (slash -10, strike -20, pierce -30) The Broadsword was tested on the dummy with its negations (slash -10, strike -20, pierce -30)",
+      weapon: "Broadsword",
+      ash: { ash: "Square Off", followUp: "R1" },
+      enemy: { defense: 123.2, physicalNegation: { slash: -10, strike: -20, pierce: -30 } },
+      steps: [[1084]],
+      stances: [[30]],
+    },
+    {
+      name: "Square Off's R2 on a Broadsword",
+      note: "The Broadsword was tested on the dummy with its negations (slash -10, strike -20, pierce -30) The Broadsword was tested on the dummy with its negations (slash -10, strike -20, pierce -30)",
+      weapon: "Broadsword",
+      ash: { ash: "Square Off", followUp: "R2" },
+      enemy: { defense: 123.2, physicalNegation: { slash: -10, strike: -20, pierce: -30 } },
+      steps: [[1692]],
+      stances: [[40]],
+    },
+  ]);
+
+  it("times Square Off as in game", () => {
     // Tested in game on a Bloody Longsword +25 with 99 in every stat on the training dummy: the R1 1149
     // with 30 stance, the R2 1379 with 40, 2000 with Rellana's Cameo (×1.45), and 118 blood loss each.
     // On a Broadsword +25 (log 2026-11-27 21-29-35, R1 twice, R2 once, each from the stance's loop):
@@ -5079,44 +5082,6 @@ describe("Ashes of War", () => {
     };
     expect(timed("R1")).toEqual({ hits: [32], roll: 76, stamina: [24] });
     expect(timed("R2")).toEqual({ hits: [50], roll: 96, stamina: [41] });
-    const cameo = getBuffEffects(
-      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Rellana's Cameo"),
-      3,
-    );
-    // The Broadsword was tested on the dummy with its negations (slash -10, strike -20, pierce -30)
-    const build = (followUp: string, buffs: BuffEffect[] = [], name = "Bloody Longsword") => {
-      const weapon = getWeapon(name);
-      const result = getAshAttack(weapon, withFollowUp("Square Off", followUp), false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation:
-          name === "Broadsword"
-            ? { standard: 0, slash: -10, strike: -20, pierce: -30 }
-            : { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-        buffs,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
-      );
-    };
-    const bleed = 117;
-    expect(build("R1")).toEqual([[[1149, 30, bleed]]]);
-    expect(build("R2")).toEqual([[[1379, 40, bleed]]]);
-    expect(build("R2", cameo)).toEqual([[[2000, 40, bleed]]]);
-    expect(build("R1", [], "Broadsword")).toEqual([[[1084, 30, undefined]]]);
-    expect(build("R2", [], "Broadsword")).toEqual([[[1692, 40, undefined]]]);
   });
 
   it("matches Stamp (Upward Cut) in game", () => {
