@@ -8638,41 +8638,28 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Revenger's Blade in game", () => {
-    // The Falx's skill: its slash, or its charged slash, each followed by its R2. Tested in game at
-    // +25 with 99 in every stat on the training dummy: the slash and R2 right (damage, stance, and
-    // blood loss), the charged slash 1327, 15 stance, and 110 blood loss
-    const weapon = getWeapon("Falx");
-    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!ash || !("attack" in ash)) throw new Error();
-      const steps = optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: ash.attack,
-      }).attackSteps!;
-      const total = (step: typeof steps[number]) => [
-        step.reduce((sum, hit) => sum + Math.floor(hit.damage), 0),
-        step.reduce((sum, hit) => sum + hit.stance, 0),
-        step.reduce((sum, hit) => sum + (hit.status[AttackPowerType.BLEED] ?? 0), 0),
-      ];
-      return [variant?.label, ...steps.map(total)];
-    });
-    expect(results).toEqual([
-      ["Revenger's Blade", [1370, 10, 110], [2684, 24.5, 385]],
-      ["Revenger's Blade (Charged)", [1327, 15, 110], [2684, 24.5, 385]],
-    ]);
-  });
+  inGameCases([
+    {
+      name: "Revenger's Blade on a Falx",
+      note: "The Falx's skill: its slash, or its charged slash, each followed by its R2. Tested in game at +25 with 99 in every stat on the training dummy: the slash and R2 right (damage, stance, and blood loss), the charged slash 1327, 15 stance, and 110 blood loss",
+      weapon: "Falx",
+      ash: "Lion's Claw",
+      variant: "Revenger's Blade",
+      stepTotals: [1370, 2684],
+      stepStances: [10, 24.5],
+      stepStatusTotals: { [AttackPowerType.BLEED]: [110, 385] },
+    },
+    {
+      name: "Revenger's Blade (Charged) on a Falx",
+      note: "The Falx's skill: its slash, or its charged slash, each followed by its R2. Tested in game at +25 with 99 in every stat on the training dummy: the slash and R2 right (damage, stance, and blood loss), the charged slash 1327, 15 stance, and 110 blood loss",
+      weapon: "Falx",
+      ash: "Lion's Claw",
+      variant: "Revenger's Blade (Charged)",
+      stepTotals: [1327, 2684],
+      stepStances: [15, 24.5],
+      stepStatusTotals: { [AttackPowerType.BLEED]: [110, 385] },
+    },
+  ]);
 
   const revengerR2 = {
     hits: [...Array(5).fill([234, 3.5]), [859, 3.5], [859, 3.5]],
