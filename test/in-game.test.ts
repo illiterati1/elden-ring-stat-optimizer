@@ -6440,49 +6440,59 @@ describe("Ashes of War", () => {
     expect(pull.stamina).toEqual([33]);
   });
 
-  it("matches Wild Strikes in game", () => {
+  it("lists Wild Strikes as a loop and each follow-up on its own", () => {
     // A loop, offered on its own and each follow-up on its own
     expect(
       getAshChoices()
         .map(({ label }) => label)
         .filter((label) => label.startsWith("Wild Strikes")),
     ).toEqual(["Wild Strikes", "Wild Strikes (R1 follow-up)", "Wild Strikes (R2 follow-up)"]);
-    // Tested in game on a Brick Hammer +25 with 99 in every stat on the training dummy: the loop's
-    // swings 666 and 717, the R1 225 and 983, and the R2 219 and 1296
-    const build = (followUp: string, weapon = getWeapon("Brick Hammer")) => {
-      const result = getAshAttack(
-        weapon,
-        followUp ? withFollowUp("Wild Strikes", followUp) : "Wild Strikes",
-        false,
-      );
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) => step.map((hit) => hit.damage));
-    };
-    expect(build("")).toEqual([[666, 717]]);
-    expect(build("R1")).toEqual([[225, 983]]);
-    expect(build("R2")).toEqual([[219, 1296]]);
-    // Also right in game on a Quality Scimitar +25: the swings 688 and 644, the R1 228 and 1021,
-    // and the R2 228 and 1355
-    const scimitar = getWeapon("Quality Scimitar");
-    expect(build("", scimitar)).toEqual([[688, 644]]);
-    expect(build("R1", scimitar)).toEqual([[228, 1021]]);
-    expect(build("R2", scimitar)).toEqual([[228, 1355]]);
   });
+
+  inGameCases([
+    {
+      name: "Wild Strikes's loop on a Brick Hammer",
+      note: "Tested in game on a Brick Hammer +25 with 99 in every stat on the training dummy: the loop's swings 666 and 717, the R1 225 and 983, and the R2 219 and 1296",
+      weapon: "Brick Hammer",
+      ash: "Wild Strikes",
+      steps: [[666, 717]],
+    },
+    {
+      name: "Wild Strikes's R1 on a Brick Hammer",
+      note: "Tested in game on a Brick Hammer +25 with 99 in every stat on the training dummy: the loop's swings 666 and 717, the R1 225 and 983, and the R2 219 and 1296",
+      weapon: "Brick Hammer",
+      ash: { ash: "Wild Strikes", followUp: "R1" },
+      steps: [[225, 983]],
+    },
+    {
+      name: "Wild Strikes's R2 on a Brick Hammer",
+      note: "Tested in game on a Brick Hammer +25 with 99 in every stat on the training dummy: the loop's swings 666 and 717, the R1 225 and 983, and the R2 219 and 1296",
+      weapon: "Brick Hammer",
+      ash: { ash: "Wild Strikes", followUp: "R2" },
+      steps: [[219, 1296]],
+    },
+    {
+      name: "Wild Strikes's loop on a Quality Scimitar",
+      note: "Also right in game on a Quality Scimitar +25: the swings 688 and 644, the R1 228 and 1021, and the R2 228 and 1355",
+      weapon: "Quality Scimitar",
+      ash: "Wild Strikes",
+      steps: [[688, 644]],
+    },
+    {
+      name: "Wild Strikes's R1 on a Quality Scimitar",
+      note: "Also right in game on a Quality Scimitar +25: the swings 688 and 644, the R1 228 and 1021, and the R2 228 and 1355",
+      weapon: "Quality Scimitar",
+      ash: { ash: "Wild Strikes", followUp: "R1" },
+      steps: [[228, 1021]],
+    },
+    {
+      name: "Wild Strikes's R2 on a Quality Scimitar",
+      note: "Also right in game on a Quality Scimitar +25: the swings 688 and 644, the R1 228 and 1021, and the R2 228 and 1355",
+      weapon: "Quality Scimitar",
+      ash: { ash: "Wild Strikes", followUp: "R2" },
+      steps: [[228, 1355]],
+    },
+  ]);
 
   it("matches Wild Strikes on an Occult Warped Axe on the NG+1 dummy", () => {
     // er-logger 2026-11-28 17-06-53, Occult Warped Axe +25 one handed. Held, the opening (a610
@@ -6532,43 +6542,48 @@ describe("Ashes of War", () => {
     // one swing)
   });
 
-  it("matches Aspects of the Crucible: Wings on each weapon class in game", () => {
-    // Its versions differ by weapon class. Tested in game on Sacred weapons +25 with 99 in every stat
-    // on the training dummy: a Dagger 1320 with 12 stance, a Broadsword (Straight Sword) 1583 with 20,
-    // a Flamberge (Greatsword) 1816 with 22, a Fire Knight's Greatsword (Colossal Sword) 2089 with 24,
-    // and a Twinblade's 8 hits 2014 with 20 in all
-    const build = (name: string) => {
-      const weapon = getWeapon(name);
-      const result = getAshAttack(weapon, "Aspects of the Crucible: Wings", false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      const steps = optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!;
-      const hits = steps.flat();
-      return [
-        hits.reduce((total, hit) => total + Math.floor(hit.damage), 0),
-        hits.reduce((total, hit) => total + hit.stance, 0),
-      ];
-    };
-    expect(build("Sacred Dagger")).toEqual([1320, 12]);
-    expect(build("Sacred Broadsword")).toEqual([1583, 20]);
-    expect(build("Sacred Flamberge")).toEqual([1816, 22]);
-    expect(build("Fire Knight's Sacred Greatsword")).toEqual([2089, 24]);
-    expect(build("Sacred Twinblade")).toEqual([2014, 20]);
-  });
+  inGameCases([
+    {
+      name: "Aspects of the Crucible: Wings on a Sacred Dagger",
+      note: "Its versions differ by weapon class. Tested in game on Sacred weapons +25 with 99 in every stat on the training dummy: a Dagger 1320 with 12 stance, a Broadsword (Straight Sword) 1583 with 20, a Flamberge (Greatsword) 1816 with 22, a Fire Knight's Greatsword (Colossal Sword) 2089 with 24, and a Twinblade's 8 hits 2014 with 20 in all",
+      weapon: "Sacred Dagger",
+      ash: "Aspects of the Crucible: Wings",
+      allTotal: 1320,
+      attackStance: 12,
+    },
+    {
+      name: "Aspects of the Crucible: Wings on a Sacred Broadsword",
+      note: "Its versions differ by weapon class. Tested in game on Sacred weapons +25 with 99 in every stat on the training dummy: a Dagger 1320 with 12 stance, a Broadsword (Straight Sword) 1583 with 20, a Flamberge (Greatsword) 1816 with 22, a Fire Knight's Greatsword (Colossal Sword) 2089 with 24, and a Twinblade's 8 hits 2014 with 20 in all",
+      weapon: "Sacred Broadsword",
+      ash: "Aspects of the Crucible: Wings",
+      allTotal: 1583,
+      attackStance: 20,
+    },
+    {
+      name: "Aspects of the Crucible: Wings on a Sacred Flamberge",
+      note: "Its versions differ by weapon class. Tested in game on Sacred weapons +25 with 99 in every stat on the training dummy: a Dagger 1320 with 12 stance, a Broadsword (Straight Sword) 1583 with 20, a Flamberge (Greatsword) 1816 with 22, a Fire Knight's Greatsword (Colossal Sword) 2089 with 24, and a Twinblade's 8 hits 2014 with 20 in all",
+      weapon: "Sacred Flamberge",
+      ash: "Aspects of the Crucible: Wings",
+      allTotal: 1816,
+      attackStance: 22,
+    },
+    {
+      name: "Aspects of the Crucible: Wings on a Fire Knight's Sacred Greatsword",
+      note: "Its versions differ by weapon class. Tested in game on Sacred weapons +25 with 99 in every stat on the training dummy: a Dagger 1320 with 12 stance, a Broadsword (Straight Sword) 1583 with 20, a Flamberge (Greatsword) 1816 with 22, a Fire Knight's Greatsword (Colossal Sword) 2089 with 24, and a Twinblade's 8 hits 2014 with 20 in all",
+      weapon: "Fire Knight's Sacred Greatsword",
+      ash: "Aspects of the Crucible: Wings",
+      allTotal: 2089,
+      attackStance: 24,
+    },
+    {
+      name: "Aspects of the Crucible: Wings on a Sacred Twinblade",
+      note: "Its versions differ by weapon class. Tested in game on Sacred weapons +25 with 99 in every stat on the training dummy: a Dagger 1320 with 12 stance, a Broadsword (Straight Sword) 1583 with 20, a Flamberge (Greatsword) 1816 with 22, a Fire Knight's Greatsword (Colossal Sword) 2089 with 24, and a Twinblade's 8 hits 2014 with 20 in all",
+      weapon: "Sacred Twinblade",
+      ash: "Aspects of the Crucible: Wings",
+      allTotal: 2014,
+      attackStance: 20,
+    },
+  ]);
 
   ng1DummyCases([
     {
