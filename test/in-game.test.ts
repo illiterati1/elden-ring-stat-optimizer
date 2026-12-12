@@ -59,6 +59,7 @@ import {
   withFollowUp,
   withOffhandRows,
 } from "./engineApi.ts";
+import { MARGIT, hitsOf, inGameCases } from "./inGame.ts";
 
 /** The game data's movesets as movesets.json has them (for their own stance and physical type) */
 const movesets = readGameData<{ weapons: Record<string, { stance: number; type: number }> }>(
@@ -729,36 +730,22 @@ describe("attacks", () => {
     expect(blade.motionValues).toBeUndefined();
   });
 
-  it("matches Rellana's Twin Blades in game", () => {
-    // Tested in game at +10 with 99 in every stat on the training dummy (123.2 defense, no
-    // negation). Its one handed attacks and its magic blade have no fire damage.
-    const rellana = getWeapon("Rellana's Twin Blades");
-    const request = (attack: AttackData, twoHanding = true) =>
-      optimizeBuild({
-        weapon: rellana,
-        regularUpgradeLevel: 25,
-        twoHanding,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack,
-      });
-    const jumpingR2 = request(getAttackData(rellana, "Jumping R2", true, 0.5)!);
-    expect(Math.floor(jumpingR2.attackSteps![0][0].damage)).toBe(708);
+  inGameCases([
+    {
+      name: "Rellana's Twin Blades' jumping R2",
+      note: "+25, 99 in every stat on the training dummy. Its one handed attacks and its magic blade have no fire damage.",
+      weapon: "Rellana's Twin Blades",
+      twoHanding: true,
+      attack: "Jumping R2",
+      chainWeight: 0.5,
+      hits: [708],
+    },
+  ]);
 
-    // Two handed R2s are the one handed ones, with the same damage
+  it("gives Rellana's Twin Blades' two handed R2s the one handed ones' damage", () => {
     for (const attack of ["R2", "Charged R2"] as const) {
       const damage = (twoHanding: boolean) =>
-        request(getAttackData(rellana, attack, twoHanding, 0.5)!, twoHanding).attackSteps!.map(
-          (step) => step.map((hit) => Math.floor(hit.damage)),
-        );
+        hitsOf({ weapon: "Rellana's Twin Blades", attack, twoHanding, chainWeight: 0.5 });
       expect(damage(true)).toEqual(damage(false));
     }
   });
@@ -1781,55 +1768,24 @@ describe("attacks", () => {
     expect(stamina("Twinblade", "Charged R2", true).average).toBeCloseTo(40);
   });
 
-  it("matches the Backhand Blade's early jumping R2 in game", () => {
-    // +25, 99 in every stat, on the training dummy: 702 early in the jump (127, the main animation),
-    // 670 late (122, the sheet's)
-    const weapon = getWeapon("Backhand Blade");
-    const result = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(weapon, "Jumping R2", false, 0),
-    });
-    expect(Math.floor(result.attackSteps![0][0].damage)).toBe(702);
-  });
-
-  it("matches the Backhand Blade's two handed guard counter in game", () => {
-    // +25, 99 in every stat, on Margit (103.9 defense, -10% slash and 40% holy negation): 1955 in
-    // all, with the animations' 80 for the last hit (the sheet's 100 would be 2098)
-    const weapon = getWeapon("Backhand Blade");
-    const result = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
+  inGameCases([
+    {
+      name: "the Backhand Blade's early jumping R2",
+      note: "+25, 99 in every stat, on the training dummy: 702 early in the jump (127, the main animation), 670 late (122, the sheet's)",
+      weapon: "Backhand Blade",
+      attack: "Jumping R2",
+      hits: [702],
+    },
+    {
+      name: "the Backhand Blade's two handed guard counter",
+      note: "+25, 99 in every stat, on Margit: 1955 in all, with the animations' 80 for the last hit (the sheet's 100 would be 2098)",
+      weapon: "Backhand Blade",
       twoHanding: true,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType, i) => [
-          damageType,
-          { defense: 103.9, negation: [0, 0, 0, 0, 40][i] },
-        ]),
-      ),
-      physicalNegation: { standard: 0, slash: -10, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(weapon, "Guard Counter", true, 0),
-    });
-    const hits = result.attackSteps![0].map((hit) => Math.floor(hit.damage));
-    expect(hits.reduce((sum, damage) => sum + damage, 0)).toBe(1955);
-  });
+      attack: "Guard Counter",
+      enemy: MARGIT,
+      total: 1955,
+    },
+  ]);
 
   it("matches the Death Knight's Twin Axes' and Rakshasa's Great Katana's fixed attacks in game", () => {
     // 99 in every stat, on the training dummy unless noted: the Death Knight's Twin Axes +10 two
