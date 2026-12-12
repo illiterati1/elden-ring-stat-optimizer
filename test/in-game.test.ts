@@ -59,7 +59,7 @@ import {
   withFollowUp,
   withOffhandRows,
 } from "./engineApi.ts";
-import { MARGIT, hitsOf, inGameCases, type Enemy } from "./inGame.ts";
+import { MARGIT, gameEnemy, hitsOf, inGameCases, type Enemy, type InGameCase } from "./inGame.ts";
 
 /** The game data's movesets as movesets.json has them (for their own stance and physical type) */
 const movesets = readGameData<{ weapons: Record<string, { stance: number; type: number }> }>(
@@ -21583,254 +21583,592 @@ describe("NG+ enemy stats", () => {
 // jumping R2 (96 / 4.4 on the horse) and a Small Riposte on the thrown rider (407)
 describe("Night's Cavalry and human enemies in game", () => {
   const areas: EnemyArea[] = gameEnemyAreas();
-  const allBuffs: Buff[] = gameBuffs();
   // name picks one of several entries sharing an NpcParam row (e.g. Fia's Champions)
   const findEnemy = (npcParamId: number, name?: string) =>
     areas
       .flatMap((area) => area.enemies)
       .find((enemy) => enemy.npcParamIds.includes(npcParamId) && (!name || enemy.name === name))!;
-  const hits = (
-    npcParamId: number,
-    attackName: AttackChoice,
-    stat = 10,
-    ngPlus = 0,
-    weaponName = "Broadsword",
-    {
-      upgrade = 0,
-      buffs = [] as string[],
-      name = undefined as string | undefined,
-      twoHanding = true,
-      attributes = undefined as Attributes | undefined,
-    } = {},
-  ) => {
-    const weapon = getWeapon(weaponName);
-    const enemy = findEnemy(npcParamId, name);
-    const { hp, defense } = getEnemyStats(enemy, ngPlus, false);
-    const [standard, slash, strike, pierce, ...elemental] = enemy.negation;
-    const result = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: upgrade,
-      twoHanding,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: attributes ?? { str: stat, dex: stat, int: stat, fai: stat, arc: stat },
-      buffs: getBuffEffects(
-        buffs.map((buffName) => allBuffs.find((buff) => buff.name === buffName)!),
-        3,
-      ),
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        defense.map((value, i) => [
-          i,
-          { defense: value, negation: i === 0 ? 0 : elemental[i - 1] },
-        ]),
-      ),
-      physicalNegation: { standard, slash, strike, pierce },
-      enemyHp: hp,
-      stanceDamageRate: enemy.stanceDamageRate,
-      criticalEffects: enemy.criticalEffects,
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(weapon, attackName, twoHanding, 0.5, true)!,
-    });
-    return result.attackSteps!.map((step) =>
-      // (a hit taking a percentage of max HP, e.g. a riposted dragon's, as its damage)
-      step.map((hit) => [
-        hit.damage + (hit.hpDamage?.damage ?? 0),
-        Math.round(hit.stance * 10) / 10,
-      ]),
-    );
+  const stats = (level: number) => ({ str: level, dex: level, int: level, fai: level, arc: level });
+  // The logs' notes, for the cases that share them
+  const notes = {
+    ironBall:
+      "Log 2026-11-30 19-08-30: an Iron Ball +0, two handed, 99 in every stat, NG+1. Its charged R2s (#1 and #2) hit twice, 105 / 146 (rider / horse) with 3.3 stance each, as calculated, often on the same frame (logged as one 210 / 292, 6.6 stance); 38 stamina. A jumping R2 did 156 / 216 with 4.8 stance, its two hits on one frame (78 / 108 and 2.4 each here). After the horse died the fallen rider (3010210, then 9000/9500) took 252 = 210 × 1.2 with no stance damage from three charged R2s over about 2.4 s, then 105s again (not modeled, like a stance break's ×1.2)",
+    crusher:
+      "Log 2026-11-30 19-24-58: a Giant-Crusher +0, two handed, 99 in every stat, NG+1. Charged R2 #1 did 301 / 417 (rider / horse) and #2 291 to the rider, 9.15 stance each, 67 and 62 stamina, as calculated, idle or during the rider's attacks (3003002, 3003006, 3003010 24 frames in, 3003011). The rider thrown from the dead horse (3010210) took 361 = 301 × 1.2, no stance damage",
+    flameBroad:
+      "Log 2026-11-30 19-35-49: a Flame Art Broadsword +0, two handed, 10 in every stat, NG. Charged R2s 120 / 163 (rider / horse) with 6.6 stance, R1 #1 49 / 67, rolling R1 38 / 51, as calculated, during the rider's attacks too (3003010 22 and 47 frames in). The thrown rider took 144 = 120 × 1.2 twice, the second 36 frames into its 9500",
+    patches:
+      "A Flame Art Longsword +25, two handed, 10 in every stat, NG, no talismans or armor. Log 2026-11-30 20-00-00 (vanilla Murkwater Cave): Patches took R1 #1 290 twice (R1 #2's 370 hit him groveling, 339090202, so it's left out)",
+    fiaFlame:
+      "Log 2026-11-30 19-51-28 (Fia's Champions from the Boss Arena menu): the Twinblade champion, before any buff, took R1s 225 / 228 / 232; Sorcerer Rogier, within 40 s of Flaming Strike's 90 fire weapon buff (SpEffect 1776), 345 / 348 / 351",
+    coded:
+      "Log 2026-11-30 20-23-29 (Fia's Champions from the Boss Arena menu, NG+1): a Coded Sword +10, two handed, 99 in every stat. Twinblade R1 #1 365 twice; Rogier R1s 367 / 372 / 376, rolling R1 332; Staff charged R2 606; Lionel R1 #1 358 five times, #2 363, rolling R1 324, R2 474; Greataxes R1s 367 / 372. The Coded Sword is all holy, so these fit holy defenses of 135.98-136.51 (Twinblade and Greataxes), 142.65-144.26 (Staff), 113.50-114.02 (Rogier) and 116.48-116.81 (Lionel): what a human's floored base defense gives (136, 144, 113.9, 116.6), not the unfloored 136.4, 144.4, 114.8 and 117.5",
+    dragon:
+      "Small Flying Dragon (45050042, Greyoll's Dragonbarrow) at NG+3, 23 Strength, 13 Dexterity, 10 in the rest, +0, no talismans or armor; leg hits unless said. Log 2026-11-30 22-49-09, a Longsword (physical only, so dry or wet alike): one-handed R1 chain 28, 28-29, 29, 30, then 36 with 9 stance; Large Riposte 73, 470 and 290 (the 470 is 6% of its max HP, SpEffect 10281 from its riposted animation, in every riposte logged). Log 22-32-14, a Lightning Longsword with the dragon standing in water in the rain: one handed R1 #1 25, #2 26; two handed R1 #1 27, rolling R1 27, #2 28, #3 29; to the head (×1.5) R1s 41, 42, 43, R2 72, charged R2 134; Large Riposte 58, 470 and 346. Lightning ×1.32 (water ×1.1 and rain ×1.2) fits them all but R1 #3 (28 here); ×1.21 fits none, ×1.331 gives 348 for the riposte. The logger's frame counts for the riposte's hits (23 and 77 into its animation) run slow; by wall clock they're about the 46 and 164 here.",
+    rain: "Log 22-54-15, in the rain only, two handed: R1 #1 26, #2 26, #3 27, #4 28; Large Riposte 55, 470 and 331: lightning ×1.2",
+    flameDragon:
+      "Log 23-00-10, a Flame Art Longsword, 99 Faith, two handed, the dragon in water and rain (fire ×0.72): running R1 35; R1 #1 30, #2 31; Large Riposte 62, 470 and 314. For a while (f711-861) out of the water, in rain only (fire ×0.8): R1s 32, 33, 33, 34. Stance broken (×1.2): 36, 37",
+    flameCharged:
+      "Log 23-06-53, the same, mostly charged R2s and ripostes: charged R2 88 in water and rain (133 to the head), 94 in rain only; ripostes 62, 470 and 314, or 66, 470 and 328 in rain only",
   };
+  // Most of these cases are a two handed +0 weapon, its chain weighted towards the first hit, with its chains summed
+  const cavalryCases = (cases: InGameCase[]) =>
+    inGameCases(
+      cases.map((c) => ({ upgrade: 0, twoHanding: true, chainWeight: 0.5, sumChains: true, ...c })),
+    );
 
   it("takes 0.2× stance damage, rider and horse alike", () => {
     expect(findEnemy(31500010).hp).toBe(1665);
     expect(findEnemy(31600010).hp).toBe(1803);
     expect(findEnemy(31500010).stanceDamageRate).toBe(0.2);
     expect(findEnemy(31600010).stanceDamageRate).toBe(0.2);
-    expect(hits(31500010, "R1").slice(0, 2)).toEqual([[[45, 1.3]], [[46, 1.3]]]);
-    expect(hits(31600010, "R1").slice(0, 2)).toEqual([[[63, 1.3]], [[64, 1.3]]]);
-    expect(hits(31500010, "Rolling R1")).toEqual([[[37, 1.3]]]);
-    expect(hits(31600010, "Rolling R1")).toEqual([[[52, 1.3]]]);
-    expect(hits(31500010, "R2")[0]).toEqual([[67, 2.2]]);
-    expect(hits(31600010, "R2")[0]).toEqual([[94, 2.2]]);
-    // 106 and 147 in game once; 96 and 133 nine times in the retest
-    expect(hits(31500010, "Charged R2")[0]).toEqual([[96, 6.6]]);
-    expect(hits(31600010, "Charged R2")[0]).toEqual([[133, 6.6]]);
-    expect(hits(31600010, "Jumping R2")).toEqual([[[96, 4.4]]]);
-    expect(hits(31500010, "Small Riposte")).toEqual([[[407, 0]]]);
   });
 
-  it("matches charged R2s at 99 in every stat, NG+1", () => {
-    // 164 / 228 in game, #1 and #2 (165 for the rider while the test rounded defense)
-    expect(hits(31500010, "Charged R2", 99, 1)).toEqual([[[164, 6.6]], [[164, 6.6]]]);
-    expect(hits(31600010, "Charged R2", 99, 1)).toEqual([[[228, 6.6]], [[228, 6.6]]]);
-  });
-
-  // Log 2026-11-30 19-08-30: an Iron Ball +0, two handed, 99 in every stat, NG+1. Its charged R2s
-  // (#1 and #2) hit twice, 105 / 146 (rider / horse) with 3.3 stance each, as calculated, often on
-  // the same frame (logged as one 210 / 292, 6.6 stance); 38 stamina. A jumping R2 did 156 / 216
-  // with 4.8 stance, its two hits on one frame (78 / 108 and 2.4 each here). After the horse died
-  // the fallen rider (3010210, then 9000/9500) took 252 = 210 × 1.2 with no stance damage from three
-  // charged R2s over about 2.4 s, then 105s again (not modeled, like a stance break's ×1.2)
-  it("matches an Iron Ball's charged and jumping R2s at 99 in every stat, NG+1", () => {
-    expect(hits(31500010, "Charged R2", 99, 1, "Iron Ball")).toEqual([
-      [
-        [105, 3.3],
-        [105, 3.3],
+  cavalryCases([
+    {
+      name: "a Broadsword's R1 chain on a Night's Cavalry rider",
+      weapon: "Broadsword",
+      attack: "R1",
+      attributes: stats(10),
+      stepLimit: 2,
+      enemy: gameEnemy(31500010),
+      steps: [[45], [46]],
+      stances: [[1.3], [1.3]],
+      roundStance: true,
+    },
+    {
+      name: "a Broadsword's R1 chain on a Night's Cavalry horse",
+      weapon: "Broadsword",
+      attack: "R1",
+      attributes: stats(10),
+      stepLimit: 2,
+      enemy: gameEnemy(31600010),
+      steps: [[63], [64]],
+      stances: [[1.3], [1.3]],
+      roundStance: true,
+    },
+    {
+      name: "a Broadsword's rolling R1 on a Night's Cavalry rider",
+      weapon: "Broadsword",
+      attack: "Rolling R1",
+      attributes: stats(10),
+      enemy: gameEnemy(31500010),
+      steps: [[37]],
+      stances: [[1.3]],
+      roundStance: true,
+    },
+    {
+      name: "a Broadsword's rolling R1 on a Night's Cavalry horse",
+      weapon: "Broadsword",
+      attack: "Rolling R1",
+      attributes: stats(10),
+      enemy: gameEnemy(31600010),
+      steps: [[52]],
+      stances: [[1.3]],
+      roundStance: true,
+    },
+    {
+      name: "a Broadsword's R2 on a Night's Cavalry rider",
+      weapon: "Broadsword",
+      attack: "R2",
+      attributes: stats(10),
+      enemy: gameEnemy(31500010),
+      hits: [67],
+      stance: [2.2],
+      roundStance: true,
+    },
+    {
+      name: "a Broadsword's R2 on a Night's Cavalry horse",
+      weapon: "Broadsword",
+      attack: "R2",
+      attributes: stats(10),
+      enemy: gameEnemy(31600010),
+      hits: [94],
+      stance: [2.2],
+      roundStance: true,
+    },
+    {
+      name: "a Broadsword's charged R2 on a Night's Cavalry rider",
+      note: "106 and 147 in game once; 96 and 133 nine times in the retest",
+      weapon: "Broadsword",
+      attack: "Charged R2",
+      attributes: stats(10),
+      enemy: gameEnemy(31500010),
+      hits: [96],
+      stance: [6.6],
+      roundStance: true,
+    },
+    {
+      name: "a Broadsword's charged R2 on a Night's Cavalry horse",
+      note: "106 and 147 in game once; 96 and 133 nine times in the retest",
+      weapon: "Broadsword",
+      attack: "Charged R2",
+      attributes: stats(10),
+      enemy: gameEnemy(31600010),
+      hits: [133],
+      stance: [6.6],
+      roundStance: true,
+    },
+    {
+      name: "a Broadsword's jumping R2 on a Night's Cavalry horse",
+      weapon: "Broadsword",
+      attack: "Jumping R2",
+      attributes: stats(10),
+      enemy: gameEnemy(31600010),
+      steps: [[96]],
+      stances: [[4.4]],
+      roundStance: true,
+    },
+    {
+      name: "a Broadsword's small riposte on a Night's Cavalry rider",
+      weapon: "Broadsword",
+      attack: "Small Riposte",
+      attributes: stats(10),
+      enemy: gameEnemy(31500010),
+      steps: [[407]],
+      stances: [[0]],
+      roundStance: true,
+    },
+    {
+      name: "a Broadsword's charged R2s on a Night's Cavalry rider at NG+1",
+      note: "164 / 228 in game, #1 and #2 (165 for the rider while the test rounded defense)",
+      weapon: "Broadsword",
+      attack: "Charged R2",
+      enemy: gameEnemy(31500010, { ngPlus: 1 }),
+      steps: [[164], [164]],
+      stances: [[6.6], [6.6]],
+      roundStance: true,
+    },
+    {
+      name: "a Broadsword's charged R2s on a Night's Cavalry horse at NG+1",
+      note: "164 / 228 in game, #1 and #2 (165 for the rider while the test rounded defense)",
+      weapon: "Broadsword",
+      attack: "Charged R2",
+      enemy: gameEnemy(31600010, { ngPlus: 1 }),
+      steps: [[228], [228]],
+      stances: [[6.6], [6.6]],
+      roundStance: true,
+    },
+    {
+      name: "an Iron Ball's charged R2s on a Night's Cavalry rider at NG+1",
+      note: notes.ironBall,
+      weapon: "Iron Ball",
+      attack: "Charged R2",
+      enemy: gameEnemy(31500010, { ngPlus: 1 }),
+      steps: [
+        [105, 105],
+        [105, 105],
       ],
-      [
-        [105, 3.3],
-        [105, 3.3],
+      stances: [
+        [3.3, 3.3],
+        [3.3, 3.3],
       ],
-    ]);
-    expect(hits(31600010, "Charged R2", 99, 1, "Iron Ball")[0]).toEqual([
-      [146, 3.3],
-      [146, 3.3],
-    ]);
-    expect(hits(31500010, "Jumping R2", 99, 1, "Iron Ball")).toEqual([
-      [
-        [78, 2.4],
-        [78, 2.4],
-      ],
-    ]);
-    expect(hits(31600010, "Jumping R2", 99, 1, "Iron Ball")).toEqual([
-      [
-        [108, 2.4],
-        [108, 2.4],
-      ],
-    ]);
-  });
-
-  // Log 2026-11-30 19-24-58: a Giant-Crusher +0, two handed, 99 in every stat, NG+1. Charged R2 #1
-  // did 301 / 417 (rider / horse) and #2 291 to the rider, 9.15 stance each, 67 and 62 stamina,
-  // as calculated, idle or during the rider's attacks (3003002, 3003006, 3003010 24 frames in,
-  // 3003011). The rider thrown from the dead horse (3010210) took 361 = 301 × 1.2, no stance damage
-  it("matches a Giant-Crusher's charged R2s at 99 in every stat, NG+1", () => {
-    expect(hits(31500010, "Charged R2", 99, 1, "Giant-Crusher")).toEqual([
-      [[301, 9.2]],
-      [[291, 9.2]],
-    ]);
-    expect(hits(31600010, "Charged R2", 99, 1, "Giant-Crusher")[0]).toEqual([[417, 9.2]]);
-  });
-
-  // Log 2026-11-30 19-35-49: a Flame Art Broadsword +0, two handed, 10 in every stat, NG. Charged
-  // R2s 120 / 163 (rider / horse) with 6.6 stance, R1 #1 49 / 67, rolling R1 38 / 51, as
-  // calculated, during the rider's attacks too (3003010 22 and 47 frames in). The thrown
-  // rider took 144 = 120 × 1.2 twice, the second 36 frames into its 9500
-  it("matches a Flame Art Broadsword at 10 in every stat, NG", () => {
-    expect(hits(31500010, "Charged R2", 10, 0, "Flame Art Broadsword")[0]).toEqual([[120, 6.6]]);
-    expect(hits(31600010, "Charged R2", 10, 0, "Flame Art Broadsword")[0]).toEqual([[163, 6.6]]);
-    expect(hits(31500010, "R1", 10, 0, "Flame Art Broadsword")[0]).toEqual([[49, 1.3]]);
-    expect(hits(31600010, "R1", 10, 0, "Flame Art Broadsword")[0]).toEqual([[67, 1.3]]);
-    expect(hits(31500010, "Rolling R1", 10, 0, "Flame Art Broadsword")).toEqual([[[38, 1.3]]]);
-    expect(hits(31600010, "Rolling R1", 10, 0, "Flame Art Broadsword")).toEqual([[[51, 1.3]]]);
-  });
-
-  // A Flame Art Longsword +25, two handed, 10 in every stat, NG, no talismans or armor.
-  // Log 2026-11-30 20-00-00 (vanilla Murkwater Cave): Patches took R1 #1 290 twice
-  // (R1 #2's 370 hit him groveling, 339090202, so it's left out)
-  it("matches a Flame Art Longsword's R1 on Patches", () => {
-    const longsword = (attack: AttackChoice) =>
-      hits(523090010, attack, 10, 0, "Flame Art Longsword", { upgrade: 25 });
-    expect(longsword("R1")[0].map(([damage]) => damage)).toEqual([290]);
-  });
-
-  // Log 2026-11-30 19-51-28 (Fia's Champions from the Boss Arena menu): the Twinblade champion,
-  // before any buff, took R1s 225 / 228 / 232; Sorcerer Rogier, within 40 s of Flaming Strike's
-  // 90 fire weapon buff (SpEffect 1776), 345 / 348 / 351
-  it("matches a Flame Art Longsword's R1s on Fia's Champions", () => {
-    const r1s = (npcParamId: number, name: string, buffs: string[] = []) =>
-      hits(npcParamId, "R1", 10, 0, "Flame Art Longsword", { upgrade: 25, buffs, name })
-        .slice(0, 3)
-        .map((step) => step[0][0]);
-    expect(r1s(523610066, "Fia's Champion (Twinblade)")).toEqual([225, 228, 232]);
-    expect(r1s(523250066, "Sorcerer Rogier", ["Flaming Strike"])).toEqual([345, 348, 351]);
-  });
-
-  // Log 2026-11-30 20-23-29 (Fia's Champions from the Boss Arena menu, NG+1): a Coded Sword +10,
-  // two handed, 99 in every stat. Twinblade R1 #1 365 twice; Rogier R1s 367 / 372 / 376, rolling
-  // R1 332; Staff charged R2 606; Lionel R1 #1 358 five times, #2 363, rolling R1 324, R2 474;
-  // Greataxes R1s 367 / 372. The Coded Sword is all holy, so these fit holy defenses of 135.98-
-  // 136.51 (Twinblade and Greataxes), 142.65-144.26 (Staff), 113.50-114.02 (Rogier) and
-  // 116.48-116.81 (Lionel): what a human's floored base defense gives (136, 144, 113.9, 116.6),
-  // not the unfloored 136.4, 144.4, 114.8 and 117.5
-  it("matches a Coded Sword on Fia's Champions at NG+1", () => {
-    const codedSword = (npcParamId: number, name: string, attack: AttackChoice) =>
-      hits(npcParamId, attack, 99, 1, "Coded Sword", { upgrade: 25, name })
-        .slice(0, 3)
-        .map((step) => step[0][0]);
-    expect(codedSword(523610066, "Fia's Champion (Twinblade)", "R1")[0]).toBe(365);
-    expect(codedSword(523250066, "Sorcerer Rogier", "R1")).toEqual([367, 372, 376]);
-    expect(codedSword(523250066, "Sorcerer Rogier", "Rolling R1")).toEqual([332]);
-    expect(codedSword(523610066, "Fia's Champion (Staff)", "Charged R2")[0]).toBe(606);
-    expect(codedSword(523290066, "Lionel the Lionhearted", "R1").slice(0, 2)).toEqual([358, 363]);
-    expect(codedSword(523290066, "Lionel the Lionhearted", "Rolling R1")).toEqual([324]);
-    expect(codedSword(523290066, "Lionel the Lionhearted", "R2")[0]).toBe(474);
-    expect(codedSword(523610066, "Fia's Champion (Greataxes)", "R1").slice(0, 2)).toEqual([
-      367, 372,
-    ]);
-  });
-
-  // Small Flying Dragon (45050042, Greyoll's Dragonbarrow) at NG+3, 23 Strength, 13 Dexterity, 10 in
-  // the rest, +0, no talismans or armor; leg hits unless said. Log 2026-11-30 22-49-09, a Longsword
-  // (physical only, so dry or wet alike): one-handed R1 chain 28, 28-29, 29, 30, then 36 with 9
-  // stance; Large Riposte 73, 470 and 290 (the 470 is 6% of its max HP, SpEffect 10281 from its
-  // riposted animation, in every riposte logged). Log 22-32-14, a Lightning Longsword with the
-  // dragon standing in water in the rain: one handed R1 #1 25, #2 26; two handed R1 #1 27, rolling
-  // R1 27, #2 28, #3 29; to the head (×1.5) R1s 41, 42, 43, R2 72, charged R2 134; Large Riposte
-  // 58, 470 and 346. Lightning ×1.32 (water ×1.1 and rain ×1.2) fits them all but R1 #3 (28 here);
-  // ×1.21 fits none, ×1.331 gives 348 for the riposte. The logger's frame counts for the riposte's
-  // hits (23 and 77 into its animation) run slow; by wall clock they're about the 46 and 164 here.
-  it("matches a Small Flying Dragon in water and rain, NG+3", () => {
-    const attributes = { str: 23, dex: 13, int: 10, fai: 10, arc: 10 };
-    const dragon = (
-      weaponName: string,
-      attackName: AttackChoice,
-      twoHanding: boolean,
-      buffs: string[] = [],
-    ) =>
-      hits(45050042, attackName, 10, 3, weaponName, { attributes, twoHanding, buffs }).map((step) =>
-        step.map(([damage]) => damage),
-      );
-    expect(dragon("Longsword", "R1", false)).toEqual([[28], [29], [29], [30], [36]]);
-    expect(dragon("Longsword", "Large Riposte", false)).toEqual([[73, 470, 290]]);
-    const wet = ["Water", "Rain"];
-    expect(dragon("Lightning Longsword", "R1", false, wet).slice(0, 2)).toEqual([[25], [26]]);
-    expect(dragon("Lightning Longsword", "R1", true, wet).slice(0, 3)).toEqual([[27], [28], [28]]);
-    expect(dragon("Lightning Longsword", "Rolling R1", true, wet)).toEqual([[27]]);
-    expect(dragon("Lightning Longsword", "R2", true, wet)[0]).toEqual([48]);
-    expect(dragon("Lightning Longsword", "Charged R2", true, wet)[0]).toEqual([89]);
-    expect(dragon("Lightning Longsword", "Large Riposte", true, wet)).toEqual([[58, 470, 346]]);
-    // Log 22-54-15, in the rain only, two handed: R1 #1 26, #2 26, #3 27, #4 28; Large Riposte 55,
-    // 470 and 331: lightning ×1.2
-    expect(dragon("Lightning Longsword", "R1", true, ["Rain"]).slice(0, 4)).toEqual([
-      [26],
-      [26],
-      [27],
-      [28],
-    ]);
-    expect(dragon("Lightning Longsword", "Large Riposte", true, ["Rain"])).toEqual([
-      [55, 470, 331],
-    ]);
-    // Log 23-00-10, a Flame Art Longsword, 99 Faith, two handed, the dragon in water and rain (fire
-    // ×0.72): running R1 35; R1 #1 30, #2 31; Large Riposte 62, 470 and 314. For a while
-    // (f711-861) out of the water, in rain only (fire ×0.8): R1s 32, 33, 33, 34. Stance broken
-    // (×1.2): 36, 37
-    const faith = { ...attributes, fai: 99 };
-    const flameArt = (attackName: AttackChoice, buffs: string[]) =>
-      hits(45050042, attackName, 10, 3, "Flame Art Longsword", {
-        attributes: faith,
-        twoHanding: true,
-        buffs,
-      }).map((step) => step.map(([damage]) => damage));
-    expect(flameArt("Running R1", wet)).toEqual([[35]]);
-    expect(flameArt("R1", wet).slice(0, 2)).toEqual([[30], [31]]);
-    expect(flameArt("Large Riposte", wet)).toEqual([[62, 470, 314]]);
-    expect(flameArt("R1", ["Rain"]).slice(0, 4)).toEqual([[32], [33], [33], [34]]);
-    // Log 23-06-53, the same, mostly charged R2s and ripostes: charged R2 88 in water and rain (133
-    // to the head), 94 in rain only; ripostes 62, 470 and 314, or 66, 470 and 328 in rain only
-    expect(flameArt("Charged R2", wet)[0]).toEqual([88]);
-    expect(flameArt("Charged R2", ["Rain"])[0]).toEqual([94]);
-    expect(flameArt("Large Riposte", ["Rain"])).toEqual([[66, 470, 328]]);
-  });
+      roundStance: true,
+    },
+    {
+      name: "an Iron Ball's charged R2 on a Night's Cavalry horse at NG+1",
+      note: notes.ironBall,
+      weapon: "Iron Ball",
+      attack: "Charged R2",
+      enemy: gameEnemy(31600010, { ngPlus: 1 }),
+      hits: [146, 146],
+      stance: [3.3, 3.3],
+      roundStance: true,
+    },
+    {
+      name: "an Iron Ball's jumping R2 on a Night's Cavalry rider at NG+1",
+      note: notes.ironBall,
+      weapon: "Iron Ball",
+      attack: "Jumping R2",
+      enemy: gameEnemy(31500010, { ngPlus: 1 }),
+      steps: [[78, 78]],
+      stances: [[2.4, 2.4]],
+      roundStance: true,
+    },
+    {
+      name: "an Iron Ball's jumping R2 on a Night's Cavalry horse at NG+1",
+      note: notes.ironBall,
+      weapon: "Iron Ball",
+      attack: "Jumping R2",
+      enemy: gameEnemy(31600010, { ngPlus: 1 }),
+      steps: [[108, 108]],
+      stances: [[2.4, 2.4]],
+      roundStance: true,
+    },
+    {
+      name: "a Giant-Crusher's charged R2s on a Night's Cavalry rider at NG+1",
+      note: notes.crusher,
+      weapon: "Giant-Crusher",
+      attack: "Charged R2",
+      enemy: gameEnemy(31500010, { ngPlus: 1 }),
+      steps: [[301], [291]],
+      stances: [[9.2], [9.2]],
+      roundStance: true,
+    },
+    {
+      name: "a Giant-Crusher's charged R2 on a Night's Cavalry horse at NG+1",
+      note: notes.crusher,
+      weapon: "Giant-Crusher",
+      attack: "Charged R2",
+      enemy: gameEnemy(31600010, { ngPlus: 1 }),
+      hits: [417],
+      stance: [9.2],
+      roundStance: true,
+    },
+    {
+      name: "a Flame Art Broadsword's charged R2 on a Night's Cavalry rider",
+      note: notes.flameBroad,
+      weapon: "Flame Art Broadsword",
+      attack: "Charged R2",
+      attributes: stats(10),
+      enemy: gameEnemy(31500010),
+      hits: [120],
+      stance: [6.6],
+      roundStance: true,
+    },
+    {
+      name: "a Flame Art Broadsword's R1 on a Night's Cavalry rider",
+      note: notes.flameBroad,
+      weapon: "Flame Art Broadsword",
+      attack: "R1",
+      attributes: stats(10),
+      enemy: gameEnemy(31500010),
+      hits: [49],
+      stance: [1.3],
+      roundStance: true,
+    },
+    {
+      name: "a Flame Art Broadsword's rolling R1 on a Night's Cavalry rider",
+      note: notes.flameBroad,
+      weapon: "Flame Art Broadsword",
+      attack: "Rolling R1",
+      attributes: stats(10),
+      enemy: gameEnemy(31500010),
+      steps: [[38]],
+      stances: [[1.3]],
+      roundStance: true,
+    },
+    {
+      name: "a Flame Art Broadsword's charged R2 on a Night's Cavalry horse",
+      note: notes.flameBroad,
+      weapon: "Flame Art Broadsword",
+      attack: "Charged R2",
+      attributes: stats(10),
+      enemy: gameEnemy(31600010),
+      hits: [163],
+      stance: [6.6],
+      roundStance: true,
+    },
+    {
+      name: "a Flame Art Broadsword's R1 on a Night's Cavalry horse",
+      note: notes.flameBroad,
+      weapon: "Flame Art Broadsword",
+      attack: "R1",
+      attributes: stats(10),
+      enemy: gameEnemy(31600010),
+      hits: [67],
+      stance: [1.3],
+      roundStance: true,
+    },
+    {
+      name: "a Flame Art Broadsword's rolling R1 on a Night's Cavalry horse",
+      note: notes.flameBroad,
+      weapon: "Flame Art Broadsword",
+      attack: "Rolling R1",
+      attributes: stats(10),
+      enemy: gameEnemy(31600010),
+      steps: [[51]],
+      stances: [[1.3]],
+      roundStance: true,
+    },
+    {
+      name: "a Flame Art Longsword's R1 on Patches",
+      note: notes.patches,
+      weapon: "Flame Art Longsword",
+      attack: "R1",
+      attributes: stats(10),
+      upgrade: 25,
+      enemy: gameEnemy(523090010),
+      hits: [290],
+    },
+    {
+      name: "a Flame Art Longsword's R1s on Fia's Twinblade champion",
+      note: notes.fiaFlame,
+      weapon: "Flame Art Longsword",
+      attack: "R1",
+      attributes: stats(10),
+      upgrade: 25,
+      stepLimit: 3,
+      enemy: gameEnemy(523610066, { name: "Fia's Champion (Twinblade)" }),
+      firstHits: [225, 228, 232],
+    },
+    {
+      name: "a Flame Art Longsword's R1s on Sorcerer Rogier with Flaming Strike",
+      note: notes.fiaFlame,
+      weapon: "Flame Art Longsword",
+      attack: "R1",
+      attributes: stats(10),
+      upgrade: 25,
+      stepLimit: 3,
+      buffs: ["Flaming Strike"],
+      enemy: gameEnemy(523250066, { name: "Sorcerer Rogier" }),
+      firstHits: [345, 348, 351],
+    },
+    {
+      name: "a Coded Sword's R1 on Fia's Twinblade champion",
+      note: notes.coded,
+      weapon: "Coded Sword",
+      attack: "R1",
+      upgrade: 25,
+      stepLimit: 1,
+      enemy: gameEnemy(523610066, { name: "Fia's Champion (Twinblade)", ngPlus: 1 }),
+      firstHits: [365],
+    },
+    {
+      name: "a Coded Sword's R1s on Sorcerer Rogier",
+      note: notes.coded,
+      weapon: "Coded Sword",
+      attack: "R1",
+      upgrade: 25,
+      stepLimit: 3,
+      enemy: gameEnemy(523250066, { name: "Sorcerer Rogier", ngPlus: 1 }),
+      firstHits: [367, 372, 376],
+    },
+    {
+      name: "a Coded Sword's rolling R1 on Sorcerer Rogier",
+      note: notes.coded,
+      weapon: "Coded Sword",
+      attack: "Rolling R1",
+      upgrade: 25,
+      stepLimit: 3,
+      enemy: gameEnemy(523250066, { name: "Sorcerer Rogier", ngPlus: 1 }),
+      firstHits: [332],
+    },
+    {
+      name: "a Coded Sword's charged R2 on Fia's Staff champion",
+      note: notes.coded,
+      weapon: "Coded Sword",
+      attack: "Charged R2",
+      upgrade: 25,
+      stepLimit: 1,
+      enemy: gameEnemy(523610066, { name: "Fia's Champion (Staff)", ngPlus: 1 }),
+      firstHits: [606],
+    },
+    {
+      name: "a Coded Sword's R1s on Lionel the Lionhearted",
+      note: notes.coded,
+      weapon: "Coded Sword",
+      attack: "R1",
+      upgrade: 25,
+      stepLimit: 2,
+      enemy: gameEnemy(523290066, { name: "Lionel the Lionhearted", ngPlus: 1 }),
+      firstHits: [358, 363],
+    },
+    {
+      name: "a Coded Sword's rolling R1 on Lionel the Lionhearted",
+      note: notes.coded,
+      weapon: "Coded Sword",
+      attack: "Rolling R1",
+      upgrade: 25,
+      stepLimit: 3,
+      enemy: gameEnemy(523290066, { name: "Lionel the Lionhearted", ngPlus: 1 }),
+      firstHits: [324],
+    },
+    {
+      name: "a Coded Sword's R2 on Lionel the Lionhearted",
+      note: notes.coded,
+      weapon: "Coded Sword",
+      attack: "R2",
+      upgrade: 25,
+      stepLimit: 1,
+      enemy: gameEnemy(523290066, { name: "Lionel the Lionhearted", ngPlus: 1 }),
+      firstHits: [474],
+    },
+    {
+      name: "a Coded Sword's R1s on Fia's Greataxes champion",
+      note: notes.coded,
+      weapon: "Coded Sword",
+      attack: "R1",
+      upgrade: 25,
+      stepLimit: 2,
+      enemy: gameEnemy(523610066, { name: "Fia's Champion (Greataxes)", ngPlus: 1 }),
+      firstHits: [367, 372],
+    },
+    {
+      name: "a Longsword's one handed R1 chain on a Small Flying Dragon",
+      note: notes.dragon,
+      weapon: "Longsword",
+      attack: "R1",
+      attributes: { str: 23, dex: 13, int: 10, fai: 10, arc: 10 },
+      twoHanding: false,
+      enemy: gameEnemy(45050042, { ngPlus: 3 }),
+      steps: [[28], [29], [29], [30], [36]],
+    },
+    {
+      name: "a Longsword's one handed large riposte on a Small Flying Dragon",
+      note: notes.dragon,
+      weapon: "Longsword",
+      attack: "Large Riposte",
+      attributes: { str: 23, dex: 13, int: 10, fai: 10, arc: 10 },
+      twoHanding: false,
+      enemy: gameEnemy(45050042, { ngPlus: 3 }),
+      steps: [[73, 470, 290]],
+    },
+    {
+      name: "a Lightning Longsword's one handed R1s on a Small Flying Dragon in water and rain",
+      note: notes.dragon,
+      weapon: "Lightning Longsword",
+      attack: "R1",
+      attributes: { str: 23, dex: 13, int: 10, fai: 10, arc: 10 },
+      twoHanding: false,
+      stepLimit: 2,
+      buffs: ["Water", "Rain"],
+      enemy: gameEnemy(45050042, { ngPlus: 3 }),
+      steps: [[25], [26]],
+    },
+    {
+      name: "a Lightning Longsword's two handed R1s on a Small Flying Dragon in water and rain",
+      note: notes.dragon,
+      weapon: "Lightning Longsword",
+      attack: "R1",
+      attributes: { str: 23, dex: 13, int: 10, fai: 10, arc: 10 },
+      stepLimit: 3,
+      buffs: ["Water", "Rain"],
+      enemy: gameEnemy(45050042, { ngPlus: 3 }),
+      steps: [[27], [28], [28]],
+    },
+    {
+      name: "a Lightning Longsword's two handed rolling R1 on a Small Flying Dragon in water and rain",
+      note: notes.dragon,
+      weapon: "Lightning Longsword",
+      attack: "Rolling R1",
+      attributes: { str: 23, dex: 13, int: 10, fai: 10, arc: 10 },
+      buffs: ["Water", "Rain"],
+      enemy: gameEnemy(45050042, { ngPlus: 3 }),
+      steps: [[27]],
+    },
+    {
+      name: "a Lightning Longsword's two handed R2 on a Small Flying Dragon in water and rain",
+      note: notes.dragon,
+      weapon: "Lightning Longsword",
+      attack: "R2",
+      attributes: { str: 23, dex: 13, int: 10, fai: 10, arc: 10 },
+      buffs: ["Water", "Rain"],
+      enemy: gameEnemy(45050042, { ngPlus: 3 }),
+      hits: [48],
+    },
+    {
+      name: "a Lightning Longsword's two handed charged R2 on a Small Flying Dragon in water and rain",
+      note: notes.dragon,
+      weapon: "Lightning Longsword",
+      attack: "Charged R2",
+      attributes: { str: 23, dex: 13, int: 10, fai: 10, arc: 10 },
+      buffs: ["Water", "Rain"],
+      enemy: gameEnemy(45050042, { ngPlus: 3 }),
+      hits: [89],
+    },
+    {
+      name: "a Lightning Longsword's two handed large riposte on a Small Flying Dragon in water and rain",
+      note: notes.dragon,
+      weapon: "Lightning Longsword",
+      attack: "Large Riposte",
+      attributes: { str: 23, dex: 13, int: 10, fai: 10, arc: 10 },
+      buffs: ["Water", "Rain"],
+      enemy: gameEnemy(45050042, { ngPlus: 3 }),
+      steps: [[58, 470, 346]],
+    },
+    {
+      name: "a Lightning Longsword's two handed R1s on a Small Flying Dragon in rain",
+      note: `${notes.dragon} ${notes.rain}`,
+      weapon: "Lightning Longsword",
+      attack: "R1",
+      attributes: { str: 23, dex: 13, int: 10, fai: 10, arc: 10 },
+      stepLimit: 4,
+      buffs: ["Rain"],
+      enemy: gameEnemy(45050042, { ngPlus: 3 }),
+      steps: [[26], [26], [27], [28]],
+    },
+    {
+      name: "a Lightning Longsword's two handed large riposte on a Small Flying Dragon in rain",
+      note: `${notes.dragon} ${notes.rain}`,
+      weapon: "Lightning Longsword",
+      attack: "Large Riposte",
+      attributes: { str: 23, dex: 13, int: 10, fai: 10, arc: 10 },
+      buffs: ["Rain"],
+      enemy: gameEnemy(45050042, { ngPlus: 3 }),
+      steps: [[55, 470, 331]],
+    },
+    {
+      name: "a Flame Art Longsword's two handed running R1 on a Small Flying Dragon in water and rain",
+      note: notes.flameDragon,
+      weapon: "Flame Art Longsword",
+      attack: "Running R1",
+      attributes: { str: 23, dex: 13, int: 10, fai: 99, arc: 10 },
+      buffs: ["Water", "Rain"],
+      enemy: gameEnemy(45050042, { ngPlus: 3 }),
+      steps: [[35]],
+    },
+    {
+      name: "a Flame Art Longsword's two handed R1s on a Small Flying Dragon in water and rain",
+      note: notes.flameDragon,
+      weapon: "Flame Art Longsword",
+      attack: "R1",
+      attributes: { str: 23, dex: 13, int: 10, fai: 99, arc: 10 },
+      stepLimit: 2,
+      buffs: ["Water", "Rain"],
+      enemy: gameEnemy(45050042, { ngPlus: 3 }),
+      steps: [[30], [31]],
+    },
+    {
+      name: "a Flame Art Longsword's two handed large riposte on a Small Flying Dragon in water and rain",
+      note: notes.flameDragon,
+      weapon: "Flame Art Longsword",
+      attack: "Large Riposte",
+      attributes: { str: 23, dex: 13, int: 10, fai: 99, arc: 10 },
+      buffs: ["Water", "Rain"],
+      enemy: gameEnemy(45050042, { ngPlus: 3 }),
+      steps: [[62, 470, 314]],
+    },
+    {
+      name: "a Flame Art Longsword's two handed R1s on a Small Flying Dragon in rain",
+      note: notes.flameDragon,
+      weapon: "Flame Art Longsword",
+      attack: "R1",
+      attributes: { str: 23, dex: 13, int: 10, fai: 99, arc: 10 },
+      stepLimit: 4,
+      buffs: ["Rain"],
+      enemy: gameEnemy(45050042, { ngPlus: 3 }),
+      steps: [[32], [33], [33], [34]],
+    },
+    {
+      name: "a Flame Art Longsword's two handed charged R2 on a Small Flying Dragon in water and rain",
+      note: notes.flameCharged,
+      weapon: "Flame Art Longsword",
+      attack: "Charged R2",
+      attributes: { str: 23, dex: 13, int: 10, fai: 99, arc: 10 },
+      buffs: ["Water", "Rain"],
+      enemy: gameEnemy(45050042, { ngPlus: 3 }),
+      hits: [88],
+    },
+    {
+      name: "a Flame Art Longsword's two handed charged R2 on a Small Flying Dragon in rain",
+      note: notes.flameCharged,
+      weapon: "Flame Art Longsword",
+      attack: "Charged R2",
+      attributes: { str: 23, dex: 13, int: 10, fai: 99, arc: 10 },
+      buffs: ["Rain"],
+      enemy: gameEnemy(45050042, { ngPlus: 3 }),
+      hits: [94],
+    },
+    {
+      name: "a Flame Art Longsword's two handed large riposte on a Small Flying Dragon in rain",
+      note: notes.flameCharged,
+      weapon: "Flame Art Longsword",
+      attack: "Large Riposte",
+      attributes: { str: 23, dex: 13, int: 10, fai: 99, arc: 10 },
+      buffs: ["Rain"],
+      enemy: gameEnemy(45050042, { ngPlus: 3 }),
+      steps: [[66, 470, 328]],
+    },
+  ]);
 });
