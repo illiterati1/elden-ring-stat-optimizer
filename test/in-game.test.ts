@@ -10357,247 +10357,156 @@ describe("Ashes of War", () => {
     expect(result.attack.stepLabels).toEqual(["Blinkbolt: Twinaxe #1", "#2"]);
   });
 
-  it("matches Dragonform Flame in game", () => {
-    // The Forked-Tongue Hatchet's skill: its flame, twice (as on the NG+1 dummy, below), and its
-    // ground fire, which only burns where the stream hits the ground, so it's shown but not counted.
-    // Tested in game at +25 with 99 in every stat on the training dummy
-    const weapon = getWeapon("Forked-Tongue Hatchet");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(build.attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.notCounted])).toEqual([
-      [262, undefined],
-      [262, undefined],
-      [81, true],
-    ]);
-    expect(build.finalValue).toBe(524);
-  });
+  inGameCases([
+    {
+      name: "Dragonform Flame on a Forked-Tongue Hatchet",
+      note: "The Forked-Tongue Hatchet's skill: its flame, twice (as on the NG+1 dummy, below), and its ground fire, which only burns where the stream hits the ground, so it's shown but not counted. Tested in game at +25 with 99 in every stat on the training dummy",
+      weapon: "Forked-Tongue Hatchet",
+      ash: "Lion's Claw",
+      steps: [[262, 262, 81]],
+      hitProps: [[{ notCounted: false }, { notCounted: false }, { notCounted: true }]],
+      finalValue: 524,
+    },
+  ]);
 
-  it("matches the Icerind Hatchet's Hoarfrost Stomp in game", () => {
-    // Its fixed skill: the ice spikes and the shatter. Tested in game at +25 with 99 in every stat on
-    // the training dummy (damage, stance, and frost)
-    const weapon = getWeapon("Icerind Hatchet");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    expect(
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps![0].map((hit) => [
-        Math.floor(hit.damage),
-        hit.stance,
-        hit.status[AttackPowerType.FROST],
-      ]),
-    ).toEqual([
-      [160, 0, 70],
-      [507, 0, 110],
-    ]);
-  });
+  inGameCases([
+    {
+      name: "the Icerind Hatchet's Hoarfrost Stomp",
+      note: "Its fixed skill: the ice spikes and the shatter. Tested in game at +25 with 99 in every stat on the training dummy (damage, stance, and frost)",
+      weapon: "Icerind Hatchet",
+      ash: "Lion's Claw",
+      hits: [160, 507],
+      stance: [0, 0],
+      exactStatuses: { [AttackPowerType.FROST]: [[70, 110]] },
+    },
+  ]);
 
-  it("matches Hoarfrost Stomp in game", () => {
-    // On a Cold Great Katana +25 on the NG+1 dummy (log 2026-11-27 18-30-14): the ice spikes 166
-    // with 70 frost 45-49 frames into the animation in three casts (47 here, approximate as they
-    // travel), and the shatter 541 with 110 frost 106-108 in (108 here); 30 stamina at 42. With L2
-    // mashed, each recast's animation started 108-111 frames after the last's (110 here). Once the
-    // dummy was frostbitten (25514), 200 and 650 (its 20% more damage taken). A fourth cast, from
-    // idle, hit 70 and 129 frames in: not explained (the dummy further away?)
-    const cold = loggedSkill("Cold Great Katana", "Hoarfrost Stomp");
-    expect(cold).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Hoarfrost Stomp",
+      note: "On a Cold Great Katana +25 on the NG+1 dummy (log 2026-11-27 18-30-14): the ice spikes 166 with 70 frost 45-49 frames into the animation in three casts (47 here, approximate as they travel), and the shatter 541 with 110 frost 106-108 in (108 here); 30 stamina at 42. With L2 mashed, each recast's animation started 108-111 frames after the last's (110 here). Once the dummy was frostbitten (25514), 200 and 650 (its 20% more damage taken). A fourth cast, from idle, hit 70 and 129 frames in: not explained (the dummy further away?)",
+      weapon: "Cold Great Katana",
+      ash: "Hoarfrost Stomp",
       hits: [
         [
           [166, 0],
           [541, 0],
         ],
       ],
-      hitTimes: [[49, 110]],
+      hitFrames: [[49, 110]],
       cycles: [110],
       stamina: [30],
-    });
-    expect(cold.steps[0].map((hit) => hit.status[AttackPowerType.FROST])).toEqual([70, 110]);
-    // On a Keen Clayman's Harpoon +25 on the NG+1 dummy before its negations were set (logs
-    // 2026-11-25 23-47-08 and 23-50-21): 175 and 559 with 70 and 110 frost, the spikes 45-49 and the
-    // shatter 106-108 frames into the animation, 34 stamina; each recast 108-111 after the last
-    const keen = loggedSkill("Clayman's Keen Harpoon", "Hoarfrost Stomp", false);
-    expect(keen).toMatchObject({
-      hits: [
-        [
-          [175, 0],
-          [559, 0],
-        ],
+      statuses: { [AttackPowerType.FROST]: [[70, 110]] },
+      and: [
+        {
+          // On a Keen Clayman's Harpoon +25 on the NG+1 dummy before its negations were set (logs
+          // 2026-11-25 23-47-08 and 23-50-21): 175 and 559 with 70 and 110 frost, the spikes 45-49 and the
+          // shatter 106-108 frames into the animation, 34 stamina; each recast 108-111 after the last
+          weapon: "Clayman's Keen Harpoon",
+          ash: "Hoarfrost Stomp",
+          negations: false,
+          hits: [
+            [
+              [175, 0],
+              [559, 0],
+            ],
+          ],
+          hitFrames: [[49, 110]],
+          cycles: [110],
+          stamina: [34],
+        },
+        {
+          // On a Quality Dagger +25 with the Shattered Stone Talisman (×1.1 for kicks) and Divine Bird
+          // Warrior Greaves (×1.05), on the NG+1 dummy (log 2026-11-30 18-31-52, two casts): the ice
+          // spikes 180 with 70 frost 49 frames into the animation, the shatter 592 with 110 frost 108 in,
+          // 30 stamina at 42. Recast 109 frames in (L2 pressed once, at 50), and both its hits landed
+          // (unlike the Icerind Hatchet's at 109): its spikes 48 frames in, its shatter 104 by the logger's
+          // count, 118 by wall clock, with the dummy frostbitten (25514) by it
+          weapon: "Quality Dagger",
+          ash: "Hoarfrost Stomp",
+          buffs: ["Shattered Stone Talisman", "Divine Bird Warrior Greaves"],
+          damages: [[180, 592]],
+          statuses: { [AttackPowerType.FROST]: [[70, 110]] },
+          stamina: [30],
+          cycles: [110],
+        },
       ],
-      hitTimes: [[49, 110]],
-      cycles: [110],
-      stamina: [34],
-    });
-    // On a Quality Dagger +25 with the Shattered Stone Talisman (×1.1 for kicks) and Divine Bird
-    // Warrior Greaves (×1.05), on the NG+1 dummy (log 2026-11-30 18-31-52, two casts): the ice
-    // spikes 180 with 70 frost 49 frames into the animation, the shatter 592 with 110 frost 108 in,
-    // 30 stamina at 42. Recast 109 frames in (L2 pressed once, at 50), and both its hits landed
-    // (unlike the Icerind Hatchet's at 109): its spikes 48 frames in, its shatter 104 by the logger's
-    // count, 118 by wall clock, with the dummy frostbitten (25514) by it
-    const buffList = gameBuffs() as Buff[];
-    const kicks = ["Shattered Stone Talisman", "Divine Bird Warrior Greaves"].map(
-      (name) => buffList.find((buff) => buff.name === name)!,
-    );
-    const { attack, build } = onNg1Dummy("Quality Dagger", "Hoarfrost Stomp", true, kicks);
-    expect(
-      build.attackSteps![0].map((hit) => [hit.damage, hit.status[AttackPowerType.FROST]]),
-    ).toEqual([
-      [180, 70],
-      [592, 110],
-    ]);
-    expect(attack.stamina).toEqual([30]);
-    expect(attack.cycleTimes!.map(frames)).toEqual([110]);
-  });
+    },
+  ]);
 
-  it("matches the Ripple Crescent Halberd's Spinning Slash in game", () => {
-    // Its fixed skill, the Spinning Slash chain. Tested in game at +25 with 99 in every stat on a 123.2
-    // defense target with Fire Grease: 659, then 338 and 695
-    const weapon = getWeapon("Ripple Crescent Halberd");
-    const grease = getBuffEffects(
-      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Fire Grease"),
-      3,
-    );
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    expect(
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-        buffs: grease,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
-      ),
-    ).toEqual([
-      [[659, 11.5]],
-      [
-        [338, 3.8],
-        [695, 11.5],
-      ],
-    ]);
-  });
+  inGameCases([
+    {
+      name: "the Ripple Crescent Halberd's Spinning Slash",
+      note: "Its fixed skill, the Spinning Slash chain. Tested in game at +25 with 99 in every stat on a 123.2 defense target with Fire Grease: 659, then 338 and 695",
+      weapon: "Ripple Crescent Halberd",
+      ash: "Lion's Claw",
+      buffs: ["Fire Grease"],
+      steps: [[659], [338, 695]],
+      stances: [[11.5], [3.8, 11.5]],
+      roundStance: true,
+    },
+  ]);
 
-  it("matches the Ripple Blade's Wild Strikes in game", () => {
-    // Its fixed skill: its loop, and its R1 or R2 follow-up. Tested in game at +25 with 99 in every stat on the
-    // training dummy, and with Fire Grease
-    const weapon = getWeapon("Ripple Blade");
-    const grease = getBuffEffects(
-      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Fire Grease"),
-      3,
-    );
-    const versions = (buffs: BuffEffect[]) =>
-      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-        if (!ash || !("attack" in ash)) throw new Error();
-        return [
-          variant?.short,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses: Object.fromEntries(
-              allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-            ),
-            physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-            buffs,
-          }).attackSteps!.map((step) => step.map((hit) => [Math.floor(hit.damage), hit.stance])),
-        ];
-      });
-    const strikes = [
-      [767, 5],
-      [720, 5],
-    ];
-    // The loop and each follow-up on its own
-    expect(versions([])).toEqual([
-      ["Wild Strikes", [strikes]],
-      [
-        "R1 follow-up",
-        [
-          [
-            [257, 5],
-            [1123, 20],
-          ],
-        ],
-      ],
-      [
-        "R2 follow-up",
-        [
-          [
-            [257, 5],
-            [1492, 30],
-          ],
-        ],
-      ],
-    ]);
-    const greasedStrikes = [
-      [787, 5],
-      [739, 5],
-    ];
-    expect(versions(grease)).toEqual([
-      ["Wild Strikes", [greasedStrikes]],
-      [
-        "R1 follow-up",
-        [
-          [
-            [277, 5],
-            [1143, 20],
-          ],
-        ],
-      ],
-      [
-        "R2 follow-up",
-        [
-          [
-            [277, 5],
-            [1511, 30],
-          ],
-        ],
-      ],
+  inGameCases([
+    {
+      name: "the Ripple Blade's Wild Strikes loop",
+      note: "Its fixed skill: its loop, and its R1 or R2 follow-up. Tested in game at +25 with 99 in every stat on the training dummy, and with Fire Grease",
+      weapon: "Ripple Blade",
+      ash: "Wild Strikes",
+      steps: [[767, 720]],
+      stances: [[5, 5]],
+    },
+    {
+      name: "the Ripple Blade's Wild Strikes R1 follow-up",
+      note: "Its fixed skill: its loop, and its R1 or R2 follow-up. Tested in game at +25 with 99 in every stat on the training dummy, and with Fire Grease",
+      weapon: "Ripple Blade",
+      ash: { ash: "Wild Strikes", followUp: "R1" },
+      steps: [[257, 1123]],
+      stances: [[5, 20]],
+    },
+    {
+      name: "the Ripple Blade's Wild Strikes R2 follow-up",
+      note: "Its fixed skill: its loop, and its R1 or R2 follow-up. Tested in game at +25 with 99 in every stat on the training dummy, and with Fire Grease",
+      weapon: "Ripple Blade",
+      ash: { ash: "Wild Strikes", followUp: "R2" },
+      steps: [[257, 1492]],
+      stances: [[5, 30]],
+    },
+    {
+      name: "the Ripple Blade's Wild Strikes loop with Fire Grease",
+      note: "Its fixed skill: its loop, and its R1 or R2 follow-up. Tested in game at +25 with 99 in every stat on the training dummy, and with Fire Grease",
+      weapon: "Ripple Blade",
+      ash: "Wild Strikes",
+      buffs: ["Fire Grease"],
+      steps: [[787, 739]],
+      stances: [[5, 5]],
+    },
+    {
+      name: "the Ripple Blade's Wild Strikes R1 follow-up with Fire Grease",
+      note: "Its fixed skill: its loop, and its R1 or R2 follow-up. Tested in game at +25 with 99 in every stat on the training dummy, and with Fire Grease",
+      weapon: "Ripple Blade",
+      ash: { ash: "Wild Strikes", followUp: "R1" },
+      buffs: ["Fire Grease"],
+      steps: [[277, 1143]],
+      stances: [[5, 20]],
+    },
+    {
+      name: "the Ripple Blade's Wild Strikes R2 follow-up with Fire Grease",
+      note: "Its fixed skill: its loop, and its R1 or R2 follow-up. Tested in game at +25 with 99 in every stat on the training dummy, and with Fire Grease",
+      weapon: "Ripple Blade",
+      ash: { ash: "Wild Strikes", followUp: "R2" },
+      buffs: ["Fire Grease"],
+      steps: [[277, 1511]],
+      stances: [[5, 30]],
+    },
+  ]);
+
+  it("has the Ripple Blade's Wild Strikes as a loop and two follow-ups", () => {
+    const variants = getAshAttacks(getWeapon("Ripple Blade"), "Lion's Claw", false);
+    expect(variants.map(({ variant }) => variant?.short)).toEqual([
+      "Wild Strikes",
+      "R1 follow-up",
+      "R2 follow-up",
     ]);
   });
 
