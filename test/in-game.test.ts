@@ -20787,7 +20787,6 @@ describe("powerstance off hand weapons", () => {
     // an Uchigatana +25 with a Wakizashi +25 in the left hand, 99 in every stat, does 464 + 551 on
     // the training dummy, with 6.4 stance
     const weapon = getWeapon("Uchigatana");
-    const wakizashi = getWeapon("Wakizashi");
     const attack = withOffhandRows(
       getAttackData(weapon, "Powerstance L1", false, 0.5)!,
       "Uchigatana",
@@ -20797,88 +20796,6 @@ describe("powerstance off hand weapons", () => {
       [115, true],
       [100, false],
     ]);
-    const steps = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      offhand: {
-        weapon: wakizashi,
-        regularUpgradeLevel: 25,
-        stanceBase: movesets["Wakizashi"]!.stance,
-      },
-      attack,
-    }).attackSteps!;
-    expect(steps[0].map((hit) => [Math.floor(hit.damage), hit.stance])).toEqual([
-      [464, 2.4],
-      [551, 4],
-    ]);
-    // A Main-gauche's in the left hand with a thrusting sword are the same as the Rapier's. Tested
-    // in game: a Rapier +25 with a Main-gauche +25, 99 in every stat, on the training dummy
-    const mainGauche = optimizeBuild({
-      weapon: getWeapon("Rapier"),
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      offhand: {
-        weapon: getWeapon("Main-gauche"),
-        regularUpgradeLevel: 25,
-        stanceBase: movesets["Main-gauche"]!.stance,
-      },
-      attack: withOffhandRows(
-        getAttackData(getWeapon("Rapier"), "Powerstance L1", false, 0.5)!,
-        "Rapier",
-        "Main-gauche",
-      ),
-    }).attackSteps!;
-    expect(
-      mainGauche.map((step) => step.map((hit) => [Math.floor(hit.damage), hit.stance])),
-    ).toEqual([
-      [
-        [320, 1.8],
-        [377, 2.4],
-      ],
-      [
-        [352, 2.4],
-        [362, 2.4],
-        [393, 2.4],
-      ],
-      [
-        [315, 1.8],
-        [398, 2.4],
-      ],
-      [
-        [341, 3.6],
-        [428, 2.4],
-        [363, 3.6],
-      ],
-    ]);
-    // Each hit shows its own stamina (its attack windows'): the Rapier's 5 a swing, and the
-    // Main-gauche's own 3 (3.3, rounded down)
-    expect(mainGauche.map((step) => step.map((hit) => hit.stamina))).toEqual([
-      [3, 5],
-      [5, 5, 5],
-      [3, 5],
-      [3, 5, 3],
-    ]);
     // Weapons of the same class share rows, so only the stamina changes: a Broadsword's swings cost
     // its own 12 (12.36 at its staminaConsumptionRate, rounded down)
     const longsword = getAttackData(getWeapon("Longsword"), "Powerstance L1", false, 0.5)!;
@@ -20886,6 +20803,57 @@ describe("powerstance off hand weapons", () => {
     expect(withBroadsword.steps).toEqual(longsword.steps);
     expect(withBroadsword.hitStamina![0]).toEqual([12, 12]);
   });
+
+  inGameCases([
+    {
+      name: "an Uchigatana's powerstance L1 with a Wakizashi",
+      note: "The right hand weapon's animations decide the hits, but each hand's weapon has its own rows: a Wakizashi's L1 #1 with a katana is 115 (stance 80), not the katana's 90 (40). Tested in game: an Uchigatana +25 with a Wakizashi +25 in the left hand, 99 in every stat, does 464 + 551 on the training dummy, with 6.4 stance",
+      weapon: "Uchigatana",
+      attack: "Powerstance L1",
+      chainWeight: 0.5,
+      offhand: { weapon: "Wakizashi", rows: true },
+      hits: [464, 551],
+      stance: [2.4, 4],
+    },
+    {
+      name: "a Rapier's powerstance L1 with a Main-gauche",
+      note: "A Main-gauche's in the left hand with a thrusting sword are the same as the Rapier's. Tested in game: a Rapier +25 with a Main-gauche +25, 99 in every stat, on the training dummy Each hit shows its own stamina (its attack windows'): the Rapier's 5 a swing, and the Main-gauche's own 3 (3.3, rounded down)",
+      weapon: "Rapier",
+      attack: "Powerstance L1",
+      chainWeight: 0.5,
+      offhand: { weapon: "Main-gauche", rows: true },
+      steps: [
+        [320, 377],
+        [352, 362, 393],
+        [315, 398],
+        [341, 428, 363],
+      ],
+      stances: [
+        [1.8, 2.4],
+        [2.4, 2.4, 2.4],
+        [1.8, 2.4],
+        [3.6, 2.4, 3.6],
+      ],
+      staminas: [
+        [3, 5],
+        [5, 5, 5],
+        [3, 5],
+        [3, 5, 3],
+      ],
+    },
+    {
+      name: "the Longsword's mounted R1 chain on Elden Beast",
+      note: "One handed at +25 with 99 in every stat, 497 damage on Elden Beast (121.7 defense, 10% physical negation, as the enemy picker rounds it): its motion value 110",
+      weapon: "Longsword",
+      attack: "Mounted R1/L1",
+      chainWeight: 0.5,
+      enemy: {
+        defense: 122,
+        physicalNegation: { standard: 10, slash: 10, strike: 10, pierce: 10 },
+      },
+      firstHits: [497, 497, 497],
+    },
+  ]);
 
   it("repeats R2s at their own cancel, even when an R1's is as early", () => {
     // The Broadsword's R2 2 can be cancelled into an R1 or an R2 at 0.933s (2 frames early, see
@@ -20989,25 +20957,6 @@ describe("powerstance off hand weapons", () => {
     }
     expect(frames.slice(0, 4)).toEqual([26, 66, 104, 172]);
     expect(attackTimingNotes["Mounted R1/L1"]).toBeUndefined();
-    // One handed at +25 with 99 in every stat, 497 damage on Elden Beast (121.7 defense, 10%
-    // physical negation, as the enemy picker rounds it): its motion value 110
-    const build = optimizeBuild({
-      weapon: getWeapon("Longsword"),
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 122, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 10, slash: 10, strike: 10, pierce: 10 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: data,
-    });
-    expect(build.attackSteps!.map((step) => Math.floor(step[0].damage))).toEqual([497, 497, 497]);
   });
 
   it("repeats mounted R2s with R2, like charged R2s on foot", () => {
@@ -21366,25 +21315,6 @@ describe("timing coverage", () => {
       dagger("Rolling R1").map((time) => Math.round((time - 42 / 60) * 6000)),
     );
     expect(dagger("Crouching R1")[0] * 60).toBeCloseTo(18 + 18, 0);
-    const daggerBuild = optimizeBuild({
-      weapon: getWeapon("Dagger"),
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(getWeapon("Dagger"), "Crouching R1", false, 0.5)!,
-    });
-    expect(daggerBuild.attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance])).toEqual([
-      [297, 3],
-    ]);
     expect(
       getAttackData(getWeapon("Dagger"), "Crouching R1", false, 0.5)!.cycleTimes![0] * 60,
     ).toBeCloseTo(56, 0);
@@ -21396,25 +21326,6 @@ describe("timing coverage", () => {
     const longsword = getAttackData(getWeapon("Longsword"), "Crouching R1", false, 0.5)!;
     expect(longsword.stepTimes![0].hits[0] * 60).toBeCloseTo(24 + 18, 0);
     expect(longsword.cycleTimes![0] * 60).toBeCloseTo(70, 0);
-    const longswordBuild = optimizeBuild({
-      weapon: getWeapon("Longsword"),
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: longsword,
-    });
-    expect(
-      longswordBuild.attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance]),
-    ).toEqual([[429, 5]]);
     // Two Daggers, powerstance crouching L1, crouch, crouching L1 (press 576, stamina taken 598 and
     // 665): the hits 22 after the press and the next ones 67 after the first (68 here, attacking at
     // the crouch's flag 16, which presser.exe confirmed for the crouching R1; its rolling L1's hits). At +25 (both) with 99 in every stat on the training dummy, 544 damage and 3.6 stance, the
@@ -21427,89 +21338,6 @@ describe("timing coverage", () => {
     )!;
     expect(pairedCrouching.stepTimes![0].hits[0] * 60).toBeCloseTo(22 + 18, 0);
     expect(pairedCrouching.cycleTimes![0] * 60).toBeCloseTo(68, 0);
-    const pairedBuild = optimizeBuild({
-      weapon: getWeapon("Dagger"),
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: pairedCrouching,
-      offhand: {
-        weapon: getWeapon("Dagger"),
-        regularUpgradeLevel: 25,
-        stanceBase: movesets[getWeapon("Dagger").weaponName].stance,
-      },
-    });
-    expect(pairedBuild.attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance])).toEqual([
-      [272, 1.8],
-      [272, 1.8],
-    ]);
-    // Weapons whose own file has their rolling attack but only their class's file a crouching one
-    // play the rolling attack, as do crouching animations with no hits (only effects). At +25 (+10
-    // somber) with 99 in every stat on the training dummy: the two handed Falx's crouching R1 hits
-    // twice for 440 (its rolling R1's two hits, not its class's crouching R1's one); the Dark Moon
-    // Greatsword's 627 damage and 10.175 stance one handed, 683 and 13.2 two handed; the powerstance
-    // Sword Lance's crouching L1 910 and 6.6 (448 and 462 here, 3.3 each)
-    const crouchingDamage = (
-      name: string,
-      attackName: AttackChoice,
-      twoHanding: boolean,
-      powerstance = false,
-    ) => {
-      const weapon = getWeapon(name);
-      const attack = getAttackData(weapon, attackName, twoHanding, 0.5)!;
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack,
-        ...(powerstance && {
-          offhand: {
-            weapon,
-            regularUpgradeLevel: 25,
-            stanceBase: movesets[weapon.weaponName].stance,
-          },
-        }),
-      }).attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance]);
-    };
-    expect(crouchingDamage("Falx", "Crouching R1", true)).toEqual([
-      [440, 3],
-      [440, 3],
-    ]);
-    expect(crouchingDamage("Dark Moon Greatsword", "Crouching R1", false)).toEqual([[627, 10.175]]);
-    expect(crouchingDamage("Dark Moon Greatsword", "Crouching R1", true)).toEqual([[683, 13.2]]);
-    expect(crouchingDamage("Sword Lance", "Powerstance Crouching L1", false, true)).toEqual([
-      [448, 3.3],
-      [462, 3.3],
-    ]);
-    // Two handed, their own rolling R1's two hits rather than their class's crouching R1's one: the
-    // Starscourge Greatsword +10, 2 hits of 746; the Ornamental Straight Sword +25, 2 of 379
-    expect(crouchingDamage("Starscourge Greatsword", "Crouching R1", true)).toEqual([
-      [746, 5.4],
-      [746, 5.4],
-    ]);
-    expect(crouchingDamage("Ornamental Straight Sword", "Crouching R1", true)).toEqual([
-      [379, 3],
-      [379, 3],
-    ]);
     // One handed Broadsword, its own rolling R1 too (its class's crouching R1 would hit at 24):
     // crouching R1, crouch, crouching R1 (press 720, stamina taken 739, L3 753, press 796, stamina
     // taken 815): 19 after the press, 20 here, and 76 apart; here it crouches at its flag 32, 56
@@ -21519,6 +21347,96 @@ describe("timing coverage", () => {
     expect(broadsword.stepTimes![0].hits[0] * 60).toBeCloseTo(20 + 18, 0);
     expect(broadsword.cycleTimes![0] * 60).toBeCloseTo(74, 0);
   });
+
+  inGameCases([
+    {
+      name: "a Dagger's crouching R1",
+      note: "Weapons without a crouching animation of their own (most) are assumed to play the rolling one. One handed Dagger, crouching R1, crouch, crouching R1 (stamina taken 385, 441, 499): 56 and 58 apart; here it crouches at its flag 32, 38 after the press, and attacks 16 into the crouch, 56. Crouching R1 from a crouch (press 368, stamina taken 385, hit 387): 19 after the press, 19 here; at +25 with 99 in every stat on the training dummy, 297 damage and 3 stance, as its rolling R1 here",
+      weapon: "Dagger",
+      attack: "Crouching R1",
+      chainWeight: 0.5,
+      steps: [[297]],
+      stances: [[3]],
+    },
+    {
+      name: "a Longsword's crouching R1",
+      note: "One handed Longsword, its own crouching animation (030310): crouching R1, crouch, crouching R1 (press 942, stamina taken 966 and 1037): the hit 24 after the press, as here, and the next one 71 after the first; here it crouches at its flag 32, 52 after the press, and attacks 16 into the crouch, 70 (1 early). At +25 with 99 in every stat on the training dummy, 429 damage and 5 stance, as here",
+      weapon: "Longsword",
+      attack: "Crouching R1",
+      chainWeight: 0.5,
+      steps: [[429]],
+      stances: [[5]],
+    },
+    {
+      name: "two Daggers' powerstance crouching L1",
+      note: "Two Daggers, powerstance crouching L1, crouch, crouching L1 (press 576, stamina taken 598 and 665): the hits 22 after the press and the next ones 67 after the first (68 here, attacking at the crouch's flag 16, which presser.exe confirmed for the crouching R1; its rolling L1's hits). At +25 (both) with 99 in every stat on the training dummy, 544 damage and 3.6 stance, the two daggers' 272 and 1.8 each here",
+      weapon: "Dagger",
+      attack: "Powerstance Crouching L1",
+      chainWeight: 0.5,
+      offhand: { weapon: "Dagger" },
+      steps: [[272, 272]],
+      stances: [[1.8, 1.8]],
+    },
+    {
+      name: "the Falx's two handed crouching R1",
+      note: "Weapons whose own file has their rolling attack but only their class's file a crouching one play the rolling attack, as do crouching animations with no hits (only effects). At +25 (+10 somber) with 99 in every stat on the training dummy: the two handed Falx's crouching R1 hits twice for 440 (its rolling R1's two hits, not its class's crouching R1's one); the Dark Moon Greatsword's 627 damage and 10.175 stance one handed, 683 and 13.2 two handed; the powerstance Sword Lance's crouching L1 910 and 6.6 (448 and 462 here, 3.3 each)",
+      weapon: "Falx",
+      twoHanding: true,
+      attack: "Crouching R1",
+      chainWeight: 0.5,
+      steps: [[440, 440]],
+      stances: [[3, 3]],
+    },
+    {
+      name: "the Dark Moon Greatsword's one handed crouching R1",
+      note: "Weapons whose own file has their rolling attack but only their class's file a crouching one play the rolling attack, as do crouching animations with no hits (only effects). At +25 (+10 somber) with 99 in every stat on the training dummy: the two handed Falx's crouching R1 hits twice for 440 (its rolling R1's two hits, not its class's crouching R1's one); the Dark Moon Greatsword's 627 damage and 10.175 stance one handed, 683 and 13.2 two handed; the powerstance Sword Lance's crouching L1 910 and 6.6 (448 and 462 here, 3.3 each)",
+      weapon: "Dark Moon Greatsword",
+      attack: "Crouching R1",
+      chainWeight: 0.5,
+      steps: [[627]],
+      stances: [[10.175]],
+    },
+    {
+      name: "the Dark Moon Greatsword's two handed crouching R1",
+      note: "Weapons whose own file has their rolling attack but only their class's file a crouching one play the rolling attack, as do crouching animations with no hits (only effects). At +25 (+10 somber) with 99 in every stat on the training dummy: the two handed Falx's crouching R1 hits twice for 440 (its rolling R1's two hits, not its class's crouching R1's one); the Dark Moon Greatsword's 627 damage and 10.175 stance one handed, 683 and 13.2 two handed; the powerstance Sword Lance's crouching L1 910 and 6.6 (448 and 462 here, 3.3 each)",
+      weapon: "Dark Moon Greatsword",
+      twoHanding: true,
+      attack: "Crouching R1",
+      chainWeight: 0.5,
+      steps: [[683]],
+      stances: [[13.2]],
+    },
+    {
+      name: "the Sword Lance's powerstance crouching L1",
+      note: "Weapons whose own file has their rolling attack but only their class's file a crouching one play the rolling attack, as do crouching animations with no hits (only effects). At +25 (+10 somber) with 99 in every stat on the training dummy: the two handed Falx's crouching R1 hits twice for 440 (its rolling R1's two hits, not its class's crouching R1's one); the Dark Moon Greatsword's 627 damage and 10.175 stance one handed, 683 and 13.2 two handed; the powerstance Sword Lance's crouching L1 910 and 6.6 (448 and 462 here, 3.3 each)",
+      weapon: "Sword Lance",
+      attack: "Powerstance Crouching L1",
+      chainWeight: 0.5,
+      offhand: { weapon: "Sword Lance" },
+      steps: [[448, 462]],
+      stances: [[3.3, 3.3]],
+    },
+    {
+      name: "the Starscourge Greatsword's two handed crouching R1",
+      note: "Two handed, their own rolling R1's two hits rather than their class's crouching R1's one: the Starscourge Greatsword +10, 2 hits of 746; the Ornamental Straight Sword +25, 2 of 379",
+      weapon: "Starscourge Greatsword",
+      twoHanding: true,
+      attack: "Crouching R1",
+      chainWeight: 0.5,
+      steps: [[746, 746]],
+      stances: [[5.4, 5.4]],
+    },
+    {
+      name: "the Ornamental Straight Sword's two handed crouching R1",
+      note: "Two handed, their own rolling R1's two hits rather than their class's crouching R1's one: the Starscourge Greatsword +10, 2 hits of 746; the Ornamental Straight Sword +25, 2 of 379",
+      weapon: "Ornamental Straight Sword",
+      twoHanding: true,
+      attack: "Crouching R1",
+      chainWeight: 0.5,
+      steps: [[379, 379]],
+      stances: [[3, 3]],
+    },
+  ]);
 
   it("leaves out catalysts' jumping R1s (a jumping cast)", () => {
     expect(getAttackData(getWeapon("Glintstone Staff"), "Jumping R1", false, 0.5)).toBeUndefined();
