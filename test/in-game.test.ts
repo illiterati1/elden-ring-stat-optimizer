@@ -10803,14 +10803,13 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Blinkbolt: Twinaxe on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-05-16, +10, one handed, five #1s and three #2s):
-    // #1's lightning 237 38-39 frames into its animation (38 here), 23 stamina and 8 FP at 38; #2 (R2)
-    // 54-56 frames into #1 (54 here), its 6 axes 145, 159, 283, 290, 312 and 369 with 5 stance each,
-    // 30-31, 37-38, 42-43, 49-50, 57 and 63-64 frames into it (30, 38, 42, 48, 56 and 62 here; the
-    // second fitted, HIT_TIME_FITS), 6 stamina each and 10 FP. Rolled out 95 frames into #2 (96
-    // here) and 76 into #1, not mashed (76)
-    expect(loggedOnNg1Dummy("Death Knight's Twin Axes", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Blinkbolt: Twinaxe on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-05-16, +10, one handed, five #1s and three #2s): #1's lightning 237 38-39 frames into its animation (38 here), 23 stamina and 8 FP at 38; #2 (R2) 54-56 frames into #1 (54 here), its 6 axes 145, 159, 283, 290, 312 and 369 with 5 stance each, 30-31, 37-38, 42-43, 49-50, 57 and 63-64 frames into it (30, 38, 42, 48, 56 and 62 here; the second fitted, HIT_TIME_FITS), 6 stamina each and 10 FP. Rolled out 95 frames into #2 (96 here) and 76 into #1, not mashed (76)",
+      weapon: "Death Knight's Twin Axes",
+      ash: "Lion's Claw",
+
       hits: [
         [[237, 0]],
         [
@@ -10826,16 +10825,16 @@ describe("Ashes of War", () => {
       stamina: [23, 36],
       cycles: [54, 100],
       rolls: [76, 96],
-    });
-  });
+    },
+  ]);
 
-  it("matches Dragonform Flame on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-06-11, the Forked-Tongue Hatchet +25, one handed,
-    // nine casts): its flame 289 59 frames into the animation (58 here), then again 144-166 (150
-    // here, fitted: HIT_TIME_FITS) in each of the six casts not rolled out of first, 11 stamina and 14
-    // FP at 58; one cast aimed at the ground burned it 4 times with its ground fire instead, 81 each
-    // (not counted). Recast 218 frames in (218 here); rolled out 120 frames in (120)
-    expect(loggedOnNg1Dummy("Forked-Tongue Hatchet", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Dragonform Flame on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-06-11, the Forked-Tongue Hatchet +25, one handed, nine casts): its flame 289 59 frames into the animation (58 here), then again 144-166 (150 here, fitted: HIT_TIME_FITS) in each of the six casts not rolled out of first, 11 stamina and 14 FP at 58; one cast aimed at the ground burned it 4 times with its ground fire instead, 81 each (not counted). Recast 218 frames in (218 here); rolled out 120 frames in (120)",
+      weapon: "Forked-Tongue Hatchet",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [289, 0],
@@ -10847,8 +10846,8 @@ describe("Ashes of War", () => {
       stamina: [11],
       cycles: [218],
       rolls: [120],
-    });
-  });
+    },
+  ]);
 
   it("matches the Icerind Hatchet's Hoarfrost Stomp on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-29 13-07-33, +10, one handed, five casts): its ice
@@ -10873,12 +10872,13 @@ describe("Ashes of War", () => {
     expect(stomp.steps[0].map((hit) => hit.status[AttackPowerType.FROST])).toEqual([70, 110]);
   });
 
-  it("matches Rosus's Summons on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-08-19, Rosus' Axe +10, one handed, three casts):
-    // its swing 726 with 7.5 stance 92 frames into the animation (91 here), then its 3 skeletons 824
-    // with 7.5 each, 102-103, 116-117 and 129-131 frames in (fitted: HIT_TIME_FITS), 22 stamina at 91
-    // and 15 FP; recast 181 frames in (181 here); rolled out 145 frames in (145)
-    expect(loggedOnNg1Dummy("Rosus' Axe", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Rosus's Summons on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-08-19, Rosus' Axe +10, one handed, three casts): its swing 726 with 7.5 stance 92 frames into the animation (91 here), then its 3 skeletons 824 with 7.5 each, 102-103, 116-117 and 129-131 frames in (fitted: HIT_TIME_FITS), 22 stamina at 91 and 15 FP; recast 181 frames in (181 here); rolled out 145 frames in (145)",
+      weapon: "Rosus' Axe",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [824, 7.5],
@@ -10891,19 +10891,16 @@ describe("Ashes of War", () => {
       stamina: [22],
       cycles: [181],
       rolls: [145],
-    });
-  });
+    },
+  ]);
 
-  it("matches Thunderstorm on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-08-49, the Stormhawk Axe +10, one handed, the
-    // chain four times, L2 pressed again after each step): #1's whirlwinds 439, 476 and 537 with 9.5
-    // stance each, 51-52, 89-90 and 131-132 frames into it (51, 90 and 131 here), 11 stamina at each
-    // window, 48, 86 and 128, and 19 FP; #2 136 frames into #1 (137 here), 552 and 592 with 9.5 at 54
-    // and 75-76 (53 and 75), 11 stamina at 50 and 71, 12 FP; #3 79-80 frames into #2 (80), 607 and 623
-    // with 9.5 at 54 and 75 (53 and 75), 11 and 14 stamina at 49 and 73, 12 FP; #1 again 124-125
-    // frames into #3 (126). Rolled out 148 frames into #1 (149), 97 into #2 (98; 103 once, mashed
-    // early) and 105 into #3 (106)
-    expect(loggedOnNg1Dummy("Stormhawk Axe", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Thunderstorm on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-08-49, the Stormhawk Axe +10, one handed, the chain four times, L2 pressed again after each step): #1's whirlwinds 439, 476 and 537 with 9.5 stance each, 51-52, 89-90 and 131-132 frames into it (51, 90 and 131 here), 11 stamina at each window, 48, 86 and 128, and 19 FP; #2 136 frames into #1 (137 here), 552 and 592 with 9.5 at 54 and 75-76 (53 and 75), 11 stamina at 50 and 71, 12 FP; #3 79-80 frames into #2 (80), 607 and 623 with 9.5 at 54 and 75 (53 and 75), 11 and 14 stamina at 49 and 73, 12 FP; #1 again 124-125 frames into #3 (126). Rolled out 148 frames into #1 (149), 97 into #2 (98; 103 once, mashed early) and 105 into #3 (106)",
+      weapon: "Stormhawk Axe",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [439, 9.5],
@@ -10927,20 +10924,16 @@ describe("Ashes of War", () => {
       stamina: [33, 22, 25],
       cycles: [137, 80, 126],
       rolls: [149, 98, 106],
-    });
-  });
+    },
+  ]);
 
-  it("matches I Command Thee, Kneel! on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-10-26, the Axe of Godrick +10, one handed, six
-    // #1s and four #2s; by wall clock where the log's frame count fell behind). From a few steps
-    // away: #1's shockwaves 809 and 827 with 8.25 stance each 72-73 and 126 frames into it (73 and
-    // 125 here), 30 stamina at each axe window, 63 and 116-119, and 15 FP; #2 144-145 frames into #1
-    // (145 here), its shockwave 1572 with 8.25 89-91 frames in (88 here), 30 stamina; #1 again 167
-    // frames into #2 (168). Point blank the axe hits instead, 673 with 8.25 each time: #1's 63-64 and
-    // 118-119 frames in, #2's 80 (its window opens at 82). Rolled out 94 frames into #1 (its early
-    // roll's 95 here) and 182 (183)
-    const kneel = loggedOnNg1Dummy("Axe of Godrick", "Lion's Claw");
-    expect(kneel).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "I Command Thee, Kneel! on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-10-26, the Axe of Godrick +10, one handed, six #1s and four #2s; by wall clock where the log's frame count fell behind). From a few steps away: #1's shockwaves 809 and 827 with 8.25 stance each 72-73 and 126 frames into it (73 and 125 here), 30 stamina at each axe window, 63 and 116-119, and 15 FP; #2 144-145 frames into #1 (145 here), its shockwave 1572 with 8.25 89-91 frames in (88 here), 30 stamina; #1 again 167 frames into #2 (168). Point blank the axe hits instead, 673 with 8.25 each time: #1's 63-64 and 118-119 frames in, #2's 80 (its window opens at 82). Rolled out 94 frames into #1 (its early roll's 95 here) and 182 (183)",
+      weapon: "Axe of Godrick",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [809, 8.25],
@@ -10952,17 +10945,16 @@ describe("Ashes of War", () => {
       stamina: [60, 30],
       cycles: [145, 168],
       rolls: [183, 150],
-    });
-  });
+    },
+  ]);
 
-  it("matches Blinkbolt: Long-hafted Axe on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-12-40, the Death Knight's Longhaft Axe +10, one
-    // handed, six #1s and three #2s): #1's lightning 237 38-41 frames into its animation (44 once; 38
-    // here), 22 stamina at 37-38; #2 (R2) 54 frames into #1 at the earliest (54 here), its swing 1408
-    // with 22 stance 55 frames in (54 here) and its bolt 495 with 10 at 71 (fitted: HIT_TIME_FITS),
-    // 35 stamina at 54. #1 recast 73 frames into #1 (its L2 cancel's 70 plus 2). Rolled out 77 frames
-    // into #1 (76 here) and 96 into #2 (96)
-    expect(loggedOnNg1Dummy("Death Knight's Longhaft Axe", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Blinkbolt: Long-hafted Axe on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-12-40, the Death Knight's Longhaft Axe +10, one handed, six #1s and three #2s): #1's lightning 237 38-41 frames into its animation (44 once; 38 here), 22 stamina at 37-38; #2 (R2) 54 frames into #1 at the earliest (54 here), its swing 1408 with 22 stance 55 frames in (54 here) and its bolt 495 with 10 at 71 (fitted: HIT_TIME_FITS), 35 stamina at 54. #1 recast 73 frames into #1 (its L2 cancel's 70 plus 2). Rolled out 77 frames into #1 (76 here) and 96 into #2 (96)",
+      weapon: "Death Knight's Longhaft Axe",
+      ash: "Lion's Claw",
+
       hits: [
         [[237, 0]],
         [
@@ -10974,8 +10966,8 @@ describe("Ashes of War", () => {
       stamina: [22, 35],
       cycles: [54, 100],
       rolls: [76, 96],
-    });
-  });
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -11024,21 +11016,20 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Oracular Bubble on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-16-14, the Envoy's Horn +10, one handed, L2
-    // pressed again after each cast): its bubble 834 with 5.2 stance 87 and 97 frames into its
-    // animation (40000; 92 here, fitted: HIT_TIME_FITS), 9 stamina and 6 FP at 68-69; recast, 40010
-    // 103 frames into it (102 here), its bubble 73-83 frames in (79), 9 stamina at 54; then 40020 88
-    // frames into 40010 (88), its bubble 85 in (85), 9 stamina at 56; then 40010 again 92 frames into
-    // 40020 (92). Rolled out 94 frames into 40010 (94)
-    expect(loggedOnNg1Dummy("Envoy's Horn", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Oracular Bubble on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-16-14, the Envoy's Horn +10, one handed, L2 pressed again after each cast): its bubble 834 with 5.2 stance 87 and 97 frames into its animation (40000; 92 here, fitted: HIT_TIME_FITS), 9 stamina and 6 FP at 68-69; recast, 40010 103 frames into it (102 here), its bubble 73-83 frames in (79), 9 stamina at 54; then 40020 88 frames into 40010 (88), its bubble 85 in (85), 9 stamina at 56; then 40010 again 92 frames into 40020 (92). Rolled out 94 frames into 40010 (94)",
+      weapon: "Envoy's Horn",
+      ash: "Lion's Claw",
+
       hits: [[[834, 5.2]], [[834, 5.2]], [[834, 5.2]]],
       hitFrames: [[94], [81], [87]],
       stamina: [9, 9, 9],
       cycles: [102, 88, 92],
       rolls: [106, 94, 98],
-    });
-  });
+    },
+  ]);
 
   it("matches Flower Dragonbolt on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-29 13-16-49, the Flowerstone Gavel +10, one handed):
@@ -11140,13 +11131,13 @@ describe("Ashes of War", () => {
     ]);
   });
 
-  it("matches the Bastard's Stars's Nebula on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-22-18, +10, one handed, eight casts): its swing
-    // 1069 with 9 stance 89-92 frames into the animation (90 here, fitted: HIT_TIME_FITS), 26 stamina
-    // at 82 and 25 FP; its explosion 1116 with 13, 0 to 2 times a cast, 163-215 frames in (170, the one
-    // counted, fitted). Recast 160-161 frames in by wall clock, L2 mashed (163 here); rolled out 142
-    // frames in (143)
-    expect(loggedOnNg1Dummy("Bastard's Stars", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "the Bastard's Stars's Nebula on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-22-18, +10, one handed, eight casts): its swing 1069 with 9 stance 89-92 frames into the animation (90 here, fitted: HIT_TIME_FITS), 26 stamina at 82 and 25 FP; its explosion 1116 with 13, 0 to 2 times a cast, 163-215 frames in (170, the one counted, fitted). Recast 160-161 frames in by wall clock, L2 mashed (163 here); rolled out 142 frames in (143)",
+      weapon: "Bastard's Stars",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [1069, 9],
@@ -11157,8 +11148,8 @@ describe("Ashes of War", () => {
       stamina: [26],
       cycles: [163],
       rolls: [143],
-    });
-  });
+    },
+  ]);
 
   it("matches Familial Rancor on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-29 13-23-56, the Family Heads +10, one handed, five
@@ -11184,12 +11175,13 @@ describe("Ashes of War", () => {
     expect(attack.stepTimes![0].earlyRolls!.map(frames)).toEqual([110]);
   });
 
-  it("matches Regal Beastclaw on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-24-50, the Beastclaw Greathammer +10, one handed,
-    // two casts): its swing 688 with 7 stance 88-89 frames into the animation (86 here, 2-3 frames into
-    // its window), its claws 1946 with 20 at 93 (92), 42 stamina at 86 and 20 FP; recast 168 frames in
-    // (168 here); rolled out 146 frames in (146)
-    expect(loggedOnNg1Dummy("Beastclaw Greathammer", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Regal Beastclaw on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-24-50, the Beastclaw Greathammer +10, one handed, two casts): its swing 688 with 7 stance 88-89 frames into the animation (86 here, 2-3 frames into its window), its claws 1946 with 20 at 93 (92), 42 stamina at 86 and 20 FP; recast 168 frames in (168 here); rolled out 146 frames in (146)",
+      weapon: "Beastclaw Greathammer",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [688, 7],
@@ -11200,18 +11192,16 @@ describe("Ashes of War", () => {
       stamina: [42],
       cycles: [168],
       rolls: [146],
-    });
-  });
+    },
+  ]);
 
-  it("matches Surge of Faith on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-25-22, the Cranial Vessel Candlestand +10, one
-    // handed, three #1s and four #2s): #1's slam 14 with 9.1 stance 42 frames into it (41 here), its
-    // explosion 1894 with 10.5 at 103 (fitted: HIT_TIME_FITS), 52 stamina at 98 and 15 FP; #2 (40010,
-    // now ANIMATION_SEQUENCES: 101 here before) 223 frames into #1 (225 here), its explosion at 58-59
-    // (59, fitted), 52 stamina at 53-54; #2 again 161-163 frames into #2 by wall clock (162 here).
-    // Rolled out 257 frames into #1 (259) and 189 into #2 (190). One small projectile, 370 with 4.9,
-    // hit in two of the casts (not counted)
-    expect(loggedOnNg1Dummy("Cranial Vessel Candlestand", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Surge of Faith on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-25-22, the Cranial Vessel Candlestand +10, one handed, three #1s and four #2s): #1's slam 14 with 9.1 stance 42 frames into it (41 here), its explosion 1894 with 10.5 at 103 (fitted: HIT_TIME_FITS), 52 stamina at 98 and 15 FP; #2 (40010, now ANIMATION_SEQUENCES: 101 here before) 223 frames into #1 (225 here), its explosion at 58-59 (59, fitted), 52 stamina at 53-54; #2 again 161-163 frames into #2 by wall clock (162 here). Rolled out 257 frames into #1 (259) and 189 into #2 (190). One small projectile, 370 with 4.9, hit in two of the casts (not counted)",
+      weapon: "Cranial Vessel Candlestand",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [14, 9.1],
@@ -11223,43 +11213,46 @@ describe("Ashes of War", () => {
       stamina: [52, 52],
       cycles: [225, 162],
       rolls: [259, 190],
-    });
-  });
+    },
+  ]);
 
-  it("matches Devourer of Worlds on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-26-19, the Devourer's Scepter +10, one handed, two
-    // casts): 511 with 12.95 stance 143 frames into the animation (142 here), 56 stamina at 142 and 35
-    // FP; recast 204 frames in (206 here); rolled out 181 frames in (182)
-    expect(loggedOnNg1Dummy("Devourer's Scepter", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Devourer of Worlds on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-26-19, the Devourer's Scepter +10, one handed, two casts): 511 with 12.95 stance 143 frames into the animation (142 here), 56 stamina at 142 and 35 FP; recast 204 frames in (206 here); rolled out 181 frames in (182)",
+      weapon: "Devourer's Scepter",
+      ash: "Lion's Claw",
+
       hits: [[[511, 12.95]]],
       hitFrames: [[144]],
       stamina: [56],
       cycles: [206],
       rolls: [182],
-    });
-  });
+    },
+  ]);
 
-  it("matches Bubble Shower on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-26-51, the Envoy's Long Horn +10, one handed, four
-    // casts): 6 bubbles (5 once), 230 with 1.9 stance each, one every 13-15 frames from 108-118 frames
-    // into the animation (88-124 here before, as they're fired: fitted, HIT_TIME_FITS), 10 stamina at
-    // 88 and 16 FP; recast 222 frames in (222 here); rolled out 202 frames in (202)
-    expect(loggedOnNg1Dummy("Envoy's Long Horn", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Bubble Shower on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-26-51, the Envoy's Long Horn +10, one handed, four casts): 6 bubbles (5 once), 230 with 1.9 stance each, one every 13-15 frames from 108-118 frames into the animation (88-124 here before, as they're fired: fitted, HIT_TIME_FITS), 10 stamina at 88 and 16 FP; recast 222 frames in (222 here); rolled out 202 frames in (202)",
+      weapon: "Envoy's Long Horn",
+      ash: "Lion's Claw",
+
       hits: [Array(6).fill([230, 1.9])],
       hitFrames: [[114, 127, 142, 156, 169, 181]],
       stamina: [10],
       cycles: [222],
       rolls: [202],
-    });
-  });
+    },
+  ]);
 
-  it("matches Smithing Art Spears on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-28-47, the Anvil Hammer +10, one handed, two
-    // casts): its slam 1115 with 15 stance 69 frames into the animation (68 here), its spears 1765
-    // with 30 at 131 and their second hit 547 at 190 (both 70 here before: fitted, HIT_TIME_FITS), 10
-    // stamina at 68 and 70 each and 18 FP; recast 193 frames in (194 here); rolled out 179 frames in
-    // (180)
-    expect(loggedOnNg1Dummy("Anvil Hammer", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Smithing Art Spears on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-28-47, the Anvil Hammer +10, one handed, two casts): its slam 1115 with 15 stance 69 frames into the animation (68 here), its spears 1765 with 30 at 131 and their second hit 547 at 190 (both 70 here before: fitted, HIT_TIME_FITS), 10 stamina at 68 and 70 each and 18 FP; recast 193 frames in (194 here); rolled out 179 frames in (180)",
+      weapon: "Anvil Hammer",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [1115, 15],
@@ -11271,8 +11264,8 @@ describe("Ashes of War", () => {
       stamina: [20],
       cycles: [194],
       rolls: [180],
-    });
-  });
+    },
+  ]);
 
   it("matches Regal Roar on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-29 13-29-19, the Axe of Godfrey +10, one handed, three
@@ -11352,34 +11345,35 @@ describe("Ashes of War", () => {
     });
   });
 
-  it("matches Great Oracular Bubble on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-31-01, the Envoy's Greathorn +10, one handed, six
-    // casts): its bubble 2357 with 10 stance 177-178 frames into the animation (fitted:
-    // HIT_TIME_FITS), in two of them (see data/in-game-tests.md), 11 stamina at 102-103 and 16 FP;
-    // recast 225 frames in (227 here); rolled out 193 frames in (193)
-    expect(loggedOnNg1Dummy("Envoy's Greathorn", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Great Oracular Bubble on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-31-01, the Envoy's Greathorn +10, one handed, six casts): its bubble 2357 with 10 stance 177-178 frames into the animation (fitted: HIT_TIME_FITS), in two of them (see data/in-game-tests.md), 11 stamina at 102-103 and 16 FP; recast 225 frames in (227 here); rolled out 193 frames in (193)",
+      weapon: "Envoy's Greathorn",
+      ash: "Lion's Claw",
+
       hits: [[[2357, 10]]],
       hitFrames: [[180]],
       stamina: [11],
       cycles: [227],
       rolls: [193],
-    });
-  });
+    },
+  ]);
 
-  it("matches Gravity Bolt on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-31-54, the Fallingstar Beast Jaw +10, one handed,
-    // six casts): its bolt 1212 with 7 stance 78 frames into the animation (76 here), 12 stamina at 76
-    // and 13 FP; chain cast (40010, not counted) 118 frames in (118 here), its bolt 46 frames into it,
-    // 12 stamina at 44, then again every 86 frames (its L2 cancel, 84, plus 2); rolled out 88 frames
-    // into 40010 (its roll cancel's 86 plus 2)
-    expect(loggedOnNg1Dummy("Fallingstar Beast Jaw", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Gravity Bolt on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-31-54, the Fallingstar Beast Jaw +10, one handed, six casts): its bolt 1212 with 7 stance 78 frames into the animation (76 here), 12 stamina at 76 and 13 FP; chain cast (40010, not counted) 118 frames in (118 here), its bolt 46 frames into it, 12 stamina at 44, then again every 86 frames (its L2 cancel, 84, plus 2); rolled out 88 frames into 40010 (its roll cancel's 86 plus 2)",
+      weapon: "Fallingstar Beast Jaw",
+      ash: "Lion's Claw",
+
       hits: [[[1212, 7]]],
       hitFrames: [[78]],
       stamina: [12],
       cycles: [118],
       rolls: [120],
-    });
-  });
+    },
+  ]);
 
   it("matches Kowtower's Resentment on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-29 13-32-30, the Gazing Finger +10, one handed, two
@@ -11447,15 +11441,13 @@ describe("Ashes of War", () => {
     expect(wheel.steps.flat().every((hit) => hit.status[AttackPowerType.BLEED] === 20)).toBe(true);
   });
 
-  it("matches the Great Club's Golden Land on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-40-34, +25, one handed, three casts, the first one
-    // out of its swings' reach): 929 with 7.5 stance and 469 with 4.5, 74 and 110 frames into the
-    // animation, its explosion 1213 with 30 at 142-143 (all as here), 39 and 11 stamina at 73 and 109,
-    // 16 FP; its wave 475 with 1, four hits 287-288, 300-303, 317-321 and 334 frames in (288, 306, 324
-    // and 332 here, approximate); recast at its end, 245 frames in (no L2 cancel). #2 (R2) 137 frames
-    // in (136 here), 1391 with 7.5 52 frames into it by wall clock (49 by the logger's count; 44 here
-    // before: fitted, HIT_TIME_FITS, as on the Sacred Bloodfiend's Arm), 39 stamina at 41-44 and 5 FP
-    expect(loggedOnNg1Dummy("Great Club", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "the Great Club's Golden Land on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-40-34, +25, one handed, three casts, the first one out of its swings' reach): 929 with 7.5 stance and 469 with 4.5, 74 and 110 frames into the animation, its explosion 1213 with 30 at 142-143 (all as here), 39 and 11 stamina at 73 and 109, 16 FP; its wave 475 with 1, four hits 287-288, 300-303, 317-321 and 334 frames in (288, 306, 324 and 332 here, approximate); recast at its end, 245 frames in (no L2 cancel). #2 (R2) 137 frames in (136 here), 1391 with 7.5 52 frames into it by wall clock (49 by the logger's count; 44 here before: fitted, HIT_TIME_FITS, as on the Sacred Bloodfiend's Arm), 39 stamina at 41-44 and 5 FP",
+      weapon: "Great Club",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [929, 7.5],
@@ -11471,8 +11463,8 @@ describe("Ashes of War", () => {
       hitFrames: [[76, 112, 145, 290, 308, 326, 334], [54]],
       stamina: [50, 39],
       cycles: [138, 130],
-    });
-  });
+    },
+  ]);
 
   it("matches Erdtree Slam on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (logs 2026-11-29 13-41-14 and 13-42-39, the Staff of the Avatar and
@@ -11506,14 +11498,13 @@ describe("Ashes of War", () => {
     });
   });
 
-  it("matches Shadow Sunflower Headbutt on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-43-03, the Shadow Sunflower Blossom +10, one
-    // handed, three chains): #1 2446 with 21 stance 97 frames in, 19 stamina at 96 and 16 FP; #2 130
-    // frames in (129-130), 921 and 947 with 7.5 each at 54-55 and 102-103, 11 and 13 stamina at 53-54
-    // and 102, 8 FP; #3 130 frames into #2 (129), 2561 with 30 at 69-70, 24 stamina at 68-69 and 8 FP;
-    // #1 again 140 frames into #3 (142 here). Rolled out 137 frames into #1, 145 into #2 and 111 into
-    // #3 (136, 144 and 112 here). All as here
-    expect(loggedOnNg1Dummy("Shadow Sunflower Blossom", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Shadow Sunflower Headbutt on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-43-03, the Shadow Sunflower Blossom +10, one handed, three chains): #1 2446 with 21 stance 97 frames in, 19 stamina at 96 and 16 FP; #2 130 frames in (129-130), 921 and 947 with 7.5 each at 54-55 and 102-103, 11 and 13 stamina at 53-54 and 102, 8 FP; #3 130 frames into #2 (129), 2561 with 30 at 69-70, 24 stamina at 68-69 and 8 FP; #1 again 140 frames into #3 (142 here). Rolled out 137 frames into #1, 145 into #2 and 111 into #3 (136, 144 and 112 here). All as here",
+      weapon: "Shadow Sunflower Blossom",
+      ash: "Lion's Claw",
+
       hits: [
         [[2446, 21]],
         [
@@ -11526,38 +11517,37 @@ describe("Ashes of War", () => {
       stamina: [19, 24, 24],
       cycles: [130, 130, 142],
       rolls: [138, 146, 114],
-    });
-  });
+    },
+  ]);
 
-  it("matches the Troll's Hammer's Troll's Roar on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-43-54, +25, one handed, two casts of #1): its roar
-    // 1140 with 40 stance 85 frames into the animation (84 here), 33 stamina at 84 and 22 FP; recast
-    // (L2 mashed) 151 frames in, 155 by wall clock (its L2 cancel's 154); rolled out 155 frames into
-    // the recast by wall clock (154). #2 not tried
-    expect(loggedOnNg1Dummy("Troll's Hammer", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "the Troll's Hammer's Troll's Roar on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-43-54, +25, one handed, two casts of #1): its roar 1140 with 40 stance 85 frames into the animation (84 here), 33 stamina at 84 and 22 FP; recast (L2 mashed) 151 frames in, 155 by wall clock (its L2 cancel's 154); rolled out 155 frames into the recast by wall clock (154). #2 not tried",
+      weapon: "Troll's Hammer",
+      ash: "Lion's Claw",
+
       hits: [[[1140, 40]], [[1835, 45]]],
       hitFrames: [[86], [105]],
       stamina: [33, 44],
       rolls: [156, 157],
-    });
-  });
+    },
+  ]);
 
-  it("matches Sorcery of the Crozier on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-44-25, the Watchdog's Staff +10, one handed, four
-    // casts): 8 bullets, 152 with 1.5 stance each, 159-161, 167-168, 168-169, 178, 180, 184-185,
-    // 184-185 and 186-187 frames into the animation (a fourth cast's 2-8 later; only the first, as it
-    // was fired at 64, here before: fitted, HIT_TIME_FITS), 46 stamina at 64 and 15 FP. L2 mashed, it
-    // isn't used again at its L2 cancel (106): only from a press after its animation ends (129), 135
-    // and 140 frames after the last (108 here before: CANCEL_FITS, data/in-game-tests.md). Rolled out
-    // 101-102 frames in (its roll cancel's 100 plus 2)
-    expect(loggedOnNg1Dummy("Watchdog's Staff", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Sorcery of the Crozier on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-44-25, the Watchdog's Staff +10, one handed, four casts): 8 bullets, 152 with 1.5 stance each, 159-161, 167-168, 168-169, 178, 180, 184-185, 184-185 and 186-187 frames into the animation (a fourth cast's 2-8 later; only the first, as it was fired at 64, here before: fitted, HIT_TIME_FITS), 46 stamina at 64 and 15 FP. L2 mashed, it isn't used again at its L2 cancel (106): only from a press after its animation ends (129), 135 and 140 frames after the last (108 here before: CANCEL_FITS, data/in-game-tests.md). Rolled out 101-102 frames in (its roll cancel's 100 plus 2)",
+      weapon: "Watchdog's Staff",
+      ash: "Lion's Claw",
+
       hits: [Array(8).fill([152, 1.5])],
       hitFrames: [[162, 170, 170, 180, 182, 186, 186, 189]],
       stamina: [46],
       cycles: [131],
       rolls: [102],
-    });
-  });
+    },
+  ]);
 
   it("matches Ancient Lightning Spear on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-29 13-45-06, the Bolt of Gransax +10, one handed).
@@ -11583,14 +11573,13 @@ describe("Ashes of War", () => {
     });
   });
 
-  it("matches Sacred Phalanx on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-45-50, the Cleanrot Spear +10, one handed, four
-    // casts): its thrust 964 with 10 stance 85-86 frames into the animation (82 here before: fitted,
-    // HIT_TIME_FITS), 39 stamina at 82 and 15 FP; its spears 1424 with 10 at 172 and 174 (88 before:
-    // fitted), in two of the casts (data/in-game-tests.md). L2 pressed 164 frames in, it wasn't used
-    // again at its L2 cancel (140) but from a press as its animation ended, 197 frames in (142 here
-    // before: CANCEL_FITS); rolled out 124 frames in (its roll cancel's 122 plus 2)
-    expect(loggedOnNg1Dummy("Cleanrot Spear", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Sacred Phalanx on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-45-50, the Cleanrot Spear +10, one handed, four casts): its thrust 964 with 10 stance 85-86 frames into the animation (82 here before: fitted, HIT_TIME_FITS), 39 stamina at 82 and 15 FP; its spears 1424 with 10 at 172 and 174 (88 before: fitted), in two of the casts (data/in-game-tests.md). L2 pressed 164 frames in, it wasn't used again at its L2 cancel (140) but from a press as its animation ended, 197 frames in (142 here before: CANCEL_FITS); rolled out 124 frames in (its roll cancel's 122 plus 2)",
+      weapon: "Cleanrot Spear",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [964, 10],
@@ -11601,37 +11590,38 @@ describe("Ashes of War", () => {
       stamina: [39],
       cycles: [198],
       rolls: [124],
-    });
-  });
+    },
+  ]);
 
-  it("matches the Crystal Spear's Impaling Thrust on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-46-58, +10, one handed, two casts): 1436 with 30
-    // stance 50-51 frames into the animation (50 here), 45 stamina at 49-50; recast 106 frames in
-    // (106 here); rolled out 88 frames into the recast (86)
-    expect(loggedOnNg1Dummy("Crystal Spear", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "the Crystal Spear's Impaling Thrust on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-46-58, +10, one handed, two casts): 1436 with 30 stance 50-51 frames into the animation (50 here), 45 stamina at 49-50; recast 106 frames in (106 here); rolled out 88 frames into the recast (86)",
+      weapon: "Crystal Spear",
+      ash: "Lion's Claw",
+
       hits: [[[1436, 30]]],
       hitFrames: [[52]],
       stamina: [45],
       cycles: [108],
       rolls: [88],
-    });
-  });
+    },
+  ]);
 
-  it("matches Spearcall Ritual on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-47-24, the Death Ritual Spear +10, one handed,
-    // three casts, L2 mashed): its spears 307 with 6 stance, 4, 4 and 3 a cast (one counted here
-    // before: ROW_REPEATS), 128-129, 140-143, 154-156 and 174-182 frames into the animation (74 here
-    // before: fitted, HIT_TIME_FITS), still landing after rolling out; 31 stamina at 72 and 20 FP;
-    // recast 125 frames in by the logger's count, 134 by wall clock (128 here); rolled out 110 frames
-    // into the recast (111)
-    expect(loggedOnNg1Dummy("Death Ritual Spear", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Spearcall Ritual on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-47-24, the Death Ritual Spear +10, one handed, three casts, L2 mashed): its spears 307 with 6 stance, 4, 4 and 3 a cast (one counted here before: ROW_REPEATS), 128-129, 140-143, 154-156 and 174-182 frames into the animation (74 here before: fitted, HIT_TIME_FITS), still landing after rolling out; 31 stamina at 72 and 20 FP; recast 125 frames in by the logger's count, 134 by wall clock (128 here); rolled out 110 frames into the recast (111)",
+      weapon: "Death Ritual Spear",
+      ash: "Lion's Claw",
+
       hits: [Array(4).fill([307, 6])],
       hitFrames: [[131, 143, 157, 180]],
       stamina: [31],
       cycles: [130],
       rolls: [113],
-    });
-  });
+    },
+  ]);
 
   it("matches the spears' fixed Charge Forth on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (logs 2026-11-29 13-48-52, 13-49-25 and 13-50-05, the Inquisitor's
@@ -11675,31 +11665,27 @@ describe("Ashes of War", () => {
     ]);
   });
 
-  it("matches Jori's Inquisition on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-51-38, the Barbed Staff-Spear +10, one handed):
-    // held to its end (four casts), its bullet 595 with 3 stance and 27 blood loss five times, 66-81,
-    // 98-112, 129-142, 159-174 and 188-205 frames into the animation (60, 90, ... here before: fitted,
-    // HIT_TIME_FITS), 22 stamina and 6 FP at 60, then 10 and 6 every 20 frames from 80 to 180 (82
-    // stamina in all); rolled out 201 frames in (200 here). Tapped (three casts), it hits once at
-    // 63-66 for its 22 stamina (32 when L2 was held past 78), then plays 40001 79-85 frames in, which
-    // isn't calculated
-    expect(loggedOnNg1Dummy("Barbed Staff-Spear", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Jori's Inquisition on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-51-38, the Barbed Staff-Spear +10, one handed): held to its end (four casts), its bullet 595 with 3 stance and 27 blood loss five times, 66-81, 98-112, 129-142, 159-174 and 188-205 frames into the animation (60, 90, ... here before: fitted, HIT_TIME_FITS), 22 stamina and 6 FP at 60, then 10 and 6 every 20 frames from 80 to 180 (82 stamina in all); rolled out 201 frames in (200 here). Tapped (three casts), it hits once at 63-66 for its 22 stamina (32 when L2 was held past 78), then plays 40001 79-85 frames in, which isn't calculated",
+      weapon: "Barbed Staff-Spear",
+      ash: "Lion's Claw",
+
       hits: [Array(5).fill([595, 3])],
       hitFrames: [[74, 105, 136, 166, 197]],
       stamina: [82],
       rolls: [202],
-    });
-  });
+    },
+  ]);
 
-  it("matches Bloodfiends' Bloodboon on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-53-13, the Bloodfiend's Sacred Spear +10, one
-    // handed, four chains, L2 mashed), by wall clock: its AoEs 189 with 3 stance and 71 blood loss,
-    // #1's twice, 114 and 140-142 frames into 40000, #2's twice, 54-55 and 81 into 40010, #3's five
-    // times, 81, 108, 133, 156 and 179 into 40020 (4, 4 and 8 here before, at 72, 96, ... into 40000
-    // for each: fitted, NAME_REPEATS and HIT_TIME_FITS); 15 stamina and 20 FP at 72, 13 and 39-40 (15
-    // for #3 here before; #2 and #3 are 40010 and 40020, ANIMATION_SEQUENCES); #2 164 frames into
-    // #1 (162 here), #3 104-107 into #2 (106); rolled out 116 into #2 and 138 into #3 (116 and 138)
-    expect(loggedOnNg1Dummy("Bloodfiend's Sacred Spear", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Bloodfiends' Bloodboon on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-53-13, the Bloodfiend's Sacred Spear +10, one handed, four chains, L2 mashed), by wall clock: its AoEs 189 with 3 stance and 71 blood loss, #1's twice, 114 and 140-142 frames into 40000, #2's twice, 54-55 and 81 into 40010, #3's five times, 81, 108, 133, 156 and 179 into 40020 (4, 4 and 8 here before, at 72, 96, ... into 40000 for each: fitted, NAME_REPEATS and HIT_TIME_FITS); 15 stamina and 20 FP at 72, 13 and 39-40 (15 for #3 here before; #2 and #3 are 40010 and 40020, ANIMATION_SEQUENCES); #2 164 frames into #1 (162 here), #3 104-107 into #2 (106); rolled out 116 into #2 and 138 into #3 (116 and 138)",
+      weapon: "Bloodfiend's Sacred Spear",
+      ash: "Lion's Claw",
+
       hits: [Array(2).fill([189, 3]), Array(2).fill([189, 3]), Array(5).fill([189, 3])],
       hitFrames: [
         [116, 143],
@@ -11709,8 +11695,8 @@ describe("Ashes of War", () => {
       stamina: [15, 15, 25],
       cycles: [162, 106, 304],
       rolls: [164, 116, 138],
-    });
-  });
+    },
+  ]);
 
   it("matches Bloodboon Ritual on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-29 13-55-12, Mohgwyn's Sacred Spear +10, one handed, five
@@ -11749,19 +11735,20 @@ describe("Ashes of War", () => {
     expect(ritual.steps.map((step) => step[0].status[AttackPowerType.BLEED])).toEqual([37, 47, 56]);
   });
 
-  it("matches Great-Serpent Hunt on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-56-08, the Serpent-Hunter +10, one handed, four
-    // chains): #1 2697 with 49.5 stance 154-155 frames into its animation (152 here), 33 stamina at
-    // 151-152; #2 2853 with 33 at 88-89 (88), 44 stamina at 88; #2 167-168 frames into #1 (166 here),
-    // #1 again 196 into #2 (194); rolled out 204 into #1 and 173 into #2 (202 and 172)
-    expect(loggedOnNg1Dummy("Serpent-Hunter", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Great-Serpent Hunt on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-56-08, the Serpent-Hunter +10, one handed, four chains): #1 2697 with 49.5 stance 154-155 frames into its animation (152 here), 33 stamina at 151-152; #2 2853 with 33 at 88-89 (88), 44 stamina at 88; #2 167-168 frames into #1 (166 here), #1 again 196 into #2 (194); rolled out 204 into #1 and 173 into #2 (202 and 172)",
+      weapon: "Serpent-Hunter",
+      ash: "Lion's Claw",
+
       hits: [[[2697, 49.5]], [[2853, 33]]],
       hitFrames: [[154], [90]],
       stamina: [33, 44],
       cycles: [168, 196],
       rolls: [204, 174],
-    });
-  });
+    },
+  ]);
 
   it("matches Siluria's Woe on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-29 13-57-04, Siluria's Tree +10, one handed). Tapped
@@ -11797,16 +11784,13 @@ describe("Ashes of War", () => {
     });
   });
 
-  it("matches Messmer's Assault on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-57-59, the Spear of the Impaler +10, one handed,
-    // five #1s, three #2s, two #3s): #1 369 with 2.75 stance and its flame 1115 with 7 89 and 90-91
-    // frames into 40000 (88 and 90 here), 8 and 13 stamina at 36 and 88, 15 FP; #2 548 with 5.5, 557
-    // and 574 with 2.75 37, 52-53 and 72-73 into 40010 (36, 52 and 70), 7 stamina each at 36, 52 and 70,
-    // 9 FP; #3 539 with 5.5 69 into 40020 (62 here before: fitted, HIT_TIME_FITS), then its fire and
-    // spears together, 1912 with 11, at 125 (722 and 1190 with 5.5 each at 124 here), 16 stamina at
-    // 62, 9 FP. #2 122 frames into #1 (120 here), #3 80 into #2 (78), #1 again 275 into #3 by wall
-    // clock (274); rolled out 136 into #1 and 224 into #3 (134 and 226)
-    expect(loggedOnNg1Dummy("Spear of the Impaler", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Messmer's Assault on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-57-59, the Spear of the Impaler +10, one handed, five #1s, three #2s, two #3s): #1 369 with 2.75 stance and its flame 1115 with 7 89 and 90-91 frames into 40000 (88 and 90 here), 8 and 13 stamina at 36 and 88, 15 FP; #2 548 with 5.5, 557 and 574 with 2.75 37, 52-53 and 72-73 into 40010 (36, 52 and 70), 7 stamina each at 36, 52 and 70, 9 FP; #3 539 with 5.5 69 into 40020 (62 here before: fitted, HIT_TIME_FITS), then its fire and spears together, 1912 with 11, at 125 (722 and 1190 with 5.5 each at 124 here), 16 stamina at 62, 9 FP. #2 122 frames into #1 (120 here), #3 80 into #2 (78), #1 again 275 into #3 by wall clock (274); rolled out 136 into #1 and 224 into #3 (134 and 226)",
+      weapon: "Spear of the Impaler",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [369, 2.75],
@@ -11831,19 +11815,16 @@ describe("Ashes of War", () => {
       stamina: [21, 21, 16],
       cycles: [122, 80, 276],
       rolls: [136, 90, 228],
-    });
-  });
+    },
+  ]);
 
-  it("matches Frenzyflame Thrust on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-59-14, Vyke's War Spear +10, one handed, two
-    // casts): point blank, its thrust 618 with 8.25 stance 100-101 frames into the animation (100
-    // here); in the second cast its explosion 1100 with 20 hit too, at 109 (104 here before: fitted,
-    // HIT_TIME_FITS; data/in-game-tests.md); then its flames 206 with 1 five times, 112-116 frames in
-    // (fitted) and every 22-26; 40 stamina at 99-100; recast 199 frames in (202 here). Log 2026-11-30
-    // 21-03-06 and 21-10-54: in 20 point blank casts the thrust 618 every time and the explosion
-    // 1100 too in 5, 5-8 frames after it; from a distance the explosion alone, as here. Which hits
-    // is positioning; stamina, damage and flames as before
-    expect(loggedOnNg1Dummy("Vyke's War Spear", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Frenzyflame Thrust on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-59-14, Vyke's War Spear +10, one handed, two casts): point blank, its thrust 618 with 8.25 stance 100-101 frames into the animation (100 here); in the second cast its explosion 1100 with 20 hit too, at 109 (104 here before: fitted, HIT_TIME_FITS; data/in-game-tests.md); then its flames 206 with 1 five times, 112-116 frames in (fitted) and every 22-26; 40 stamina at 99-100; recast 199 frames in (202 here). Log 2026-11-30 21-03-06 and 21-10-54: in 20 point blank casts the thrust 618 every time and the explosion 1100 too in 5, 5-8 frames after it; from a distance the explosion alone, as here. Which hits is positioning; stamina, damage and flames as before",
+      weapon: "Vyke's War Spear",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [1100, 20],
@@ -11853,8 +11834,8 @@ describe("Ashes of War", () => {
       hitFrames: [[111, 116]],
       stamina: [40],
       cycles: [204],
-    });
-  });
+    },
+  ]);
 
   it("matches the Dragon Halberd's Spinning Slash on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-29 14-00-44, +10, one handed, four #1s and two #2s): #1
@@ -11883,13 +11864,13 @@ describe("Ashes of War", () => {
     ]);
   });
 
-  it("matches Loretta's Slash on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 14-01-38, Loretta's War Sickle +10, one handed, two
-    // casts, L2 mashed): its slashes 589 with 12.5 stance and 1512 with 10, 42-43 and 96-97 frames
-    // into the animation (42 and 96 here), 16 and 22 stamina and 14 FP each at 42 and 96; recast 162-163
-    // frames in (162 here), rolled out 151-152 into the recast (152). The first slash is a point
-    // below the game's (588 here): known-issues.md's off by one, a hit that mixes damage types
-    expect(loggedOnNg1Dummy("Loretta's War Sickle", "Loretta's Slash")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Loretta's Slash on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 14-01-38, Loretta's War Sickle +10, one handed, two casts, L2 mashed): its slashes 589 with 12.5 stance and 1512 with 10, 42-43 and 96-97 frames into the animation (42 and 96 here), 16 and 22 stamina and 14 FP each at 42 and 96; recast 162-163 frames in (162 here), rolled out 151-152 into the recast (152). The first slash is a point below the game's (588 here): known-issues.md's off by one, a hit that mixes damage types",
+      weapon: "Loretta's War Sickle",
+      ash: "Loretta's Slash",
+
       hits: [
         [
           [588, 12.5],
@@ -11900,19 +11881,16 @@ describe("Ashes of War", () => {
       stamina: [38],
       cycles: [162],
       rolls: [152],
-    });
-  });
+    },
+  ]);
 
-  it("matches Romina's Purification on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 14-02-01, the Poleblade of the Bud +10, one handed,
-    // two casts, L2 mashed): its slashes 817 with 8.5 stance and 55 scarlet rot and 756 with 11 and 55,
-    // 111 (117 in the recast) and 182 frames into the animation (110 and 180 here; the recast's second
-    // missed); its butterflies 97 with 2 and 21 three times, 208, 212-214 and 219-220 frames in, then
-    // four times, 203, 210, 216 and 222 (three, at 172, 178 and 184 as they're fired here before:
-    // fitted, HIT_TIME_FITS); 11 stamina at 110, then at each butterfly's window and the second
-    // slash's, 66 in all, 24 FP; recast 229 frames in by the logger's count, 231 by wall clock (232
-    // here), rolled out 230 into the recast (230)
-    expect(loggedOnNg1Dummy("Poleblade of the Bud", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Romina's Purification on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 14-02-01, the Poleblade of the Bud +10, one handed, two casts, L2 mashed): its slashes 817 with 8.5 stance and 55 scarlet rot and 756 with 11 and 55, 111 (117 in the recast) and 182 frames into the animation (110 and 180 here; the recast's second missed); its butterflies 97 with 2 and 21 three times, 208, 212-214 and 219-220 frames in, then four times, 203, 210, 216 and 222 (three, at 172, 178 and 184 as they're fired here before: fitted, HIT_TIME_FITS); 11 stamina at 110, then at each butterfly's window and the second slash's, 66 in all, 24 FP; recast 229 frames in by the logger's count, 231 by wall clock (232 here), rolled out 230 into the recast (230)",
+      weapon: "Poleblade of the Bud",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [817, 8.5],
@@ -11926,19 +11904,16 @@ describe("Ashes of War", () => {
       stamina: [66],
       cycles: [232],
       rolls: [230],
-    });
-  });
+    },
+  ]);
 
-  it("matches the Spirit Glaive's Rancor Slash on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 14-02-39, the Spirit Glaive +10, one handed, five #1s
-    // and three #2s): #1's slashes 518 with 7.5 stance and 45 frost 60-61 and 84-85 frames into 40000
-    // (58 and 82 here), its spirits 196 with 1 62-63 and 93-99 (62, and 79 as the Spirit Sword's here
-    // before: fitted for the Glaive, HIT_TIME_FITS), the second missing once; 23 and 19 stamina at 58
-    // and 82. #2's slash 703 with 8.5 and 80 frost 37 frames into 40010 (36), its spirits 75-78, then
-    // 86, only 1 or 2 of its 3 hitting (67-74 before, fitted; data/in-game-tests.md), 33 stamina at
-    // 36. #2 104 frames into #1 (104 here), #1 again 97 into #2 (98); rolled out 122 into #1 and 86
-    // into #2 (122 and 86). Once frostbitten, the dummy took 1.2 times as much (622, 844 and 235)
-    expect(loggedOnNg1Dummy("Spirit Glaive", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "the Spirit Glaive's Rancor Slash on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 14-02-39, the Spirit Glaive +10, one handed, five #1s and three #2s): #1's slashes 518 with 7.5 stance and 45 frost 60-61 and 84-85 frames into 40000 (58 and 82 here), its spirits 196 with 1 62-63 and 93-99 (62, and 79 as the Spirit Sword's here before: fitted for the Glaive, HIT_TIME_FITS), the second missing once; 23 and 19 stamina at 58 and 82. #2's slash 703 with 8.5 and 80 frost 37 frames into 40010 (36), its spirits 75-78, then 86, only 1 or 2 of its 3 hitting (67-74 before, fitted; data/in-game-tests.md), 33 stamina at 36. #2 104 frames into #1 (104 here), #1 again 97 into #2 (98); rolled out 122 into #1 and 86 into #2 (122 and 86). Once frostbitten, the dummy took 1.2 times as much (622, 844 and 235)",
+      weapon: "Spirit Glaive",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [518, 7.5],
@@ -11960,8 +11935,8 @@ describe("Ashes of War", () => {
       stamina: [42, 33],
       cycles: [104, 98],
       rolls: [122, 86],
-    });
-  });
+    },
+  ]);
 
   it("matches Miquella's Ring of Light on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-29 14-03-45, the Halo Scythe +10, one handed, six casts,
@@ -12014,12 +11989,13 @@ describe("Ashes of War", () => {
     );
   });
 
-  it("matches Angel's Wings on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 14-06-17, the Winged Scythe +10, one handed, two
-    // casts): 649 with 10 stance and 1442 with 19.5, each with 55 blood loss, 43 and 95-97 frames into
-    // the animation (42 and 96 here), 18 and 21 stamina at 42 and 95, 17 FP; recast 161 frames in (162
-    // here), rolled out 152 into the recast (152)
-    expect(loggedOnNg1Dummy("Winged Scythe", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Angel's Wings on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 14-06-17, the Winged Scythe +10, one handed, two casts): 649 with 10 stance and 1442 with 19.5, each with 55 blood loss, 43 and 95-97 frames into the animation (42 and 96 here), 18 and 21 stamina at 42 and 95, 17 FP; recast 161 frames in (162 here), rolled out 152 into the recast (152)",
+      weapon: "Winged Scythe",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [649, 10],
@@ -12030,24 +12006,23 @@ describe("Ashes of War", () => {
       stamina: [39],
       cycles: [162],
       rolls: [152],
-    });
-  });
+    },
+  ]);
 
-  it("matches Flame Dance on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 14-07-14, the Giant's Red Braid +10, one handed, six
-    // casts): 499 with 4 stance four times, then 710 with 4, 76-78, 113-115, 146-148, 177-179 and
-    // 208-209 frames into the animation (76, 114, 144, 174 and 208 here before: the third and fourth
-    // fitted, HIT_TIME_FITS), 20, 10, 10, 10 and 20 stamina at each window, 25 FP; recast 289 frames
-    // in (290 here), rolled out 104, 197 and 276 frames in (104, 198 and 275)
-    const dance = loggedOnNg1Dummy("Giant's Red Braid", "Lion's Claw");
-    expect(dance).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Flame Dance on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 14-07-14, the Giant's Red Braid +10, one handed, six casts): 499 with 4 stance four times, then 710 with 4, 76-78, 113-115, 146-148, 177-179 and 208-209 frames into the animation (76, 114, 144, 174 and 208 here before: the third and fourth fitted, HIT_TIME_FITS), 20, 10, 10, 10 and 20 stamina at each window, 25 FP; recast 289 frames in (290 here), rolled out 104, 197 and 276 frames in (104, 198 and 275)",
+      weapon: "Giant's Red Braid",
+      ash: "Lion's Claw",
+
       hits: [[...Array(4).fill([499, 4]), [710, 4]]],
       hitFrames: [[78, 116, 149, 180, 210]],
       stamina: [70],
       cycles: [290],
       rolls: [275],
-    });
-  });
+    },
+  ]);
 
   it("matches Sea of Magma on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-29 14-08-13, the Magma Whip Candlestick +10, one handed,
@@ -12070,12 +12045,13 @@ describe("Ashes of War", () => {
     expect(magma.hitFrames[0].filter((_, i) => i !== 1)).toEqual([45, 104, 50, 110, 133, 195]);
   });
 
-  it("matches Painful Strike on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 14-09-43, the Tooth Whip +10, one handed, two casts):
-    // 368 with 2.8 stance and 33 poison twice, then 803 with 8 and 66, 21-22, 43 and 46, and 69-70
-    // frames into the animation (20, 40 here before: the second fitted, HIT_TIME_FITS, and 68), 10, 10
-    // and 26 stamina at 20, 40 and 68, 16 FP; rolled out 111 frames in (110 here)
-    expect(loggedOnNg1Dummy("Tooth Whip", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Painful Strike on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 14-09-43, the Tooth Whip +10, one handed, two casts): 368 with 2.8 stance and 33 poison twice, then 803 with 8 and 66, 21-22, 43 and 46, and 69-70 frames into the animation (20, 40 here before: the second fitted, HIT_TIME_FITS, and 68), 10, 10 and 26 stamina at 20, 40 and 68, 16 FP; rolled out 111 frames in (110 here)",
+      weapon: "Tooth Whip",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [368, 2.8],
@@ -12086,29 +12062,31 @@ describe("Ashes of War", () => {
       hitFrames: [[22, 46, 70]],
       stamina: [46],
       rolls: [110],
-    });
-  });
+    },
+  ]);
 
-  it("matches the Cipher Pata's Unblockable Blade on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 14-10-54, the Cipher Pata +10, one handed, two
-    // casts): 1833 with 30 stance 57 frames into the animation (56 here), 35 stamina at 56; recast 112
-    // frames in (112 here), rolled out 98 into the recast (98)
-    expect(loggedOnNg1Dummy("Cipher Pata", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "the Cipher Pata's Unblockable Blade on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 14-10-54, the Cipher Pata +10, one handed, two casts): 1833 with 30 stance 57 frames into the animation (56 here), 35 stamina at 56; recast 112 frames in (112 here), rolled out 98 into the recast (98)",
+      weapon: "Cipher Pata",
+      ash: "Lion's Claw",
+
       hits: [[[1833, 30]]],
       hitFrames: [[58]],
       stamina: [35],
       cycles: [112],
       rolls: [98],
-    });
-  });
+    },
+  ]);
 
-  it("matches Bear Witness! on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 14-12-01, the Grafted Dragon +10, one handed, two
-    // casts): its fire 104 with 2.5 stance 96 frames into the animation, in the first cast only (74
-    // here before: fitted, HIT_TIME_FITS; a second 104 at 279), its explosion 1357 with 7.5 135 in
-    // both (130 here before: fitted), 44 stamina at 130; recast 178 frames in (179 here), rolled out
-    // 165 into the recast (165)
-    expect(loggedOnNg1Dummy("Grafted Dragon", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Bear Witness! on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 14-12-01, the Grafted Dragon +10, one handed, two casts): its fire 104 with 2.5 stance 96 frames into the animation, in the first cast only (74 here before: fitted, HIT_TIME_FITS; a second 104 at 279), its explosion 1357 with 7.5 135 in both (130 here before: fitted), 44 stamina at 130; recast 178 frames in (179 here), rolled out 165 into the recast (165)",
+      weapon: "Grafted Dragon",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [104, 2.5],
@@ -12119,8 +12097,8 @@ describe("Ashes of War", () => {
       stamina: [44],
       cycles: [179],
       rolls: [165],
-    });
-  });
+    },
+  ]);
 
   it("matches Poison Spear-Hand Strike on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-29 14-13-02, the Poisoned Hand +10, one handed, three
@@ -12147,18 +12125,20 @@ describe("Ashes of War", () => {
     ]);
   });
 
-  it("matches Madding Spear-Hand Strike on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 14-13-56, the Madding Hand +10, one handed, two
-    // casts): 818 with 15 stance 55 frames into the animation (54 here), 38 stamina at 54; recast 104
-    // frames in (104 here), rolled out 100 into the recast (100)
-    expect(loggedOnNg1Dummy("Madding Hand", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Madding Spear-Hand Strike on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 14-13-56, the Madding Hand +10, one handed, two casts): 818 with 15 stance 55 frames into the animation (54 here), 38 stamina at 54; recast 104 frames in (104 here), rolled out 100 into the recast (100)",
+      weapon: "Madding Hand",
+      ash: "Lion's Claw",
+
       hits: [[[818, 15]]],
       hitFrames: [[56]],
       stamina: [38],
       cycles: [104],
       rolls: [100],
-    });
-  });
+    },
+  ]);
 
   it("matches Sleep Evermore on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-29 14-14-33, Thiollier's Hidden Needle +10, one handed,
@@ -12182,52 +12162,43 @@ describe("Ashes of War", () => {
     );
   });
 
-  it("matches Storm Kick on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 14-15-01, the Veteran's Prosthesis +10, one handed,
-    // eleven kicks, four on to the R2): the kick 1256 with 10 stance 44-45 frames into 40000 (44 here),
-    // 18 stamina at 44; the R2 (40010) 54 frames into 40000 (54 here), its kick 1875 with 25 84-85
-    // into it (84), 30 stamina at 28 (28); rolled out 89-90 frames into 40000 (90) and 137-138 into
-    // 40010 (138). Recast without the R2, 40000 again 94-96 frames in, every other kick did 718 with 5
-    // instead, its wind ([2], window 48-50, 48-49 frames in), not its kick. Log 2026-11-30 21-05-16
-    // (two handed, four L2-R2 rounds): the kick 1256 every time, ~43-44 frames into 40000 by wall
-    // clock; the R2 ~56-63 into it (R2 pressed late), its kick 1875 at ~83-85 into 40010; 40000 again
-    // ~155-157 into 40010 (156 here). Log 2026-11-30 21-10-19 (12 recasts of 40000 alone): the kick
-    // 9 times, the wind 3; the misses are positioning (you, 2026-11-30), so the kick is counted
-    expect(loggedOnNg1Dummy("Veteran's Prosthesis", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Storm Kick on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 14-15-01, the Veteran's Prosthesis +10, one handed, eleven kicks, four on to the R2): the kick 1256 with 10 stance 44-45 frames into 40000 (44 here), 18 stamina at 44; the R2 (40010) 54 frames into 40000 (54 here), its kick 1875 with 25 84-85 into it (84), 30 stamina at 28 (28); rolled out 89-90 frames into 40000 (90) and 137-138 into 40010 (138). Recast without the R2, 40000 again 94-96 frames in, every other kick did 718 with 5 instead, its wind ([2], window 48-50, 48-49 frames in), not its kick. Log 2026-11-30 21-05-16 (two handed, four L2-R2 rounds): the kick 1256 every time, ~43-44 frames into 40000 by wall clock; the R2 ~56-63 into it (R2 pressed late), its kick 1875 at ~83-85 into 40010; 40000 again ~155-157 into 40010 (156 here). Log 2026-11-30 21-10-19 (12 recasts of 40000 alone): the kick 9 times, the wind 3; the misses are positioning (you, 2026-11-30), so the kick is counted",
+      weapon: "Veteran's Prosthesis",
+      ash: "Lion's Claw",
+
       hits: [[[1256, 10]], [[1875, 25]]],
       hitFrames: [[46], [86]],
       stamina: [18, 30],
       cycles: [54, 156],
       rolls: [90, 138],
-    });
-  });
+    },
+  ]);
 
-  it("matches the Claws of Night's Scattershot Throw on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 14-16-16, the Claws of Night +10, one handed, five
-    // throws): its recast is 40010, then 40000 again (one throw counted before: now a chain,
-    // ANIMATION_SEQUENCES), 67-68 frames into 40000 (68 here) and 76 into 40010 (76); its 4 claws 370
-    // with 2.8 stance and 31 blood loss each, 48-49 frames into 40000 (48 here) and 52-53 into 40010
-    // (52), 32 stamina at each; rolled out 68 frames into 40000 and 76 into 40010 (68 and 76)
-    expect(loggedOnNg1Dummy("Claws of Night", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "the Claws of Night's Scattershot Throw on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 14-16-16, the Claws of Night +10, one handed, five throws): its recast is 40010, then 40000 again (one throw counted before: now a chain, ANIMATION_SEQUENCES), 67-68 frames into 40000 (68 here) and 76 into 40010 (76); its 4 claws 370 with 2.8 stance and 31 blood loss each, 48-49 frames into 40000 (48 here) and 52-53 into 40010 (52), 32 stamina at each; rolled out 68 frames into 40000 and 76 into 40010 (68 and 76)",
+      weapon: "Claws of Night",
+      ash: "Lion's Claw",
+
       hits: Array(2).fill(Array(4).fill([370, 2.8])),
       hitFrames: [Array(4).fill(50), Array(4).fill(54)],
       stamina: [32, 32],
       cycles: [68, 76],
       rolls: [68, 76],
-    });
-  });
+    },
+  ]);
 
-  it("matches Red Bear Hunt on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 14-16-59, the Red Bear's Claw +10, one handed, five
-    // #1s, three #2s and two #3s, L2 mashed): #1's swipe 796 with 8 stance 46-47 frames into 40000,
-    // its bullet 236 with 1.2 twice, 57 and 69-70 (44, 48 and 60 here before: fitted, HIT_TIME_FITS),
-    // 23 stamina at 44; #2 (40010) 61-62 frames in (62 here), its swipe 734 with 8 26-27 frames in, its
-    // bullet 236 twice, 35 and 47 (22, 28 and 40 before: fitted), 23 stamina at 21; #3 (40020) 38-39
-    // frames in (40), its swipes 441 with 4.6 twice 34 frames in (32), its bullet 199 with 1.2 twice,
-    // 41-43 and 53-57 (36 and 48 before: fitted), 29 stamina at 31; #1 again ~70 frames into #3 by
-    // wall clock (70; 66 by the logger's count). Rolled out 72 frames into #1, 61 into #2, ~70 into #3
-    // (72, 62 and 70). Blood loss 45 for #1 alone (90 chained from #3), 90 for #2, 135 for #3
-    expect(loggedOnNg1Dummy("Red Bear's Claw", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Red Bear Hunt on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 14-16-59, the Red Bear's Claw +10, one handed, five #1s, three #2s and two #3s, L2 mashed): #1's swipe 796 with 8 stance 46-47 frames into 40000, its bullet 236 with 1.2 twice, 57 and 69-70 (44, 48 and 60 here before: fitted, HIT_TIME_FITS), 23 stamina at 44; #2 (40010) 61-62 frames in (62 here), its swipe 734 with 8 26-27 frames in, its bullet 236 twice, 35 and 47 (22, 28 and 40 before: fitted), 23 stamina at 21; #3 (40020) 38-39 frames in (40), its swipes 441 with 4.6 twice 34 frames in (32), its bullet 199 with 1.2 twice, 41-43 and 53-57 (36 and 48 before: fitted), 29 stamina at 31; #1 again ~70 frames into #3 by wall clock (70; 66 by the logger's count). Rolled out 72 frames into #1, 61 into #2, ~70 into #3 (72, 62 and 70). Blood loss 45 for #1 alone (90 chained from #3), 90 for #2, 135 for #3",
+      weapon: "Red Bear's Claw",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [796, 8],
@@ -12254,8 +12225,8 @@ describe("Ashes of War", () => {
       stamina: [23, 23, 29],
       cycles: [62, 40, 70],
       rolls: [72, 62, 70],
-    });
-  });
+    },
+  ]);
 
   it("matches Deadly Poison Spray on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-29 14-17-55, the Deadly Poison Perfume Bottle +10, one
@@ -12267,13 +12238,13 @@ describe("Ashes of War", () => {
     expect(Math.floor(spray.steps[0][0].status[AttackPowerType.POISON]!)).toBe(130);
   });
 
-  it("matches Firebreather on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 14-19-35, the Steel-Wire Torch +25, one handed, three
-    // casts): its flame 575 with 0 stance 61 frames into the animation, then again 140 (once, at 58,
-    // here before: ROW_REPEATS and HIT_TIME_FITS; 69 and 148 in one cast), 9 stamina at 58; rolled
-    // out 123 frames in, before the second (120 here before), then 142, just after it (142 now:
-    // CANCEL_FITS), and 182, at its next roll window
-    expect(loggedOnNg1Dummy("Steel-Wire Torch", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Firebreather on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 14-19-35, the Steel-Wire Torch +25, one handed, three casts): its flame 575 with 0 stance 61 frames into the animation, then again 140 (once, at 58, here before: ROW_REPEATS and HIT_TIME_FITS; 69 and 148 in one cast), 9 stamina at 58; rolled out 123 frames in, before the second (120 here before), then 142, just after it (142 now: CANCEL_FITS), and 182, at its next roll window",
+      weapon: "Steel-Wire Torch",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [575, 0],
@@ -12285,22 +12256,23 @@ describe("Ashes of War", () => {
       stamina: [9],
       cycles: [218],
       rolls: [142],
-    });
-  });
+    },
+  ]);
 
-  it("matches Viper Bite on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 14-30-19, the Coil Shield +10, one handed, two
-    // casts): 740 with 11 stance 71 frames into the animation (70 here), 9 stamina at 70, the dummy
-    // already poisoned (185 a tick); recast 148 frames in (148 here), rolled out 128 into the recast
-    // (128)
-    expect(loggedOnNg1Dummy("Coil Shield", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Viper Bite on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 14-30-19, the Coil Shield +10, one handed, two casts): 740 with 11 stance 71 frames into the animation (70 here), 9 stamina at 70, the dummy already poisoned (185 a tick); recast 148 frames in (148 here), rolled out 128 into the recast (128)",
+      weapon: "Coil Shield",
+      ash: "Lion's Claw",
+
       hits: [[[740, 11]]],
       hitFrames: [[72]],
       stamina: [9],
       cycles: [148],
       rolls: [128],
-    });
-  });
+    },
+  ]);
 
   it("matches Roaring Bash on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-29 14-32-36, the Golden Lion Shield +10, one handed,
@@ -12330,26 +12302,28 @@ describe("Ashes of War", () => {
     expect(attack.cycleTimes!.map(frames)).toEqual([278]);
   });
 
-  it("matches Revenge of the Night on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 14-34-00, the Shield of Night +10, one handed, two
-    // casts): 358 with 3 stance 57-58 frames into the animation (56 here), 7 stamina at 56; recast 90
-    // frames in (90 here), rolled out 80 into the recast (80)
-    expect(loggedOnNg1Dummy("Shield of Night", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Revenge of the Night on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 14-34-00, the Shield of Night +10, one handed, two casts): 358 with 3 stance 57-58 frames into the animation (56 here), 7 stamina at 56; recast 90 frames in (90 here), rolled out 80 into the recast (80)",
+      weapon: "Shield of Night",
+      ash: "Lion's Claw",
+
       hits: [[[358, 3]]],
       hitFrames: [[58]],
       stamina: [7],
       cycles: [90],
       rolls: [80],
-    });
-  });
+    },
+  ]);
 
-  it("matches Discus Hurl on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 14-34-48, the Smithscript Shield +25, one handed, six
-    // casts, L2 mashed): its release 302 with 5 stance 41 frames into the animation (40 here), though
-    // not in the first two casts, and its strike 727 with 5 77-80 frames in, during the next cast (40
-    // here before: fitted, HIT_TIME_FITS), 10 stamina at 40; recast 72 frames in (72 here), rolled out
-    // 60 into the recast (60)
-    expect(loggedOnNg1Dummy("Smithscript Shield", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Discus Hurl on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 14-34-48, the Smithscript Shield +25, one handed, six casts, L2 mashed): its release 302 with 5 stance 41 frames into the animation (40 here), though not in the first two casts, and its strike 727 with 5 77-80 frames in, during the next cast (40 here before: fitted, HIT_TIME_FITS), 10 stamina at 40; recast 72 frames in (72 here), rolled out 60 into the recast (60)",
+      weapon: "Smithscript Shield",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [302, 5],
@@ -12360,18 +12334,16 @@ describe("Ashes of War", () => {
       stamina: [10],
       cycles: [72],
       rolls: [60],
-    });
-  });
+    },
+  ]);
 
-  it("matches Moore's Charge on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 14-35-53, the Verdigris Greatshield +10, one handed,
-    // three casts, two held): only stance damage, 4.5 70-71, 84-85, 98-99 and 112-113 frames into the
-    // animation (70, 84, 98 and 112 here), 7.5 at 148-149 and its shockwave's 4.5 at 150-151 (148 and
-    // 150), 6 stamina at each 4.5 and 34 at the 7.5 (58 in all), 16 FP; recast 198 frames in (198
-    // here), rolled out 201-202 into the last (202). Tapped (L2 held 7), its release (40001) starts 79
-    // frames in, as its charging window opens (78.3), after one 4.5: 7.5 and 4.5 24 and 29 frames into
-    // it, 34 stamina at 24, a version not offered (the sheet's "Early Release": data/in-game-tests.md)
-    expect(loggedOnNg1Dummy("Verdigris Greatshield", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Moore's Charge on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 14-35-53, the Verdigris Greatshield +10, one handed, three casts, two held): only stance damage, 4.5 70-71, 84-85, 98-99 and 112-113 frames into the animation (70, 84, 98 and 112 here), 7.5 at 148-149 and its shockwave's 4.5 at 150-151 (148 and 150), 6 stamina at each 4.5 and 34 at the 7.5 (58 in all), 16 FP; recast 198 frames in (198 here), rolled out 201-202 into the last (202). Tapped (L2 held 7), its release (40001) starts 79 frames in, as its charging window opens (78.3), after one 4.5: 7.5 and 4.5 24 and 29 frames into it, 34 stamina at 24, a version not offered (the sheet's \"Early Release\": data/in-game-tests.md)",
+      weapon: "Verdigris Greatshield",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [0, 4.5],
@@ -12386,18 +12358,21 @@ describe("Ashes of War", () => {
       stamina: [58],
       cycles: [198],
       rolls: [202],
-    });
-  });
+    },
+  ]);
 
-  it("matches Tongues of Fire on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 14-37-06, the Visage Shield +10, two handed, L2
-    // held 339 and 158 frames): its breath (40003) 553 with 13 stance 88 frames after the press (87
-    // here), then every 60-61 frames while held (60.75), 16 stamina and 5 FP each. Tapped, the shield
-    // goes on to its end (40004) 85 frames in without breathing. Rolled out 2-5 frames after a breath's
-    // start, the breath hit 11 frames in instead of 1-4, from further away
-    const tongues = loggedOnNg1Dummy("Visage Shield", "Lion's Claw", { twoHanding: true });
-    expect(tongues).toMatchObject({ hits: [[[553, 13]]], hitFrames: [[0]], stamina: [16] });
-  });
+  ng1DummyCases([
+    {
+      name: "Tongues of Fire on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 14-37-06, the Visage Shield +10, two handed, L2 held 339 and 158 frames): its breath (40003) 553 with 13 stance 88 frames after the press (87 here), then every 60-61 frames while held (60.75), 16 stamina and 5 FP each. Tapped, the shield goes on to its end (40004) 85 frames in without breathing. Rolled out 2-5 frames after a breath's start, the breath hit 11 frames in instead of 1-4, from further away",
+      weapon: "Visage Shield",
+      ash: "Lion's Claw",
+      twoHanding: true,
+      hits: [[[553, 13]]],
+      hitFrames: [[0]],
+      stamina: [16],
+    },
+  ]);
 
   it("matches the Beastman's Jar-Shield's Shield Bash, Shield Crash and Shield Strike on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy, a Beastman's Jar-Shield +25, one handed. Shield Bash (log 2026-11-29
@@ -16691,15 +16666,13 @@ describe("Ashes of War", () => {
     ]);
   });
 
-  it("matches Solitary Moon Slash on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 20-52-21, +10, one handed, six casts): #1's swing
-    // 310 with 5.5 stance and wave 993 with 11 (logged together, 1303, twice) 70-72 frames after L2
-    // (68 and 70 here), 34 stamina; the R2 follow-up 82 frames after #1's animation started, pressed
-    // early (82 here), 17 stamina then 29 (46), 1299 with 27.5 70-71 frames after R2 (66 here: its
-    // window's start, the swing reaching the dummy 4-5 frames in); L2 again 142 frames into #2
-    // (142). Rolled out 102 frames into #1 and 104 into #2, the latter mashed (102 and 104 here)
-    const slash = loggedOnNg1Dummy("Greatsword of Solitude", "Lion's Claw");
-    expect(slash).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Solitary Moon Slash on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 20-52-21, +10, one handed, six casts): #1's swing 310 with 5.5 stance and wave 993 with 11 (logged together, 1303, twice) 70-72 frames after L2 (68 and 70 here), 34 stamina; the R2 follow-up 82 frames after #1's animation started, pressed early (82 here), 17 stamina then 29 (46), 1299 with 27.5 70-71 frames after R2 (66 here: its window's start, the swing reaching the dummy 4-5 frames in); L2 again 142 frames into #2 (142). Rolled out 102 frames into #1 and 104 into #2, the latter mashed (102 and 104 here)",
+      weapon: "Greatsword of Solitude",
+      ash: "Lion's Claw",
+
       hits: [
         [
           [310, 5.5],
@@ -16717,8 +16690,8 @@ describe("Ashes of War", () => {
       stamina: [34, 46],
       cycles: [82, 142],
       rolls: [102, 104],
-    });
-  });
+    },
+  ]);
 
   it("matches Alabaster Lords' Pull in game", () => {
     // Its fixed skill hits with the thrust and one of its rings (the outer one). Tested in game on a
@@ -16950,22 +16923,20 @@ describe("Ashes of War", () => {
     expect(results).toEqual([[undefined, [[[1483, 6]]]]]);
   });
 
-  it("matches Wave of Gold on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-00-26, +10, one handed, four casts): the wave
-    // 2002 with 6 stance each time, 88-90 frames into the animation by the clock (88 here: a bullet,
-    // approximate), 90-92 after L2 (90), 75 stamina at 88 (88), 42 FP. Mashed, recast 180 frames
-    // after the last cast's animation started (182 here); rolled out 157 frames into the last cast,
-    // mashed (158 here). The first recast, L2 pressed 198 frames in, isn't a cycle; neither is the
-    // third cast, which ran to its end (217 frames) after L2 mashed only in its first 58
-    const wave = loggedOnNg1Dummy("Sacred Relic Sword", "Wave of Gold");
-    expect(wave).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Wave of Gold on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-00-26, +10, one handed, four casts): the wave 2002 with 6 stance each time, 88-90 frames into the animation by the clock (88 here: a bullet, approximate), 90-92 after L2 (90), 75 stamina at 88 (88), 42 FP. Mashed, recast 180 frames after the last cast's animation started (182 here); rolled out 157 frames into the last cast, mashed (158 here). The first recast, L2 pressed 198 frames in, isn't a cycle; neither is the third cast, which ran to its end (217 frames) after L2 mashed only in its first 58",
+      weapon: "Sacred Relic Sword",
+      ash: "Wave of Gold",
+
       hits: [[[2002, 6]]],
       hitFrames: [[90]],
       stamina: [75],
       cycles: [182],
       rolls: [158],
-    });
-  });
+    },
+  ]);
 
   it("matches Establish Order in game", () => {
     // The Golden Order Greatsword's fixed skill, a chain. Tested in game on a +10 with 99 in every stat
@@ -17010,15 +16981,13 @@ describe("Ashes of War", () => {
     ]);
   });
 
-  it("matches Establish Order on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 20-50-57, +10, one handed, three casts): #1's
-    // explosion 1317 with 19.25 stance 87 frames after L2 (87 here: it grows to 4 m over 0.06 s,
-    // HIT_TIME_FITS), 31 stamina; #2 100 frames after #1's animation started with L2 pressed early
-    // (100 here), its swing 619 with 8.25 and wave 1979 with 9.9, 64-66 and 95-96 frames after its
-    // press (65, 96 here), 13 and 17 stamina. Rolled out 123 frames into #1 and 150 into #2, not
-    // mashed (126 and 153 here: the game's at least 3 frames earlier, in-game-tests.md)
-    const order = loggedOnNg1Dummy("Golden Order Greatsword", "Lion's Claw");
-    expect(order).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Establish Order on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 20-50-57, +10, one handed, three casts): #1's explosion 1317 with 19.25 stance 87 frames after L2 (87 here: it grows to 4 m over 0.06 s, HIT_TIME_FITS), 31 stamina; #2 100 frames after #1's animation started with L2 pressed early (100 here), its swing 619 with 8.25 and wave 1979 with 9.9, 64-66 and 95-96 frames after its press (65, 96 here), 13 and 17 stamina. Rolled out 123 frames into #1 and 150 into #2, not mashed (126 and 153 here: the game's at least 3 frames earlier, in-game-tests.md)",
+      weapon: "Golden Order Greatsword",
+      ash: "Lion's Claw",
+
       hits: [
         [[1317, 19.25]],
         [
@@ -17030,8 +16999,8 @@ describe("Ashes of War", () => {
       stamina: [31, 30],
       cycles: [100, 177],
       rolls: [126, 153],
-    });
-  });
+    },
+  ]);
 
   it("matches Needle Piercer in game", () => {
     // Leda's Sword's fixed skill. Tested in game on a +10 with 99 in every stat on the training dummy:
@@ -17670,22 +17639,20 @@ describe("Ashes of War", () => {
     expect(Math.round(grab.cycle! * 60)).toBe(446);
   });
 
-  it("matches Golden Crux on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 20-51-31, +10, one handed, three casts): #1 1456
-    // with 16.5 stance 86 frames after L2 (84 here, its window's start), 38 stamina; its end 89
-    // frames into its animation, L2 pressed or not; #2 104-105 frames after #1's animation started
-    // with L2 pressed early (105 here), 1798 with 16.5, 76-77 frames after its press (76: its spikes
-    // grow to 4.5 m over 0.06 s, HIT_TIME_FITS), 19 stamina. #1 again 174 frames into #2 (176 here);
-    // rolled out of #1's end 143 frames into #1 (143)
-    const crux = loggedOnNg1Dummy("Greatsword of Damnation", "Lion's Claw");
-    expect(crux).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Golden Crux on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 20-51-31, +10, one handed, three casts): #1 1456 with 16.5 stance 86 frames after L2 (84 here, its window's start), 38 stamina; its end 89 frames into its animation, L2 pressed or not; #2 104-105 frames after #1's animation started with L2 pressed early (105 here), 1798 with 16.5, 76-77 frames after its press (76: its spikes grow to 4.5 m over 0.06 s, HIT_TIME_FITS), 19 stamina. #1 again 174 frames into #2 (176 here); rolled out of #1's end 143 frames into #1 (143)",
+      weapon: "Greatsword of Damnation",
+      ash: "Lion's Claw",
+
       hits: [[[1456, 16.5]], [[1798, 16.5]]],
       hitFrames: [[84], [76]],
       stamina: [38, 19],
       cycles: [105, 176],
       rolls: [143, 102],
-    });
-  });
+    },
+  ]);
 
   it("matches Savage Claws in game", () => {
     // Tested in game on the Beast Claw (fully upgraded) with 99 in every stat on the training dummy:
@@ -17870,15 +17837,13 @@ describe("Ashes of War", () => {
     }
   });
 
-  it("matches Sacred Blade on the Inseparable Sword on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 20-55-50, +10, one handed, two casts): the slash
-    // 610 with 5.5 stance and the projectile 1262 with 13, 67 and 69 frames into the animation (69
-    // and 71 here, its windows' 68.7 and 70.7 after the animation's speed-ups: the game's 2 frames
-    // ahead of them, its stamina drop too, at 69), 69 and 71 after L2 (71 and 73 here), 30 stamina,
-    // 19 FP. Mashed, recast 147 frames after the first cast's animation started (147 here); rolled
-    // out 117 frames into the recast, B pressed 3 frames before (119 here)
-    const blade = loggedOnNg1Dummy("Inseparable Sword", "Sacred Blade");
-    expect(blade).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Sacred Blade on the Inseparable Sword on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 20-55-50, +10, one handed, two casts): the slash 610 with 5.5 stance and the projectile 1262 with 13, 67 and 69 frames into the animation (69 and 71 here, its windows' 68.7 and 70.7 after the animation's speed-ups: the game's 2 frames ahead of them, its stamina drop too, at 69), 69 and 71 after L2 (71 and 73 here), 30 stamina, 19 FP. Mashed, recast 147 frames after the first cast's animation started (147 here); rolled out 117 frames into the recast, B pressed 3 frames before (119 here)",
+      weapon: "Inseparable Sword",
+      ash: "Sacred Blade",
+
       hits: [
         [
           [610, 5.5],
@@ -17889,8 +17854,8 @@ describe("Ashes of War", () => {
       stamina: [30],
       cycles: [147],
       rolls: [119],
-    });
-  });
+    },
+  ]);
 
   it("counts a follow-up chosen with an Ash of War", () => {
     // Tested in game: a Standard Longsword +25's Ghostflame Call does 794 and with its R2 follow-up
