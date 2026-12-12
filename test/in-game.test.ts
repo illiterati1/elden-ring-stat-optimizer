@@ -3502,48 +3502,44 @@ describe("Ashes of War", () => {
     expect(palmBlast("Charged")).toMatchObject([[{ damage: 1996, stance: 36 }]]);
   });
 
-  it("matches Dryleaf Whirlwind and Palm Blast on a Quality Dryleaf Arts in game", () => {
-    // Quality Dryleaf Arts +25 on the NG+1 dummy. Dryleaf Whirlwind (log 2026-11-26 17-49-55, three
-    // casts): 636 with 8 stance 36 frames after L2, 448 with 2 at 48-49, 448 with 2 at 59-60 and 770
-    // with 16 at 93 (36, 48, 60 and 94 here); 40 stamina, 10 a hit. L2 buffered in it started the
-    // next cast 134 and 136 frames after the last (136 here)
-    const whirlwind = loggedOnNg1Dummy("Quality Dryleaf Arts", "Dryleaf Whirlwind");
-    expect(whirlwind.hits).toEqual([
-      [
-        [636, 8],
-        [448, 2],
-        [448, 2],
-        [770, 16],
+  ng1DummyCases([
+    {
+      name: "Dryleaf Whirlwind and Palm Blast on a Quality Dryleaf Arts",
+      note: "Quality Dryleaf Arts +25 on the NG+1 dummy. Dryleaf Whirlwind (log 2026-11-26 17-49-55, three casts): 636 with 8 stance 36 frames after L2, 448 with 2 at 48-49, 448 with 2 at 59-60 and 770 with 16 at 93 (36, 48, 60 and 94 here); 40 stamina, 10 a hit. L2 buffered in it started the next cast 134 and 136 frames after the last (136 here)",
+      weapon: "Quality Dryleaf Arts",
+      ash: "Dryleaf Whirlwind",
+      hits: [
+        [
+          [636, 8],
+          [448, 2],
+          [448, 2],
+          [770, 16],
+        ],
       ],
-    ]);
-    expect([whirlwind.stamina, whirlwind.hitFrames, whirlwind.cycles]).toEqual([
-      [40],
-      [[36, 48, 60, 94]],
-      [136],
-    ]);
-    // Palm Blast (log 2026-11-27 18-56-16): uncharged, its release (40001) started 21 frames after
-    // L2 (21 here), 1282 with 20 stance at 54 (53), 45 stamina; a tap buffered in it started the next
-    // cast 105 frames after the last (105). Charged, 2682 with 36 stance 141 frames into its
-    // animation (140 here), 55 stamina; a charged cast buffered in it started 190 frames after the
-    // last (190)
-    const uncharged = loggedOnNg1Dummy(
-      "Quality Dryleaf Arts",
-      withFollowUp("Palm Blast", "Uncharged"),
-    );
-    expect([uncharged.hits, uncharged.stamina, uncharged.hitFrames, uncharged.cycles]).toEqual([
-      [[[1282, 20]]],
-      [45],
-      [[53]],
-      [105],
-    ]);
-    const charged = loggedOnNg1Dummy("Quality Dryleaf Arts", withFollowUp("Palm Blast", "Charged"));
-    expect([charged.hits, charged.stamina, charged.hitFrames, charged.cycles]).toEqual([
-      [[[2682, 36]]],
-      [55],
-      [[142]],
-      [190],
-    ]);
-  });
+      stamina: [40],
+      hitFrames: [[36, 48, 60, 94]],
+      cycles: [136],
+      and: [
+        {
+          note: "Palm Blast (log 2026-11-27 18-56-16): uncharged, its release (40001) started 21 frames after L2 (21 here), 1282 with 20 stance at 54 (53), 45 stamina; a tap buffered in it started the next cast 105 frames after the last (105). Charged, 2682 with 36 stance 141 frames into its animation (140 here), 55 stamina; a charged cast buffered in it started 190 frames after the last (190)",
+          weapon: "Quality Dryleaf Arts",
+          ash: { ash: "Palm Blast", followUp: "Uncharged" },
+          hits: [[[1282, 20]]],
+          stamina: [45],
+          hitFrames: [[53]],
+          cycles: [105],
+        },
+        {
+          weapon: "Quality Dryleaf Arts",
+          ash: { ash: "Palm Blast", followUp: "Charged" },
+          hits: [[[2682, 36]]],
+          stamina: [55],
+          hitFrames: [[142]],
+          cycles: [190],
+        },
+      ],
+    },
+  ]);
 
   it("matches Cragblade in game", () => {
     // Tested in game on a Longsword +25 with 99 in every stat on the training dummy: 490 (7.5 stance)
@@ -3573,48 +3569,23 @@ describe("Ashes of War", () => {
     ]);
   });
 
-  it("matches Cragblade on an Occult Giant-Crusher in game", () => {
-    // On an Occult Giant-Crusher +25 with 99 in every stat on the NG+1 dummy (log 2026-11-26
-    // 17-21-25): the slam 1174 with 11.25 stance 41 frames after L2 (40 here) and the rocks 914
-    // with 7.5 at 129 (128 here), 25 stamina at each. L2 mashed, the next cast's animation started
-    // 172 frames after the first's (172 here); it did 1352 and 1073, with the first cast's buff
-    const weapon = getWeapon("Occult Giant-Crusher");
-    const result = getAshAttack(weapon, "Cragblade", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
-    const { stepTimes, cycleTimes, stamina } = result.attack;
-    expect({
-      hits: stepTimes!.map((step) => step.hitTimes!.map(frames)),
-      cycles: cycleTimes!.map(frames),
-      stamina,
-    }).toEqual({ hits: [[40, 128]], cycles: [172], stamina: [50] });
-    const { attackSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType, i) => [
-          damageType,
-          { defense: 144.4, negation: [0, -5, -15, -25, -35][i] },
-        ]),
-      ),
-      // The dummy's
-      physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance]))).toEqual([
-      [
-        [1174, 11.25],
-        [914, 7.5],
+  ng1DummyCases([
+    {
+      name: "Cragblade on an Occult Giant-Crusher",
+      note: "On an Occult Giant-Crusher +25 with 99 in every stat on the NG+1 dummy (log 2026-11-26 17-21-25): the slam 1174 with 11.25 stance 41 frames after L2 (40 here) and the rocks 914 with 7.5 at 129 (128 here), 25 stamina at each. L2 mashed, the next cast's animation started 172 frames after the first's (172 here); it did 1352 and 1073, with the first cast's buff",
+      weapon: "Occult Giant-Crusher",
+      ash: "Cragblade",
+      hitFrames: [[40, 128]],
+      cycles: [172],
+      stamina: [50],
+      hits: [
+        [
+          [1174, 11.25],
+          [914, 7.5],
+        ],
       ],
-    ]);
-  });
+    },
+  ]);
 
   it("matches Divine Beast Frost Stomp in game", () => {
     // Tested in game on a Longsword +25 with 99 in every stat on the training dummy, uncharged: the
@@ -3670,67 +3641,36 @@ describe("Ashes of War", () => {
     expect(chargedSteps.flat().map((hit) => hit.damage)).toEqual([954, 181]);
   });
 
-  it("matches Divine Beast Frost Stomp on a Keen Clayman's Harpoon in game", () => {
-    // On a Keen Clayman's Harpoon +25 with 99 in every stat on the NG+1 dummy (logs 2026-11-26
-    // 17-24-12, 17-30-22, 17-32-33 and 17-33-54). Uncharged: the spikes 808 with 5 stance and 70
-    // frost, the shatter 114 with 70 frost; 34 stamina. Charged: the spikes 1149 with 10 stance and
-    // 70 frost; 34 stamina. But the charged shatter did 217 both times, not 216 as here. The spikes
-    // land 53 frames after L2 point blank uncharged (53 here), later further away (59-102), 87
-    // charged (88 here), later further away (94, 109); the shatter 57 and 54 after the uncharged
-    // spikes (110 here: HIT_TIME_FITS), 50 and 56 after the charged ones (137 here). Charged with L2
-    // held, the recast's animation started 127 frames after the press (127 here: CANCEL_FITS)
-    const weapon = getWeapon("Clayman's Keen Harpoon");
-    const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
-    const version = (followUp: string) => {
-      const result = getAshAttack(
-        weapon,
-        withFollowUp("Divine Beast Frost Stomp", followUp),
-        false,
-      );
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      const { attackSteps } = optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType, i) => [
-            damageType,
-            { defense: 144.4, negation: [0, -5, -15, -25, -35][i] },
-          ]),
-        ),
-        // The dummy's
-        physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      });
-      return {
-        damage: attackSteps!.map((step) =>
-          step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.FROST]]),
-        ),
-        hits: result.attack.stepTimes!.map((step) => step.hitTimes!.map(frames)),
-        cycles: result.attack.cycleTimes!.map(frames),
-        stamina: result.attack.stamina,
-      };
-    };
-    expect(version("Uncharged")).toMatchObject({
-      damage: [
+  ng1DummyCases([
+    {
+      name: "Divine Beast Frost Stomp on a Keen Clayman's Harpoon",
+      note: "On a Keen Clayman's Harpoon +25 with 99 in every stat on the NG+1 dummy (logs 2026-11-26 17-24-12, 17-30-22, 17-32-33 and 17-33-54). Uncharged: the spikes 808 with 5 stance and 70 frost, the shatter 114 with 70 frost; 34 stamina. Charged: the spikes 1149 with 10 stance and 70 frost; 34 stamina. But the charged shatter did 217 both times, not 216 as here. The spikes land 53 frames after L2 point blank uncharged (53 here), later further away (59-102), 87 charged (88 here), later further away (94, 109); the shatter 57 and 54 after the uncharged spikes (110 here: HIT_TIME_FITS), 50 and 56 after the charged ones (137 here). Charged with L2 held, the recast's animation started 127 frames after the press (127 here: CANCEL_FITS)",
+      weapon: "Clayman's Keen Harpoon",
+      ash: { ash: "Divine Beast Frost Stomp", followUp: "Uncharged" },
+      status: [AttackPowerType.FROST],
+      hits: [
         [
           [808, 5, 70],
           [114, 0, 70],
         ],
       ],
-      hits: [[53, 110]],
+      hitFrames: [[53, 110]],
       stamina: [34],
-    });
-    const charged = version("Charged");
-    expect(charged.damage[0][0]).toEqual([1149, 10, 70]);
-    expect(charged).toMatchObject({ hits: [[88, 137]], cycles: [127], stamina: [34] });
-  });
+      and: [
+        {
+          weapon: "Clayman's Keen Harpoon",
+          ash: { ash: "Divine Beast Frost Stomp", followUp: "Charged" },
+          status: [AttackPowerType.FROST],
+          // Only the spikes
+          hits: [[[1149, 10, 70]]],
+          hitFrames: [[88, 137]],
+          cycles: [127],
+          stamina: [34],
+          prefix: ["hits"],
+        },
+      ],
+    },
+  ]);
 
   it("matches Ghostflame Call in game", () => {
     // Tested in game point blank on a Longsword +25 with 99 in every stat on the training dummy: 794
@@ -4570,55 +4510,42 @@ describe("Ashes of War", () => {
     ]);
   });
 
-  it("matches Ice Spear on a Cold Clayman's Harpoon in game", () => {
-    // On a Cold Clayman's Harpoon +25 on the NG+1 dummy (log 2026-11-27 18-32-53): the startup spin
-    // 401 with 10 stance and 105 frost 32 frames after L2, the spear 1377 with 25 stance and 160
-    // frost at 76; stamina 5 at the spin, then 11 at the spear. A second cast's spin missed and its
-    // spear hit at 90, then the dummy's frostbite (25514)
-    const ice = loggedSkill("Clayman's Cold Harpoon", "Ice Spear");
-    expect(ice.hits).toEqual([
-      [
-        [401, 10],
-        [1377, 25],
+  ng1DummyCases([
+    {
+      name: "Ice Spear on a Cold Clayman's Harpoon",
+      note: "On a Cold Clayman's Harpoon +25 on the NG+1 dummy (log 2026-11-27 18-32-53): the startup spin 401 with 10 stance and 105 frost 32 frames after L2, the spear 1377 with 25 stance and 160 frost at 76; stamina 5 at the spin, then 11 at the spear. A second cast's spin missed and its spear hit at 90, then the dummy's frostbite (25514)",
+      weapon: "Clayman's Cold Harpoon",
+      ash: "Ice Spear",
+      status: [AttackPowerType.FROST],
+      hits: [
+        [
+          [401, 10, 105],
+          [1377, 25, 160],
+        ],
       ],
-    ]);
-    expect(ice.steps[0].map((hit) => hit.status[AttackPowerType.FROST])).toEqual([105, 160]);
-    expect(ice.hitTimes).toEqual([[32, 76]]);
-    expect(ice.stamina).toEqual([16]);
-  });
-
-  it("matches Loretta's Slash on a Magic Clayman's Harpoon in game", () => {
-    // On a Magic Clayman's Harpoon +25 on the NG+1 dummy (log 2026-11-27 18-49-27, two casts): 358
-    // with 12.5 stance 46 and 45 frames after L2 (44 here), and 1046 with 10 stance at 99 and 98
-    // (98 here); stamina 17 at the first, then 22 at the second. L2 mashed in it started the next
-    // cast 164 frames after the first press (162 here)
-    const loretta = loggedSkill("Clayman's Magic Harpoon", "Loretta's Slash");
-    expect(loretta).toMatchObject({
+      hitFrames: [[32, 76]],
+      stamina: [16],
+    },
+    {
+      name: "Loretta's Slash on a Magic Clayman's Harpoon",
+      note: "On a Magic Clayman's Harpoon +25 on the NG+1 dummy (log 2026-11-27 18-49-27, two casts): 358 with 12.5 stance 46 and 45 frames after L2 (44 here), and 1046 with 10 stance at 99 and 98 (98 here); stamina 17 at the first, then 22 at the second. L2 mashed in it started the next cast 164 frames after the first press (162 here)",
+      weapon: "Clayman's Magic Harpoon",
+      ash: "Loretta's Slash",
       hits: [
         [
           [358, 12.5],
           [1046, 10],
         ],
       ],
-      hitTimes: [[44, 98]],
+      hitFrames: [[44, 98]],
       cycles: [162],
       stamina: [39],
-    });
-  });
-
-  it("matches Phantom Slash on a Quality Guardian's Swordspear in game", () => {
-    // On a Quality Guardian's Swordspear +25 on the NG+1 dummy (log 2026-11-27 18-58-14, five casts
-    // with L2 mashed): #1 976 with 8 stance (the phantom) and 917 with 7.5, #2 1005 with 8 and 955
-    // with 7.75; stamina 5 at the start and 10 at the slash, each step. #1's phantom 69-70 frames
-    // after L2 (68 here) and its slash 108 (106 here; the first cast's frames lagged); #2's phantom
-    // 56-57 frames into its animation (57 here). #2's slash landed 89 frames in, not the calculated
-    // 86 (in data/in-game-tests.md). #2 started 128 frames after #1's press (126 here), and #1 again
-    // 145-146 after #2's (146 here)
-    const phantom = loggedSkill(
-      "Guardian's Quality Swordspear",
-      withFollowUp("Phantom Slash", " chain"),
-    );
-    expect(phantom).toMatchObject({
+    },
+    {
+      name: "Phantom Slash on a Quality Guardian's Swordspear",
+      note: "On a Quality Guardian's Swordspear +25 on the NG+1 dummy (log 2026-11-27 18-58-14, five casts with L2 mashed): #1 976 with 8 stance (the phantom) and 917 with 7.5, #2 1005 with 8 and 955 with 7.75; stamina 5 at the start and 10 at the slash, each step. #1's phantom 69-70 frames after L2 (68 here) and its slash 108 (106 here; the first cast's frames lagged); #2's phantom 56-57 frames into its animation (57 here). #2's slash landed 89 frames in, not the calculated 86 (in data/in-game-tests.md). #2 started 128 frames after #1's press (126 here), and #1 again 145-146 after #2's (146 here)",
+      weapon: "Guardian's Quality Swordspear",
+      ash: { ash: "Phantom Slash", followUp: " chain" },
       hits: [
         [
           [976, 8],
@@ -4629,12 +4556,13 @@ describe("Ashes of War", () => {
           [955, 7.75],
         ],
       ],
+      // Both of the first step's hits, and the second step's first
+      hitFrames: [[68, 106], [59]],
       cycles: [126, 146],
       stamina: [15, 15],
-    });
-    expect(phantom.hitTimes[0]).toEqual([68, 106]);
-    expect(phantom.hitTimes[1][0]).toBe(59);
-  });
+      prefix: ["hitFrames"],
+    },
+  ]);
 
   it("matches Piercing Throw in game", () => {
     // Tested in game on a Blood Smithscript Dagger +25 with 99 in every stat on the training dummy:
@@ -4662,18 +4590,18 @@ describe("Ashes of War", () => {
     expect(attackSteps![0][0].status[AttackPowerType.BLEED]).toBe(50);
   });
 
-  it("matches Piercing Throw on a Keen Smithscript Dagger in game", () => {
-    // On a Keen Smithscript Dagger +25 on the NG+1 dummy (log 2026-11-27 19-05-44, three casts with
-    // L2 mashed or held): 770 with 3 stance, 1-3 frames after the window opening 72 frames into the
-    // animation (74 after L2 here, approximate as the dagger flies); 20 stamina at 72. Each recast's
-    // animation started 98 frames after the last's (98 here)
-    expect(loggedSkill("Keen Smithscript Dagger", "Piercing Throw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Piercing Throw on a Keen Smithscript Dagger",
+      note: "On a Keen Smithscript Dagger +25 on the NG+1 dummy (log 2026-11-27 19-05-44, three casts with L2 mashed or held): 770 with 3 stance, 1-3 frames after the window opening 72 frames into the animation (74 after L2 here, approximate as the dagger flies); 20 stamina at 72. Each recast's animation started 98 frames after the last's (98 here)",
+      weapon: "Keen Smithscript Dagger",
+      ash: "Piercing Throw",
       hits: [[[770, 3]]],
-      hitTimes: [[74]],
+      hitFrames: [[74]],
       cycles: [98],
       stamina: [20],
-    });
-  });
+    },
+  ]);
 
   it("matches Prayerful Strike in game", () => {
     // Tested in game on Great Stars (fully upgraded) with 99 in every stat on the training dummy: one
@@ -4759,29 +4687,27 @@ describe("Ashes of War", () => {
     expect(finalValue).toBe(2299);
   });
 
-  it("matches Prelate's Charge on a Flame Art Great Mace in game", () => {
-    // On a Flame Art Great Mace +25 on the NG+1 dummy, tapped (log 2026-11-27 19-34-36, L2 held 7
-    // frames): the initial attack 1055 with 7 stance 74 frames after L2, charge ticks of 5 (0.35
-    // stance) from 96, the ground fire 248 (1 stance) five times about 60 frames apart, and the final
-    // attack 864 with 7 stance; stamina 31, 4, 4, 4, then 31 at the final attack. The finish (40004)
-    // started 106 frames after L2, when the start ends, and the same held 86 frames (log 2026-11-28
-    // 13-49-05: 107 by wall clock): its charge hits 107 and ~119, the ground fire first ~122, the
-    // final attack ~143 both times (106, 118, 122, 142 here)
-    const prelate = loggedSkill("Flame Art Great Mace", "Prelate's Charge");
-    expect(prelate.hits).toEqual([
-      [
-        [1055, 7],
-        [5, 0.35],
-        [5, 0.35],
-        [5, 0.35],
-        [248, 1],
-        [864, 7],
+  ng1DummyCases([
+    {
+      name: "Prelate's Charge on a Flame Art Great Mace",
+      note: "On a Flame Art Great Mace +25 on the NG+1 dummy, tapped (log 2026-11-27 19-34-36, L2 held 7 frames): the initial attack 1055 with 7 stance 74 frames after L2, charge ticks of 5 (0.35 stance) from 96, the ground fire 248 (1 stance) five times about 60 frames apart, and the final attack 864 with 7 stance; stamina 31, 4, 4, 4, then 31 at the final attack. The finish (40004) started 106 frames after L2, when the start ends, and the same held 86 frames (log 2026-11-28 13-49-05: 107 by wall clock): its charge hits 107 and ~119, the ground fire first ~122, the final attack ~143 both times (106, 118, 122, 142 here)",
+      weapon: "Flame Art Great Mace",
+      ash: "Prelate's Charge",
+      hits: [
+        [
+          [1055, 7],
+          [5, 0.35],
+          [5, 0.35],
+          [5, 0.35],
+          [248, 1],
+          [864, 7],
+        ],
       ],
-    ]);
-    expect(prelate.finalValue).toBe(1055 + 3 * 5 + 5 * 248 + 864);
-    expect(prelate.hitTimes[0]).toEqual([74, 96, 106, 118, 122, 142]);
-    expect(prelate.stamina).toEqual([74]);
-  });
+      finalValue: 1055 + 3 * 5 + 5 * 248 + 864,
+      hitFrames: [[74, 96, 106, 118, 122, 142]],
+      stamina: [74],
+    },
+  ]);
 
   it("matches Carian Retaliation in game", () => {
     // Tested in game: a Beast Crest Heater Shield +25 with 99 in every stat on the training dummy
@@ -4874,19 +4800,19 @@ describe("Ashes of War", () => {
     expect(heavy.attack.stamina).toEqual([37, 50]);
   });
 
-  it("matches Lion's Claw on a Heavy Great Katana in game", () => {
-    // On a Heavy Great Katana +25 on the NG+1 dummy (log 2026-11-27 18-47-21, two casts): 1700 with
-    // 33 stance and 55 blood loss 87 frames after L2 (87 here), 45 stamina at its window (84.6). L2
-    // mashed in it started the next cast 144 frames after the first press (145 here)
-    const claw = loggedSkill("Heavy Great Katana", "Lion's Claw");
-    expect(claw).toMatchObject({
-      hits: [[[1700, 33]]],
-      hitTimes: [[87]],
+  ng1DummyCases([
+    {
+      name: "Lion's Claw on a Heavy Great Katana",
+      note: "On a Heavy Great Katana +25 on the NG+1 dummy (log 2026-11-27 18-47-21, two casts): 1700 with 33 stance and 55 blood loss 87 frames after L2 (87 here), 45 stamina at its window (84.6). L2 mashed in it started the next cast 144 frames after the first press (145 here)",
+      weapon: "Heavy Great Katana",
+      ash: "Lion's Claw",
+      status: [AttackPowerType.BLEED],
+      hits: [[[1700, 33, expect.closeTo(55, 0)]]],
+      hitFrames: [[87]],
       cycles: [145],
       stamina: [45],
-    });
-    expect(claw.steps[0][0].status[AttackPowerType.BLEED]).toBeCloseTo(55, 0);
-  });
+    },
+  ]);
 
   it("matches Scattershot Throw in game", () => {
     // 4 daggers a throw, 960; it can be chain thrown, but one throw is counted. Tested in game on a
@@ -5287,29 +5213,30 @@ describe("Ashes of War", () => {
     expect(steps).toEqual([[[1473, 33]]]);
   });
 
-  it("matches Impaling Thrust on katanas in game", () => {
-    // On the NG+1 dummy (log 2026-11-27 18-34-58, two casts each, L2 mashed): a Keen Great Katana +25
-    // plays 601040200, 1708 with 33 stance and 55 blood loss 53-54 frames after L2 (53 here), 40
-    // stamina at 51.4; the recast 110 frames after the first press (109 here). A Keen Uchigatana +25
-    // plays 601040000, 1399 with 30 stance and 45 blood loss at 47-48 (47 here), 40 stamina at 45.3;
-    // the recast at 104 (103 here)
-    const greatKatana = loggedSkill("Keen Great Katana", "Impaling Thrust");
-    expect(greatKatana).toMatchObject({
-      hits: [[[1708, 33]]],
-      hitTimes: [[53]],
+  ng1DummyCases([
+    {
+      name: "Impaling Thrust on katanas",
+      note: "On the NG+1 dummy (log 2026-11-27 18-34-58, two casts each, L2 mashed): a Keen Great Katana +25 plays 601040200, 1708 with 33 stance and 55 blood loss 53-54 frames after L2 (53 here), 40 stamina at 51.4; the recast 110 frames after the first press (109 here). A Keen Uchigatana +25 plays 601040000, 1399 with 30 stance and 45 blood loss at 47-48 (47 here), 40 stamina at 45.3; the recast at 104 (103 here)",
+      weapon: "Keen Great Katana",
+      ash: "Impaling Thrust",
+      status: [AttackPowerType.BLEED],
+      hits: [[[1708, 33, expect.closeTo(55, 0)]]],
+      hitFrames: [[53]],
       cycles: [109],
       stamina: [40],
-    });
-    expect(greatKatana.steps[0][0].status[AttackPowerType.BLEED]).toBeCloseTo(55, 0);
-    const uchigatana = loggedSkill("Keen Uchigatana", "Impaling Thrust");
-    expect(uchigatana).toMatchObject({
-      hits: [[[1399, 30]]],
-      hitTimes: [[47]],
-      cycles: [103],
-      stamina: [40],
-    });
-    expect(uchigatana.steps[0][0].status[AttackPowerType.BLEED]).toBeCloseTo(45, 0);
-  });
+      and: [
+        {
+          weapon: "Keen Uchigatana",
+          ash: "Impaling Thrust",
+          status: [AttackPowerType.BLEED],
+          hits: [[[1399, 30, expect.closeTo(45, 0)]]],
+          hitFrames: [[47]],
+          cycles: [103],
+          stamina: [40],
+        },
+      ],
+    },
+  ]);
 
   it("lists each version of a weapon's fixed skill", () => {
     const variants = (name: string) =>
