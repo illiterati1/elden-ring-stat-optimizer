@@ -21,6 +21,7 @@ import {
   gameAmmo,
   gameEnemyAreas,
   getAshAttack,
+  getAshAttacks,
   getAttackData,
   getBuffEffects,
   getEnemyStats,
@@ -101,14 +102,20 @@ function ashAttackOf(
   twoHanding: boolean,
   chainWeight?: number,
   sumChains = false,
+  variant?: string,
 ): AttackData {
-  const result = getAshAttack(
-    weapon,
-    typeof ash === "string" ? ash : withFollowUp(ash.ash, ash.followUp),
-    twoHanding,
-    chainWeight,
-    sumChains,
-  );
+  const choice = typeof ash === "string" ? ash : withFollowUp(ash.ash, ash.followUp);
+  let result;
+  if (variant === undefined) {
+    result = getAshAttack(weapon, choice, twoHanding, chainWeight, sumChains);
+  } else {
+    const versions = getAshAttacks(weapon, choice, twoHanding, chainWeight, sumChains);
+    const found = versions.find(
+      (version) => version.variant?.short === variant || version.variant?.label === variant,
+    );
+    if (!found) throw new Error(`${weapon.weaponName} has no version ${variant} of ${choice}`);
+    result = found.ash;
+  }
   if (!("attack" in result)) throw new Error(result.unavailableReason);
   return result.attack;
 }
@@ -132,6 +139,8 @@ export interface InGameCase {
   chainWeight?: number;
   /** Whether the attack's chains are summed (getAttackData's argument); default false */
   sumChains?: boolean;
+  /** Which version of the Ash of War's attack, by its short or full label (e.g. "Charged"); default the first */
+  variant?: string;
   /** Default the dummy */
   enemy?: Enemy;
   /** Default 99 in every attribute */
@@ -198,6 +207,24 @@ export interface InGameCase {
   noTicks?: boolean;
   /** The build's attack stance damage (all hits' added up) */
   attackStance?: number;
+  /** Fields of the attack data itself (its note, stepLabels, stamina, repeatFrom, ...), each compared with toEqual */
+  attackProps?: Record<string, unknown>;
+  /** Each step's hits' frames from the press (hitTimes, or the hits' times where there are none) */
+  hitFrames?: Timings["hitFrames"];
+  /** Each step's stamina (the attack's, not each hit's: see staminas) */
+  stamina?: Timings["stamina"];
+  cycles?: Timings["cycles"];
+  earliest?: Timings["earliest"];
+  rolls?: Timings["rolls"];
+  earlyRolls?: Timings["earlyRolls"];
+  leads?: Timings["leads"];
+  prefix?: Timings["prefix"];
+  /** Anything else, for a check no field fits */
+  extra?: (context: {
+    attack: AttackData;
+    build: ReturnType<typeof optimizeBuild>;
+    steps: Hit[][];
+  }) => void;
 }
 
 const noLimits = {
@@ -210,39 +237,33 @@ const noLimits = {
   minPotentialPerRemainingLevel: null,
 };
 
-type Request = Omit<
+type Request = Pick<
   InGameCase,
-  | "name"
-  | "note"
-  | "step"
-  | "stepLimit"
-  | "hits"
-  | "total"
-  | "stance"
-  | "stanceTotal"
-  | "roundStance"
-  | "steps"
-  | "stances"
-  | "staminas"
-  | "bleeds"
-  | "firstHits"
-  | "stepTotals"
-  | "allTotal"
-  | "hitProps"
-  | "stepCount"
-  | "finalValue"
-  | "attackStance"
-  | "attackStatus"
-  | "attackNote"
-  | "statuses"
-  | "exactStatuses"
-  | "hpDamage"
-  | "plainHits"
-  | "allStance"
-  | "noTicks"
-  | "statusTotals"
-  | "stepStatusTotals"
+  | "weapon"
+  | "ammo"
+  | "upgrade"
+  | "twoHanding"
+  | "attack"
+  | "ash"
+  | "chainWeight"
+  | "sumChains"
+  | "variant"
+  | "enemy"
+  | "attributes"
+  | "buffs"
+  | "buffTier"
+  | "offhand"
+  | "scadutreeBlessingRate"
 >;
+
+/** What the engine gives for each hit (damage includes any percentage of max HP) */
+interface Hit {
+  damage: number;
+  stance: number;
+  stamina: number | undefined;
+  bleed: number;
+  hit: NonNullable<ReturnType<typeof optimizeBuild>["attackSteps"]>[number][number];
+}
 
 /** What each hit of each step does, as the engine has it (damage includes any percentage of max HP) */
 function stepsOf(c: Request) {
@@ -256,7 +277,7 @@ function stepsOf(c: Request) {
   const enemy = c.enemy ?? DUMMY;
   let attack: AttackData | undefined;
   if (c.ash !== undefined)
-    attack = ashAttackOf(weapon, c.ash, twoHanding, c.chainWeight, c.sumChains);
+    attack = ashAttackOf(weapon, c.ash, twoHanding, c.chainWeight, c.sumChains, c.variant);
   else if (c.attack !== undefined) {
     attack = getAttackData(weapon, c.attack, twoHanding, c.chainWeight ?? 0, c.sumChains ?? false);
   }
@@ -321,7 +342,7 @@ function stepsOf(c: Request) {
       hit,
     })),
   );
-  return { steps, build: result };
+  return { steps, build: result, attack };
 }
 
 /** The first step's hits' damage, each rounded down */
@@ -329,96 +350,96 @@ export function hitsOf(c: Request): number[] {
   return stepsOf(c).steps[0].map((hit) => hit.damage);
 }
 
+/** What isn't a check in a case: its name and note, which hits are looked at, and the request */
+const notChecks = new Set([
+  "name",
+  "note",
+  "step",
+  "stepLimit",
+  "roundStance",
+  "prefix",
+  "weapon",
+  "ammo",
+  "upgrade",
+  "twoHanding",
+  "attack",
+  "ash",
+  "chainWeight",
+  "sumChains",
+  "variant",
+  "enemy",
+  "attributes",
+  "buffs",
+  "buffTier",
+  "offhand",
+  "scadutreeBlessingRate",
+]);
+
 /** One test per case: "matches <name> in game" */
 export function inGameCases(cases: InGameCase[]) {
   for (const c of cases) {
-    const { name, note: _note, step = 0, stepLimit, roundStance, ...rest } = c;
-    it(`matches ${name} in game`, () => {
-      const {
-        hits,
-        total,
-        stance,
-        stanceTotal,
-        steps,
-        stances,
-        staminas,
-        bleeds,
-        firstHits,
-        stepTotals,
-        allTotal,
-        hitProps,
-        stepCount,
-        finalValue,
-        attackStance,
-        attackStatus,
-        attackNote,
-        statuses,
-        exactStatuses,
-        hpDamage,
-        plainHits,
-        allStance,
-        noTicks,
-        statusTotals,
-        stepStatusTotals,
-        ...request
-      } = rest;
-      const { steps: allSteps, build } = stepsOf(request);
-      const all = allSteps.slice(0, stepLimit);
-      const hitsOfStep = all[step];
-      const round = (value: number) => (roundStance ? Math.round(value * 10) / 10 : value);
-      if (hits) {
+    it(`matches ${c.name} in game`, () => {
+      const { steps: allSteps, build, attack } = stepsOf(c);
+      const all = allSteps.slice(0, c.stepLimit);
+      const hitsOfStep = all[c.step ?? 0];
+      const round = (value: number) => (c.roundStance ? Math.round(value * 10) / 10 : value);
+      if (c.hits) {
         expect(
           hitsOfStep
             .map((hit) => hit.damage)
-            .map((damage, i) => (hits[i] === null ? null : damage)),
-        ).toEqual(hits);
+            .map((damage, i) => (c.hits![i] === null ? null : damage)),
+        ).toEqual(c.hits);
       }
-      if (total !== undefined) {
-        expect(hitsOfStep.reduce((sum, hit) => sum + hit.damage, 0)).toBe(total);
+      if (c.total !== undefined) {
+        expect(hitsOfStep.reduce((sum, hit) => sum + hit.damage, 0)).toBe(c.total);
       }
-      if (stanceTotal !== undefined) {
-        expect(round(hitsOfStep.reduce((sum, hit) => sum + hit.stance, 0))).toBe(stanceTotal);
+      if (c.stanceTotal !== undefined) {
+        expect(round(hitsOfStep.reduce((sum, hit) => sum + hit.stance, 0))).toBe(c.stanceTotal);
       }
-      if (stance) expect(hitsOfStep.map((hit) => round(hit.stance))).toEqual(stance);
-      if (steps) expect(all.map((hits) => hits.map((hit) => hit.damage))).toEqual(steps);
-      if (stances) expect(all.map((hits) => hits.map((hit) => round(hit.stance)))).toEqual(stances);
-      if (staminas) expect(all.map((hits) => hits.map((hit) => hit.stamina))).toEqual(staminas);
-      if (bleeds) expect(all.map((hits) => hits.map((hit) => hit.bleed))).toEqual(bleeds);
-      if (firstHits) expect(all.map((hits) => hits[0].damage)).toEqual(firstHits);
-      if (stepTotals) {
+      if (c.stance) expect(hitsOfStep.map((hit) => round(hit.stance))).toEqual(c.stance);
+      if (c.steps) expect(all.map((hits) => hits.map((hit) => hit.damage))).toEqual(c.steps);
+      if (c.stances) {
+        expect(all.map((hits) => hits.map((hit) => round(hit.stance)))).toEqual(c.stances);
+      }
+      if (c.staminas) {
+        expect(all.map((hits) => hits.map((hit) => hit.stamina))).toEqual(c.staminas);
+      }
+      if (c.bleeds) expect(all.map((hits) => hits.map((hit) => hit.bleed))).toEqual(c.bleeds);
+      if (c.firstHits) expect(all.map((hits) => hits[0].damage)).toEqual(c.firstHits);
+      if (c.stepTotals) {
         expect(all.map((hits) => hits.reduce((sum, hit) => sum + hit.damage, 0))).toEqual(
-          stepTotals,
+          c.stepTotals,
         );
       }
-      if (allTotal !== undefined) {
-        expect(all.flat().reduce((sum, hit) => sum + hit.damage, 0)).toBe(allTotal);
+      if (c.allTotal !== undefined) {
+        expect(all.flat().reduce((sum, hit) => sum + hit.damage, 0)).toBe(c.allTotal);
       }
-      if (hitProps) {
+      if (c.hitProps) {
         // notCounted is false for a hit that counts (it's missing in the data)
         const shown = all.map((hits) =>
           hits.map((hit) => ({ ...hit.hit, notCounted: !!hit.hit.notCounted })),
         );
-        expect(shown).toMatchObject(hitProps);
+        expect(shown).toMatchObject(c.hitProps);
       }
-      if (stepCount !== undefined) expect(allSteps).toHaveLength(stepCount);
-      if (finalValue !== undefined) expect(build.finalValue).toBe(finalValue);
-      if (attackStance !== undefined) expect(round(build.attackStance!)).toBe(attackStance);
-      if (attackStatus) expect(build.attackStatus).toMatchObject(attackStatus);
-      if (allStance !== undefined) {
-        expect(round(all.flat().reduce((sum, hit) => sum + hit.stance, 0))).toBe(allStance);
+      if (c.stepCount !== undefined) expect(allSteps).toHaveLength(c.stepCount);
+      if (c.finalValue !== undefined) expect(build.finalValue).toBe(c.finalValue);
+      if (c.attackStance !== undefined) expect(round(build.attackStance!)).toBe(c.attackStance);
+      if (c.attackStatus) expect(build.attackStatus).toMatchObject(c.attackStatus);
+      if (c.allStance !== undefined) {
+        expect(round(all.flat().reduce((sum, hit) => sum + hit.stance, 0))).toBe(c.allStance);
       }
-      if (plainHits) {
-        expect(hitsOfStep.map((hit) => Math.floor(hit.hit.damage))).toEqual(plainHits);
+      if (c.plainHits) {
+        expect(hitsOfStep.map((hit) => Math.floor(hit.hit.damage))).toEqual(c.plainHits);
       }
-      if (hpDamage) expect(build.hpDamage).toEqual(hpDamage);
-      for (const [type, expected] of Object.entries(statusTotals ?? {})) {
+      if (c.hpDamage) expect(build.hpDamage).toEqual(c.hpDamage);
+      for (const [type, expected] of Object.entries(c.statusTotals ?? {})) {
         expect(
           all
             .flat()
             .reduce((sum, hit) => sum + (hit.hit.status[Number(type) as AttackPowerType] ?? 0), 0),
         ).toBe(expected);
       }
-      for (const [type, expected] of Object.entries(stepStatusTotals ?? {})) {
+      for (const [type, expected] of Object.entries(c.stepStatusTotals ?? {})) {
         expect(
           all.map((hits) =>
             hits.reduce(
@@ -428,49 +449,27 @@ export function inGameCases(cases: InGameCase[]) {
           ),
         ).toEqual(expected);
       }
-      if (noTicks) expect(all.flat().some((hit) => hit.hit.tick)).toBe(false);
-      if (attackNote) expect(build.attackNote).toMatch(attackNote);
-      if (attackNote === false) expect(build.attackNote).toBeUndefined();
-      for (const [type, expected] of Object.entries(statuses ?? {})) {
+      if (c.noTicks) expect(all.flat().some((hit) => hit.hit.tick)).toBe(false);
+      if (c.attackNote) expect(build.attackNote).toMatch(c.attackNote);
+      if (c.attackNote === false) expect(build.attackNote).toBeUndefined();
+      for (const [type, expected] of Object.entries(c.statuses ?? {})) {
         expect(
           all.map((hits) =>
             hits.map((hit) => Math.floor(hit.hit.status[Number(type) as AttackPowerType] ?? 0)),
           ),
         ).toEqual(expected);
       }
-      for (const [type, expected] of Object.entries(exactStatuses ?? {})) {
+      for (const [type, expected] of Object.entries(c.exactStatuses ?? {})) {
         expect(
           all.map((hits) => hits.map((hit) => hit.hit.status[Number(type) as AttackPowerType])),
         ).toEqual(expected);
       }
-      const checks = [
-        hits,
-        total,
-        stanceTotal,
-        stance,
-        steps,
-        stances,
-        staminas,
-        bleeds,
-        firstHits,
-        stepTotals,
-        allTotal,
-        hitProps,
-        stepCount,
-        finalValue,
-        attackStance,
-        attackStatus,
-        attackNote,
-        statuses,
-        exactStatuses,
-        hpDamage,
-        plainHits,
-        allStance,
-        noTicks,
-        statusTotals,
-        stepStatusTotals,
-      ];
-      if (checks.every((check) => check === undefined)) {
+      for (const [key, expected] of Object.entries(c.attackProps ?? {})) {
+        expect((attack as unknown as Record<string, unknown>)[key]).toEqual(expected);
+      }
+      checkTimings(attack, c);
+      c.extra?.({ attack, build, steps: all });
+      if (Object.keys(c).every((key) => notChecks.has(key))) {
         throw new Error("A case needs something to check");
       }
     });
@@ -488,7 +487,7 @@ export type Ng1DummyAsh =
   | { attack: AttackChoice; chainWeight?: number; offhandRows?: boolean };
 
 /** What a case on the NG+1 dummy checks, and what it's done with */
-export interface Ng1DummySpec {
+export interface Ng1DummySpec extends Timings {
   weapon: string;
   ash: Ng1DummyAsh;
   /** The dummy's negations, set in the mod on 2026-11-26 (default true); false for logs before */
@@ -525,28 +524,9 @@ export interface Ng1DummySpec {
   statuses?: Record<number, (number | undefined)[][]>;
   /** Each hit's damage as a percentage of max HP (undefined for hits with none), in each step */
   hpDamages?: (number | undefined)[][];
-  /** Each hit's frames from the press, in each step (hitTimes, or the hits' times where there are none) */
-  hitFrames?: (number | undefined)[][] | (number | undefined)[];
-  /** Each step's stamina */
-  stamina?: (number | undefined)[];
-  /** Each step's cycle (how soon the next cast can start), in frames */
-  cycles?: number[];
-  /** Each step's earliest cancel: the attack and its time in frames */
-  earliest?: ({ attack: string; time: number } | undefined)[];
-  /** Each step's roll-out time in frames */
-  rolls?: (number | undefined)[];
-  /** Each step's early roll-out times in frames */
-  earlyRolls?: (number[] | undefined)[];
-  /** Each step's lead (frames from the press to the start of its animation) */
-  leads?: (number | undefined)[];
   /** The build's final value, that of the whole attack */
   finalValue?: number;
   hpDamage?: unknown;
-  /**
-   * The names of the lists above that only list the first steps (and the first hits of them) the
-   * original check looked at
-   */
-  prefix?: ("hits" | "hitFrames" | "stamina" | "cycles" | "earliest" | "rolls" | "leads")[];
   /** What was seen in game, and why the numbers are what they are, for this part of the test */
   note?: string;
 }
@@ -560,6 +540,88 @@ export interface Ng1DummyCase extends Ng1DummySpec {
 
 const frames = (seconds: number | undefined) =>
   seconds == null ? undefined : Math.round(seconds * 60);
+
+/** An expected list in which null stands for an entry that isn't checked (or a list of them) */
+type Checked<T> = (T | null)[];
+
+/** What an attack's timing is checked with: lists by step, or hits within them */
+interface Timings {
+  /** Each hit's frames from the press, in each step (hitTimes, or the hits' times where there are none) */
+  hitFrames?: Checked<Checked<number | undefined>> | Checked<number | undefined>;
+  /** Each step's stamina */
+  stamina?: Checked<number | undefined>;
+  /** Each step's cycle (how soon the next cast can start), in frames */
+  cycles?: Checked<number>;
+  /** Each step's earliest cancel: the attack and its time in frames */
+  earliest?: Checked<{ attack: string; time: number } | undefined>;
+  /** Each step's roll-out time in frames */
+  rolls?: Checked<number | undefined>;
+  /** Each step's early roll-out times in frames */
+  earlyRolls?: Checked<number[] | undefined>;
+  /** Each step's lead (frames from the press to the start of its animation) */
+  leads?: Checked<number | undefined>;
+  /**
+   * The names of the lists above that only list the first steps (and the first hits of them) the
+   * original check looked at
+   */
+  prefix?: ("hits" | "hitFrames" | "stamina" | "cycles" | "earliest" | "rolls" | "leads")[];
+}
+
+/** The actual list with null where the expected list has it (not checked) */
+function mask(actual: unknown, expected: unknown): unknown {
+  if (expected === null) return null;
+  if (!Array.isArray(actual) || !Array.isArray(expected)) return actual;
+  return actual.map((entry, i) => mask(entry, expected[i]));
+}
+
+/** The first of a list's entries that an expected list has (recursively), for a check of only those */
+function truncate(actual: unknown, expected: unknown): unknown {
+  if (expected === null) return null;
+  if (!Array.isArray(actual) || !Array.isArray(expected)) return actual;
+  return actual.slice(0, expected.length).map((entry, i) => truncate(entry, expected[i]));
+}
+
+/** Checks the attack's timing against the lists given (step: the one step the hit frames are of) */
+function checkTimings(attack: AttackData, spec: Timings, step?: number) {
+  const times = attack.stepTimes ?? [];
+  const oneStep = <T>(lists: T[]) => (step === undefined ? lists : lists[step]);
+  const compare = (
+    field: NonNullable<Timings["prefix"]>[number] | "earlyRolls",
+    actual: unknown,
+  ) => {
+    const expected = spec[field as keyof Timings];
+    if (expected === undefined) return;
+    expect(
+      spec.prefix?.includes(field as never) ? truncate(actual, expected) : mask(actual, expected),
+    ).toEqual(expected);
+  };
+  compare(
+    "hitFrames",
+    oneStep(
+      times.map((time) =>
+        (time.hitTimes ?? time.hits).map((seconds, i) => frames(seconds ?? time.hits[i])),
+      ),
+    ),
+  );
+  compare("stamina", attack.stamina);
+  compare("cycles", attack.cycleTimes?.map(frames));
+  compare(
+    "earliest",
+    times.map((time) => time.earliest && { ...time.earliest, time: frames(time.earliest.time)! }),
+  );
+  compare(
+    "rolls",
+    times.map((time) => frames(time.roll)),
+  );
+  compare(
+    "earlyRolls",
+    times.map((time) => time.earlyRolls?.map(frames)),
+  );
+  compare(
+    "leads",
+    times.map((time) => frames(time.lead)),
+  );
+}
 
 /**
  * A weapon's attack (or a skill's) on a weapon +25 with 99 in every stat, one handed (or as the spec
@@ -643,26 +705,13 @@ export function onNg1Dummy(spec: Ng1DummySpec) {
   return { attack, build };
 }
 
-/** The first of a list's entries that an expected list has (recursively), for a check of only those */
-function truncate(actual: unknown, expected: unknown): unknown {
-  if (!Array.isArray(actual) || !Array.isArray(expected)) return actual;
-  return actual.slice(0, expected.length).map((entry, i) => truncate(entry, expected[i]));
-}
-
 function checkNg1Dummy(spec: Ng1DummySpec) {
   const { attack, build } = onNg1Dummy(spec);
   const steps = build.attackSteps!;
-  const times = attack.stepTimes!;
   const step = spec.step;
   const oneStep = <T>(lists: T[]) => (step === undefined ? lists : lists[step]);
-  const compare = (field: NonNullable<Ng1DummySpec["prefix"]>[number], actual: unknown) => {
-    const expected = spec[field];
-    if (expected === undefined) return;
-    expect(spec.prefix?.includes(field) ? truncate(actual, expected) : actual).toEqual(expected);
-  };
-  compare(
-    "hits",
-    oneStep(
+  if (spec.hits !== undefined) {
+    const actual = oneStep(
       steps.map((hits) =>
         hits
           .filter((hit) => !spec.skipNoDamage || hit.damage > 0)
@@ -674,33 +723,12 @@ function checkNg1Dummy(spec: Ng1DummySpec) {
               : (spec.status ?? []).map((type) => hit.status[type])),
           ]),
       ),
-    ),
-  );
-  compare(
-    "hitFrames",
-    oneStep(
-      times.map((time) =>
-        (time.hitTimes ?? time.hits).map((seconds, i) => frames(seconds ?? time.hits[i])),
-      ),
-    ),
-  );
-  compare("stamina", attack.stamina);
-  compare("cycles", attack.cycleTimes?.map(frames));
-  compare(
-    "earliest",
-    times.map((time) => time.earliest && { ...time.earliest, time: frames(time.earliest.time)! }),
-  );
-  compare(
-    "rolls",
-    times.map((time) => frames(time.roll)),
-  );
-  if (spec.earlyRolls) {
-    expect(times.map((time) => time.earlyRolls?.map(frames))).toEqual(spec.earlyRolls);
+    );
+    expect(
+      spec.prefix?.includes("hits") ? truncate(actual, spec.hits) : mask(actual, spec.hits),
+    ).toEqual(spec.hits);
   }
-  compare(
-    "leads",
-    times.map((time) => frames(time.lead)),
-  );
+  checkTimings(attack, spec, step);
   if (spec.hitProps) expect(oneStep(steps)).toMatchObject(spec.hitProps);
   if (spec.damages)
     expect(steps.map((hits) => hits.map((hit) => hit.damage))).toEqual(spec.damages);
