@@ -17532,27 +17532,17 @@ describe("powerstance off hand weapons", () => {
     );
   });
 
-  it("shows each hand's stamina on its own hits", () => {
-    // From the animations: each swing of the Longsword's first powerstance L1 costs 12 of its 24
-    const weapon = getWeapon("Longsword");
-    const steps = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: getAttackData(weapon, "Powerstance L1", false, 0.5),
-    }).attackSteps!;
-    expect(steps[0].map((hit) => hit.stamina)).toEqual([12, 12]);
-  });
+  inGameCases([
+    {
+      name: "a Longsword's powerstance L1 stamina on each hand's hit",
+      note: "From the animations: each swing of the Longsword's first powerstance L1 costs 12 of its 24",
+      weapon: "Longsword",
+      attack: "Powerstance L1",
+      chainWeight: 0.5,
+      stepLimit: 1,
+      staminas: [[12, 12]],
+    },
+  ]);
 
   it("puts each hand's weapon buff only on its own hits", () => {
     const plain = hits("Longsword", { name: "Longsword" });
