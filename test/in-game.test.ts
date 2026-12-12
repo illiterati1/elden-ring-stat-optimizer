@@ -7926,7 +7926,18 @@ describe("Ashes of War", () => {
     expect(loggedOnNg1Dummy("Maliketh's Black Blade", "Lion's Claw").rolls).toEqual([230]);
   });
 
-  it("matches Tremendous Phalanx in game", () => {
+  inGameCases([
+    {
+      name: "Tremendous Phalanx on Moonrithyll's Knight Sword",
+      note: "Moonrithyll's Knight Sword's skill, one chain: its 3 swords, then its R2 Tested in game at +10 with 99 in every stat on the training dummy (damage and stance)",
+      weapon: "Moonrithyll's Knight Sword",
+      ash: "Lion's Claw",
+      steps: [[334, 334, 334], [1395]],
+      stances: [[8, 8, 8], [15]],
+    },
+  ]);
+
+  it("has Tremendous Phalanx as one chain of two steps", () => {
     // Moonrithyll's Knight Sword's skill, one chain: its 3 swords, then its R2
     const weapon = getWeapon("Moonrithyll's Knight Sword");
     const variants = getAshAttacks(weapon, "Lion's Claw", false);
@@ -7934,33 +7945,6 @@ describe("Ashes of War", () => {
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
     expect(result.attack.stepLabels).toEqual(["Tremendous Phalanx #1", "#2"]);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    // Tested in game at +10 with 99 in every stat on the training dummy (damage and stance)
-    expect(
-      build.attackSteps!.map((step) => step.map((hit) => [Math.floor(hit.damage), hit.stance])),
-    ).toEqual([
-      [
-        [334, 8],
-        [334, 8],
-        [334, 8],
-      ],
-      [[1395, 15]],
-    ]);
   });
 
   it("matches Tremendous Phalanx on the NG+1 dummy in game", () => {
@@ -7985,40 +7969,22 @@ describe("Ashes of War", () => {
     });
   });
 
-  it("matches Wolf's Assault in game", () => {
-    // The Royal Greatsword's skill. Tested in game at +10 with 99 in every stat on the training dummy
-    // (damage, stance, and frost)
-    const weapon = getWeapon("Royal Greatsword");
-    const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "Wolf's Assault on a Royal Greatsword",
+      note: "The Royal Greatsword's skill. Tested in game at +10 with 99 in every stat on the training dummy (damage, stance, and frost)",
+      weapon: "Royal Greatsword",
+      ash: "Lion's Claw",
+      stepLimit: 1,
+      hits: [1340, 1444],
+      stance: [10.2, 10.2],
+      statuses: { [AttackPowerType.FROST]: [[100, 60]] },
+    },
+  ]);
+
+  it("has Wolf's Assault as one version", () => {
+    const variants = getAshAttacks(getWeapon("Royal Greatsword"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
-    const result = variants[0].ash;
-    if (!result || !("attack" in result)) throw new Error();
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(
-      build.attackSteps![0].map((hit) => [
-        Math.floor(hit.damage),
-        hit.stance,
-        hit.status[AttackPowerType.FROST],
-      ]),
-    ).toEqual([
-      [1340, 10.2, 100],
-      [1444, 10.2, 60],
-    ]);
   });
 
   it("matches Wolf's Assault on the NG+1 dummy in game", () => {
@@ -8049,34 +8015,20 @@ describe("Ashes of War", () => {
     ).toBe(1757);
   });
 
-  it("matches Wave of Destruction in game", () => {
-    // The Ruins Greatsword's skill. Tested in game at +10 with 99 in every stat on the training dummy
-    // (damage and stance)
-    const weapon = getWeapon("Ruins Greatsword");
-    const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "Wave of Destruction on a Ruins Greatsword",
+      note: "The Ruins Greatsword's skill. Tested in game at +10 with 99 in every stat on the training dummy (damage and stance)",
+      weapon: "Ruins Greatsword",
+      ash: "Lion's Claw",
+      hits: [662, 1432],
+      stance: [5.1, 18],
+    },
+  ]);
+
+  it("has Wave of Destruction as one version", () => {
+    const variants = getAshAttacks(getWeapon("Ruins Greatsword"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
-    const result = variants[0].ash;
-    if (!result || !("attack" in result)) throw new Error();
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(build.attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance])).toEqual([
-      [662, 5.1],
-      [1432, 18],
-    ]);
   });
 
   it("matches Wave of Destruction on the NG+1 dummy in game", () => {
