@@ -1928,6 +1928,11 @@ describe("Ashes of War", () => {
   /** The short labels of the versions of a weapon's fixed skill (undefined for one without versions) */
   const variantsOf = (weaponName: string) =>
     getAshAttacks(getWeapon(weaponName), "Lion's Claw", false).map(({ variant }) => variant?.short);
+  /** The raw damage added up and the stance added up and rounded to 0.01, of all hits */
+  const totalsOf = (steps: { hit: { damage: number }; stance: number }[][]) => [
+    steps.flat().reduce((sum, hit) => sum + hit.hit.damage, 0),
+    Math.round(steps.flat().reduce((sum, hit) => sum + hit.stance, 0) * 100) / 100,
+  ];
   /** For a case's extra: every step of the attack has its hit times (not only the hits' own) */
   const hasHitTimes = ({ attack }: { attack: AttackData }) => {
     for (const step of attack.stepTimes!) expect(step.hitTimes).toBeDefined();
@@ -15272,248 +15277,207 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Moonlight Greatsword's R2s on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-01-21, +10, one handed). The skill: 32 FP 65
-    // frames into its animation, no stamina; R2 out of it 121 frames in, mashed (its right hand
-    // attack cancel 119 at its speed, 121 with the press's 2). Its R2s, R2 mashed: R2 #1's swing and
-    // wave together, 1317 with 22.7 stance (340 + 977, 7.7 + 15 here) and 155 frost (90 + 66 here:
-    // the game drops the wave's fraction, 65.99), 32 stamina, its release 20-21 frames into its start
-    // (24 here from the press: its charging window opens at 20), the hits 58 frames into its start,
-    // 38 into the release (60 and 62 here). R2 #2 92 frames into R2 #1 (98 here: in-game-tests.md),
-    // its release 33 frames in (31 here; R2 was held over its charging window), 1317 again 71
-    // frames in (67 and 69), whose frost gave Frostbite (25514, a tenth of the dummy's HP plus 30);
-    // R2 #1 120 frames into R2 #2 (119), 1581 with Frostbite ×1.2; rolled out 94 frames into it,
-    // mashed (98 here). Charged R2 #1 with Frostbite, 560 and 1486 with 32.8 stance (8.8 + 24),
-    // 81-82 frames in (82 and 84 here), 44 stamina; charged R2 #2 121 frames in (124 here), 2046,
-    // 81 frames in (82, 84), 44 stamina; charged R2 #1 141 frames into it (144), 2046. Its roll at
-    // 166 was held up by stamina (none left)
-    const frostbite = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Frostbite");
-    const chain = (name: string, buffs: Buff[] = []) => {
-      const { attack, build } = onNg1Dummy(
-        "Dark Moon Greatsword",
-        withFollowUp("Moonlight Greatsword", name),
-        true,
-        buffs,
-      );
-      return {
-        hits: build.attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-        frost: build.attackSteps!.map((step) =>
-          step.map((hit) => Math.floor(hit.status[AttackPowerType.FROST]!)),
-        ),
-        stamina: attack.stamina,
-        leads: attack.stepTimes!.map((step) => frames(step.lead)),
-        frames: attack.stepTimes!.map((step) => step.hits.map(frames)),
-        cycles: attack.cycleTimes!.map(frames),
-        rolls: attack.stepTimes!.map((step) => frames(step.roll)),
-      };
-    };
-    const r2 = [
-      [340, 7.7],
-      [977, 15],
-    ];
-    expect(chain("R2 chain")).toEqual({
-      hits: [r2, r2],
-      frost: [
-        [90, 65],
-        [90, 65],
+  ng1DummyCases([
+    {
+      name: "Moonlight Greatsword's R2s on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-01-21, +10, one handed). The skill: 32 FP 65 frames into its animation, no stamina; R2 out of it 121 frames in, mashed (its right hand attack cancel 119 at its speed, 121 with the press's 2). Its R2s, R2 mashed: R2 #1's swing and wave together, 1317 with 22.7 stance (340 + 977, 7.7 + 15 here) and 155 frost (90 + 66 here: the game drops the wave's fraction, 65.99), 32 stamina, its release 20-21 frames into its start (24 here from the press: its charging window opens at 20), the hits 58 frames into its start, 38 into the release (60 and 62 here). R2 #2 92 frames into R2 #1 (98 here: in-game-tests.md), its release 33 frames in (31 here; R2 was held over its charging window), 1317 again 71 frames in (67 and 69), whose frost gave Frostbite (25514, a tenth of the dummy's HP plus 30); R2 #1 120 frames into R2 #2 (119), 1581 with Frostbite ×1.2; rolled out 94 frames into it, mashed (98 here). Charged R2 #1 with Frostbite, 560 and 1486 with 32.8 stance (8.8 + 24), 81-82 frames in (82 and 84 here), 44 stamina; charged R2 #2 121 frames in (124 here), 2046, 81 frames in (82, 84), 44 stamina; charged R2 #1 141 frames into it (144), 2046. Its roll at 166 was held up by stamina (none left)",
+      weapon: "Dark Moon Greatsword",
+      ash: { ash: "Moonlight Greatsword", followUp: "R2 chain" },
+      hits: [
+        [
+          [340, 7.7],
+          [977, 15],
+        ],
+        [
+          [340, 7.7],
+          [977, 15],
+        ],
       ],
+      statuses: {
+        [AttackPowerType.FROST]: [
+          [90, 65],
+          [90, 65],
+        ],
+      },
+      floorStatus: true,
       stamina: [32, 32],
       leads: [24, 31],
-      frames: [
+      hitFrames: [
         [60, 62],
         [67, 69],
       ],
       cycles: [98, 119],
       rolls: [98, 103],
-    });
-    const r2Frostbite = [
-      [408, 7.7],
-      [1173, 15],
-    ];
-    expect(chain("R2 chain", frostbite).hits).toEqual([r2Frostbite, r2Frostbite]);
-    const charged = [
-      [560, 8.8],
-      [1486, 24],
-    ];
-    expect(chain("Charged R2 chain", frostbite)).toMatchObject({
-      hits: [charged, charged],
-      stamina: [44, 44],
-      leads: [2, 2],
-      frames: [
-        [82, 84],
-        [82, 84],
+      and: [
+        {
+          weapon: "Dark Moon Greatsword",
+          ash: { ash: "Moonlight Greatsword", followUp: "R2 chain" },
+          buffs: ["Frostbite"],
+          hits: [
+            [
+              [408, 7.7],
+              [1173, 15],
+            ],
+            [
+              [408, 7.7],
+              [1173, 15],
+            ],
+          ],
+        },
+        {
+          weapon: "Dark Moon Greatsword",
+          ash: { ash: "Moonlight Greatsword", followUp: "Charged R2 chain" },
+          buffs: ["Frostbite"],
+          hits: [
+            [
+              [560, 8.8],
+              [1486, 24],
+            ],
+            [
+              [560, 8.8],
+              [1486, 24],
+            ],
+          ],
+          stamina: [44, 44],
+          leads: [2, 2],
+          hitFrames: [
+            [82, 84],
+            [82, 84],
+          ],
+          cycles: [124, 144],
+        },
       ],
-      cycles: [124, 144],
-    });
-  });
+    },
+  ]);
 
-  it("matches Muleta in game", () => {
-    // Leontiel's Greatsword's fixed skill: the R1, and R2 and charged R2 chains, each followed by the
-    // same second R2. Tested in game on a +10 with 99 in every stat on the training dummy.
-    const weapon = getWeapon("Leontiel's Greatsword");
-    // Its R2 #2 chains back to R2 #1 with R2 (tested in game), so the stance comes only before the
-    // first: the R2 chain's R2 pressed 22 frames after L2, then each step at its R2 cancel
-    const r2Chain = getAshAttacks(weapon, "Lion's Claw", false).find(
-      ({ variant }) => variant?.short === "R2 chain",
-    )!.ash;
-    if (!("attack" in r2Chain)) throw new Error(r2Chain.unavailableReason);
-    const frames = (seconds: number) => Math.round(seconds * 60);
-    expect(frames(r2Chain.attack.stepTimes![0].opening!)).toBe(22);
-    expect(r2Chain.attack.cycleTimes!.map(frames)).toEqual([108, 112]);
-    // Measured at 60 fps: R2 pressed at 1410, R2 #1's hit at 1485, R2 #2's at 1572, then 1704 and 1791
-    const [first, second] = r2Chain.attack.stepTimes!;
-    const [firstCycle, secondCycle] = r2Chain.attack.cycleTimes!;
-    expect(frames(first.hits[0])).toBe(74);
-    expect(frames(firstCycle + second.hits[0] - first.hits[0])).toBe(88);
-    expect(frames(firstCycle + secondCycle)).toBe(220);
-    const build = (buffs: BuffEffect[] = []) =>
-      Object.fromEntries(
-        getAshAttacks(weapon, "Lion's Claw", false, 0.5, true).map(({ ash, variant }) => {
-          if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-          return [
-            variant!.short,
-            optimizeBuild({
-              weapon,
-              regularUpgradeLevel: 25,
-              twoHanding: false,
-              startLevel: 9,
-              currentLevel: 9,
-              attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-              bonusAttributes: noBonus,
-              objective: "totalAttack",
-              defenses: Object.fromEntries(
-                allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-              ),
-              physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-              limits: { ...noLimits, maxLevels: 0 },
-              attack: ash.attack,
-              buffs,
-            }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-          ];
-        }),
-      );
-    expect(build()).toEqual({
-      "R2 chain": [[[1353, 12.1]], [[1511, 12.1]]],
-      "Charged R2 chain": [[[1979, 44]], [[1511, 12.1]]],
-      R1: [[[1007, 8.25]]],
-    });
-  });
+  inGameCases([
+    {
+      name: "Muleta's R2 chain",
+      note: "Leontiel's Greatsword's fixed skill: the R1, and R2 and charged R2 chains, each followed by the same second R2. Tested in game on a +10 with 99 in every stat on the training dummy. Its R2 #2 chains back to R2 #1 with R2 (tested in game), so the stance comes only before the first: the R2 chain's R2 pressed 22 frames after L2, then each step at its R2 cancel. Measured at 60 fps: R2 pressed at 1410, R2 #1's hit at 1485, R2 #2's at 1572, then 1704 and 1791",
+      weapon: "Leontiel's Greatsword",
+      ash: "Lion's Claw",
+      variant: "R2 chain",
+      sumChains: true,
+      exactHits: [[1353], [1511]],
+      stances: [[12.1], [12.1]],
+      extra: () => {
+        const weapon = getWeapon("Leontiel's Greatsword");
+        const r2Chain = getAshAttacks(weapon, "Lion's Claw", false).find(
+          ({ variant }) => variant?.short === "R2 chain",
+        )!.ash;
+        if (!("attack" in r2Chain)) throw new Error(r2Chain.unavailableReason);
+        const frames = (seconds: number) => Math.round(seconds * 60);
+        expect(frames(r2Chain.attack.stepTimes![0].opening!)).toBe(22);
+        expect(r2Chain.attack.cycleTimes!.map(frames)).toEqual([108, 112]);
+        const [first, second] = r2Chain.attack.stepTimes!;
+        const [firstCycle, secondCycle] = r2Chain.attack.cycleTimes!;
+        expect(frames(first.hits[0])).toBe(74);
+        expect(frames(firstCycle + second.hits[0] - first.hits[0])).toBe(88);
+        expect(frames(firstCycle + secondCycle)).toBe(220);
+      },
+    },
+    {
+      name: "Muleta's charged R2 chain",
+      note: "Leontiel's Greatsword's fixed skill: the R1, and R2 and charged R2 chains, each followed by the same second R2. Tested in game on a +10 with 99 in every stat on the training dummy.",
+      weapon: "Leontiel's Greatsword",
+      ash: "Lion's Claw",
+      variant: "Charged R2 chain",
+      sumChains: true,
+      exactHits: [[1979], [1511]],
+      stances: [[44], [12.1]],
+    },
+    {
+      name: "Muleta's R1",
+      note: "Leontiel's Greatsword's fixed skill: the R1, and R2 and charged R2 chains, each followed by the same second R2. Tested in game on a +10 with 99 in every stat on the training dummy.",
+      weapon: "Leontiel's Greatsword",
+      ash: "Lion's Claw",
+      variant: "R1",
+      sumChains: true,
+      exactHits: [[1007]],
+      stances: [[8.25]],
+    },
+  ]);
 
-  it("matches Muleta on the NG+1 dummy in game, with Rellana's Cameo", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 20-56-25, +10, one handed, five casts, with
-    // Rellana's Cameo). The stance (972040050) goes on to its hold (051, or 052 once: the same
-    // SpEffects and cancels) 51-52 frames in. Without the Cameo's bonus: the R1 (060) 1007 with 8.25
-    // stance 58 frames after L2 (58 here; 39-40 into 060), 28 stamina, 10 FP; R2 #1 (070, then its
-    // tapped 071 47 frames in, or 51 with R2 held longer) 1353 with 12.1 72-74 frames after 070
-    // started (72 here), R2 #2 (010) 1511 with 12.1 52-53 into it (52), 30 stamina and 13 FP each;
-    // 010 59-60 frames after 071 started (60 here: 108 after R2 #1's press), R2 #1 again 112 into 010
-    // (112); the charged R2 #1 1979 with 44, 40 stamina, 136-137 into 070 (136), R2 #2 173-174
-    // into it (174); an R1 out of R2 #2 107 into it (108). The R1's recast with L2 held went straight
-    // into the hold, 84-85 frames into 060, its R1 2 frames later: 86-87 a cast (104 here, through
-    // the stance's start: in-game-tests.md).
-    // With the Cameo, ×1.45 for attacks out of the hold once its 20382201 window (10-18 frames into
-    // it) is over: an R2 whose 070 started 19 frames into 051 (72 after L2) did 1353 and 1511, but
-    // ones 41 and 69 into the hold (94 and 122 after L2) 1962 / 2870 and 2192 each, and an R1 43 in
-    // 1460. The bonus lasted through the chained R2s and an R1 out of R2 #2, 10s from the attack (an
-    // R2 #2 hitting 511 frames after it got it, a charged R2 #1 hitting 707 after did 1979), but the
-    // R1's recast through the hold (2 frames) did 1007. Retested with the Cameo (log 2026-12-01
-    // 20-26-44): three R1s 61-264 frames into the hold did 1460 with 8.25, 28 stamina, 10 FP, hitting
-    // 40 into 060 by wall clock; and (20-42-03, presser.exe, see in-game-tests.md) tapped R2s out of
-    // the hold 1353 without the bonus and 1962 with it, 30 stamina, 13 FP, ~70-73 after 070 started
-    const logged = (version: string) =>
-      loggedOnNg1Dummy("Leontiel's Greatsword", withFollowUp("Muleta", version));
-    expect(logged("R1")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Muleta on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 20-56-25, +10, one handed, five casts, with Rellana's Cameo). The stance (972040050) goes on to its hold (051, or 052 once: the same SpEffects and cancels) 51-52 frames in. Without the Cameo's bonus: the R1 (060) 1007 with 8.25 stance 58 frames after L2 (58 here; 39-40 into 060), 28 stamina, 10 FP; R2 #1 (070, then its tapped 071 47 frames in, or 51 with R2 held longer) 1353 with 12.1 72-74 frames after 070 started (72 here), R2 #2 (010) 1511 with 12.1 52-53 into it (52), 30 stamina and 13 FP each; 010 59-60 frames after 071 started (60 here: 108 after R2 #1's press), R2 #1 again 112 into 010 (112); the charged R2 #1 1979 with 44, 40 stamina, 136-137 into 070 (136), R2 #2 173-174 into it (174); an R1 out of R2 #2 107 into it (108). The R1's recast with L2 held went straight into the hold, 84-85 frames into 060, its R1 2 frames later: 86-87 a cast (104 here, through the stance's start: in-game-tests.md).",
+      weapon: "Leontiel's Greatsword",
+      ash: { ash: "Muleta", followUp: "R1" },
       hits: [[[1007, 8.25]]],
       stamina: [28],
       hitFrames: [[58]],
       cycles: [104],
-    });
-    expect(logged("R2 chain")).toMatchObject({
-      hits: [[[1353, 12.1]], [[1511, 12.1]]],
-      stamina: [30, 30],
-      hitFrames: [[74], [54]],
-      cycles: [108, 112],
-      earliest: [{ attack: "R2" }, { attack: "R1", time: 108 }],
-    });
-    expect(logged("Charged R2 chain")).toMatchObject({
-      hits: [[[1979, 44]], [[1511, 12.1]]],
-      stamina: [40, 30],
-      hitFrames: [[138], [54]],
-      cycles: [174, 112],
-    });
-    const cameo = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Rellana's Cameo");
-    const withCameo = (version: string) => {
-      const { build } = onNg1Dummy(
-        "Leontiel's Greatsword",
-        withFollowUp("Muleta", version),
-        true,
-        cameo,
-      );
-      const [first] = build.attackStepTimes!;
-      return {
-        damage: build.attackSteps!.map((step) => step.map((hit) => hit.damage)),
-        // When its first animation starts, from L2: 4 frames after 20382201's window
-        start: frames(first.opening != null ? first.opening + 2 / 60 : first.lead),
-      };
-    };
-    expect(withCameo("R1")).toEqual({ damage: [[1460]], start: 74 });
-    // (R2 #1 waits for it too, though its tapped 071 started after it: its 070 ends the hold)
-    expect(withCameo("R2 chain")).toEqual({ damage: [[1962], [2192]], start: 74 });
-    expect(withCameo("Charged R2 chain")).toEqual({ damage: [[2870], [2192]], start: 74 });
-  });
+      and: [
+        {
+          weapon: "Leontiel's Greatsword",
+          ash: { ash: "Muleta", followUp: "R2 chain" },
+          hits: [[[1353, 12.1]], [[1511, 12.1]]],
+          stamina: [30, 30],
+          hitFrames: [[74], [54]],
+          cycles: [108, 112],
+          earliest: [
+            { attack: "R2", time: null },
+            { attack: "R1", time: 108 },
+          ],
+        },
+        {
+          weapon: "Leontiel's Greatsword",
+          ash: { ash: "Muleta", followUp: "Charged R2 chain" },
+          hits: [[[1979, 44]], [[1511, 12.1]]],
+          stamina: [40, 30],
+          hitFrames: [[138], [54]],
+          cycles: [174, 112],
+        },
+      ],
+    },
+    {
+      name: "Muleta with Rellana's Cameo on the NG+1 dummy",
+      note: "With the Cameo, ×1.45 for attacks out of the hold once its 20382201 window (10-18 frames into it) is over: an R2 whose 070 started 19 frames into 051 (72 after L2) did 1353 and 1511, but ones 41 and 69 into the hold (94 and 122 after L2) 1962 / 2870 and 2192 each, and an R1 43 in 1460. The bonus lasted through the chained R2s and an R1 out of R2 #2, 10s from the attack (an R2 #2 hitting 511 frames after it got it, a charged R2 #1 hitting 707 after did 1979), but the R1's recast through the hold (2 frames) did 1007. Retested with the Cameo (log 2026-12-01 20-26-44): three R1s 61-264 frames into the hold did 1460 with 8.25, 28 stamina, 10 FP, hitting 40 into 060 by wall clock; and (20-42-03, presser.exe, see in-game-tests.md) tapped R2s out of the hold 1353 without the bonus and 1962 with it, 30 stamina, 13 FP, ~70-73 after 070 started (R2 #1 waits for it too, though its tapped 071 started after it: its 070 ends the hold)",
+      weapon: "Leontiel's Greatsword",
+      ash: { ash: "Muleta", followUp: "R1" },
+      buffs: ["Rellana's Cameo"],
+      damages: [[1460]],
+      start: 74,
+      and: [
+        {
+          weapon: "Leontiel's Greatsword",
+          ash: { ash: "Muleta", followUp: "R2 chain" },
+          buffs: ["Rellana's Cameo"],
+          damages: [[1962], [2192]],
+          start: 74,
+        },
+        {
+          weapon: "Leontiel's Greatsword",
+          ash: { ash: "Muleta", followUp: "Charged R2 chain" },
+          buffs: ["Rellana's Cameo"],
+          damages: [[2870], [2192]],
+          start: 74,
+        },
+      ],
+    },
+  ]);
 
-  it("matches Taker's Flames in game", () => {
-    // The Blasphemous Blade's fixed skill. Tested in game on a +10 with 99 in every stat on the training
-    // dummy: the swing 478 with 8.25 stance and the flames 1666 with 15.95; with the Talisman of the
-    // Dread (×1.15 for its category 123 hits) the flames 1916
-    const weapon = getWeapon("Blasphemous Blade");
-    const icon = getBuffEffects(
-      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Talisman of the Dread"),
-      3,
-    );
-    const build = (buffs: BuffEffect[] = []) =>
-      Object.fromEntries(
-        getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-          if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-          return [
-            variant?.short ?? "main",
-            optimizeBuild({
-              weapon,
-              regularUpgradeLevel: 25,
-              twoHanding: false,
-              startLevel: 9,
-              currentLevel: 9,
-              attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-              bonusAttributes: noBonus,
-              objective: "totalAttack",
-              defenses: Object.fromEntries(
-                allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-              ),
-              physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-              limits: { ...noLimits, maxLevels: 0 },
-              attack: ash.attack,
-              buffs,
-            }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-          ];
-        }),
-      );
-    expect(build()).toEqual({
-      main: [
-        [
-          [478, 8.25],
-          [1666, 15.95],
-        ],
-      ],
-    });
-    expect(build(icon)).toEqual({
-      main: [
-        [
-          [478, 8.25],
-          [1916, 15.95],
-        ],
-      ],
-    });
-  });
+  inGameCases([
+    {
+      name: "Taker's Flames",
+      note: "The Blasphemous Blade's fixed skill. Tested in game on a +10 with 99 in every stat on the training dummy: the swing 478 with 8.25 stance and the flames 1666 with 15.95; with the Talisman of the Dread (×1.15 for its category 123 hits) the flames 1916",
+      weapon: "Blasphemous Blade",
+      ash: "Lion's Claw",
+      exactHits: [[478, 1666]],
+      stances: [[8.25, 15.95]],
+      extra: () => expect(variantsOf("Blasphemous Blade")).toEqual([undefined]),
+    },
+    {
+      name: "Taker's Flames with the Talisman of the Dread",
+      note: "The Blasphemous Blade's fixed skill. Tested in game on a +10 with 99 in every stat on the training dummy: the swing 478 with 8.25 stance and the flames 1666 with 15.95; with the Talisman of the Dread (×1.15 for its category 123 hits) the flames 1916",
+      weapon: "Blasphemous Blade",
+      ash: "Lion's Claw",
+      buffs: ["Talisman of the Dread"],
+      exactHits: [[478, 1916]],
+      stances: [[8.25, 15.95]],
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -15534,54 +15498,27 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Ordovis's Vortex in game", () => {
-    // Ordovis's Greatsword's fixed skill. Tested in game on a +10 with 99 in every stat on the training
-    // dummy: uncharged 1242 and 540 with 11 and 8.25 stance; charged 1294 with 33, 438 twice, and 540,
-    // with 11 each
-    const weapon = getWeapon("Ordovis's Greatsword");
-    const build = (buffs: BuffEffect[] = []) =>
-      Object.fromEntries(
-        getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-          if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-          return [
-            variant!.short,
-            optimizeBuild({
-              weapon,
-              regularUpgradeLevel: 25,
-              twoHanding: false,
-              startLevel: 9,
-              currentLevel: 9,
-              attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-              bonusAttributes: noBonus,
-              objective: "totalAttack",
-              defenses: Object.fromEntries(
-                allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-              ),
-              physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-              limits: { ...noLimits, maxLevels: 0 },
-              attack: ash.attack,
-              buffs,
-            }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-          ];
-        }),
-      );
-    expect(build()).toEqual({
-      Uncharged: [
-        [
-          [1242, 11],
-          [540, 8.25],
-        ],
-      ],
-      Charged: [
-        [
-          [1294, 33],
-          [438, 11],
-          [438, 11],
-          [540, 11],
-        ],
-      ],
-    });
-  });
+  inGameCases([
+    {
+      name: "Ordovis's Vortex uncharged",
+      note: "Ordovis's Greatsword's fixed skill. Tested in game on a +10 with 99 in every stat on the training dummy: uncharged 1242 and 540 with 11 and 8.25 stance; charged 1294 with 33, 438 twice, and 540, with 11 each",
+      weapon: "Ordovis's Greatsword",
+      ash: "Lion's Claw",
+      variant: "Uncharged",
+      exactHits: [[1242, 540]],
+      stances: [[11, 8.25]],
+      extra: () => expect(variantsOf("Ordovis's Greatsword")).toEqual(["Uncharged", "Charged"]),
+    },
+    {
+      name: "Ordovis's Vortex charged",
+      note: "Ordovis's Greatsword's fixed skill. Tested in game on a +10 with 99 in every stat on the training dummy: uncharged 1242 and 540 with 11 and 8.25 stance; charged 1294 with 33, 438 twice, and 540, with 11 each",
+      weapon: "Ordovis's Greatsword",
+      ash: "Lion's Claw",
+      variant: "Charged",
+      exactHits: [[1294, 438, 438, 540]],
+      stances: [[33, 11, 11, 11]],
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -15621,54 +15558,45 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches the Marais Executioner's Sword's skill in game", () => {
-    // Its fixed Eochaid's Dancing Blade. Tested in game on a +10 with 99 in every stat on the training
-    // dummy, damage and stance uncharged and charged, and with the Godfrey Icon (only the charged one
-    // changes)
-    const weapon = getWeapon("Marais Executioner's Sword");
-    const icon = getBuffEffects(
-      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Godfrey Icon"),
-      3,
-    );
-    const build = (buffs: BuffEffect[] = []) =>
-      Object.fromEntries(
-        getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-          if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-          return [
-            variant!.short,
-            optimizeBuild({
-              weapon,
-              regularUpgradeLevel: 25,
-              twoHanding: false,
-              startLevel: 9,
-              currentLevel: 9,
-              attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-              bonusAttributes: noBonus,
-              objective: "totalAttack",
-              defenses: Object.fromEntries(
-                allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-              ),
-              physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-              limits: { ...noLimits, maxLevels: 0 },
-              attack: ash.attack,
-              buffs,
-            }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-          ];
-        }),
-      );
-    const totals = (buffs: BuffEffect[] = []) =>
-      Object.fromEntries(
-        Object.entries(build(buffs)).map(([version, steps]) => [
-          version,
-          [
-            steps.flat().reduce((sum, [damage]) => sum + damage, 0),
-            Math.round(steps.flat().reduce((sum, [, stance]) => sum + stance, 0) * 100) / 100,
-          ],
-        ]),
-      );
-    expect(totals()).toEqual({ Uncharged: [2238, 25.85], Charged: [3262, 39.05] });
-    expect(totals(icon)).toEqual({ Uncharged: [2238, 25.85], Charged: [3746, 39.05] });
-  });
+  inGameCases([
+    {
+      name: "the Marais Executioner's Sword's skill uncharged",
+      note: "Its fixed Eochaid's Dancing Blade. Tested in game on a +10 with 99 in every stat on the training dummy, damage and stance uncharged and charged, and with the Godfrey Icon (only the charged one changes)",
+      weapon: "Marais Executioner's Sword",
+      ash: "Lion's Claw",
+      variant: "Uncharged",
+      extra: ({ steps }) => {
+        expect(totalsOf(steps)).toEqual([2238, 25.85]);
+        expect(variantsOf("Marais Executioner's Sword")).toEqual(["Uncharged", "Charged"]);
+      },
+    },
+    {
+      name: "the Marais Executioner's Sword's skill charged",
+      note: "Its fixed Eochaid's Dancing Blade. Tested in game on a +10 with 99 in every stat on the training dummy, damage and stance uncharged and charged, and with the Godfrey Icon (only the charged one changes)",
+      weapon: "Marais Executioner's Sword",
+      ash: "Lion's Claw",
+      variant: "Charged",
+      extra: ({ steps }) => expect(totalsOf(steps)).toEqual([3262, 39.05]),
+    },
+    {
+      name: "the Marais Executioner's Sword's skill uncharged with the Godfrey Icon",
+      note: "Its fixed Eochaid's Dancing Blade. Tested in game on a +10 with 99 in every stat on the training dummy, damage and stance uncharged and charged, and with the Godfrey Icon (only the charged one changes)",
+      weapon: "Marais Executioner's Sword",
+      ash: "Lion's Claw",
+      variant: "Uncharged",
+      buffs: ["Godfrey Icon"],
+      extra: ({ steps }) => expect(totalsOf(steps)).toEqual([2238, 25.85]),
+    },
+    {
+      name: "the Marais Executioner's Sword's skill charged with the Godfrey Icon",
+      note: "Its fixed Eochaid's Dancing Blade. Tested in game on a +10 with 99 in every stat on the training dummy, damage and stance uncharged and charged, and with the Godfrey Icon (only the charged one changes)",
+      weapon: "Marais Executioner's Sword",
+      ash: "Lion's Claw",
+      variant: "Charged",
+      buffs: ["Godfrey Icon"],
+      extra: ({ steps }) => expect(totalsOf(steps)).toEqual([3746, 39.05]),
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -15716,45 +15644,17 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches the Crystal Sword's skill in game", () => {
-    // Its fixed Spinning Slash chain. Tested in game on a Crystal Sword +10 with 99 in every stat on
-    // the training dummy: 681 with 14.5 stance, then 337 with 4.5 and 719 with 14.5
-    const weapon = getWeapon("Crystal Sword");
-    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-      return [
-        variant?.short,
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-      ];
-    });
-    expect(results).toEqual([
-      [
-        undefined,
-        [
-          [[681, 14.5]],
-          [
-            [337, 4.5],
-            [719, 14.5],
-          ],
-        ],
-      ],
-    ]);
-  });
+  inGameCases([
+    {
+      name: "the Crystal Sword's skill",
+      note: "Its fixed Spinning Slash chain. Tested in game on a Crystal Sword +10 with 99 in every stat on the training dummy: 681 with 14.5 stance, then 337 with 4.5 and 719 with 14.5",
+      weapon: "Crystal Sword",
+      ash: "Lion's Claw",
+      exactHits: [[681], [337, 719]],
+      stances: [[14.5], [4.5, 14.5]],
+      extra: () => expect(variantsOf("Crystal Sword")).toEqual([undefined]),
+    },
+  ]);
 
   it("matches Solitary Moon Slash in game", () => {
     // The Greatsword of Solitude's fixed skill, a chain. Tested in game on a +10 with 99 in every stat

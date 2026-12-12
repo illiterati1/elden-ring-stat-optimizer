@@ -550,6 +550,8 @@ export interface Ng1DummySpec extends Timings {
   hpDamages?: (number | undefined)[][];
   /** The build's final value, that of the whole attack */
   finalValue?: number;
+  /** The frame from the press where the build's first animation starts (its opening plus the press's 2 frames, or its lead) */
+  start?: number;
   hpDamage?: unknown;
   /** What was seen in game, and why the numbers are what they are, for this part of the test */
   note?: string;
@@ -577,7 +579,7 @@ interface Timings {
   /** Each step's cycle (how soon the next cast can start), in frames */
   cycles?: Checked<number>;
   /** Each step's earliest cancel: the attack and its time in frames */
-  earliest?: Checked<{ attack: string; time: number } | undefined>;
+  earliest?: Checked<{ attack: string; time: number | null } | undefined>;
   /** Each step's roll-out time in frames */
   rolls?: Checked<number | undefined>;
   /** Each step's early roll-out times in frames */
@@ -605,6 +607,21 @@ interface Timings {
 /** The actual list with null where the expected list has it (not checked) */
 function mask(actual: unknown, expected: unknown): unknown {
   if (expected === null) return null;
+  // An object with a null entry lists only the entries that are checked
+  if (
+    typeof expected === "object" &&
+    !Array.isArray(expected) &&
+    Object.values(expected).includes(null) &&
+    typeof actual === "object" &&
+    actual !== null
+  ) {
+    return Object.fromEntries(
+      Object.entries(expected).map(([key, value]) => [
+        key,
+        mask((actual as Record<string, unknown>)[key], value),
+      ]),
+    );
+  }
   if (!Array.isArray(actual) || !Array.isArray(expected)) return actual;
   return actual.map((entry, i) => mask(entry, expected[i]));
 }
@@ -791,6 +808,10 @@ function checkNg1Dummy(spec: Ng1DummySpec) {
     expect(steps.map((hits) => hits.map((hit) => hit.hpDamage?.damage))).toEqual(spec.hpDamages);
   }
   if (spec.finalValue !== undefined) expect(build.finalValue).toBe(spec.finalValue);
+  if (spec.start !== undefined) {
+    const [first] = build.attackStepTimes!;
+    expect(frames(first.opening != null ? first.opening + 2 / 60 : first.lead)).toBe(spec.start);
+  }
   if (spec.hpDamage !== undefined) expect(build.hpDamage).toEqual(spec.hpDamage);
   const checks = [
     spec.hits,
@@ -807,6 +828,7 @@ function checkNg1Dummy(spec: Ng1DummySpec) {
     spec.leads,
     spec.earlyRolls,
     spec.finalValue,
+    spec.start,
     spec.hpDamage,
   ];
   if (checks.every((check) => check === undefined)) {
