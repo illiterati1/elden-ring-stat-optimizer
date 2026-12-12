@@ -3,6 +3,29 @@
  * attack, an enemy, and the damage seen in game), and `inGameCases` makes one test of each. Most
  * of a case's fields have the defaults the tests were done with: +25, 99 in every stat, the
  * training dummy.
+ *
+ * Adding a case: put an object in an `inGameCases([...])` call (training dummy or an `enemy` you
+ * give, one test per case) or an `ng1DummyCases([...])` call (the NG+1 dummy of the er-logger
+ * logs, with the weapon's own passive, and timing in frames from the press) in test/in-game.test.ts.
+ * Use `inGameCases` for numbers seen on the training dummy or an enemy, and `ng1DummyCases` for
+ * logged hits, stamina and timing. Copy the in-game comment verbatim into `note`, and list only
+ * what was seen; a case with nothing to check throws. A list may hold `null` where an entry isn't
+ * checked. For example:
+ *
+ *   inGameCases([
+ *     {
+ *       name: "Wolf's Assault on a Royal Greatsword",
+ *       note: "Tested in game at +10 with 99 in every stat on the training dummy",
+ *       weapon: "Royal Greatsword",
+ *       ash: "Lion's Claw",
+ *       stepLimit: 1,
+ *       hits: [1340, 1444],
+ *       stance: [10.2, 10.2],
+ *       statuses: { [AttackPowerType.FROST]: [[100, 60]] },
+ *     },
+ *   ]);
+ *
+ * Logic (chain limits, the optimizer, comparisons between attacks) stays a hand-written test.
  */
 import { expect, it } from "vitest";
 import type {
