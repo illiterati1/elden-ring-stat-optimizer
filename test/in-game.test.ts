@@ -2016,19 +2016,6 @@ describe("Ashes of War", () => {
   const frames = (seconds: number | undefined) =>
     seconds == null ? undefined : Math.round(seconds * 60);
 
-  /** A skill's hits on the NG+1 dummy as [damage, stance, status], its stamina, and its hits' frames */
-  const ng1DummySteps = (weaponName: string, skill: string) => {
-    const { attack, build } = onNg1Dummy(weaponName, skill);
-    return {
-      steps: build.attackSteps!.map((step) =>
-        step.map((hit) => [hit.damage, hit.stance, hit.status]),
-      ),
-      stamina: attack.stamina,
-      // Frames from each step's press
-      hits: attack.stepTimes!.map((step) => (step.hitTimes ?? step.hits).map(frames)),
-      cycles: attack.cycleTimes?.map(frames),
-    };
-  };
   /**
    * A skill's hits on the NG+1 dummy as [damage, stance], its stamina, and its timing in frames from
    * the press (hits, cycles, earliest cancels)
@@ -15988,375 +15975,204 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Mists of Eternal Sleep in game", () => {
-    // The Velvet Sword of St. Trina's skill puts a sleep buff on it (20001031: 15 a hit) and releases a
-    // cloud. Tested in game on a +10 with 99 in every stat on the training dummy: the swing 863 with 6.5
-    // stance, and the cloud 112 sleep (70 and the sword's own 42)
-    const weapon = getWeapon("Velvet Sword of St. Trina");
-    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-      return [
-        variant?.short,
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.map((step) =>
-          step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.SLEEP]]),
-        ),
-      ];
-    });
-    expect(results).toEqual([
-      [
-        undefined,
-        [
-          [
-            [863, 6.5, 57],
-            [0, 0, 112],
-          ],
-        ],
-      ],
-    ]);
+  inGameCases([
+    {
+      name: "Mists of Eternal Sleep",
+      note: "The Velvet Sword of St. Trina's skill puts a sleep buff on it (20001031: 15 a hit) and releases a cloud. Tested in game on a +10 with 99 in every stat on the training dummy: the swing 863 with 6.5 stance, and the cloud 112 sleep (70 and the sword's own 42)",
+      weapon: "Velvet Sword of St. Trina",
+      ash: "Lion's Claw",
+      exactHits: [[863, 0]],
+      stances: [[6.5, 0]],
+      exactStatuses: { [AttackPowerType.SLEEP]: [[57, 112]] },
+      extra: () => expect(variantsOf("Velvet Sword of St. Trina")).toEqual([undefined]),
+    },
+  ]);
 
-    // Retested on a +10, one handed, on the NG+1 dummy (log 2026-11-28 20-01-20, three casts): 846
-    // with 6.5 stance and 57 sleep, the cloud's 112 sleep 3 frames later (the second cast's cloud put
-    // the dummy to sleep, so the third's did nothing), 38 stamina at its window (78 frames in; the
-    // first cast's wasn't logged), the swing 80-81 frames into the animation (79 here), the cloud 83;
-    // recast 157-158 frames after the last (159 here), and a buffered roll 122-123 frames in (123
-    // here). Again in log 2026-11-28 20-03-36, from further away: the swing missed, the cloud's 112
-    // sleep 110 frames in, 38 stamina at 78
-    expect(ng1DummySteps("Velvet Sword of St. Trina", "Mists of Eternal Sleep")).toMatchObject({
-      steps: [
+  ng1DummyCases([
+    {
+      name: "Mists of Eternal Sleep on the NG+1 dummy",
+      note: "Retested on a +10, one handed, on the NG+1 dummy (log 2026-11-28 20-01-20, three casts): 846 with 6.5 stance and 57 sleep, the cloud's 112 sleep 3 frames later (the second cast's cloud put the dummy to sleep, so the third's did nothing), 38 stamina at its window (78 frames in; the first cast's wasn't logged), the swing 80-81 frames into the animation (79 here), the cloud 83; recast 157-158 frames after the last (159 here), and a buffered roll 122-123 frames in (123 here). Again in log 2026-11-28 20-03-36, from further away: the swing missed, the cloud's 112 sleep 110 frames in, 38 stamina at 78",
+      weapon: "Velvet Sword of St. Trina",
+      ash: "Mists of Eternal Sleep",
+      status: [AttackPowerType.SLEEP],
+      hits: [
         [
-          [846, 6.5, { [AttackPowerType.SLEEP]: 57 }],
-          [0, 0, { [AttackPowerType.SLEEP]: 112 }],
+          [846, 6.5, 57],
+          [0, 0, 112],
         ],
       ],
       stamina: [38],
-      hits: [[81, 85]],
+      hitFrames: [[81, 85]],
       cycles: [159],
-    });
-    expect(loggedOnNg1Dummy("Velvet Sword of St. Trina", "Mists of Eternal Sleep").rolls).toEqual([
-      123,
-    ]);
-  });
+      rolls: [123],
+    },
+  ]);
 
-  it("matches the Stone-Sheathed Sword's skill in game", () => {
-    // Its fixed Square Off. Tested in game on a Stone-Sheathed Sword +25 with 99 in every stat on the
-    // training dummy: the R1 1032 with 30 stance, the R2 1239 with 40
-    const weapon = getWeapon("Stone-Sheathed Sword");
-    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-      return [
-        variant?.short,
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-      ];
-    });
-    expect(results).toEqual([
-      ["R1", [[[1032, 30]]]],
-      ["R2", [[[1239, 40]]]],
-    ]);
-  });
+  inGameCases([
+    {
+      name: "the Stone-Sheathed Sword's skill R1",
+      note: "Its fixed Square Off. Tested in game on a Stone-Sheathed Sword +25 with 99 in every stat on the training dummy: the R1 1032 with 30 stance, the R2 1239 with 40",
+      weapon: "Stone-Sheathed Sword",
+      ash: "Lion's Claw",
+      variant: "R1",
+      exactHits: [[1032]],
+      stances: [[30]],
+      extra: () => expect(variantsOf("Stone-Sheathed Sword")).toEqual(["R1", "R2"]),
+    },
+    {
+      name: "the Stone-Sheathed Sword's skill R2",
+      note: "Its fixed Square Off. Tested in game on a Stone-Sheathed Sword +25 with 99 in every stat on the training dummy: the R1 1032 with 30 stance, the R2 1239 with 40",
+      weapon: "Stone-Sheathed Sword",
+      ash: "Lion's Claw",
+      variant: "R2",
+      exactHits: [[1239]],
+      stances: [[40]],
+    },
+  ]);
 
-  it("matches Unblockable Blade in game", () => {
-    // The Coded Sword's fixed skill. Tested in game on a Coded Sword (fully upgraded) with 99 in every
-    // stat on the training dummy: one hit of 1269 with 30 stance
-    const weapon = getWeapon("Coded Sword");
-    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-      return [
-        variant?.short,
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-      ];
-    });
-    expect(results).toEqual([[undefined, [[[1269, 30]]]]]);
-    // The Cipher Pata's, also right in game fully upgraded with 99 in every stat: 1358 with 30 stance
-    const pata = getWeapon("Cipher Pata");
-    const pataResult = getAshAttack(pata, "Lion's Claw", false);
-    if (!("attack" in pataResult)) throw new Error(pataResult.unavailableReason);
-    expect(
-      optimizeBuild({
-        weapon: pata,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: pataResult.attack,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
-      ),
-    ).toEqual([[[1358, 30]]]);
+  inGameCases([
+    {
+      name: "Unblockable Blade",
+      note: "The Coded Sword's fixed skill. Tested in game on a Coded Sword (fully upgraded) with 99 in every stat on the training dummy: one hit of 1269 with 30 stance",
+      weapon: "Coded Sword",
+      ash: "Lion's Claw",
+      exactHits: [[1269]],
+      stances: [[30]],
+      extra: () => expect(variantsOf("Coded Sword")).toEqual([undefined]),
+    },
+    {
+      name: "the Cipher Pata's Unblockable Blade",
+      note: "The Cipher Pata's, also right in game fully upgraded with 99 in every stat: 1358 with 30 stance",
+      weapon: "Cipher Pata",
+      ash: "Lion's Claw",
+      steps: [[1358]],
+      stances: [[30]],
+      roundStance: true,
+    },
+  ]);
 
-    // Retested on the Coded Sword +10, one handed, on the NG+1 dummy (log 2026-11-28 19-22-22): 1714
-    // with 30 stance and 29 stamina at its window, the hit 64-65 frames into its animation (63 here),
-    // mashed recast 127 frames apart (its L2 window 127 frames in here), rolled out 112 frames into
-    // the recast (113 here)
-    expect(loggedOnNg1Dummy("Coded Sword", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Unblockable Blade on the NG+1 dummy",
+      note: "Retested on the Coded Sword +10, one handed, on the NG+1 dummy (log 2026-11-28 19-22-22): 1714 with 30 stance and 29 stamina at its window, the hit 64-65 frames into its animation (63 here), mashed recast 127 frames apart (its L2 window 127 frames in here), rolled out 112 frames into the recast (113 here)",
+      weapon: "Coded Sword",
+      ash: "Lion's Claw",
       hits: [[[1714, 30]]],
       stamina: [29],
       hitFrames: [[65]],
       cycles: [129],
       rolls: [113],
-    });
-  });
+    },
+  ]);
 
-  it("matches the Miquellan Knight's Sword's skill in game", () => {
-    // Its fixed Sacred Blade. Tested in game on a Miquellan Knight's Sword +10 with 99 in every stat on
-    // the training dummy: the slash 394 with 5 stance (with the skill's 90 holy buff), the projectile
-    // 939 with 13
-    const weapon = getWeapon("Miquellan Knight's Sword");
-    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-      return [
-        variant?.short,
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-      ];
-    });
-    expect(results).toEqual([
-      [
-        undefined,
-        [
-          [
-            [394, 5],
-            [939, 13],
-          ],
-        ],
-      ],
-    ]);
-  });
+  inGameCases([
+    {
+      name: "the Miquellan Knight's Sword's skill",
+      note: "Its fixed Sacred Blade. Tested in game on a Miquellan Knight's Sword +10 with 99 in every stat on the training dummy: the slash 394 with 5 stance (with the skill's 90 holy buff), the projectile 939 with 13",
+      weapon: "Miquellan Knight's Sword",
+      ash: "Lion's Claw",
+      exactHits: [[394, 939]],
+      stances: [[5, 13]],
+      extra: () => expect(variantsOf("Miquellan Knight's Sword")).toEqual([undefined]),
+    },
+  ]);
 
-  it("matches the Sword of Darkness's skill in game", () => {
-    // Its fixed Darkness. Tested in game on a Sword of Darkness +10 with 99 in every stat on the
-    // training dummy: one hit of 1578 with 20 stance
-    const weapon = getWeapon("Sword of Darkness");
-    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-      return [
-        variant?.short,
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance])),
-      ];
-    });
-    expect(results).toEqual([[undefined, [[[1578, 20]]]]]);
+  inGameCases([
+    {
+      name: "the Sword of Darkness's skill",
+      note: "Its fixed Darkness. Tested in game on a Sword of Darkness +10 with 99 in every stat on the training dummy: one hit of 1578 with 20 stance",
+      weapon: "Sword of Darkness",
+      ash: "Lion's Claw",
+      exactHits: [[1578]],
+      stances: [[20]],
+      extra: () => expect(variantsOf("Sword of Darkness")).toEqual([undefined]),
+    },
+  ]);
 
-    // Retested on a +10, one handed, on the NG+1 dummy (log 2026-11-28 19-55-04, three casts): 2130
-    // with 20 stance, then 2556 and 2556 (×1.2: the first cast's hit put its debuff, 20000990, ×1.2
-    // holy for 60s, on the dummy), 30 stamina at its window (93 frames in), the hit 138, 142 and 144
-    // frames into the animation (141 here: it flies); recast 261 and 260 frames after the last (260
-    // here, fitted: its L2 cancel says 271), and rolled out 206 frames in, pressed at 202 (199 here,
-    // fitted with Light's roll, the same animation's: its roll cancel says 209)
-    expect(loggedOnNg1Dummy("Sword of Darkness", "Darkness")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "the Sword of Darkness's skill on the NG+1 dummy",
+      note: "Retested on a +10, one handed, on the NG+1 dummy (log 2026-11-28 19-55-04, three casts): 2130 with 20 stance, then 2556 and 2556 (×1.2: the first cast's hit put its debuff, 20000990, ×1.2 holy for 60s, on the dummy), 30 stamina at its window (93 frames in), the hit 138, 142 and 144 frames into the animation (141 here: it flies); recast 261 and 260 frames after the last (260 here, fitted: its L2 cancel says 271), and rolled out 206 frames in, pressed at 202 (199 here, fitted with Light's roll, the same animation's: its roll cancel says 209)",
+      weapon: "Sword of Darkness",
+      ash: "Darkness",
       hits: [[[2130, 20]]],
       stamina: [30],
       hitFrames: [[143]],
       cycles: [260],
       rolls: [199],
-    });
-    const darkness = (gameBuffs() as Buff[]).filter(
-      (buff) => buff.kind === "debuff" && buff.name === "Darkness",
-    );
-    expect(darkness).toHaveLength(1);
-    expect(
-      onNg1Dummy("Sword of Darkness", "Darkness", true, darkness).build.attackSteps![0][0].damage,
-    ).toBe(2556);
-  });
-
-  it("matches the Rotten Crystal Sword's skill in game", () => {
-    // Its fixed Spinning Slash chain. Tested in game on a Rotten Crystal Sword +10 with 99 in every
-    // stat on the training dummy: 647, then 319 and 683, with 14.5, 4.5, and 14.5 stance and 32.5, 25,
-    // and 35 scarlet rot
-    const weapon = getWeapon("Rotten Crystal Sword");
-    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-      return [
-        variant?.short,
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.map((step) =>
-          step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.SCARLET_ROT]]),
-        ),
-      ];
-    });
-    expect(results).toEqual([
-      [
-        undefined,
-        [
-          [[647, 14.5, 32]],
-          [
-            [319, 4.5, 25],
-            [683, 14.5, 35],
-          ],
-        ],
+      and: [
+        {
+          weapon: "Sword of Darkness",
+          ash: "Darkness",
+          buffs: ["Darkness"],
+          damages: [[2556]],
+        },
       ],
-    ]);
-  });
+    },
+  ]);
 
-  it("matches Moon-and-Fire Stance in game", () => {
-    // Rellana's Twin Blades' fixed skill. Tested in game on a +10 with 99 in every stat on the training
-    // dummy: the R1 chain 254, 261, and two moons of 420, then 267, 274, and two of 420, then 288 and
-    // 689; the R2 76 three times, its fireballs 473, 489, and 554, and a flame pillar 219, which can
-    // hit several times (one counted, with a note)
-    const weapon = getWeapon("Rellana's Twin Blades");
-    // Its R1 chain chained as fast as possible (60 fps): first hits at 1526, 1585, 1672, then 1801
-    // (each step at its R1 cancel, then L2 and the stance's R1 again; the repeat 3 frames sooner)
-    const r1Chain = getAshAttacks(weapon, "Lion's Claw", false).find(
-      ({ variant }) => variant?.short === "R1 chain",
-    )!.ash;
-    if (!("attack" in r1Chain)) throw new Error(r1Chain.unavailableReason);
-    const frames = (seconds: number) => Math.round(seconds * 60);
-    const r1Steps = r1Chain.attack.stepTimes!;
-    const r1Cycles = r1Chain.attack.cycleTimes!;
-    const firstHit = (i: number) =>
-      r1Cycles.slice(0, i).reduce((sum, time) => sum + time, 0) + r1Steps[i].hits[0];
-    expect([1, 2].map((i) => frames(firstHit(i) - firstHit(0)))).toEqual([58, 146]);
-    expect(frames(r1Cycles.reduce((sum, time) => sum + time, 0))).toBe(278);
-    const results = getAshAttacks(weapon, "Lion's Claw", false, 0.5, true).map(
-      ({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        const build = optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        });
-        return [
-          variant?.short,
-          build.attackSteps!.map((step) => step.map((hit) => hit.damage)),
-          build.attackNote,
-        ];
+  inGameCases([
+    {
+      name: "the Rotten Crystal Sword's skill",
+      note: "Its fixed Spinning Slash chain. Tested in game on a Rotten Crystal Sword +10 with 99 in every stat on the training dummy: 647, then 319 and 683, with 14.5, 4.5, and 14.5 stance and 32.5, 25, and 35 scarlet rot",
+      weapon: "Rotten Crystal Sword",
+      ash: "Lion's Claw",
+      exactHits: [[647], [319, 683]],
+      stances: [[14.5], [4.5, 14.5]],
+      exactStatuses: { [AttackPowerType.SCARLET_ROT]: [[32], [25, 35]] },
+      extra: () => expect(variantsOf("Rotten Crystal Sword")).toEqual([undefined]),
+    },
+  ]);
+
+  inGameCases([
+    {
+      name: "Moon-and-Fire Stance R1 chain",
+      note: "Rellana's Twin Blades' fixed skill. Tested in game on a +10 with 99 in every stat on the training dummy: the R1 chain 254, 261, and two moons of 420, then 267, 274, and two of 420, then 288 and 689; the R2 76 three times, its fireballs 473, 489, and 554, and a flame pillar 219, which can hit several times (one counted, with a note) Its R1 chain chained as fast as possible (60 fps): first hits at 1526, 1585, 1672, then 1801 (each step at its R1 cancel, then L2 and the stance's R1 again; the repeat 3 frames sooner)",
+      weapon: "Rellana's Twin Blades",
+      ash: "Lion's Claw",
+      variant: "R1 chain",
+      sumChains: true,
+      exactHits: [
+        [254, 261, 420, 420],
+        [267, 274, 420, 420],
+        [288, 689],
+      ],
+      attackNote: false,
+      extra: () => {
+        expect(variantsOf("Rellana's Twin Blades")).toEqual(["R1 chain", "R2"]);
+        const r1Chain = getAshAttacks(
+          getWeapon("Rellana's Twin Blades"),
+          "Lion's Claw",
+          false,
+        ).find(({ variant }) => variant?.short === "R1 chain")!.ash;
+        if (!("attack" in r1Chain)) throw new Error(r1Chain.unavailableReason);
+        const frames = (seconds: number) => Math.round(seconds * 60);
+        const r1Steps = r1Chain.attack.stepTimes!;
+        const r1Cycles = r1Chain.attack.cycleTimes!;
+        const firstHit = (i: number) =>
+          r1Cycles.slice(0, i).reduce((sum, time) => sum + time, 0) + r1Steps[i].hits[0];
+        expect([1, 2].map((i) => frames(firstHit(i) - firstHit(0)))).toEqual([58, 146]);
+        expect(frames(r1Cycles.reduce((sum, time) => sum + time, 0))).toBe(278);
       },
-    );
-    const note = "Counts one hit of its flame pillars, which can hit several times";
-    expect(results).toEqual([
-      [
-        "R1 chain",
-        [
-          [254, 261, 420, 420],
-          [267, 274, 420, 420],
-          [288, 689],
-        ],
-        undefined,
-      ],
-      ["R2", [[76, 76, 76, 473, 489, 554, 219]], note],
-    ]);
+    },
+    {
+      name: "Moon-and-Fire Stance R2",
+      note: "Rellana's Twin Blades' fixed skill. Tested in game on a +10 with 99 in every stat on the training dummy: the R1 chain 254, 261, and two moons of 420, then 267, 274, and two of 420, then 288 and 689; the R2 76 three times, its fireballs 473, 489, and 554, and a flame pillar 219, which can hit several times (one counted, with a note)",
+      weapon: "Rellana's Twin Blades",
+      ash: "Lion's Claw",
+      variant: "R2",
+      sumChains: true,
+      exactHits: [[76, 76, 76, 473, 489, 554, 219]],
+      attackNote: "Counts one hit of its flame pillars, which can hit several times",
+    },
+  ]);
 
-    // Retested on a +10 on the NG+1 dummy (log 2026-11-28 20-23-37, six R1 chains and two R2s, each
-    // from the stance's hold): every hit's damage and stance as here. Stamina 40, 40, 20 and 50, in
-    // drops of 10 (the R2's 10, 10, 10, 5, 10, 5). Frames into each step's animation (here from the
-    // press: R1 #1's opening is 20, the R2's 24, the other steps' 2): R1 #1's blades 37-38 and 61-62,
-    // moons 38-39 and 60-61 (36, 58, 38, 60 here); #2's blades 24-25 and 55, moons 23-24 and 54-55
-    // (22, 52, 24, 54); #3's 41-44 and 43-45 (42, 44). #2 starts 71 frames after #1 (72), #3 66-69
-    // after #2 (68), an R1 out of #3 87-88 into it (88). The R2's swings 36, ~76 and ~123 (32, 68,
-    // 116: late in their windows), tornadoes 35, 69 and ~119 (34, 70, 118; ~ by game time, as the
-    // log's frame count lagged), and an R2 out of it ~156 in (160). Its flame pillar hit once in one
-    // cast, 227 frames in, twice in the other, 180 and 239 (202 here, from its bullets). Rolls came
-    // on B's release, so are untested
-    const r1Logged = loggedOnNg1Dummy(
-      "Rellana's Twin Blades",
-      withFollowUp("Moon-and-Fire Stance", "R1 chain"),
-    );
-    expect(r1Logged).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Moon-and-Fire Stance on the NG+1 dummy",
+      note: "Retested on a +10 on the NG+1 dummy (log 2026-11-28 20-23-37, six R1 chains and two R2s, each from the stance's hold): every hit's damage and stance as here. Stamina 40, 40, 20 and 50, in drops of 10 (the R2's 10, 10, 10, 5, 10, 5). Frames into each step's animation (here from the press: R1 #1's opening is 20, the R2's 24, the other steps' 2): R1 #1's blades 37-38 and 61-62, moons 38-39 and 60-61 (36, 58, 38, 60 here); #2's blades 24-25 and 55, moons 23-24 and 54-55 (22, 52, 24, 54); #3's 41-44 and 43-45 (42, 44). #2 starts 71 frames after #1 (72), #3 66-69 after #2 (68), an R1 out of #3 87-88 into it (88). The R2's swings 36, ~76 and ~123 (32, 68, 116: late in their windows), tornadoes 35, 69 and ~119 (34, 70, 118; ~ by game time, as the log's frame count lagged), and an R2 out of it ~156 in (160). Its flame pillar hit once in one cast, 227 frames in, twice in the other, 180 and 239 (202 here, from its bullets). Rolls came on B's release, so are untested",
+      weapon: "Rellana's Twin Blades",
+      ash: { ash: "Moon-and-Fire Stance", followUp: "R1 chain" },
       hits: [
         [
           [236, 2.75],
@@ -16382,91 +16198,77 @@ describe("Ashes of War", () => {
         [44, 46],
       ],
       cycles: [90, 68, 120],
-      earliest: [{ time: 90 }, { time: 68 }, { attack: "R1/R2", time: 88 }],
-    });
-    const r2Logged = loggedOnNg1Dummy(
-      "Rellana's Twin Blades",
-      withFollowUp("Moon-and-Fire Stance", "R2"),
-    );
-    expect(r2Logged).toMatchObject({
-      hits: [
-        [
-          [67, 2.75],
-          [67, 2.75],
-          [67, 2.75],
-          [522, 8.25],
-          [540, 8.25],
-          [614, 11],
-          [246, 5.5],
-        ],
+      earliest: [
+        { attack: null, time: 90 },
+        { attack: null, time: 68 },
+        { attack: "R1/R2", time: 88 },
       ],
-      stamina: [50],
-      hitFrames: [[56, 92, 140, 58, 94, 142, 226]],
-      earliest: [{ attack: "R1/R2", time: 184 }],
-    });
-  });
+      and: [
+        {
+          weapon: "Rellana's Twin Blades",
+          ash: { ash: "Moon-and-Fire Stance", followUp: "R2" },
+          hits: [
+            [
+              [67, 2.75],
+              [67, 2.75],
+              [67, 2.75],
+              [522, 8.25],
+              [540, 8.25],
+              [614, 11],
+              [246, 5.5],
+            ],
+          ],
+          stamina: [50],
+          hitFrames: [[56, 92, 140, 58, 94, 142, 226]],
+          earliest: [{ attack: "R1/R2", time: 184 }],
+        },
+      ],
+    },
+  ]);
 
-  it("matches Golden Crux in game", () => {
-    // The Greatsword of Damnation's fixed skill: a chain of its thrust and bullet, and a version of
-    // its grab, which only NPCs take. Tested in game on a +10 with 99 in every stat: on the training
-    // dummy 1137 then 1386 (16.5 stance each); on Sir Gideon Ofnir (the Ashen Capital's) the grab 1810.
-    // With the Dagger Talisman (er-logger, 2026-11-25, on Gideon): 2085 (2519 while he was unaware,
-    // ×1.2 not modeled), hitting 189 and 190 frames after L2 (wall clock), L2 again 446 frames after
-    // the last L2's animation started
-    const weapon = getWeapon("Greatsword of Damnation");
-    const daggerTalisman = (gameBuffs() as { name: string; effects: BuffEffect[] }[]).find(
-      (buff) => buff.name === "Dagger Talisman",
-    )!.effects;
-    // Gideon's defense in NG, or NG+1
-    const build = (
-      attack: AttackData,
-      gideon: boolean,
-      buffs: BuffEffect[] = [],
-      ngPlus = false,
-    ) => {
-      const defense = ngPlus
-        ? [126.6, 166.9, 155.4, 123.7, 132.4]
-        : [105.5, 139.1, 129.5, 103.1, 110.3];
-      const negation = [25.5, 24.6, 19.2, 20.5, 17.8];
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [
-            damageType,
-            gideon
-              ? { defense: defense[damageType], negation: negation[damageType] }
-              : { defense: 123.2, negation: 0 },
-          ]),
-        ),
-        physicalNegation: gideon
-          ? { standard: 25.5, strike: 26.5, slash: 23.6, pierce: 23.6 }
-          : { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack,
-        buffs,
-      }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance]));
-    };
-    const versions = Object.fromEntries(
-      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        return [variant!.short, ash.attack];
-      }),
-    );
-    expect(Object.keys(versions)).toEqual(["Golden Crux", "NPC"]);
-    expect(build(versions["Golden Crux"], false)).toEqual([[[1137, 16.5]], [[1386, 16.5]]]);
-    expect(build(versions["NPC"], true)[0][0][0]).toBe(1810);
-    expect(build(versions["NPC"], true, daggerTalisman, true)[0][0][0]).toBe(2084);
-    const [grab] = versions["NPC"].stepTimes!;
-    expect(grab.hitTimes!.map((time) => Math.round(time! * 60))).toEqual([190]);
-    expect(Math.round(grab.cycle! * 60)).toBe(446);
-  });
+  const GIDEON: Enemy = {
+    defense: [105.5, 139.1, 129.5, 103.1, 110.3],
+    negation: [25.5, 24.6, 19.2, 20.5, 17.8],
+    physicalNegation: { standard: 25.5, strike: 26.5, slash: 23.6, pierce: 23.6 },
+  };
+  inGameCases([
+    {
+      name: "Golden Crux",
+      note: "The Greatsword of Damnation's fixed skill: a chain of its thrust and bullet, and a version of its grab, which only NPCs take. Tested in game on a +10 with 99 in every stat: on the training dummy 1137 then 1386 (16.5 stance each); on Sir Gideon Ofnir (the Ashen Capital's) the grab 1810. With the Dagger Talisman (er-logger, 2026-11-25, on Gideon): 2085 (2519 while he was unaware, ×1.2 not modeled), hitting 189 and 190 frames after L2 (wall clock), L2 again 446 frames after the last L2's animation started",
+      weapon: "Greatsword of Damnation",
+      ash: "Lion's Claw",
+      variant: "Golden Crux",
+      exactHits: [[1137], [1386]],
+      stances: [[16.5], [16.5]],
+      extra: () => expect(variantsOf("Greatsword of Damnation")).toEqual(["Golden Crux", "NPC"]),
+    },
+    {
+      name: "Golden Crux's grab on Sir Gideon Ofnir",
+      note: "The Greatsword of Damnation's fixed skill: a chain of its thrust and bullet, and a version of its grab, which only NPCs take. Tested in game on a +10 with 99 in every stat: on the training dummy 1137 then 1386 (16.5 stance each); on Sir Gideon Ofnir (the Ashen Capital's) the grab 1810. With the Dagger Talisman (er-logger, 2026-11-25, on Gideon): 2085 (2519 while he was unaware, ×1.2 not modeled), hitting 189 and 190 frames after L2 (wall clock), L2 again 446 frames after the last L2's animation started Gideon's defense in NG, or NG+1",
+      weapon: "Greatsword of Damnation",
+      ash: "Lion's Claw",
+      variant: "NPC",
+      enemy: GIDEON,
+      hitFrames: [[190]],
+      prefix: ["hitFrames"],
+      extra: ({ attack, steps }) => {
+        expect(steps[0][0].hit.damage).toBe(1810);
+        const [grab] = attack.stepTimes!;
+        expect(grab.hitTimes).toBeDefined();
+        expect(Math.round(grab.cycle! * 60)).toBe(446);
+      },
+    },
+    {
+      name: "Golden Crux's grab on Sir Gideon Ofnir in NG+1 with the Dagger Talisman",
+      note: "The Greatsword of Damnation's fixed skill: a chain of its thrust and bullet, and a version of its grab, which only NPCs take. Tested in game on a +10 with 99 in every stat: on the training dummy 1137 then 1386 (16.5 stance each); on Sir Gideon Ofnir (the Ashen Capital's) the grab 1810. With the Dagger Talisman (er-logger, 2026-11-25, on Gideon): 2085 (2519 while he was unaware, ×1.2 not modeled), hitting 189 and 190 frames after L2 (wall clock), L2 again 446 frames after the last L2's animation started Gideon's defense in NG, or NG+1",
+      weapon: "Greatsword of Damnation",
+      ash: "Lion's Claw",
+      variant: "NPC",
+      buffs: ["Dagger Talisman"],
+      enemy: { ...GIDEON, defense: [126.6, 166.9, 155.4, 123.7, 132.4] },
+      extra: ({ steps }) => expect(steps[0][0].hit.damage).toBe(2084),
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -16483,67 +16285,36 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Savage Claws in game", () => {
-    // Tested in game on the Beast Claw (fully upgraded) with 99 in every stat on the training dummy:
-    // 325, 330, 289, 294, 299, and 442, with 4, 4, 2, 2, 2, and 8 stance and 26 blood loss each
-    // (er-logger, 2026-11-23: every hit 26, the game's 60% of 45 in 32-bit floats rounding down).
-    // Also on a Quality Beast Claw +25, one-handed, on the NG+1 dummy (144.4; er-logger
-    // 2026-11-27 20-16-27): 397, 403, 353, 359, 365, and 540, same stance and blood loss, in the
-    // windows opening at animation frames 34, 48, 64, 82, 104, and 142 (stamina at 34, 36 frames
-    // after L2), and the recast's animation started 191 frames after the first L2 (190 here). The
-    // dummy took slash ×1.1 by then (its negations were set in the mod on 2026-11-26)
-    const build = (weaponName: string, defense: number, slashNegation = 0) => {
-      const weapon = getWeapon(weaponName);
-      const result = getAshAttack(weapon, "Savage Claws", false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      const { attackSteps } = optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: slashNegation, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      });
-      return {
-        attack: result.attack,
-        hits: attackSteps![0].map((hit) => [
-          hit.damage,
-          hit.stance,
-          Math.floor(hit.status[AttackPowerType.BLEED]!),
-        ]),
-      };
-    };
-    expect(build("Beast Claw", 123.2).hits).toEqual([
-      [325, 4, 26],
-      [330, 4, 26],
-      [289, 2, 26],
-      [294, 2, 26],
-      [299, 2, 26],
-      [442, 8, 26],
-    ]);
-    const quality = build("Quality Beast Claw", 144.4, -10);
-    expect(quality.hits).toEqual([
-      [397, 4, 26],
-      [403, 4, 26],
-      [353, 2, 26],
-      [359, 2, 26],
-      [365, 2, 26],
-      [540, 8, 26],
-    ]);
-    const [step] = quality.attack.stepTimes!;
-    expect(step.hitTimes!.map((time) => Math.round(time! * 60))).toEqual([
-      36, 50, 66, 84, 106, 144,
-    ]);
-    expect(Math.round(step.cycle! * 60)).toBe(190);
-  });
+  inGameCases([
+    {
+      name: "Savage Claws on the Beast Claw",
+      note: "Tested in game on the Beast Claw (fully upgraded) with 99 in every stat on the training dummy: 325, 330, 289, 294, 299, and 442, with 4, 4, 2, 2, 2, and 8 stance and 26 blood loss each (er-logger, 2026-11-23: every hit 26, the game's 60% of 45 in 32-bit floats rounding down). Also on a Quality Beast Claw +25, one-handed, on the NG+1 dummy (144.4; er-logger 2026-11-27 20-16-27): 397, 403, 353, 359, 365, and 540, same stance and blood loss, in the windows opening at animation frames 34, 48, 64, 82, 104, and 142 (stamina at 34, 36 frames after L2), and the recast's animation started 191 frames after the first L2 (190 here). The dummy took slash ×1.1 by then (its negations were set in the mod on 2026-11-26)",
+      weapon: "Beast Claw",
+      ash: "Savage Claws",
+      stepLimit: 1,
+      exactHits: [[325, 330, 289, 294, 299, 442]],
+      stances: [[4, 4, 2, 2, 2, 8]],
+      bleeds: [Array(6).fill(26)],
+    },
+    {
+      name: "Savage Claws on the Quality Beast Claw",
+      note: "Tested in game on the Beast Claw (fully upgraded) with 99 in every stat on the training dummy: 325, 330, 289, 294, 299, and 442, with 4, 4, 2, 2, 2, and 8 stance and 26 blood loss each (er-logger, 2026-11-23: every hit 26, the game's 60% of 45 in 32-bit floats rounding down). Also on a Quality Beast Claw +25, one-handed, on the NG+1 dummy (144.4; er-logger 2026-11-27 20-16-27): 397, 403, 353, 359, 365, and 540, same stance and blood loss, in the windows opening at animation frames 34, 48, 64, 82, 104, and 142 (stamina at 34, 36 frames after L2), and the recast's animation started 191 frames after the first L2 (190 here). The dummy took slash ×1.1 by then (its negations were set in the mod on 2026-11-26)",
+      weapon: "Quality Beast Claw",
+      ash: "Savage Claws",
+      enemy: { defense: 144.4, physicalNegation: { slash: -10 } },
+      stepLimit: 1,
+      exactHits: [[397, 403, 353, 359, 365, 540]],
+      stances: [[4, 4, 2, 2, 2, 8]],
+      bleeds: [Array(6).fill(26)],
+      hitFrames: [[36, 50, 66, 84, 106, 144]],
+      prefix: ["hitFrames"],
+      extra: ({ attack }) => {
+        const [step] = attack.stepTimes!;
+        expect(step.hitTimes).toBeDefined();
+        expect(Math.round(step.cycle! * 60)).toBe(190);
+      },
+    },
+  ]);
 
   it("matches Sacred Ring of Light in game", () => {
     // Tested in game on a Scythe +25 with 99 in every stat on the training dummy: the swing 348 and

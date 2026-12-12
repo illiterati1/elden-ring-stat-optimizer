@@ -579,7 +579,7 @@ interface Timings {
   /** Each step's cycle (how soon the next cast can start), in frames */
   cycles?: Checked<number>;
   /** Each step's earliest cancel: the attack and its time in frames */
-  earliest?: Checked<{ attack: string; time: number | null } | undefined>;
+  earliest?: Checked<{ attack: string | null; time: number | null } | undefined>;
   /** Each step's roll-out time in frames */
   rolls?: Checked<number | undefined>;
   /** Each step's early roll-out times in frames */
