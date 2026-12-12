@@ -4297,32 +4297,16 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Prelate's Charge in game", () => {
-    // Tested in game on Great Stars (fully upgraded) with 99 in every stat on the training dummy, one
-    // press: 937 before the final attack, 1507 after it, and 2299 once the fire runs out (5 ticks
-    // of 198)
-    const weapon = getWeapon("Great Stars");
-    const result = getAshAttack(weapon, "Prelate's Charge", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const { attackSteps, finalValue } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(attackSteps![0].map((hit) => hit.damage)).toEqual([727, 4, 4, 4, 198, 570]);
-    expect(finalValue).toBe(2299);
-  });
+  inGameCases([
+    {
+      name: "Prelate's Charge on Great Stars",
+      note: "Tested in game on Great Stars (fully upgraded) with 99 in every stat on the training dummy, one press: 937 before the final attack, 1507 after it, and 2299 once the fire runs out (5 ticks of 198)",
+      weapon: "Great Stars",
+      ash: "Prelate's Charge",
+      hits: [727, 4, 4, 4, 198, 570],
+      finalValue: 2299,
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -4346,95 +4330,58 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Carian Retaliation in game", () => {
-    // Tested in game: a Beast Crest Heater Shield +25 with 99 in every stat on the training dummy
-    // fires 3 swords of 185 each, 555 in total (the swords' 270 magic doesn't scale), and 9 stance
+  inGameCases([
+    {
+      name: "Carian Retaliation on a Beast Crest Heater Shield",
+      note: "Tested in game: a Beast Crest Heater Shield +25 with 99 in every stat on the training dummy fires 3 swords of 185 each, 555 in total (the swords' 270 magic doesn't scale), and 9 stance",
+      weapon: "Beast Crest Heater Shield",
+      ash: "Carian Retaliation",
+      steps: [[185, 185, 185]],
+      stances: [[3, 3, 3]],
+    },
+  ]);
+
+  it("times Carian Retaliation as in game", () => {
     const weapon = getWeapon("Beast Crest Heater Shield");
     const result = getAshAttack(weapon, "Carian Retaliation", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
-    // A one-off: each use needs an enemy's attack to parry, so its values per second last until
-    // anything can follow it, its R1/R2 cancel 48 frames from the press. A successful parry keeps
-    // the animation's cancels: rolled out 50-52 frames into it after two parries and a miss
-    // (er-logger 2026-11-27 20-41-54; roll cancel 50 here)
+    // A one-off: each use needs an enemy's attack to parry, so its values per second last until anything can follow it, its R1/R2 cancel 48 frames from the press. A successful parry keeps the animation's cancels: rolled out 50-52 frames into it after two parries and a miss (er-logger 2026-11-27 20-41-54; roll cancel 50 here)
     expect(result.attack.cycleTimes![0]).toBeCloseTo(48 / 60, 2);
     expect(result.attack.stepTimes![0].roll).toBeCloseTo(52 / 60, 2);
-    const { attackSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(attackSteps![0].map((hit) => [hit.damage, hit.stance])).toEqual([
-      [185, 3],
-      [185, 3],
-      [185, 3],
-    ]);
   });
 
-  it("matches Savage Lion's Claw in game", () => {
-    // Savage Lion's Claw is a chain: the spin, then its follow-up (two hits). Tested in game on Great
-    // Stars +25 with 99 in every stat on the training dummy: 1328, then 413 and 1055. Also on a
-    // Heavy Uchigatana +25, one-handed, on the NG+1 dummy (144.4, slash ×1.1; er-logger 2026-11-27
-    // 20-22-29): 1179 with 12.5 stance, then 331 and 922 with 10 and 20 stance, 45 blood loss each,
-    // in the windows opening at animation frames 90, then 32 and 68; stamina 37 at 90, then 20 at
-    // 32 and 30 at 68 (50), and the follow-up 10 FP
-    const build = (weaponName: string, defense: number, slashNegation = 0) => {
-      const weapon = getWeapon(weaponName);
-      const result = getAshAttack(weapon, withFollowUp("Savage Lion's Claw", " chain"), false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      const { attackSteps } = optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: slashNegation, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      });
-      return {
-        attack: result.attack,
-        hits: attackSteps!.map((step) =>
-          step.map((hit) => [
-            hit.damage,
-            hit.stance,
-            Math.floor(hit.status[AttackPowerType.BLEED] ?? 0),
-          ]),
-        ),
-      };
-    };
-    expect(build("Great Stars", 123.2).hits.map((step) => step.map(([damage]) => damage))).toEqual([
-      [1328],
-      [413, 1055],
-    ]);
-    const heavy = build("Heavy Uchigatana", 144.4, -10);
-    expect(heavy.hits).toEqual([
-      [[1179, 12.5, 45]],
-      [
-        [331, 10, 45],
-        [922, 20, 45],
-      ],
-    ]);
+  inGameCases([
+    {
+      name: "Savage Lion's Claw on Great Stars",
+      note: "Savage Lion's Claw is a chain: the spin, then its follow-up (two hits). Tested in game on Great Stars +25 with 99 in every stat on the training dummy: 1328, then 413 and 1055. Also on a Heavy Uchigatana +25, one-handed, on the NG+1 dummy (144.4, slash ×1.1; er-logger 2026-11-27 20-22-29): 1179 with 12.5 stance, then 331 and 922 with 10 and 20 stance, 45 blood loss each, in the windows opening at animation frames 90, then 32 and 68; stamina 37 at 90, then 20 at 32 and 30 at 68 (50), and the follow-up 10 FP",
+      weapon: "Great Stars",
+      ash: { ash: "Savage Lion's Claw", followUp: " chain" },
+      steps: [[1328], [413, 1055]],
+    },
+    {
+      name: "Savage Lion's Claw on a Heavy Uchigatana",
+      note: "Savage Lion's Claw is a chain: the spin, then its follow-up (two hits). Tested in game on Great Stars +25 with 99 in every stat on the training dummy: 1328, then 413 and 1055. Also on a Heavy Uchigatana +25, one-handed, on the NG+1 dummy (144.4, slash ×1.1; er-logger 2026-11-27 20-22-29): 1179 with 12.5 stance, then 331 and 922 with 10 and 20 stance, 45 blood loss each, in the windows opening at animation frames 90, then 32 and 68; stamina 37 at 90, then 20 at 32 and 30 at 68 (50), and the follow-up 10 FP",
+      weapon: "Heavy Uchigatana",
+      ash: { ash: "Savage Lion's Claw", followUp: " chain" },
+      enemy: { defense: 144.4, physicalNegation: { slash: -10 } },
+      steps: [[1179], [331, 922]],
+      stances: [[12.5], [10, 20]],
+      bleeds: [[45], [45, 45]],
+    },
+  ]);
+
+  it("times Savage Lion's Claw as in game", () => {
+    // Savage Lion's Claw is a chain: the spin, then its follow-up (two hits). Tested in game on Great Stars +25 with 99 in every stat on the training dummy: 1328, then 413 and 1055. Also on a Heavy Uchigatana +25, one-handed, on the NG+1 dummy (144.4, slash ×1.1; er-logger 2026-11-27 20-22-29): 1179 with 12.5 stance, then 331 and 922 with 10 and 20 stance, 45 blood loss each, in the windows opening at animation frames 90, then 32 and 68; stamina 37 at 90, then 20 at 32 and 30 at 68 (50), and the follow-up 10 FP
+    const result = getAshAttack(
+      getWeapon("Heavy Uchigatana"),
+      withFollowUp("Savage Lion's Claw", " chain"),
+      false,
+    );
+    if (!("attack" in result)) throw new Error(result.unavailableReason);
     expect(
-      heavy.attack.stepTimes!.map((step) => step.hitTimes!.map((time) => Math.round(time! * 60))),
+      result.attack.stepTimes!.map((step) => step.hitTimes!.map((time) => Math.round(time! * 60))),
     ).toEqual([[92], [34, 70]]);
-    expect(heavy.attack.stamina).toEqual([37, 50]);
+    expect(result.attack.stamina).toEqual([37, 50]);
   });
 
   ng1DummyCases([
@@ -4451,7 +4398,43 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Scattershot Throw in game", () => {
+  inGameCases([
+    {
+      name: "Scattershot Throw on a Blood Smithscript Dagger",
+      note: "4 daggers a throw, 960; it can be chain thrown, but one throw is counted. Tested in game on a Blood Smithscript Dagger +25 with 99 in every stat on the training dummy: 240 each, with 2.4 stance and 35 blood loss. Also on a Keen Smithscript Dagger +25, one-handed, on the NG+1 dummy (144.4; er-logger 2026-11-27 20-26-28, 4 throws): 324 each with 2.4 stance, all 4 hitting 1-3 frames after the window opening at animation frame 48 (52 for the chain throw, 40010), 49-53 frames after L2 (50 here); 32 stamina; the chain throw's animation started 68 frames after the first's (68 here). The dummy took pierce ×1.3 by then (its negations were set in the mod on 2026-11-26). Its chain throw is 40010, then 40000 again (er-logger 2026-11-29 14-16-16, the Claws of Night): a chain of the two, the same daggers each",
+      weapon: "Blood Smithscript Dagger",
+      ash: "Scattershot Throw",
+      steps: [
+        [240, 240, 240, 240],
+        [240, 240, 240, 240],
+      ],
+      stances: [
+        [2.4, 2.4, 2.4, 2.4],
+        [2.4, 2.4, 2.4, 2.4],
+      ],
+      bleeds: [
+        [35, 35, 35, 35],
+        [35, 35, 35, 35],
+      ],
+    },
+    {
+      name: "Scattershot Throw on a Keen Smithscript Dagger",
+      note: "4 daggers a throw, 960; it can be chain thrown, but one throw is counted. Tested in game on a Blood Smithscript Dagger +25 with 99 in every stat on the training dummy: 240 each, with 2.4 stance and 35 blood loss. Also on a Keen Smithscript Dagger +25, one-handed, on the NG+1 dummy (144.4; er-logger 2026-11-27 20-26-28, 4 throws): 324 each with 2.4 stance, all 4 hitting 1-3 frames after the window opening at animation frame 48 (52 for the chain throw, 40010), 49-53 frames after L2 (50 here); 32 stamina; the chain throw's animation started 68 frames after the first's (68 here). The dummy took pierce ×1.3 by then (its negations were set in the mod on 2026-11-26). Its chain throw is 40010, then 40000 again (er-logger 2026-11-29 14-16-16, the Claws of Night): a chain of the two, the same daggers each",
+      weapon: "Keen Smithscript Dagger",
+      ash: "Scattershot Throw",
+      enemy: { defense: 144.4, physicalNegation: { pierce: -30 } },
+      steps: [
+        [324, 324, 324, 324],
+        [324, 324, 324, 324],
+      ],
+      stances: [
+        [2.4, 2.4, 2.4, 2.4],
+        [2.4, 2.4, 2.4, 2.4],
+      ],
+    },
+  ]);
+
+  it("lists and times Scattershot Throw as in game", () => {
     // 4 daggers a throw, 960; it can be chain thrown, but one throw is counted. Tested in game on a
     // Blood Smithscript Dagger +25 with 99 in every stat on the training dummy: 240 each, with 2.4
     // stance and 35 blood loss. Also on a Keen Smithscript Dagger +25, one-handed, on the NG+1 dummy
@@ -4466,226 +4449,118 @@ describe("Ashes of War", () => {
         .filter(({ value }) => value.startsWith("Scattershot Throw"))
         .map(({ value }) => value),
     ).toEqual([withFollowUp("Scattershot Throw", " chain")]);
-    const build = (weaponName: string, defense: number, pierceNegation = 0) => {
-      const weapon = getWeapon(weaponName);
-      const result = getAshAttack(weapon, "Scattershot Throw", false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      const { attackSteps } = optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: pierceNegation },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      });
-      return { attack: result.attack, steps: attackSteps! };
-    };
-    expect(
-      build("Blood Smithscript Dagger", 123.2).steps.map((step) =>
-        step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
-      ),
-    ).toEqual(Array(2).fill([0, 0, 0, 0].map(() => [240, 2.4, 35])));
-    const keen = build("Keen Smithscript Dagger", 144.4, -30);
-    expect(keen.steps.map((step) => step.map((hit) => [hit.damage, hit.stance]))).toEqual(
-      Array(2).fill([0, 0, 0, 0].map(() => [324, 2.4])),
-    );
-    expect(keen.attack.stamina).toEqual([32, 32]);
-    const [step, chained] = keen.attack.stepTimes!;
+    const result = getAshAttack(getWeapon("Keen Smithscript Dagger"), "Scattershot Throw", false);
+    if (!("attack" in result)) throw new Error(result.unavailableReason);
+    expect(result.attack.stamina).toEqual([32, 32]);
+    const [step, chained] = result.attack.stepTimes!;
     expect(step.hitTimes!.map((time) => Math.round(time! * 60))).toEqual([50, 50, 50, 50]);
     expect(chained.hitTimes!.map((time) => Math.round(time! * 60))).toEqual([54, 54, 54, 54]);
     expect(Math.round(step.cycle! * 60)).toBe(68);
   });
 
-  it("matches Shield Bash in game", () => {
-    // Tested in game on a Blood Brass Shield +25 with 99 in every stat on the training dummy: one hit
-    // of 456, with 6.9 stance and 118 blood loss
-    const weapon = getWeapon("Blood Brass Shield");
-    const result = getAshAttack(weapon, "Shield Bash", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const { attackSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(
-      attackSteps!.map((step) =>
-        step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
-      ),
-    ).toEqual([[[456, 6.875, 117]]]);
-  });
+  inGameCases([
+    {
+      name: "Shield Bash on a Blood Brass Shield",
+      note: "Tested in game on a Blood Brass Shield +25 with 99 in every stat on the training dummy: one hit of 456, with 6.9 stance and 118 blood loss",
+      weapon: "Blood Brass Shield",
+      ash: "Shield Bash",
+      steps: [[456]],
+      stances: [[6.875]],
+      bleeds: [[117]],
+    },
+  ]);
 
-  it("matches Shield Crash in game", () => {
+  inGameCases([
+    {
+      name: "Shield Crash on a Blood Brass Shield",
+      note: "Tested in game on a Blood Brass Shield +25 with 99 in every stat on the training dummy, fully charged: 192 three times, 192, and 362, with 4.1 stance (6.9 for the last) and 11.8 blood loss (117.7 for the last two)",
+      weapon: "Blood Brass Shield",
+      ash: { ash: "Shield Crash", followUp: "Fully charged" },
+      stepLimit: 1,
+      hits: [192, 192, 192, 192, 362],
+      stance: [4.125, 4.125, 4.125, 4.125, 6.875],
+      bleeds: [[11, 11, 11, 117, 117]],
+    },
+  ]);
+
+  it("lists Shield Crash's charge levels", () => {
     expect(getAshChoices().map(({ label }) => label)).toContain("Shield Crash (Fully charged)");
-    // Tested in game on a Blood Brass Shield +25 with 99 in every stat on the training dummy, fully
-    // charged: 192 three times, 192, and 362, with 4.1 stance (6.9 for the last) and 11.8 blood loss
-    // (117.7 for the last two)
-    const weapon = getWeapon("Blood Brass Shield");
-    const result = getAshAttack(weapon, withFollowUp("Shield Crash", "Fully charged"), false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const { attackSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(
-      attackSteps![0].map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
-    ).toEqual([
-      [192, 4.125, 11],
-      [192, 4.125, 11],
-      [192, 4.125, 11],
-      [192, 4.125, 117],
-      [362, 6.875, 117],
-    ]);
   });
 
-  it("matches Spectral Lance in game", () => {
-    // Tested in game on a Bloody Spear +25 with 99 in every stat on the training dummy: one hit of
-    // 616 with 25 stance, and 677 with the Smithing Talisman (×1.1 for thrown weapon skills)
-    const weapon = getWeapon("Bloody Spear");
-    const result = getAshAttack(weapon, "Spectral Lance", false);
+  inGameCases([
+    {
+      name: "Spectral Lance on a Bloody Spear",
+      note: "Tested in game on a Bloody Spear +25 with 99 in every stat on the training dummy: one hit of 616 with 25 stance, and 677 with the Smithing Talisman (×1.1 for thrown weapon skills)",
+      weapon: "Bloody Spear",
+      ash: "Spectral Lance",
+      steps: [[616]],
+      stances: [[25]],
+      attackNote: /head/,
+    },
+    {
+      name: "Spectral Lance on a Bloody Spear with the Smithing Talisman",
+      note: "Tested in game on a Bloody Spear +25 with 99 in every stat on the training dummy: one hit of 616 with 25 stance, and 677 with the Smithing Talisman (×1.1 for thrown weapon skills)",
+      weapon: "Bloody Spear",
+      ash: "Spectral Lance",
+      buffs: ["Smithing Talisman"],
+      hits: [677],
+    },
+    {
+      name: "Spectral Lance on an Occult Pike on the NG+1 dummy",
+      note: "And with er-logger on an Occult Pike +25 on the NG+1 training dummy (144.4 defense, -30% pierce negation; log 2026-11-27 20-50-35): 833 with 25 stance, or 1249 with 37.5 on a headshot (×1.5 both). It takes 28 stamina 70 frames into the animation, lands 75 to 84 in as the lance flies (79 from the press here, HIT_TIME_FITS), and can be used again every 143 frames (144 here)",
+      weapon: "Occult Pike",
+      ash: "Spectral Lance",
+      enemy: { defense: 144.4, physicalNegation: { slash: -10, strike: -20, pierce: -30 } },
+      steps: [[833]],
+      stances: [[25]],
+    },
+  ]);
+
+  it("times Spectral Lance on an Occult Pike as in game", () => {
+    // And with er-logger on an Occult Pike +25 on the NG+1 training dummy (144.4 defense, -30% pierce negation; log 2026-11-27 20-50-35): 833 with 25 stance, or 1249 with 37.5 on a headshot (×1.5 both). It takes 28 stamina 70 frames into the animation, lands 75 to 84 in as the lance flies (79 from the press here, HIT_TIME_FITS), and can be used again every 143 frames (144 here)
+    const result = getAshAttack(getWeapon("Occult Pike"), "Spectral Lance", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = (buffs: BuffEffect[] = []) =>
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-        buffs,
-      });
-    const { attackSteps, attackNote } = build();
-    expect(attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance]))).toEqual([
-      [[616, 25]],
-    ]);
-    expect(attackNote).toMatch(/head/);
-    const talisman = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Smithing Talisman");
-    expect(build(getBuffEffects(talisman, 3)).attackSteps![0][0].damage).toBe(677);
-    // And with er-logger on an Occult Pike +25 on the NG+1 training dummy (144.4 defense, -30%
-    // pierce negation; log 2026-11-27 20-50-35): 833 with 25 stance, or 1249 with 37.5 on a headshot (×1.5 both). It
-    // takes 28 stamina 70 frames into the animation, lands 75 to 84 in as the lance flies (79 from
-    // the press here, HIT_TIME_FITS), and can be used again every 143 frames (144 here)
-    const occultPike = getWeapon("Occult Pike");
-    const pikeResult = getAshAttack(occultPike, "Spectral Lance", false);
-    if (!("attack" in pikeResult)) throw new Error(pikeResult.unavailableReason);
     const frames = (seconds: number | undefined) => Math.round(seconds! * 60);
-    expect(pikeResult.attack.stepTimes![0].hitTimes!.map(frames)).toEqual([79]);
-    expect(frames(pikeResult.attack.cycleTimes![0])).toBe(144);
-    const pike = optimizeBuild({
-      weapon: occultPike,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 144.4, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: pikeResult.attack,
-    });
-    expect(pike.attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance]))).toEqual([
-      [[833, 25]],
-    ]);
+    expect(result.attack.stepTimes![0].hitTimes!.map(frames)).toEqual([79]);
+    expect(frames(result.attack.cycleTimes![0])).toBe(144);
   });
 
-  it("matches Spinning Gravity Thrust in game", () => {
-    // Spinning Gravity Thrust is a chain: 5 hits, then 4. Tested in game on a Blood Sword Lance +25
-    // with 99 in every stat on the training dummy: 144 four times and 693, then 144 three times and
-    // 761, with 3.85 stance (5.5 and 13.2 for the big hits) and 112 blood loss a hit. And on a Heavy
-    // Greatsword +25, one handed, on the NG+1 training dummy (logs 2026-11-25 18-13-25 and 18-15-20):
-    // 185 four times and 873, then 185 three times and 957, with 4.2 stance (6 and 14.4)
-    const build = (name: string, defense: number) => {
-      const weapon = getWeapon(name);
-      const result = getAshAttack(weapon, withFollowUp("Spinning Gravity Thrust", " chain"), false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!;
-    };
-    const small = [144, 3.85, 111];
-    expect(
-      build("Blood Sword Lance", 123.2).map((step) =>
-        step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
-      ),
-    ).toEqual([
-      [small, small, small, small, [693, 5.5, 111]],
-      [small, small, small, [761, 13.2, 111]],
-    ]);
-    expect(
-      build("Heavy Greatsword", 144.4).map((step) =>
-        step.map((hit) => [hit.damage, expect.closeTo(hit.stance, 5)]),
-      ),
-    ).toEqual([
-      [
-        [185, 4.2],
-        [185, 4.2],
-        [185, 4.2],
-        [185, 4.2],
-        [873, 6],
+  inGameCases([
+    {
+      name: "Spinning Gravity Thrust on a Blood Sword Lance",
+      note: "Spinning Gravity Thrust is a chain: 5 hits, then 4. Tested in game on a Blood Sword Lance +25 with 99 in every stat on the training dummy: 144 four times and 693, then 144 three times and 761, with 3.85 stance (5.5 and 13.2 for the big hits) and 112 blood loss a hit. And on a Heavy Greatsword +25, one handed, on the NG+1 training dummy (logs 2026-11-25 18-13-25 and 18-15-20): 185 four times and 873, then 185 three times and 957, with 4.2 stance (6 and 14.4)",
+      weapon: "Blood Sword Lance",
+      ash: { ash: "Spinning Gravity Thrust", followUp: " chain" },
+      steps: [
+        [144, 144, 144, 144, 693],
+        [144, 144, 144, 761],
       ],
-      [
-        [185, 4.2],
-        [185, 4.2],
-        [185, 4.2],
-        [957, 14.4],
+      stances: [
+        [3.85, 3.85, 3.85, 3.85, 5.5],
+        [3.85, 3.85, 3.85, 13.2],
       ],
-    ]);
-  });
+      bleeds: [
+        [111, 111, 111, 111, 111],
+        [111, 111, 111, 111],
+      ],
+    },
+    {
+      name: "Spinning Gravity Thrust on a Heavy Greatsword",
+      note: "Spinning Gravity Thrust is a chain: 5 hits, then 4. Tested in game on a Blood Sword Lance +25 with 99 in every stat on the training dummy: 144 four times and 693, then 144 three times and 761, with 3.85 stance (5.5 and 13.2 for the big hits) and 112 blood loss a hit. And on a Heavy Greatsword +25, one handed, on the NG+1 training dummy (logs 2026-11-25 18-13-25 and 18-15-20): 185 four times and 873, then 185 three times and 957, with 4.2 stance (6 and 14.4)",
+      weapon: "Heavy Greatsword",
+      ash: { ash: "Spinning Gravity Thrust", followUp: " chain" },
+      enemy: { defense: 144.4 },
+      steps: [
+        [185, 185, 185, 185, 873],
+        [185, 185, 185, 957],
+      ],
+      stances: [
+        [4.2, 4.2, 4.2, 4.2, 6],
+        [4.2, 4.2, 4.2, 14.4],
+      ],
+      roundStance: true,
+    },
+  ]);
 
   it("times Spinning Gravity Thrust as in game", () => {
     // Heavy Greatsword +25, one handed, on the training dummy (logs 2026-11-25 18-13-25 and
@@ -4707,52 +4582,54 @@ describe("Ashes of War", () => {
     expect(result.attack.stamina).toEqual([29, 31]);
   });
 
-  it("matches Spinning Slash in game", () => {
-    // Tested in game at +25 with 99 in every stat on the training dummy: on a Spear 509, then 251 and
-    // 539; on a Bloody Longsword 607, then 314 and 640, with blood loss; and the Dragon Halberd's own
-    // version, with its 160 lightning weapon buff, 849, then 471, 889, and the projectile 317 (2526 in
-    // all, the same with 10 Intelligence and Faith)
-    const build = (name: string) => {
-      const weapon = getWeapon(name);
-      const result = getAshAttack(weapon, withFollowUp("Spinning Slash", " chain"), false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance, hit.status]));
-    };
-    expect(build("Spear")).toEqual([
-      [[509, 11.5, {}]],
-      [
-        [251, 3.75, {}],
-        [539, 11.5, {}],
-      ],
-    ]);
-    expect(build("Bloody Longsword")).toEqual([
-      [[607, 14.5, { [AttackPowerType.BLEED]: 76 }]],
-      [
-        [314, 4.5, { [AttackPowerType.BLEED]: 58 }],
-        [640, 14.5, { [AttackPowerType.BLEED]: 82 }],
-      ],
-    ]);
-    const dragonHalberd = build("Dragon Halberd");
-    expect(dragonHalberd.map((step) => step.map(([damage]) => damage))).toEqual([
-      [849],
-      [471, 889, 317],
-    ]);
-  });
+  inGameCases([
+    {
+      name: "Spinning Slash on a Spear",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy: on a Spear 509, then 251 and 539; on a Bloody Longsword 607, then 314 and 640, with blood loss; and the Dragon Halberd's own version, with its 160 lightning weapon buff, 849, then 471, 889, and the projectile 317 (2526 in all, the same with 10 Intelligence and Faith)",
+      weapon: "Spear",
+      ash: { ash: "Spinning Slash", followUp: " chain" },
+      steps: [[509], [251, 539]],
+      stances: [[11.5], [3.75, 11.5]],
+      bleeds: [[0], [0, 0]],
+    },
+    {
+      name: "Spinning Slash on a Bloody Longsword",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy: on a Spear 509, then 251 and 539; on a Bloody Longsword 607, then 314 and 640, with blood loss; and the Dragon Halberd's own version, with its 160 lightning weapon buff, 849, then 471, 889, and the projectile 317 (2526 in all, the same with 10 Intelligence and Faith)",
+      weapon: "Bloody Longsword",
+      ash: { ash: "Spinning Slash", followUp: " chain" },
+      steps: [[607], [314, 640]],
+      stances: [[14.5], [4.5, 14.5]],
+      bleeds: [[76], [58, 82]],
+    },
+    {
+      name: "Spinning Slash on a Dragon Halberd",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy: on a Spear 509, then 251 and 539; on a Bloody Longsword 607, then 314 and 640, with blood loss; and the Dragon Halberd's own version, with its 160 lightning weapon buff, 849, then 471, 889, and the projectile 317 (2526 in all, the same with 10 Intelligence and Faith)",
+      weapon: "Dragon Halberd",
+      ash: { ash: "Spinning Slash", followUp: " chain" },
+      steps: [[849], [471, 889, 317]],
+    },
+  ]);
+
+  inGameCases([
+    {
+      name: "Spinning Slash on a Keen Milady",
+      note: "Keen Milady +25, one handed, 99 in every stat, on the NG+1 training dummy (log 2026-11-27 20-57-36): it plays the skill's 40000 and 40010, not the spears' 40300 and 40310 (its wepmotionOneHandId is a spear's, 3, but its wepmotionBothHandId 10). From each animation's start: #1 582 (15.95 stance) at 38 (36 here, its window opening), stamina 14 at 35-36; #2 299 (4.95) at 17 and 615 (15.95) at 44-45, stamina 9 at 16 and 14 at 44; each next L2's animation 47-48 frames after #1's, and 92 after #2's",
+      weapon: "Keen Milady",
+      ash: { ash: "Spinning Slash", followUp: " chain" },
+      enemy: { defense: 144.4 },
+      steps: [[582], [299, 615]],
+      stances: [[15.95], [4.95, 15.95]],
+    },
+    {
+      name: "Spinning Slash on a Keen Warped Axe",
+      note: "Keen Warped Axe +25, the same way (log 2026-11-27 20-58-37): 40000 and 40010 too. #1 718 (14.5) at 37-38 (36 here), stamina 18 at 36; #2 372 (4.5) at 17 and 757 (14.5) at 44-45, stamina 12 at 16 and 18 at 44; the next L2's animation 48 frames after #1's, 92 after #2's",
+      weapon: "Keen Warped Axe",
+      ash: { ash: "Spinning Slash", followUp: " chain" },
+      enemy: { defense: 144.4 },
+      steps: [[718], [372, 757]],
+      stances: [[14.5], [4.5, 14.5]],
+    },
+  ]);
 
   it.each([
     // Keen Milady +25, one handed, 99 in every stat, on the NG+1 training dummy (log 2026-11-27
@@ -4761,32 +4638,12 @@ describe("Ashes of War", () => {
     // start: #1 582 (15.95 stance) at 38 (36 here, its window opening), stamina 14 at 35-36; #2 299
     // (4.95) at 17 and 615 (15.95) at 44-45, stamina 9 at 16 and 14 at 44; each next L2's animation
     // 47-48 frames after #1's, and 92 after #2's
-    {
-      name: "Keen Milady",
-      stamina: [14, 23],
-      damage: [
-        [[582, 15.95]],
-        [
-          [299, 4.95],
-          [615, 15.95],
-        ],
-      ],
-    },
+    { name: "Keen Milady", stamina: [14, 23] },
     // Keen Warped Axe +25, the same way (log 2026-11-27 20-58-37): 40000 and 40010 too. #1 718
     // (14.5) at 37-38 (36 here), stamina 18 at 36; #2 372 (4.5) at 17 and 757 (14.5) at 44-45,
     // stamina 12 at 16 and 18 at 44; the next L2's animation 48 frames after #1's, 92 after #2's
-    {
-      name: "Keen Warped Axe",
-      stamina: [18, 30],
-      damage: [
-        [[718, 14.5]],
-        [
-          [372, 4.5],
-          [757, 14.5],
-        ],
-      ],
-    },
-  ])("matches Spinning Slash on a $name in game", ({ name, stamina, damage }) => {
+    { name: "Keen Warped Axe", stamina: [18, 30] },
+  ])("times Spinning Slash on a $name as in game", ({ name, stamina }) => {
     const weapon = getWeapon(name);
     const result = getAshAttack(weapon, withFollowUp("Spinning Slash", " chain"), false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
@@ -4797,26 +4654,21 @@ describe("Ashes of War", () => {
     expect(second.hits.map((hit) => frames(hit - second.lead))).toEqual([16, 44]);
     expect(attack.cycleTimes!.map(frames)).toEqual([48, 92]);
     expect(attack.stamina).toEqual(stamina);
-    const steps = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 144.4, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack,
-    }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance]));
-    expect(steps).toEqual(damage);
   });
 
-  it("matches Impaling Thrust on a heavy thrusting sword in game", () => {
+  inGameCases([
+    {
+      name: "Impaling Thrust on a Great Épée",
+      note: "Great Épée +25, one handed, 99 in every stat, on the NG+1 training dummy (log 2026-11-27 21-08-52): it plays the skill's 40000 (601040000), not the spears' 40300, like Spinning Slash on a Keen Milady. From the animation's start: 1473 (33 stance) at 46 and 45 (45 here), stamina 41 at 45; the next L2's animation 101 frames after the first's (103 here); a roll (B released 74 frames in) started 77 frames in (75 here; the spears' 40300 would be ~86)",
+      weapon: "Great Épée",
+      ash: "Impaling Thrust",
+      enemy: { defense: 144.4, physicalNegation: { slash: -10, strike: -20, pierce: -30 } },
+      steps: [[1473]],
+      stances: [[33]],
+    },
+  ]);
+
+  it("times Impaling Thrust on a heavy thrusting sword as in game", () => {
     // Great Épée +25, one handed, 99 in every stat, on the NG+1 training dummy (log 2026-11-27
     // 21-08-52): it plays the skill's 40000 (601040000), not the spears' 40300, like Spinning
     // Slash on a Keen Milady. From the animation's start: 1473 (33 stance) at 46 and 45 (45 here),
@@ -4831,23 +4683,6 @@ describe("Ashes of War", () => {
     expect(step.hits.map((hit) => frames(hit - step.lead))).toEqual([45]);
     expect(attack.cycleTimes!.map(frames)).toEqual([103]);
     expect(attack.stamina).toEqual([41]);
-    const steps = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 144.4, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack,
-    }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance]));
-    expect(steps).toEqual([[[1473, 33]]]);
   });
 
   ng1DummyCases([
