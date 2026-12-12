@@ -6056,42 +6056,76 @@ describe("Ashes of War", () => {
     expect(met.finalValue).toBeGreaterThan(0);
   });
 
-  it("matches shields' own skills in game", () => {
+  inGameCases([
+    {
+      name: "the Smithscript Shield's Discus Hurl",
+      note: "Tested in game with 99 in every stat on the training dummy The Smithscript Shield's Discus Hurl (+25): 263 and 627, 5 stance each",
+      weapon: "Smithscript Shield",
+      ash: "Discus Hurl",
+      hits: [263, 627],
+      stance: [5, 5],
+    },
+    {
+      name: "the Coil Shield's Viper Bite",
+      note: "Tested in game with 99 in every stat on the training dummy The Coil Shield's Viper Bite (+10): 638, 11 stance, and 322 poison",
+      weapon: "Coil Shield",
+      ash: "Viper Bite",
+      hits: [638],
+      stance: [11],
+      hitProps: [[{ status: { [AttackPowerType.POISON]: 322 } }]],
+    },
+    {
+      name: "the Visage Shield's Tongues of Fire",
+      note: "Tested in game with 99 in every stat on the training dummy The Visage Shield's Tongues of Fire (+10): 501 and 13 stance each breath",
+      weapon: "Visage Shield",
+      ash: "Tongues of Fire",
+      hits: [501],
+      stance: [13],
+    },
+    {
+      name: "the Erdtree Greatshield's Golden Retaliation on Rennala's second phase",
+      note: "The Erdtree Greatshield's Golden Retaliation (+10) on Rennala's second phase (109.3 defense, 40% holy negation): its projectile's 831; its explosion is shown, not counted",
+      weapon: "Erdtree Greatshield",
+      ash: "Golden Retaliation",
+      enemy: {
+        defense: 109.3,
+        negation: [0, 0, 0, 0, 40],
+        physicalNegation: { standard: -10, slash: 0, strike: -10, pierce: -10 },
+      },
+      hits: [831, 498],
+      hitProps: [
+        [
+          { kind: "Projectile", notCounted: false },
+          { kind: "Explosion", notCounted: true },
+        ],
+      ],
+    },
+    {
+      name: "the Verdigris Greatshield's Moore's Charge",
+      note: "Tested in game with 99 in every stat on the training dummy The Verdigris Greatshield's Moore's Charge only does stance damage: 30 charged",
+      weapon: "Verdigris Greatshield",
+      ash: "Moore's Charge",
+      hits: [0, 0, 0, 0, 0, 0],
+    },
+    {
+      name: "the Madding Hand's Madding Spear-Hand Strike",
+      note: "Tested in game with 99 in every stat on the training dummy The Madding Hand's Madding Spear-Hand Strike (+10): 730 and 15 stance (its 305 madness untested)",
+      weapon: "Madding Hand",
+      ash: "Madding Spear-Hand Strike",
+      steps: [[730]],
+      stances: [[15]],
+    },
+    {
+      name: "the Golden Lion Shield's Roaring Bash",
+      note: "Tested in game with 99 in every stat on the training dummy The Golden Lion Shield's Roaring Bash (+10): 467, its first strike alone",
+      weapon: "Golden Lion Shield",
+      ash: "Roaring Bash",
+      steps: [[467]],
+    },
+  ]);
+
+  it("times shields' own skills as in game", () => {
     // Tested in game with 99 in every stat on the training dummy
-    const skillHits = (weaponName: string, skill: string) => {
-      const weapon = getWeapon(weaponName);
-      const result = getAshAttack(weapon, skill, false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      })
-        .attackSteps!.flat()
-        .map((hit) => [Math.floor(hit.damage), hit.stance, hit.status]);
-    };
-    // The Smithscript Shield's Discus Hurl (+25): 263 and 627, 5 stance each
-    expect(skillHits("Smithscript Shield", "Discus Hurl")).toEqual([
-      [263, 5, {}],
-      [627, 5, {}],
-    ]);
-    // The Coil Shield's Viper Bite (+10): 638, 11 stance, and 322 poison
-    expect(skillHits("Coil Shield", "Viper Bite")).toEqual([
-      [638, 11, { [AttackPowerType.POISON]: 322 }],
-    ]);
-    // The Visage Shield's Tongues of Fire (+10): 501 and 13 stance each breath
-    expect(skillHits("Visage Shield", "Tongues of Fire")).toEqual([[501, 13, {}]]);
     // The Visage Shield's Tongues of Fire, held: a breath every 60.75 frames (measured; its first 87
     // after L2), each pass of its loop starting with one
     const tongues = getAshAttack(getWeapon("Visage Shield"), "Tongues of Fire", false);
@@ -6118,36 +6152,6 @@ describe("Ashes of War", () => {
         "attack" in ash ? Math.round(ash.attack.stepTimes![0].hits[0] * 60) : null,
       ),
     ).toEqual([58, 46]);
-    // The Erdtree Greatshield's Golden Retaliation (+10) on Rennala's second phase (109.3 defense,
-    // 40% holy negation): its projectile's 831; its explosion is shown, not counted
-    const retaliationWeapon = getWeapon("Erdtree Greatshield");
-    const retaliation = getAshAttack(retaliationWeapon, "Golden Retaliation", false);
-    if (!("attack" in retaliation)) throw new Error(retaliation.unavailableReason);
-    const retaliationHits = optimizeBuild({
-      weapon: retaliationWeapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [
-          damageType,
-          { defense: 109.3, negation: damageType === AttackPowerType.HOLY ? 40 : 0 },
-        ]),
-      ),
-      physicalNegation: { standard: -10, slash: 0, strike: -10, pierce: -10 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: retaliation.attack,
-    }).attackSteps!.flat();
-    expect(
-      retaliationHits.map((hit) => [Math.floor(hit.damage), hit.kind, !!hit.notCounted]),
-    ).toEqual([
-      [831, "Projectile", false],
-      [498, "Explosion", true],
-    ]);
     // The Verdigris Greatshield's Moore's Charge only does stance damage: 30 charged
     const moore = getAshAttack(getWeapon("Verdigris Greatshield"), "", false);
     if (!("attack" in moore)) throw new Error(moore.unavailableReason);
@@ -6156,26 +6160,12 @@ describe("Ashes of War", () => {
         .flat()
         .reduce((total, hit) => total + (moore.attack.stanceBase * hit.stanceMotionValue) / 100, 0),
     ).toBeCloseTo(30);
-    expect(skillHits("Verdigris Greatshield", "Moore's Charge").map(([damage]) => damage)).toEqual(
-      Array(6).fill(0),
-    );
     // Its hits from its animation, matched by their stance: 72 to 152 frames after L2 (71 to 151 in
     // game), used again every 198 (as in game)
     expect(moore.attack.stepTimes![0].hits.map((time) => Math.round(time * 60))).toEqual([
       72, 86, 100, 114, 150, 152,
     ]);
     expect(Math.round(moore.attack.cycleTimes![0] * 60)).toBe(198);
-    // The Madding Hand's Madding Spear-Hand Strike (+10): 730 and 15 stance (its 305 madness untested)
-    expect(
-      skillHits("Madding Hand", "Madding Spear-Hand Strike").map(([damage, stance]) => [
-        damage,
-        stance,
-      ]),
-    ).toEqual([[730, 15]]);
-    // The Golden Lion Shield's Roaring Bash (+10): 467, its first strike alone
-    expect(skillHits("Golden Lion Shield", "Roaring Bash").map(([damage]) => damage)).toEqual([
-      467,
-    ]);
   });
 
   it("has bows' skills, firing their ammunition", () => {

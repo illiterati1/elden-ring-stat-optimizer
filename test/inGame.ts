@@ -219,7 +219,8 @@ function stepsOf(c: Request) {
   const twoHanding = c.twoHanding ?? false;
   const enemy = c.enemy ?? DUMMY;
   let attack: AttackData | undefined;
-  if (c.ash !== undefined) attack = ashAttackOf(weapon, c.ash, twoHanding, c.chainWeight, c.sumChains);
+  if (c.ash !== undefined)
+    attack = ashAttackOf(weapon, c.ash, twoHanding, c.chainWeight, c.sumChains);
   else if (c.attack !== undefined) {
     attack = getAttackData(weapon, c.attack, twoHanding, c.chainWeight ?? 0, c.sumChains ?? false);
   }
@@ -332,7 +333,13 @@ export function inGameCases(cases: InGameCase[]) {
       if (allTotal !== undefined) {
         expect(all.flat().reduce((sum, hit) => sum + hit.damage, 0)).toBe(allTotal);
       }
-      if (hitProps) expect(all.map((hits) => hits.map((hit) => hit.hit))).toMatchObject(hitProps);
+      if (hitProps) {
+        // notCounted is false for a hit that counts (it's missing in the data)
+        const shown = all.map((hits) =>
+          hits.map((hit) => ({ ...hit.hit, notCounted: !!hit.hit.notCounted })),
+        );
+        expect(shown).toMatchObject(hitProps);
+      }
       if (stepCount !== undefined) expect(allSteps).toHaveLength(stepCount);
       if (finalValue !== undefined) expect(build.finalValue).toBe(finalValue);
       if (attackStance !== undefined) expect(round(build.attackStance!)).toBe(attackStance);
@@ -340,7 +347,9 @@ export function inGameCases(cases: InGameCase[]) {
       if (attackNote) expect(build.attackNote).toMatch(attackNote);
       for (const [type, expected] of Object.entries(statuses ?? {})) {
         expect(
-          all.map((hits) => hits.map((hit) => Math.floor(hit.hit.status[Number(type) as AttackPowerType] ?? 0))),
+          all.map((hits) =>
+            hits.map((hit) => Math.floor(hit.hit.status[Number(type) as AttackPowerType] ?? 0)),
+          ),
         ).toEqual(expected);
       }
       const checks = [
