@@ -7044,29 +7044,26 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("times Wing Stance and matches its logs in game", () => {
-    // Tested in game on a Blood Milady +25 with 99 in every stat on the training dummy: the R1 472, 480,
-    // and 501 with 5.5, 2.75, and 8.25 stance and 94 blood loss each; the R2 1558 with 30.25 stance and
-    // 118 blood loss
-    const weapon = getWeapon("Blood Milady");
-    // Timed from the Ash of War's animations (not the Milady's own skill's): its R1 goes on to another
-    // R1 (or R2) at its R1 cancel, so the stance comes only before the first, 34 frames from L2 to the
-    // R1. Tested in game at 60 fps: R1 pressed at 482, its hits at 518, 534, and 556, then 622, 638,
-    // and 661, and 726, 742, and 764 (every 104 frames; the third hit 2 or 3 frames into its window)
-    const r1 = getAshAttack(weapon, withFollowUp("Wing Stance", "R1"), false);
-    if (!("attack" in r1)) throw new Error(r1.unavailableReason);
-    const frames = (seconds: number) => Math.round(seconds * 60);
-    expect(frames(r1.attack.stepTimes![0].opening!)).toBe(34);
-    expect(r1.attack.stepTimes![0].hits.map(frames)).toEqual([36, 52, 72]);
-    expect(r1.attack.cycleTimes!.map(frames)).toEqual([104]);
-    // Retested on a Quality Milady +25, one handed, on the NG+1 dummy (log 2026-11-28 17-15-47): the
-    // R1 458, 465 and 486 with 5.5, 2.75 and 8.25 stance and 6 stamina at each of its windows,
-    // 37, 53 and 75 frames after its press (36, 52 and 72 here: 2, 2 and 4 frames into the windows),
-    // recast 103-104 frames apart; the R2 2043 with 30.25 stance, 29 stamina at its window, the hit
-    // 48-50 frames into its animation (44 here, its 16-frame window's start), again from the stance
-    // 131 frames later (its L2 cancel back to the stance at 96, then the stance's R2 at 35)
-    const r1Logged = loggedOnNg1Dummy("Quality Milady", withFollowUp("Wing Stance", "R1"));
-    expect(r1Logged).toMatchObject({
+  inGameCases([
+    {
+      name: "Wing Stance's R1 timing on a Blood Milady",
+      note: "Tested in game on a Blood Milady +25 with 99 in every stat on the training dummy: the R1 472, 480, and 501 with 5.5, 2.75, and 8.25 stance and 94 blood loss each; the R2 1558 with 30.25 stance and 118 blood loss Timed from the Ash of War's animations (not the Milady's own skill's): its R1 goes on to another R1 (or R2) at its R1 cancel, so the stance comes only before the first, 34 frames from L2 to the R1. Tested in game at 60 fps: R1 pressed at 482, its hits at 518, 534, and 556, then 622, 638, and 661, and 726, 742, and 764 (every 104 frames; the third hit 2 or 3 frames into its window)",
+      weapon: "Blood Milady",
+      ash: { ash: "Wing Stance", followUp: "R1" },
+      hitFrames: [[36, 52, 72]],
+      cycles: [104],
+      extra: ({ attack }) => {
+        expect(Math.round(attack.stepTimes![0].opening! * 60)).toBe(34);
+      },
+    },
+  ]);
+
+  ng1DummyCases([
+    {
+      name: "Wing Stance's R1 on a Quality Milady on the NG+1 dummy",
+      note: "Retested on a Quality Milady +25, one handed, on the NG+1 dummy (log 2026-11-28 17-15-47): the R1 458, 465 and 486 with 5.5, 2.75 and 8.25 stance and 6 stamina at each of its windows, 37, 53 and 75 frames after its press (36, 52 and 72 here: 2, 2 and 4 frames into the windows), recast 103-104 frames apart; the R2 2043 with 30.25 stance, 29 stamina at its window, the hit 48-50 frames into its animation (44 here, its 16-frame window's start), again from the stance 131 frames later (its L2 cancel back to the stance at 96, then the stance's R2 at 35)",
+      weapon: "Quality Milady",
+      ash: { ash: "Wing Stance", followUp: "R1" },
       hits: [
         [
           [458, 5.5],
@@ -7077,29 +7074,37 @@ describe("Ashes of War", () => {
       stamina: [18],
       hitFrames: [[36, 52, 72]],
       cycles: [104],
-    });
-    expect(loggedOnNg1Dummy("Quality Milady", withFollowUp("Wing Stance", "R2"))).toMatchObject({
+    },
+    {
+      name: "Wing Stance's R2 on a Quality Milady on the NG+1 dummy",
+      note: "Retested on a Quality Milady +25, one handed, on the NG+1 dummy (log 2026-11-28 17-15-47): the R1 458, 465 and 486 with 5.5, 2.75 and 8.25 stance and 6 stamina at each of its windows, 37, 53 and 75 frames after its press (36, 52 and 72 here: 2, 2 and 4 frames into the windows), recast 103-104 frames apart; the R2 2043 with 30.25 stance, 29 stamina at its window, the hit 48-50 frames into its animation (44 here, its 16-frame window's start), again from the stance 131 frames later (its L2 cancel back to the stance at 96, then the stance's R2 at 35)",
+      weapon: "Quality Milady",
+      ash: { ash: "Wing Stance", followUp: "R2" },
       hits: [[[2043, 30.25]]],
       stamina: [29],
       cycles: [132],
-    });
-    // With Rellana's Cameo on throughout, an attack out of the stance's start (40050, 35-36 frames
-    // in) did the above, but one out of its hold (40051, which starts 44 frames into 40050 and
-    // applies the Cameo's SpEffects 20382205 and 20382201 at its frames 0 and 2) did ×1.45: the R2
-    // 2963 13, 54, 20 and 30 frames into 40051, the R1 665, 675 and 705 31 frames in. The bonus
-    // (20382204, 10s from the attack) lasted through four R1 recasts and the R2 after them, 514
-    // frames after the first R1, which got it too. No 1s hold, but the earliest R1 and R2 (34 and
-    // 36 frames after L2) come before the bonus
+    },
+    {
+      name: "Wing Stance's R1 on a Quality Milady with Rellana's Cameo",
+      note: "With Rellana's Cameo on throughout, an attack out of the stance's start (40050, 35-36 frames in) did the above, but one out of its hold (40051, which starts 44 frames into 40050 and applies the Cameo's SpEffects 20382205 and 20382201 at its frames 0 and 2) did ×1.45: the R2 2963 13, 54, 20 and 30 frames into 40051, the R1 665, 675 and 705 31 frames in. The bonus (20382204, 10s from the attack) lasted through four R1 recasts and the R2 after them, 514 frames after the first R1, which got it too. No 1s hold, but the earliest R1 and R2 (34 and 36 frames after L2) come before the bonus",
+      weapon: "Quality Milady",
+      ash: { ash: "Wing Stance", followUp: "R1" },
+      buffs: ["Rellana's Cameo"],
+      damages: [[665, 675, 705]],
+    },
+    {
+      name: "Wing Stance's R2 on a Quality Milady with Rellana's Cameo",
+      note: "With Rellana's Cameo on throughout, an attack out of the stance's start (40050, 35-36 frames in) did the above, but one out of its hold (40051, which starts 44 frames into 40050 and applies the Cameo's SpEffects 20382205 and 20382201 at its frames 0 and 2) did ×1.45: the R2 2963 13, 54, 20 and 30 frames into 40051, the R1 665, 675 and 705 31 frames in. The bonus (20382204, 10s from the attack) lasted through four R1 recasts and the R2 after them, 514 frames after the first R1, which got it too. No 1s hold, but the earliest R1 and R2 (34 and 36 frames after L2) come before the bonus",
+      weapon: "Quality Milady",
+      ash: { ash: "Wing Stance", followUp: "R2" },
+      buffs: ["Rellana's Cameo"],
+      damages: [[2963]],
+    },
+  ]);
+
+  it("times Wing Stance with Rellana's Cameo as in game", () => {
+    const frames = (seconds: number) => Math.round(seconds * 60);
     const cameo = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Rellana's Cameo");
-    const withCameo = (followUp: string) =>
-      onNg1Dummy(
-        "Quality Milady",
-        withFollowUp("Wing Stance", followUp),
-        true,
-        cameo,
-      ).build.attackSteps!.map((step) => step.map((hit) => hit.damage));
-    expect(withCameo("R1")).toEqual([[665, 675, 705]]);
-    expect(withCameo("R2")).toEqual([[2963]]);
     // So with it, the R1 and R2 wait for it (holdWait): they start 58 frames after L2, 4 after the
     // hold's 20382201 window ends (its frames 2-10; fitted to every stance skill with presser.exe,
     // STANCE_HOLD_BONUS_DELAY), not 34 and 36; the R1 pressed at 56, the R2 hitting 102 frames after L2 and
