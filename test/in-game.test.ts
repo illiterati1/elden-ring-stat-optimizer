@@ -8031,56 +8031,58 @@ describe("Ashes of War", () => {
     expect(variants).toHaveLength(1);
   });
 
-  it("matches Wave of Destruction on the NG+1 dummy in game", () => {
-    // On the Ruins Greatsword +10 on the NG+1 dummy (logs 2026-11-26 14-48-38, one-handed, two casts,
-    // and 14-51-07, two-handed, five): the stomp 635 with 5.1 stance (one-handed, one cast; it missed
-    // otherwise) 92 frames after L2 (90 here), the wave 1424 with 18 both ways; 32 stamina 90 frames
-    // after L2. The wave lands 100-112 frames after L2 as it travels (90 here, approximate).
-    // Again in log 2026-11-28 21-14-13 (one-handed, three casts, L2 mashed, by wall clock): 635 and
-    // 1424 each time, 87-89 and 96 frames into the animation; 25 FP and 32 stamina 87 frames in (the
-    // first cast's stamina wasn't logged); recast 174 and 172 frames in (174 here), rolled out 155
-    // frames in, B mashed (156)
-    const weapon = getWeapon("Ruins Greatsword");
-    for (const twoHanding of [false, true]) {
-      const variants = getAshAttacks(weapon, "Lion's Claw", twoHanding);
-      const result = variants[0].ash;
-      if (!result || !("attack" in result)) throw new Error();
-      expect(result.attack.stamina).toEqual([32]);
-      expect(Math.round(result.attack.stepTimes![0].hitTimes![0]! * 60)).toBe(90);
-      expect(result.attack.cycleTimes!.map(frames)).toEqual([174]);
-      expect(frames(result.attack.stepTimes![0].roll)).toBe(156);
-      const steps = optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        // The NG+1 dummy's (trainingDummyArea)
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType, i) => [
-            damageType,
-            { defense: 144.4, negation: [0, -5, -15, -25, -35][i] },
-          ]),
-        ),
-        physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!;
-      expect(steps[0].map((hit) => [hit.damage, hit.stance])).toEqual([
-        [635, 5.1],
-        [1424, 18],
-      ]);
-    }
-  });
+  ng1DummyCases([
+    {
+      name: "Wave of Destruction on the NG+1 dummy",
+      note: "On the Ruins Greatsword +10 on the NG+1 dummy (logs 2026-11-26 14-48-38, one-handed, two casts, and 14-51-07, two-handed, five): the stomp 635 with 5.1 stance (one-handed, one cast; it missed otherwise) 92 frames after L2 (90 here), the wave 1424 with 18 both ways; 32 stamina 90 frames after L2. The wave lands 100-112 frames after L2 as it travels (90 here, approximate). Again in log 2026-11-28 21-14-13 (one-handed, three casts, L2 mashed, by wall clock): 635 and 1424 each time, 87-89 and 96 frames into the animation; 25 FP and 32 stamina 87 frames in (the first cast's stamina wasn't logged); recast 174 and 172 frames in (174 here), rolled out 155 frames in, B mashed (156)",
+      weapon: "Ruins Greatsword",
+      ash: "Lion's Claw",
+      hits: [
+        [
+          [635, 5.1],
+          [1424, 18],
+        ],
+      ],
+      hitFrames: [[90]],
+      stamina: [32],
+      cycles: [174],
+      rolls: [156],
+      prefix: ["hitFrames"],
+      and: [
+        {
+          weapon: "Ruins Greatsword",
+          ash: "Lion's Claw",
+          twoHanding: true,
+          hits: [
+            [
+              [635, 5.1],
+              [1424, 18],
+            ],
+          ],
+          hitFrames: [[90]],
+          stamina: [32],
+          cycles: [174],
+          rolls: [156],
+          prefix: ["hitFrames"],
+        },
+      ],
+    },
+  ]);
 
-  it("matches Starcaller Cry in game", () => {
-    // The Starscourge Greatsword's skill, a chain of two hits. Tested in game at +10 with 99 in every
-    // stat on the training dummy: 685 and 15 stance, then 2461 and 10.2. Its stamina, seen in game: 30
-    // for each step, #2's two 15 windows at once both charged (different AttackIndex, unlike
-    // Great-Serpent Hunt's)
+  inGameCases([
+    {
+      name: "Starcaller Cry on a Starscourge Greatsword",
+      note: "The Starscourge Greatsword's skill, a chain of two hits. Tested in game at +10 with 99 in every stat on the training dummy: 685 and 15 stance, then 2461 and 10.2. Its stamina, seen in game: 30 for each step, #2's two 15 windows at once both charged (different AttackIndex, unlike Great-Serpent Hunt's)",
+      weapon: "Starscourge Greatsword",
+      ash: "Lion's Claw",
+      steps: [[685], [2461]],
+      stances: [[15], [10.2]],
+    },
+  ]);
+
+  it("has Starcaller Cry as one chain of two steps with 30 stamina each", () => {
+    // Its stamina, seen in game: 30 for each step, #2's two 15 windows at once both charged
+    // (different AttackIndex, unlike Great-Serpent Hunt's)
     const weapon = getWeapon("Starscourge Greatsword");
     const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
@@ -8088,111 +8090,58 @@ describe("Ashes of War", () => {
     if (!result || !("attack" in result)) throw new Error();
     expect(result.attack.stepLabels).toEqual(["Starcaller Cry #1", "#2"]);
     expect(result.attack.stamina).toEqual([30, 30]);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(
-      build.attackSteps!.map((step) => step.map((hit) => [Math.floor(hit.damage), hit.stance])),
-    ).toEqual([[[685, 15]], [[2461, 10.2]]]);
   });
 
-  it("matches Starcaller Cry on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-14-58, +10, one handed, five casts): #1 673 with
-    // 15 stance 92-94 frames after L2 (92 here), 30 stamina (and 20 FP); #2 122 frames into #1, L2
-    // mashed (124 here, ~124 by wall clock), 2490 with 10.2 76 frames after its press (76: sped up
-    // ×1.25 for its first 80 frames), 30 stamina; #1 again 160 frames into #2, L2 mashed (168 here,
-    // ~167 by wall clock: the log's frame count fell behind). Rolled out 162 frames into #1 and 135
-    // into #2 (~141 by wall clock), B mashed (164 and 142 here)
-    const cry = loggedOnNg1Dummy("Starscourge Greatsword", "Lion's Claw");
-    expect(cry).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Starcaller Cry on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-14-58, +10, one handed, five casts): #1 673 with 15 stance 92-94 frames after L2 (92 here), 30 stamina (and 20 FP); #2 122 frames into #1, L2 mashed (124 here, ~124 by wall clock), 2490 with 10.2 76 frames after its press (76: sped up ×1.25 for its first 80 frames), 30 stamina; #1 again 160 frames into #2, L2 mashed (168 here, ~167 by wall clock: the log's frame count fell behind). Rolled out 162 frames into #1 and 135 into #2 (~141 by wall clock), B mashed (164 and 142 here)",
+      weapon: "Starscourge Greatsword",
+      ash: "Lion's Claw",
       hits: [[[673, 15]], [[2490, 10.2]]],
       hitFrames: [[92], [76]],
       stamina: [30, 30],
       cycles: [124, 168],
       rolls: [164, 142],
-    });
-  });
+    },
+  ]);
 
-  it("matches the Troll Knight's Sword's Troll's Roar in game", () => {
-    // Its own version of the skill, a chain like the Ash of War's. Tested in game at +10 with 99 in
-    // every stat on the training dummy (damage and stance)
-    const weapon = getWeapon("Troll Knight's Sword");
-    const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "the Troll Knight's Sword's Troll's Roar",
+      note: "Its own version of the skill, a chain like the Ash of War's. Tested in game at +10 with 99 in every stat on the training dummy (damage and stance)",
+      weapon: "Troll Knight's Sword",
+      ash: "Lion's Claw",
+      steps: [[1003], [1695]],
+      stances: [[40], [36]],
+    },
+    {
+      name: "the Troll's Hammer's Troll's Roar",
+      note: "The Troll's Hammer's, also right in game at +25 with 99 in every stat: 953 with 40 stance, then 1546 with 45",
+      weapon: "Troll's Hammer",
+      ash: "Lion's Claw",
+      steps: [[953], [1546]],
+      stances: [[40], [45]],
+      roundStance: true,
+    },
+  ]);
+
+  it("has the Troll Knight's Sword's and the Troll's Hammer's Troll's Roar as one chain", () => {
+    // Its own version of the skill, a chain like the Ash of War's
+    const variants = getAshAttacks(getWeapon("Troll Knight's Sword"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
     expect(result.attack.stepLabels).toEqual(["Troll's Roar #1", "#2"]);
-    expect(
-      build.attackSteps!.map((step) => step.map((hit) => [Math.floor(hit.damage), hit.stance])),
-    ).toEqual([[[1003, 40]], [[1695, 36]]]);
-    // The Troll's Hammer's, also right in game at +25 with 99 in every stat: 953 with 40 stance, then
-    // 1546 with 45
-    const hammer = getWeapon("Troll's Hammer");
-    const hammerVariants = getAshAttacks(hammer, "Lion's Claw", false);
-    expect(hammerVariants).toHaveLength(1);
-    const hammerResult = hammerVariants[0].ash;
-    if (!("attack" in hammerResult)) throw new Error(hammerResult.unavailableReason);
-    expect(
-      optimizeBuild({
-        weapon: hammer,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: hammerResult.attack,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
-      ),
-    ).toEqual([[[953, 40]], [[1546, 45]]]);
+    expect(getAshAttacks(getWeapon("Troll's Hammer"), "Lion's Claw", false)).toHaveLength(1);
   });
 
-  it("matches the Troll Knight's Sword's Troll's Roar on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-15-35, +10, one handed, five casts; the log's
-    // frame count fell behind the wall clock by about 4%, so by wall clock): #1 1203 with 40 stance
-    // 87-89 frames after L2 (86 here), 30 stamina (and 22 FP); #2 129-130 frames into #1, R2 mashed
-    // (124-125 by frame count; 130 here), 1698 with 36 102-103 frames into it (105 after its press
-    // here), 40 stamina; L2 again 156 frames into #1, L2 held (151; 156 here), and rolled out 156 into
-    // #1, mashed (151; 156: both its L2 and roll cancels are at 154 at real speed); an R2 out of #2
-    // 184 frames in, mashed (185 here)
-    const roar = loggedOnNg1Dummy("Troll Knight's Sword", "Lion's Claw");
-    expect(roar).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "the Troll Knight's Sword's Troll's Roar on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-15-35, +10, one handed, five casts; the log's frame count fell behind the wall clock by about 4%, so by wall clock): #1 1203 with 40 stance 87-89 frames after L2 (86 here), 30 stamina (and 22 FP); #2 129-130 frames into #1, R2 mashed (124-125 by frame count; 130 here), 1698 with 36 102-103 frames into it (105 after its press here), 40 stamina; L2 again 156 frames into #1, L2 held (151; 156 here), and rolled out 156 into #1, mashed (151; 156: both its L2 and roll cancels are at 154 at real speed); an R2 out of #2 184 frames in, mashed (185 here)",
+      weapon: "Troll Knight's Sword",
+      ash: "Lion's Claw",
       hits: [[[1203, 40]], [[1698, 36]]],
       hitFrames: [[86], [105]],
       stamina: [30, 40],
@@ -8202,8 +8151,8 @@ describe("Ashes of War", () => {
         { attack: "R2", time: 130 },
         { attack: "R1/R2", time: 185 },
       ],
-    });
-  });
+    },
+  ]);
 
   it("matches the Carian Sorcery Sword's Impaling Thrust in game", () => {
     // Its physical damage scales with Intelligence (AttackElementCorrectParam 20010800), at its staff
@@ -8342,59 +8291,26 @@ describe("Ashes of War", () => {
     ).toBe(560);
   });
 
-  it("matches the Frozen Needle's Impaling Thrust in game", () => {
-    // Tested in game at +25 with 99 in every stat on the training dummy (damage, stance, and frost)
-    const weapon = getWeapon("Frozen Needle");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(
-      build.attackSteps![0].map((hit) => [
-        Math.floor(hit.damage),
-        hit.stance,
-        hit.status[AttackPowerType.FROST],
-      ]),
-    ).toEqual([[899, 24, 60]]);
-    // The Crystal Spear's, also right in game at +25 with 99 in every stat: 1139 with 30 stance
-    const crystal = getWeapon("Crystal Spear");
-    const crystalResult = getAshAttack(crystal, "Lion's Claw", false);
-    if (!("attack" in crystalResult)) throw new Error(crystalResult.unavailableReason);
-    expect(
-      optimizeBuild({
-        weapon: crystal,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: crystalResult.attack,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
-      ),
-    ).toEqual([[[1139, 30]]]);
-  });
+  inGameCases([
+    {
+      name: "the Frozen Needle's Impaling Thrust",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy (damage, stance, and frost)",
+      weapon: "Frozen Needle",
+      ash: "Lion's Claw",
+      hits: [899],
+      stance: [24],
+      statuses: { [AttackPowerType.FROST]: [[60]] },
+    },
+    {
+      name: "the Crystal Spear's Impaling Thrust",
+      note: "The Crystal Spear's, also right in game at +25 with 99 in every stat: 1139 with 30 stance",
+      weapon: "Crystal Spear",
+      ash: "Lion's Claw",
+      steps: [[1139]],
+      stances: [[30]],
+      roundStance: true,
+    },
+  ]);
 
   it("times War Cry's R2 chains", () => {
     // Its buffed R2s on a Greataxe, chained as fast as possible in game (60 fps), from the R2 #1

@@ -463,6 +463,8 @@ export interface Ng1DummySpec {
   earliest?: ({ attack: string; time: number } | undefined)[];
   /** Each step's roll-out time in frames */
   rolls?: (number | undefined)[];
+  /** Each step's lead (frames from the press to the start of its animation) */
+  leads?: (number | undefined)[];
   /** The build's final value, that of the whole attack */
   finalValue?: number;
   hpDamage?: unknown;
@@ -470,7 +472,7 @@ export interface Ng1DummySpec {
    * The names of the lists above that only list the first steps (and the first hits of them) the
    * original check looked at
    */
-  prefix?: ("hits" | "hitFrames" | "stamina" | "cycles" | "earliest" | "rolls")[];
+  prefix?: ("hits" | "hitFrames" | "stamina" | "cycles" | "earliest" | "rolls" | "leads")[];
   /** What was seen in game, and why the numbers are what they are, for this part of the test */
   note?: string;
 }
@@ -611,6 +613,10 @@ function checkNg1Dummy(spec: Ng1DummySpec) {
     "rolls",
     times.map((time) => frames(time.roll)),
   );
+  compare(
+    "leads",
+    times.map((time) => frames(time.lead)),
+  );
   if (spec.hitProps) expect(oneStep(steps)).toMatchObject(spec.hitProps);
   if (spec.hpDamages) {
     expect(steps.map((hits) => hits.map((hit) => hit.hpDamage?.damage))).toEqual(spec.hpDamages);
@@ -626,6 +632,7 @@ function checkNg1Dummy(spec: Ng1DummySpec) {
     spec.cycles,
     spec.earliest,
     spec.rolls,
+    spec.leads,
     spec.finalValue,
     spec.hpDamage,
   ];
