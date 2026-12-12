@@ -9298,81 +9298,60 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Waterfowl Dance and the Meteoric Ore Blade's Gravitas in game", () => {
-    // Tested in game at +10 with 99 in every stat on the training dummy (damage, stance, and status)
-    const steps = (name: string) => {
-      const weapon = getWeapon(name);
-      const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "the Hand of Malenia's Waterfowl Dance",
+      note: "Tested in game at +10 with 99 in every stat on the training dummy (damage, stance, and status) The Hand of Malenia's Waterfowl Dance, one chain of its three flurries",
+      weapon: "Hand of Malenia",
+      ash: "Lion's Claw",
+      steps: [
+        [374, 374, 374, 478],
+        [584, 918],
+        [443, 443, 792, 584],
+      ],
+      stances: [
+        [3.5, 3.5, 3.5, 4.25],
+        [5, 7.5],
+        [4, 4, 6.5, 5],
+      ],
+      exactStatuses: {
+        [AttackPowerType.BLEED]: [
+          [25, 25, 25, 25],
+          [25, 25],
+          [25, 25, 25, 25],
+        ],
+      },
+    },
+    {
+      name: "the Meteoric Ore Blade's Gravitas",
+      note: "Tested in game at +10 with 99 in every stat on the training dummy (damage, stance, and status) The Meteoric Ore Blade's Gravitas: its swing and 3 projectiles",
+      weapon: "Meteoric Ore Blade",
+      ash: "Lion's Claw",
+      steps: [[669, 251, 251, 251]],
+      stances: [[5, 0, 0, 20]],
+      exactStatuses: { [AttackPowerType.BLEED]: [[50, undefined, undefined, undefined]] },
+    },
+  ]);
+
+  it("has Waterfowl Dance and Gravitas as one chain each", () => {
+    const labels = (name: string) => {
+      const variants = getAshAttacks(getWeapon(name), "Lion's Claw", false);
       expect(variants).toHaveLength(1);
       const result = variants[0].ash;
       if (!result || !("attack" in result)) throw new Error();
-      return {
-        labels: result.attack.stepLabels,
-        hits: optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: result.attack,
-        }).attackSteps!.map((step) =>
-          step.map((hit) => [
-            Math.floor(hit.damage),
-            hit.stance,
-            hit.status[AttackPowerType.BLEED] ?? 0,
-          ]),
-        ),
-      };
+      return result.attack.stepLabels;
     };
     // The Hand of Malenia's Waterfowl Dance, one chain of its three flurries
-    expect(steps("Hand of Malenia")).toEqual({
-      labels: ["Waterfowl Dance #1", "#2", "#3"],
-      hits: [
-        [
-          [374, 3.5, 25],
-          [374, 3.5, 25],
-          [374, 3.5, 25],
-          [478, 4.25, 25],
-        ],
-        [
-          [584, 5, 25],
-          [918, 7.5, 25],
-        ],
-        [
-          [443, 4, 25],
-          [443, 4, 25],
-          [792, 6.5, 25],
-          [584, 5, 25],
-        ],
-      ],
-    });
-    // The Meteoric Ore Blade's Gravitas: its swing and 3 projectiles
-    expect(steps("Meteoric Ore Blade").hits).toEqual([
-      [
-        [669, 5, 50],
-        [251, 0, 0],
-        [251, 0, 0],
-        [251, 20, 0],
-      ],
-    ]);
+    expect(labels("Hand of Malenia")).toEqual(["Waterfowl Dance #1", "#2", "#3"]);
+    labels("Meteoric Ore Blade");
   });
 
-  it("matches the Meteoric Ore Blade's Gravitas on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-35-53, +10, one handed, three casts): the
-    // swing 786 with 5 stance and 50 blood loss 40-42 frames into the animation (40 here), the 3
-    // projectiles together 765 with 20 (255 each, the last one's 20 here) 83-84 in (83), 31 stamina,
-    // 13 FP (as the projectiles land); recast 159 frames into the last cast (159); rolls 124-125
-    // into it (125 from the press here)
-    const gravitas = loggedOnNg1Dummy("Meteoric Ore Blade", "Lion's Claw");
-    expect(gravitas).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "the Meteoric Ore Blade's Gravitas on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-35-53, +10, one handed, three casts): the swing 786 with 5 stance and 50 blood loss 40-42 frames into the animation (40 here), the 3 projectiles together 765 with 20 (255 each, the last one's 20 here) 83-84 in (83), 31 stamina, 13 FP (as the projectiles land); recast 159 frames into the last cast (159); rolls 124-125 into it (125 from the press here)",
+      weapon: "Meteoric Ore Blade",
+      ash: "Lion's Claw",
       hits: [
         [
           [786, 5],
@@ -9385,22 +9364,16 @@ describe("Ashes of War", () => {
       hitFrames: [[42, 85, 85, 85]],
       cycles: [159],
       rolls: [125],
-    });
-    expect(gravitas.steps[0][0].status[AttackPowerType.BLEED]).toBe(50);
-  });
+      hitProps: [[{ status: { [AttackPowerType.BLEED]: 50 } }, {}, {}, {}]],
+    },
+  ]);
 
-  it("matches Waterfowl Dance on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-34-50, +10, one handed, five casts of #1, three
-    // of #2, two of #3), 25 blood loss a hit: #1's flurries 395 with 3.5 stance three times and 505
-    // with 4.25, 93, 115, 127 and 143 frames into its animation (94, 116, 128 and 144 after L2 here:
-    // HIT_TIME_FITS), 14 stamina at each (its leap none: get_windows_stamina), 12 FP; #2 162 frames
-    // into #1 with L2 pressed early (162 here), 620 with 5 and 1004 with 7.5 at 47 and 61 (48 and
-    // 62), 14 stamina each, 9 FP; #3 70 frames into #2 (70), 468 with 4 twice, 853 with 6.5 and 620
-    // with 5 at 69, 92-93, 111-113 and 153-155 (70, 94, 114 and 156), 14, 14 and 18 stamina, 9 FP;
-    // #1 again 203 frames into #3 (204). Rolled out of #1 212 frames in, #2 98 and #3 194 (212, 98
-    // and 194 here)
-    const waterfowl = loggedOnNg1Dummy("Hand of Malenia", "Lion's Claw");
-    expect(waterfowl).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Waterfowl Dance on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-34-50, +10, one handed, five casts of #1, three of #2, two of #3), 25 blood loss a hit: #1's flurries 395 with 3.5 stance three times and 505 with 4.25, 93, 115, 127 and 143 frames into its animation (94, 116, 128 and 144 after L2 here: HIT_TIME_FITS), 14 stamina at each (its leap none: get_windows_stamina), 12 FP; #2 162 frames into #1 with L2 pressed early (162 here), 620 with 5 and 1004 with 7.5 at 47 and 61 (48 and 62), 14 stamina each, 9 FP; #3 70 frames into #2 (70), 468 with 4 twice, 853 with 6.5 and 620 with 5 at 69, 92-93, 111-113 and 153-155 (70, 94, 114 and 156), 14, 14 and 18 stamina, 9 FP; #1 again 203 frames into #3 (204). Rolled out of #1 212 frames in, #2 98 and #3 194 (212, 98 and 194 here)",
+      weapon: "Hand of Malenia",
+      ash: "Lion's Claw",
       hits: [
         [
           [395, 3.5],
@@ -9427,73 +9400,41 @@ describe("Ashes of War", () => {
       stamina: [56, 28, 46],
       cycles: [162, 70, 204],
       rolls: [212, 98, 194],
-    });
+    },
+  ]);
+
+  inGameCases([
+    {
+      name: "Transient Moonlight's R1 version on a Moonveil",
+      note: "Moonveil's skill, its R1 and R2 versions: the slash and its projectile. Tested in game at +10 with 99 in every stat on the training dummy (damage, stance, and blood loss)",
+      weapon: "Moonveil",
+      ash: { ash: "Transient Moonlight", followUp: "R1" },
+      hits: [245, 1048],
+      stance: [22.5, 5],
+      exactStatuses: { [AttackPowerType.BLEED]: [[50, undefined]] },
+    },
+    {
+      name: "Transient Moonlight's R2 version on a Moonveil",
+      note: "Moonveil's skill, its R1 and R2 versions: the slash and its projectile. Tested in game at +10 with 99 in every stat on the training dummy (damage, stance, and blood loss)",
+      weapon: "Moonveil",
+      ash: { ash: "Transient Moonlight", followUp: "R2" },
+      hits: [284, 1160],
+      stance: [22.5, 7.5],
+      exactStatuses: { [AttackPowerType.BLEED]: [[50, undefined]] },
+    },
+  ]);
+
+  it("has Transient Moonlight as an R1 and an R2 version", () => {
+    const variants = getAshAttacks(getWeapon("Moonveil"), "Lion's Claw", false);
+    expect(variants.map(({ variant }) => variant?.short)).toEqual(["R1", "R2"]);
   });
 
-  it("matches Transient Moonlight in game", () => {
-    // Moonveil's skill, its R1 and R2 versions: the slash and its projectile. Tested in game at +10
-    // with 99 in every stat on the training dummy (damage, stance, and blood loss)
-    const weapon = getWeapon("Moonveil");
-    const versions = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!ash || !("attack" in ash)) throw new Error();
-      return [
-        variant?.short,
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps![0].map((hit) => [
-          Math.floor(hit.damage),
-          hit.stance,
-          hit.status[AttackPowerType.BLEED],
-        ]),
-      ];
-    });
-    expect(versions).toEqual([
-      [
-        "R1",
-        [
-          [245, 22.5, 50],
-          [1048, 5, undefined],
-        ],
-      ],
-      [
-        "R2",
-        [
-          [284, 22.5, 50],
-          [1160, 7.5, undefined],
-        ],
-      ],
-    ]);
-  });
-
-  it("matches Transient Moonlight on the NG+1 dummy in game, with Rellana's Cameo", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-36-31, +10, one handed, with Rellana's
-    // Cameo). Without the Cameo's bonus, out of the stance (778040050) before its hold: the R1 or R2
-    // started 18-21 frames after it, pressed 9-38 in (not modeled: the stance's lead is the press's
-    // delay only, as for Unsheathe). The R1 (060): its slash and wave
-    // together 1335 with 27.5 stance (235 + 1100, 22.5 + 5 here) and 50 blood loss, 26-27 frames
-    // into it (26 here), 32 stamina, 15 FP; with L2 held, back in the stance 100 frames into it
-    // (102 from the press here); rolls 64 into it twice (64). The R2 (070): the slash 277 with 22.5
-    // and 50 31 frames in (30 here), the wave 1218 with 7.5 33 in (32), 32 stamina, 20 FP; back in
-    // the stance 114 frames in, twice (116 from the press). Out of the R1, the weapon's R1 (630 with
-    // 5, 12 stamina; the R1 chain's #1 630) came 83 frames in, not mashed (60 here); out of the R2,
-    // its R2 (29030500, then 29030505) 90 frames in, 905 with 10 and 21 stamina (the R2's 905)
-    const logged = (version: string) =>
-      loggedOnNg1Dummy("Moonveil", withFollowUp("Transient Moonlight", version));
-    const r1 = logged("R1");
-    expect(r1).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Transient Moonlight on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-36-31, +10, one handed, with Rellana's Cameo). Without the Cameo's bonus, out of the stance (778040050) before its hold: the R1 or R2 started 18-21 frames after it, pressed 9-38 in (not modeled: the stance's lead is the press's delay only, as for Unsheathe). The R1 (060): its slash and wave together 1335 with 27.5 stance (235 + 1100, 22.5 + 5 here) and 50 blood loss, 26-27 frames into it (26 here), 32 stamina, 15 FP; with L2 held, back in the stance 100 frames into it (102 from the press here); rolls 64 into it twice (64). The R2 (070): the slash 277 with 22.5 and 50 31 frames in (30 here), the wave 1218 with 7.5 33 in (32), 32 stamina, 20 FP; back in the stance 114 frames in, twice (116 from the press). Out of the R1, the weapon's R1 (630 with 5, 12 stamina; the R1 chain's #1 630) came 83 frames in, not mashed (60 here); out of the R2, its R2 (29030500, then 29030505) 90 frames in, 905 with 10 and 21 stamina (the R2's 905)",
+      weapon: "Moonveil",
+      ash: { ash: "Transient Moonlight", followUp: "R1" },
       hits: [
         [
           [235, 22.5],
@@ -9504,19 +9445,26 @@ describe("Ashes of War", () => {
       hitFrames: [[28, 28]],
       cycles: [102],
       rolls: [64],
-    });
-    expect(r1.steps[0].map((hit) => hit.status[AttackPowerType.BLEED])).toEqual([50, undefined]);
-    expect(logged("R2")).toMatchObject({
-      hits: [
-        [
-          [277, 22.5],
-          [1218, 7.5],
-        ],
+      statuses: { [AttackPowerType.BLEED]: [[50, undefined]] },
+      and: [
+        {
+          weapon: "Moonveil",
+          ash: { ash: "Transient Moonlight", followUp: "R2" },
+          hits: [
+            [
+              [277, 22.5],
+              [1218, 7.5],
+            ],
+          ],
+          stamina: [32],
+          hitFrames: [[32, 34]],
+          cycles: [116],
+        },
       ],
-      stamina: [32],
-      hitFrames: [[32, 34]],
-      cycles: [116],
-    });
+    },
+  ]);
+
+  it("matches Transient Moonlight on the NG+1 dummy in game, with Rellana's Cameo", () => {
     // With the Cameo, ×1.45 for attacks out of the stance's hold (051), which started 51-52 frames
     // into the stance (52-53 after L2): R1s 18-19 frames into it (70-74 after L2 or the stance's
     // start) 1937, an R2 402 and 1767, twice. Attacks 19-39 frames into the stance, before the hold,
@@ -9540,55 +9488,33 @@ describe("Ashes of War", () => {
     expect(withCameo("R2")).toEqual({ damage: [[402, 1767]], start: 56 });
   });
 
-  it("matches Corpse Piler in game", () => {
-    // The Rivers of Blood's skill: three steps of slashes, each hitting with the blade or its blood
-    // extension, not both (seen in game), so the extensions are left out. Tested in game at +10 with
-    // 99 in every stat on the training dummy: damage and stance right, the first slash about 77 blood
-    // loss (about 600 for the chain)
-    const weapon = getWeapon("Rivers of Blood");
-    const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "Corpse Piler on a Rivers of Blood",
+      note: "The Rivers of Blood's skill: three steps of slashes, each hitting with the blade or its blood extension, not both (seen in game), so the extensions are left out. Tested in game at +10 with 99 in every stat on the training dummy: damage and stance right, the first slash about 77 blood loss (about 600 for the chain)",
+      weapon: "Rivers of Blood",
+      ash: "Lion's Claw",
+      steps: [[561, 582], [502, 517, 648], [1015]],
+      hitProps: [[{ status: { [AttackPowerType.BLEED]: 76 } }, {}], [{}, {}, {}], [{}]],
+      statusTotals: { [AttackPowerType.BLEED]: 588 },
+    },
+  ]);
+
+  it("has Corpse Piler as one chain of three steps without blood extensions", () => {
+    const variants = getAshAttacks(getWeapon("Rivers of Blood"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
     expect(result.attack.stepLabels).toEqual(["Corpse Piler #1", "#2", "#3"]);
     expect(result.attack.steps.flat().some((hit) => hit.kind)).toBe(false);
-    const steps = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    }).attackSteps!;
-    expect(steps.map((step) => step.map((hit) => Math.floor(hit.damage)))).toEqual([
-      [561, 582],
-      [502, 517, 648],
-      [1015],
-    ]);
-    expect(steps[0][0].status[AttackPowerType.BLEED]).toBe(76);
-    expect(
-      steps.flat().reduce((sum, hit) => sum + (hit.status[AttackPowerType.BLEED] ?? 0), 0),
-    ).toBe(588);
   });
 
-  it("matches Corpse Piler on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (logs 2026-11-28 21-37-34 and 21-38-29, +10, one handed, the
-    // chain four times, L2 mashed): #1 599 and 624 with 4 stance each and 76 and 118 blood loss, 39
-    // and 53 frames into its animation (38 and 52 here), 14 stamina each, 17 FP; #2 71-72 into #1
-    // (72), 533, 549 and 698 with 4 each and 76, 76 and 118, 23-25, 40-41 and 58-59 into it (24, 40
-    // and 58), 14 stamina each, 9 FP; #3 76 into #2 (76), 1094 with 10 and 124, 42-43 into it (42),
-    // 21 stamina (with 9 left too), 9 FP; #1 again 94 into #3 (94). Rolls 78 into #1 (78), 85 into
-    // #2 (86) and 80 into #3 (80)
-    const chain = loggedOnNg1Dummy("Rivers of Blood", "Lion's Claw");
-    expect(chain).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Corpse Piler on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (logs 2026-11-28 21-37-34 and 21-38-29, +10, one handed, the chain four times, L2 mashed): #1 599 and 624 with 4 stance each and 76 and 118 blood loss, 39 and 53 frames into its animation (38 and 52 here), 14 stamina each, 17 FP; #2 71-72 into #1 (72), 533, 549 and 698 with 4 each and 76, 76 and 118, 23-25, 40-41 and 58-59 into it (24, 40 and 58), 14 stamina each, 9 FP; #3 76 into #2 (76), 1094 with 10 and 124, 42-43 into it (42), 21 stamina (with 9 left too), 9 FP; #1 again 94 into #3 (94). Rolls 78 into #1 (78), 85 into #2 (86) and 80 into #3 (80) The weapon's blood loss (its status motion value's share, 67.74) and the slash's own effect's (51.83 and 57.58) are each rounded down: 118 and 124, not 119 and 125 (the first slash's 49.41 + 27.57 is 76 either way). 588 for the chain",
+      weapon: "Rivers of Blood",
+      ash: "Lion's Claw",
       hits: [
         [
           [599, 4],
@@ -9605,14 +9531,10 @@ describe("Ashes of War", () => {
       hitFrames: [[40, 54], [26, 42, 60], [44]],
       cycles: [72, 76, 94],
       rolls: [78, 86, 80],
-    });
-    // The weapon's blood loss (its status motion value's share, 67.74) and the slash's own effect's
-    // (51.83 and 57.58) are each rounded down: 118 and 124, not 119 and 125 (the first slash's
-    // 49.41 + 27.57 is 76 either way). 588 for the chain
-    expect(
-      chain.steps.map((step) => step.map((hit) => Math.floor(hit.status[AttackPowerType.BLEED]!))),
-    ).toEqual([[76, 118], [76, 76, 118], [124]]);
-  });
+      floorStatus: true,
+      statuses: { [AttackPowerType.BLEED]: [[76, 118], [76, 76, 118], [124]] },
+    },
+  ]);
 
   it("matches Onze's Line of Stars in game", () => {
     // The Star-Lined Sword's skill, one chain of its three steps. Tested in game at +25 with 99 in

@@ -188,6 +188,8 @@ export interface InGameCase {
   plainHits?: number[];
   /** The build's percentage-of-HP damage (e.g. Destined Death's) */
   hpDamage?: { label: string; damage: number };
+  /** Every hit of every step's buildup of a status, added up (by AttackPowerType) */
+  statusTotals?: Record<number, number>;
   /** Whether no hit is a damage-over-time tick (the lava hits of a skill are hits) */
   noTicks?: boolean;
   /** The build's attack stance damage (all hits' added up) */
@@ -233,6 +235,7 @@ type Request = Omit<
   | "plainHits"
   | "allStance"
   | "noTicks"
+  | "statusTotals"
 >;
 
 /** What each hit of each step does, as the engine has it (damage includes any percentage of max HP) */
@@ -348,6 +351,7 @@ export function inGameCases(cases: InGameCase[]) {
         plainHits,
         allStance,
         noTicks,
+        statusTotals,
         ...request
       } = rest;
       const { steps: allSteps, build } = stepsOf(request);
@@ -396,6 +400,13 @@ export function inGameCases(cases: InGameCase[]) {
         expect(hitsOfStep.map((hit) => Math.floor(hit.hit.damage))).toEqual(plainHits);
       }
       if (hpDamage) expect(build.hpDamage).toEqual(hpDamage);
+      for (const [type, expected] of Object.entries(statusTotals ?? {})) {
+        expect(
+          all
+            .flat()
+            .reduce((sum, hit) => sum + (hit.hit.status[Number(type) as AttackPowerType] ?? 0), 0),
+        ).toBe(expected);
+      }
       if (noTicks) expect(all.flat().some((hit) => hit.hit.tick)).toBe(false);
       if (attackNote) expect(build.attackNote).toMatch(attackNote);
       if (attackNote === false) expect(build.attackNote).toBeUndefined();
@@ -434,6 +445,7 @@ export function inGameCases(cases: InGameCase[]) {
         plainHits,
         allStance,
         noTicks,
+        statusTotals,
       ];
       if (checks.every((check) => check === undefined)) {
         throw new Error("A case needs something to check");
@@ -480,6 +492,8 @@ export interface Ng1DummySpec {
   hitProps?: Record<string, unknown>[][] | Record<string, unknown>[];
   /** Each hit's damage alone (not rounded), in each step */
   damages?: number[][];
+  /** Whether the statuses are rounded down before they're compared */
+  floorStatus?: boolean;
   /** Each hit's buildup of a status (by AttackPowerType; undefined where it has none), in each step */
   statuses?: Record<number, (number | undefined)[][]>;
   /** Each hit's damage as a percentage of max HP (undefined for hits with none), in each step */
@@ -658,7 +672,12 @@ function checkNg1Dummy(spec: Ng1DummySpec) {
     expect(steps.map((hits) => hits.map((hit) => hit.damage))).toEqual(spec.damages);
   for (const [type, expected] of Object.entries(spec.statuses ?? {})) {
     expect(
-      steps.map((hits) => hits.map((hit) => hit.status[Number(type) as AttackPowerType])),
+      steps.map((hits) =>
+        hits.map((hit) => {
+          const buildup = hit.status[Number(type) as AttackPowerType];
+          return spec.floorStatus && buildup !== undefined ? Math.floor(buildup) : buildup;
+        }),
+      ),
     ).toEqual(expected);
   }
   if (spec.hpDamages) {
