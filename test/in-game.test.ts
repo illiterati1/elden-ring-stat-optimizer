@@ -5084,7 +5084,28 @@ describe("Ashes of War", () => {
     expect(timed("R2")).toEqual({ hits: [50], roll: 96, stamina: [41] });
   });
 
-  it("matches Stamp (Upward Cut) in game", () => {
+  inGameCases([
+    {
+      name: "Stamp (Upward Cut) on Great Stars",
+      note: "Tested in game on Great Stars +25 with 99 in every stat on the training dummy: one hit of 1464, with 42 stance and 55 blood loss. On a Heavy Giant-Crusher +25 on the NG+1 dummy (log 2026-11-27 22-01-30, three upward cuts): 2154 with 45 stance; 64 stamina at its animation's 53-54 (54 here); the hit landing 56 frames after the R2 press (56 here, its window). The stamp (#1, 40000) took an R2 pressed 21 frames into it (23 after L2) without delay, so its R2 opens by then (20 here): the upward cut came out 25 after L2 and hit 79 after it (R2 22 and the hit 78 here, pressed as soon as it opens). L2 buffered in the upward cut (#2) started the stamp 141 frames into it, 142 pressed late (140 here), and a roll pressed 132 frames in came out at 133 (132 here). Rolls buffered in the stamp alone came out 57-58 frames into it, 59-60 after L2 (58 here)",
+      weapon: "Great Stars",
+      ash: "Stamp (Upward Cut)",
+      steps: [[], [1464]],
+      stances: [[], [42]],
+      bleeds: [[], [55]],
+    },
+    {
+      name: "Stamp (Upward Cut) on a Heavy Giant-Crusher on the NG+1 dummy",
+      note: "Tested in game on Great Stars +25 with 99 in every stat on the training dummy: one hit of 1464, with 42 stance and 55 blood loss. On a Heavy Giant-Crusher +25 on the NG+1 dummy (log 2026-11-27 22-01-30, three upward cuts): 2154 with 45 stance; 64 stamina at its animation's 53-54 (54 here); the hit landing 56 frames after the R2 press (56 here, its window). The stamp (#1, 40000) took an R2 pressed 21 frames into it (23 after L2) without delay, so its R2 opens by then (20 here): the upward cut came out 25 after L2 and hit 79 after it (R2 22 and the hit 78 here, pressed as soon as it opens). L2 buffered in the upward cut (#2) started the stamp 141 frames into it, 142 pressed late (140 here), and a roll pressed 132 frames in came out at 133 (132 here). Rolls buffered in the stamp alone came out 57-58 frames into it, 59-60 after L2 (58 here)",
+      weapon: "Heavy Giant-Crusher",
+      ash: "Stamp (Upward Cut)",
+      enemy: { defense: 144.4, physicalNegation: { slash: -10, strike: -20, pierce: -30 } },
+      steps: [[], [2154]],
+      stances: [[], [45]],
+    },
+  ]);
+
+  it("times Stamp (Upward Cut) as in game", () => {
     // Tested in game on Great Stars +25 with 99 in every stat on the training dummy: one hit of 1464,
     // with 42 stance and 55 blood loss. On a Heavy Giant-Crusher +25 on the NG+1 dummy (log
     // 2026-11-27 22-01-30, three upward cuts): 2154 with 45 stance; 64 stamina at its animation's
@@ -5105,39 +5126,30 @@ describe("Ashes of War", () => {
       rolls: stepTimes!.map((step) => frames(step.roll!)),
       stamina,
     }).toEqual({ hits: [[], [56]], cycles: [22, 142], rolls: [58, 134], stamina: [0, 64] });
-    const build = (name: string, ng1 = false) => {
-      const weapon = getWeapon(name);
-      const result = getAshAttack(weapon, "Stamp (Upward Cut)", false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [
-            damageType,
-            { defense: ng1 ? 144.4 : 123.2, negation: 0 },
-          ]),
-        ),
-        physicalNegation: ng1
-          ? { standard: 0, slash: -10, strike: -20, pierce: -30 }
-          : { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
-      );
-    };
-    expect(build("Great Stars")).toEqual([[], [[1464, 42, 55]]]);
-    expect(build("Heavy Giant-Crusher", true)).toEqual([[], [[2154, 45, undefined]]]);
   });
 
-  it("matches Stamp (Sweep) in game", () => {
+  inGameCases([
+    {
+      name: "Stamp (Sweep) on Great Stars",
+      note: "Tested in game on Great Stars +25 with 99 in every stat on the training dummy: 601 and 755, with 10.5 and 17.5 stance and 55 blood loss each. On a Heavy Giant-Crusher +25 on the NG+1 dummy (log 2026-11-27 21-37-25, five sweeps): 892 and 1116, with 11.25 and 18.75 stance; 19 stamina at its animation's 38 and 45 at 54 (64 at its ×1.295 rate); the hits landing 42-43 and 58-59 frames after the R2 press (40 and 56 here, their windows). The stamp (#1, 40200) only takes R2 from 36: an R2 pressed 34 frames after L2 came out 36 after it (38 here, the R2 press then), its hits 76 and 93 after L2 (78 and 94 here). L2 buffered in the sweep (#2) started the stamp 141 frames into it (140 here), and a roll 134 (132 here). Rolls from the stamp came out 57-58 frames into it (60 after L2), before its roll window (64; 66 after L2 here)",
+      weapon: "Great Stars",
+      ash: "Stamp (Sweep)",
+      steps: [[], [601, 755]],
+      stances: [[], [10.5, 17.5]],
+      bleeds: [[], [55, 55]],
+    },
+    {
+      name: "Stamp (Sweep) on a Heavy Giant-Crusher on the NG+1 dummy",
+      note: "Tested in game on Great Stars +25 with 99 in every stat on the training dummy: 601 and 755, with 10.5 and 17.5 stance and 55 blood loss each. On a Heavy Giant-Crusher +25 on the NG+1 dummy (log 2026-11-27 21-37-25, five sweeps): 892 and 1116, with 11.25 and 18.75 stance; 19 stamina at its animation's 38 and 45 at 54 (64 at its ×1.295 rate); the hits landing 42-43 and 58-59 frames after the R2 press (40 and 56 here, their windows). The stamp (#1, 40200) only takes R2 from 36: an R2 pressed 34 frames after L2 came out 36 after it (38 here, the R2 press then), its hits 76 and 93 after L2 (78 and 94 here). L2 buffered in the sweep (#2) started the stamp 141 frames into it (140 here), and a roll 134 (132 here). Rolls from the stamp came out 57-58 frames into it (60 after L2), before its roll window (64; 66 after L2 here)",
+      weapon: "Heavy Giant-Crusher",
+      ash: "Stamp (Sweep)",
+      enemy: { defense: 144.4, physicalNegation: { slash: -10, strike: -20, pierce: -30 } },
+      steps: [[], [892, 1116]],
+      stances: [[], [11.25, 18.75]],
+    },
+  ]);
+
+  it("times Stamp (Sweep) as in game", () => {
     // Tested in game on Great Stars +25 with 99 in every stat on the training dummy: 601 and 755, with
     // 10.5 and 17.5 stance and 55 blood loss each. On a Heavy Giant-Crusher +25 on the NG+1 dummy (log
     // 2026-11-27 21-37-25, five sweeps): 892 and 1116, with 11.25 and 18.75 stance; 19 stamina at its
@@ -5157,51 +5169,47 @@ describe("Ashes of War", () => {
       rolls: stepTimes!.map((step) => frames(step.roll!)),
       stamina,
     }).toEqual({ hits: [[], [40, 56]], cycles: [38, 142], rolls: [66, 134], stamina: [0, 64] });
-    const build = (name: string, ng1 = false) => {
-      const weapon = getWeapon(name);
-      const result = getAshAttack(weapon, "Stamp (Sweep)", false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [
-            damageType,
-            { defense: ng1 ? 144.4 : 123.2, negation: 0 },
-          ]),
-        ),
-        physicalNegation: ng1
-          ? { standard: 0, slash: -10, strike: -20, pierce: -30 }
-          : { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
-      );
-    };
-    expect(build("Great Stars")).toEqual([
-      [],
-      [
-        [601, 10.5, 55],
-        [755, 17.5, 55],
-      ],
-    ]);
-    expect(build("Heavy Giant-Crusher", true)).toEqual([
-      [],
-      [
-        [892, 11.25, undefined],
-        [1116, 18.75, undefined],
-      ],
-    ]);
   });
 
-  it("matches Storm Assault in game", () => {
+  inGameCases([
+    {
+      name: "Storm Assault on a Bloody Spear",
+      note: "Tested in game on a Bloody Spear +25 with 99 in every stat on the training dummy: a whirlwind (on the jump or the landing, not both) 231 with 5 stance, and the thrust 1139 with 20 stance and 118 blood loss; with the Enraged Divine Beast talisman (×1.1 for its storm skills) 254, and 1507 in all. Two handed, the whirlwind gets two handing's bonus (238) but the thrust doesn't (isDisableBothHandsAtkBonus), 1139. On a Quality Banished Knight's Halberd +25 on the NG+1 dummy (log 2026-11-27 22-05-25, four casts): 238 with 5 stance and 1828 with 20; 10 stamina at the whirlwind's window, then 20 at the thrust's; the whirlwind 49 frames after L2 (5 after its window opens, as it grows: HIT_TIME_FITS) and the thrust 107 (106 here). L2 buffered in it started the next cast 197 frames after the last press (196 here). Rolls (B mashed) came out 164 frames after L2 (164 here: its second roll window, CANCEL_FITS), none released at 137 or 150; again in log 2026-11-27 22-14-29: none released at 142 or 152, then 164",
+      weapon: "Bloody Spear",
+      ash: "Storm Assault",
+      steps: [[231, 1139]],
+      stances: [[5, 20]],
+      bleeds: [[0, 117]],
+    },
+    {
+      name: "Storm Assault on a Bloody Spear with the Enraged Divine Beast talisman",
+      note: "Tested in game on a Bloody Spear +25 with 99 in every stat on the training dummy: a whirlwind (on the jump or the landing, not both) 231 with 5 stance, and the thrust 1139 with 20 stance and 118 blood loss; with the Enraged Divine Beast talisman (×1.1 for its storm skills) 254, and 1507 in all. Two handed, the whirlwind gets two handing's bonus (238) but the thrust doesn't (isDisableBothHandsAtkBonus), 1139. On a Quality Banished Knight's Halberd +25 on the NG+1 dummy (log 2026-11-27 22-05-25, four casts): 238 with 5 stance and 1828 with 20; 10 stamina at the whirlwind's window, then 20 at the thrust's; the whirlwind 49 frames after L2 (5 after its window opens, as it grows: HIT_TIME_FITS) and the thrust 107 (106 here). L2 buffered in it started the next cast 197 frames after the last press (196 here). Rolls (B mashed) came out 164 frames after L2 (164 here: its second roll window, CANCEL_FITS), none released at 137 or 150; again in log 2026-11-27 22-14-29: none released at 142 or 152, then 164",
+      weapon: "Bloody Spear",
+      ash: "Storm Assault",
+      buffs: ["Enraged Divine Beast"],
+      hits: [254, null],
+      finalValue: 1507,
+    },
+    {
+      name: "Storm Assault on a Bloody Spear two handed",
+      note: "Tested in game on a Bloody Spear +25 with 99 in every stat on the training dummy: a whirlwind (on the jump or the landing, not both) 231 with 5 stance, and the thrust 1139 with 20 stance and 118 blood loss; with the Enraged Divine Beast talisman (×1.1 for its storm skills) 254, and 1507 in all. Two handed, the whirlwind gets two handing's bonus (238) but the thrust doesn't (isDisableBothHandsAtkBonus), 1139. On a Quality Banished Knight's Halberd +25 on the NG+1 dummy (log 2026-11-27 22-05-25, four casts): 238 with 5 stance and 1828 with 20; 10 stamina at the whirlwind's window, then 20 at the thrust's; the whirlwind 49 frames after L2 (5 after its window opens, as it grows: HIT_TIME_FITS) and the thrust 107 (106 here). L2 buffered in it started the next cast 197 frames after the last press (196 here). Rolls (B mashed) came out 164 frames after L2 (164 here: its second roll window, CANCEL_FITS), none released at 137 or 150; again in log 2026-11-27 22-14-29: none released at 142 or 152, then 164",
+      weapon: "Bloody Spear",
+      ash: "Storm Assault",
+      twoHanding: true,
+      hits: [238, 1139],
+    },
+    {
+      name: "Storm Assault on a Quality Banished Knight's Halberd on the NG+1 dummy",
+      note: "Tested in game on a Bloody Spear +25 with 99 in every stat on the training dummy: a whirlwind (on the jump or the landing, not both) 231 with 5 stance, and the thrust 1139 with 20 stance and 118 blood loss; with the Enraged Divine Beast talisman (×1.1 for its storm skills) 254, and 1507 in all. Two handed, the whirlwind gets two handing's bonus (238) but the thrust doesn't (isDisableBothHandsAtkBonus), 1139. On a Quality Banished Knight's Halberd +25 on the NG+1 dummy (log 2026-11-27 22-05-25, four casts): 238 with 5 stance and 1828 with 20; 10 stamina at the whirlwind's window, then 20 at the thrust's; the whirlwind 49 frames after L2 (5 after its window opens, as it grows: HIT_TIME_FITS) and the thrust 107 (106 here). L2 buffered in it started the next cast 197 frames after the last press (196 here). Rolls (B mashed) came out 164 frames after L2 (164 here: its second roll window, CANCEL_FITS), none released at 137 or 150; again in log 2026-11-27 22-14-29: none released at 142 or 152, then 164",
+      weapon: "Banished Knight's Quality Halberd",
+      ash: "Storm Assault",
+      enemy: { defense: 144.4, physicalNegation: { slash: -10, strike: -20, pierce: -30 } },
+      steps: [[238, 1828]],
+      stances: [[5, 20]],
+    },
+  ]);
+
+  it("times Storm Assault as in game", () => {
     // Tested in game on a Bloody Spear +25 with 99 in every stat on the training dummy: a whirlwind
     // (on the jump or the landing, not both) 231 with 5 stance, and the thrust 1139 with 20 stance and
     // 118 blood loss; with the Enraged Divine Beast talisman (×1.1 for its storm skills) 254, and 1507
@@ -5227,64 +5235,64 @@ describe("Ashes of War", () => {
       rolls: stepTimes!.map((step) => frames(step.roll!)),
       stamina,
     }).toEqual({ hits: [[49, 106]], cycles: [196], rolls: [164], stamina: [30] });
-    const build = (
-      buffs: BuffEffect[] = [],
-      twoHanding = false,
-      weapon = getWeapon("Bloody Spear"),
-      ng1 = false,
-    ) => {
-      const result = getAshAttack(weapon, "Storm Assault", twoHanding);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [
-            damageType,
-            { defense: ng1 ? 144.4 : 123.2, negation: 0 },
-          ]),
-        ),
-        physicalNegation: ng1
-          ? { standard: 0, slash: -10, strike: -20, pierce: -30 }
-          : { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-        buffs,
-      });
-    };
-    const { attackSteps } = build();
-    expect(
-      attackSteps!.map((step) =>
-        step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
-      ),
-    ).toEqual([
-      [
-        [231, 5, undefined],
-        [1139, 20, 117],
-      ],
-    ]);
-    const talisman = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Enraged Divine Beast");
-    const buffed = build(getBuffEffects(talisman, 3));
-    expect(buffed.attackSteps![0][0].damage).toBe(254);
-    expect(buffed.finalValue).toBe(1507);
-    expect(build([], true).attackSteps![0].map((hit) => hit.damage)).toEqual([238, 1139]);
-    expect(
-      build([], false, getWeapon("Banished Knight's Quality Halberd"), true).attackSteps![0].map(
-        (hit) => [hit.damage, hit.stance],
-      ),
-    ).toEqual([
-      [238, 5],
-      [1828, 20],
-    ]);
   });
 
-  it("matches Storm Blade in game", () => {
+  inGameCases([
+    {
+      name: "Storm Blade on a Bloody Longsword",
+      note: "Tested in game on a Bloody Longsword +25 with 99 in every stat on the training dummy: the slash 314 with 3.25 stance and 118 blood loss, and the projectile 832 with 7.5; with the Enraged Divine Beast talisman 346 and 915, then 353 and 915, and 359 and 915. It's a chain, each slash firing the projectile: then 320 with 3.3 stance and 832, and 327 with 3.35 stance and 832, looping over those two in game. On a Quality Falchion +25 (a curved sword) on the NG+1 dummy (log 2026-11-27 22-16-34): 346 and 818, 353 and 818, and 360 and 818, with the same stance, 20 stamina a step. The slash takes the weapon's physical type, so the dummy's -10% slash negation shows on the Falchion's, not on the Longsword's (standard).",
+      weapon: "Bloody Longsword",
+      ash: { ash: "Storm Blade", followUp: " chain" },
+      enemy: { defense: 123.2, physicalNegation: { slash: -10, strike: -20, pierce: -30 } },
+      steps: [
+        [314, 832],
+        [320, 832],
+        [327, 832],
+      ],
+      stances: [
+        [3.25, 7.5],
+        [3.3, 7.5],
+        [3.35, 7.5],
+      ],
+      bleeds: [
+        [117, 0],
+        [117, 0],
+        [117, 0],
+      ],
+    },
+    {
+      name: "Storm Blade on a Bloody Longsword with the Enraged Divine Beast talisman",
+      note: "Tested in game on a Bloody Longsword +25 with 99 in every stat on the training dummy: the slash 314 with 3.25 stance and 118 blood loss, and the projectile 832 with 7.5; with the Enraged Divine Beast talisman 346 and 915, then 353 and 915, and 359 and 915. It's a chain, each slash firing the projectile: then 320 with 3.3 stance and 832, and 327 with 3.35 stance and 832, looping over those two in game. On a Quality Falchion +25 (a curved sword) on the NG+1 dummy (log 2026-11-27 22-16-34): 346 and 818, 353 and 818, and 360 and 818, with the same stance, 20 stamina a step. The slash takes the weapon's physical type, so the dummy's -10% slash negation shows on the Falchion's, not on the Longsword's (standard).",
+      weapon: "Bloody Longsword",
+      ash: { ash: "Storm Blade", followUp: " chain" },
+      enemy: { defense: 123.2, physicalNegation: { slash: -10, strike: -20, pierce: -30 } },
+      buffs: ["Enraged Divine Beast"],
+      steps: [
+        [346, 915],
+        [353, 915],
+        [359, 915],
+      ],
+    },
+    {
+      name: "Storm Blade on a Quality Falchion on the NG+1 dummy",
+      note: "Tested in game on a Bloody Longsword +25 with 99 in every stat on the training dummy: the slash 314 with 3.25 stance and 118 blood loss, and the projectile 832 with 7.5; with the Enraged Divine Beast talisman 346 and 915, then 353 and 915, and 359 and 915. It's a chain, each slash firing the projectile: then 320 with 3.3 stance and 832, and 327 with 3.35 stance and 832, looping over those two in game. On a Quality Falchion +25 (a curved sword) on the NG+1 dummy (log 2026-11-27 22-16-34): 346 and 818, 353 and 818, and 360 and 818, with the same stance, 20 stamina a step. The slash takes the weapon's physical type, so the dummy's -10% slash negation shows on the Falchion's, not on the Longsword's (standard).",
+      weapon: "Quality Falchion",
+      ash: { ash: "Storm Blade", followUp: " chain" },
+      enemy: { defense: 144.4, physicalNegation: { slash: -10, strike: -20, pierce: -30 } },
+      steps: [
+        [346, 818],
+        [353, 818],
+        [360, 818],
+      ],
+      stances: [
+        [3.25, 7.5],
+        [3.3, 7.5],
+        [3.35, 7.5],
+      ],
+    },
+  ]);
+
+  it("times Storm Blade as in game", () => {
     // Tested in game on a Bloody Longsword +25 with 99 in every stat on the training dummy: the slash
     // 314 with 3.25 stance and 118 blood loss, and the projectile 832 with 7.5; with the Enraged Divine
     // Beast talisman 346 and 915, then 353 and 915, and 359 and 915. It's a chain, each slash firing the projectile: then 320 with 3.3
@@ -5302,64 +5310,6 @@ describe("Ashes of War", () => {
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return result.attack;
     };
-    const talisman = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Enraged Divine Beast");
-    const build = (buffs: BuffEffect[] = [], weaponName = "Bloody Longsword", defense = 123.2) =>
-      optimizeBuild({
-        weapon: getWeapon(weaponName),
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense, negation: 0 }]),
-        ),
-        // The dummy's
-        physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: attackOn(weaponName),
-        buffs,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [hit.damage, hit.stance, hit.status[AttackPowerType.BLEED]]),
-      );
-    const bleed = 117;
-    expect(build()).toEqual([
-      [
-        [314, 3.25, bleed],
-        [832, 7.5, undefined],
-      ],
-      [
-        [320, 3.3, bleed],
-        [832, 7.5, undefined],
-      ],
-      [
-        [327, 3.35, bleed],
-        [832, 7.5, undefined],
-      ],
-    ]);
-    expect(
-      build(getBuffEffects(talisman, 3)).map((step) => step.map(([damage]) => damage)),
-    ).toEqual([
-      [346, 915],
-      [353, 915],
-      [359, 915],
-    ]);
-    expect(build([], "Quality Falchion", 144.4)).toEqual([
-      [
-        [346, 3.25, undefined],
-        [818, 7.5, undefined],
-      ],
-      [
-        [353, 3.3, undefined],
-        [818, 7.5, undefined],
-      ],
-      [
-        [360, 3.35, undefined],
-        [818, 7.5, undefined],
-      ],
-    ]);
     // The Falchion's timing, frames from the press (taking the press 2 frames before the animation,
     // as the presses were buffered): the slashes 47, 44-45 and 40 (45, 42 and 38 here: their windows
     // open there, the hits landing 2-3 frames in), the shockwaves 49, 46-47 and 42; the steps 62, 66
@@ -5375,64 +5325,42 @@ describe("Ashes of War", () => {
     expect(frames(falchion.stepTimes![2].roll)).toBe(82);
   });
 
-  it("matches Prelate's Charge on other affinities in game", () => {
-    // Tested in game with 99 in every stat on the training dummy, one press: 2263 on a Heavy Great
-    // Stars +25 and 2834 on a Flame Art one. The fire's flat attack (added to the weapon's base
-    // attack, with its own 25% Faith scaling) does 198 a tick on Standard and Heavy, 221 on Flame
-    // Art, whose upgrades and scaling curve differ.
-    const total = (name: string) => {
-      const weapon = getWeapon(name);
-      const result = getAshAttack(weapon, "Prelate's Charge", false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).finalValue;
-    };
-    expect(total("Heavy Great Stars")).toBe(2263);
-    expect(total("Flame Art Great Stars")).toBe(2834);
-  });
+  inGameCases([
+    {
+      name: "Prelate's Charge on a Heavy Great Stars",
+      note: "Tested in game with 99 in every stat on the training dummy, one press: 2263 on a Heavy Great Stars +25 and 2834 on a Flame Art one. The fire's flat attack (added to the weapon's base attack, with its own 25% Faith scaling) does 198 a tick on Standard and Heavy, 221 on Flame Art, whose upgrades and scaling curve differ.",
+      weapon: "Heavy Great Stars",
+      ash: "Prelate's Charge",
+      finalValue: 2263,
+    },
+    {
+      name: "Prelate's Charge on a Flame Art Great Stars",
+      note: "Tested in game with 99 in every stat on the training dummy, one press: 2263 on a Heavy Great Stars +25 and 2834 on a Flame Art one. The fire's flat attack (added to the weapon's base attack, with its own 25% Faith scaling) does 198 a tick on Standard and Heavy, 221 on Flame Art, whose upgrades and scaling curve differ.",
+      weapon: "Flame Art Great Stars",
+      ash: "Prelate's Charge",
+      finalValue: 2834,
+    },
+  ]);
 
-  it("matches Storm Stomp in game", () => {
-    // Tested in game on a Bloody Longsword +25 with 99 in every stat on the training dummy: one hit of
-    // 216 with 10 stance, 237 with the Enraged Divine Beast talisman
-    const weapon = getWeapon("Bloody Longsword");
-    const result = getAshAttack(weapon, "Storm Stomp", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const talisman = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Enraged Divine Beast");
-    const build = (buffs: BuffEffect[] = []) =>
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-        buffs,
-      }).attackSteps!.map((step) => step.map((hit) => [hit.damage, hit.stance]));
-    expect(build()).toEqual([[[216, 10]]]);
-    expect(build(getBuffEffects(talisman, 3))).toEqual([[[237, 10]]]);
-  });
+  inGameCases([
+    {
+      name: "Storm Stomp on a Bloody Longsword",
+      note: "Tested in game on a Bloody Longsword +25 with 99 in every stat on the training dummy: one hit of 216 with 10 stance, 237 with the Enraged Divine Beast talisman",
+      weapon: "Bloody Longsword",
+      ash: "Storm Stomp",
+      steps: [[216]],
+      stances: [[10]],
+    },
+    {
+      name: "Storm Stomp on a Bloody Longsword with the Enraged Divine Beast talisman",
+      note: "Tested in game on a Bloody Longsword +25 with 99 in every stat on the training dummy: one hit of 216 with 10 stance, 237 with the Enraged Divine Beast talisman",
+      weapon: "Bloody Longsword",
+      ash: "Storm Stomp",
+      buffs: ["Enraged Divine Beast"],
+      steps: [[237]],
+      stances: [[10]],
+    },
+  ]);
 
   it("splits Stormcaller into weapon and AoE chains", () => {
     // Each swing hits with the weapon or its whirlwind, not both (seen in game)
