@@ -2295,106 +2295,105 @@ describe("Ashes of War", () => {
     );
   });
 
-  it("matches Blind Spot, Blinkbolt, and Blood Blade in game", () => {
-    // Blind Spot's stamina: 12 for its step, then 30 on its hit (its step's behavior costs 9, see
-    // build_ash_data.py's STAMINA_FITS)
-    const weapon = getWeapon("Backhand Blade");
-    const skill = (ash: string) => {
-      const result = getAshAttack(weapon, ash, false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return result.attack;
-    };
-    const build = (ash: string, buffs: BuffEffect[] = [], options: Partial<WeaponRequest> = {}) =>
-      optimizeBuild({
-        weapon,
-        buffs,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: skill(ash),
-        ...options,
-      });
-    expect(skill("Blind Spot").stamina).toEqual([42]);
-    // Ansbach's set (Wise Man's Mask ×1.05, the other pieces ×1.03, for dynastic skills): the game multiplies the
-    // pieces' attack rates and truncates the product once to a whole percent: 1.05 × 1.03 × 1.03 × 1.03 =
-    // 1.1474, so ×1.14
-    const allBuffs = gameBuffs() as Buff[];
-    const ansbach = allBuffs.filter(
-      (buff) =>
-        buff.kind === "armor" &&
-        ["Wise Man's Mask", "Ansbach's Attire", "Ansbach's Manchettes", "Ansbach's Boots"].includes(
-          buff.name,
-        ),
-    );
-    expect(ansbach).toHaveLength(4);
-    const ansbachBuild = build("Blood Blade", getBuffEffects(ansbach, 3));
-    // The active buffs list every piece, though their bonuses are merged
-    expect(ansbachBuild.activeBuffs).toEqual(ansbach.map((buff) => buff.name));
-    // Adding the Shard of Alexander (×1.15 for skills): 1058, so it multiplies with the armor's ×1.14
-    // (adding them would give about 1042). The calculator gives 1060: the game seems to round each
-    // hit down between the two (639 × 1.15 → 734, 282 × 1.15 → 324).
-    const shard = allBuffs.filter((buff) => buff.name === "Shard of Alexander");
-    const [shardSlash, shardProjectile] = build(
-      "Blood Blade",
-      getBuffEffects([...ansbach, ...shard], 3),
-    ).attackSteps![0];
-    expect(Math.floor(shardSlash.damage) + Math.floor(shardProjectile.damage)).toBeCloseTo(
-      1058,
-      -1,
-    );
-    // Adding Bloodflame Blade cast with a Finger Seal +25: Blood Blade still does 1058, since its
-    // hits get none of a weapon buff (Weapon Buff MV 0), and a two handed R1's first step does 1028
-    // (514 each hit): its hits get 90% of the buff's 40 fire × the seal's 349 Faith scaling
-    const bloodflame = getBuffEffects(
-      [
-        ...ansbach,
-        ...shard,
-        ...allBuffs.filter((buff) => buff.kind === "spell" && buff.name === "Bloodflame Blade"),
+  inGameCases([
+    {
+      name: "Blind Spot's stamina on a Backhand Blade",
+      note: "Blind Spot's stamina: 12 for its step, then 30 on its hit (its step's behavior costs 9, see build_ash_data.py's STAMINA_FITS)",
+      weapon: "Backhand Blade",
+      ash: "Blind Spot",
+      stamina: [42],
+    },
+    {
+      name: "Blood Blade on a Backhand Blade with Ansbach's set and the Shard of Alexander",
+      note: "Adding the Shard of Alexander (×1.15 for skills): 1058, so it multiplies with the armor's ×1.14 (adding them would give about 1042). The calculator gives 1060: the game seems to round each hit down between the two (639 × 1.15 → 734, 282 × 1.15 → 324).",
+      weapon: "Backhand Blade",
+      ash: "Blood Blade",
+      buffs: [
+        "Wise Man's Mask",
+        "Ansbach's Attire",
+        "Ansbach's Manchettes",
+        "Ansbach's Boots",
+        "Shard of Alexander",
       ],
-      3,
-    );
-    const sealOptions = { catalyst: getWeapon("Finger Seal"), catalystUpgradeLevel: 25 };
-    const [flameSlash, flameProjectile] = build("Blood Blade", bloodflame, sealOptions)
-      .attackSteps![0];
-    expect(flameSlash.damage).toBeCloseTo(shardSlash.damage);
-    expect(flameProjectile.damage).toBeCloseTo(shardProjectile.damage);
-    const r1Build = build("Blood Blade", bloodflame, {
-      ...sealOptions,
+      stepLimit: 1,
+      total: 1058,
+    },
+    {
+      name: "Blood Blade on a Backhand Blade with Bloodflame Blade cast with a Finger Seal",
+      note: "Adding Bloodflame Blade cast with a Finger Seal +25: Blood Blade still does 1058, since its hits get none of a weapon buff (Weapon Buff MV 0), and a two handed R1's first step does 1028 (514 each hit): its hits get 90% of the buff's 40 fire × the seal's 349 Faith scaling",
+      weapon: "Backhand Blade",
+      ash: "Blood Blade",
+      buffs: [
+        "Wise Man's Mask",
+        "Ansbach's Attire",
+        "Ansbach's Manchettes",
+        "Ansbach's Boots",
+        "Shard of Alexander",
+        { name: "Bloodflame Blade", kind: "spell" },
+      ],
+      catalyst: { weapon: "Finger Seal" },
+      stepLimit: 1,
+      total: 1058,
+    },
+    {
+      name: "a two handed R1 on a Backhand Blade with Bloodflame Blade cast with a Finger Seal",
+      note: "Adding Bloodflame Blade cast with a Finger Seal +25: Blood Blade still does 1058, since its hits get none of a weapon buff (Weapon Buff MV 0), and a two handed R1's first step does 1028 (514 each hit): its hits get 90% of the buff's 40 fire × the seal's 349 Faith scaling",
+      weapon: "Backhand Blade",
       twoHanding: true,
-      attack: getAttackData(weapon, "R1", true, 0.5),
-    });
-    const r1 = r1Build.attackSteps![0];
-    expect(r1.map((hit) => Math.floor(hit.damage))).toEqual([514, 514]);
-    // Only the weapon buff is active on the R1: the armor and the Shard are for skills
-    expect(r1Build.activeBuffs).toEqual(["Bloodflame Blade"]);
-    // The breakdown shows the buff's attack power before defenses: 40 fire × the seal's 349 Faith
-    // scaling, on a weapon with no fire of its own
-    const fireRow = build("Blood Blade", bloodflame, sealOptions).breakdown.find(
-      (row) => row.damageType === AttackPowerType.FIRE,
-    )!;
-    expect(fireRow.buff).toBeCloseTo(139.6, 1);
-    expect(fireRow.total).toBeCloseTo(139.6, 1);
-    // With Blood Grease instead: Blood Blade builds up 145 blood loss, its own 55 + 60 plus the
-    // grease's 30 on the slash (by its status motion value, though it gets none of a weapon buff's
-    // flat attack); the projectile gets none of the weapon's status
-    const greased = build(
-      "Blood Blade",
-      getBuffEffects(
-        [...ansbach, ...shard, ...allBuffs.filter((buff) => buff.name === "Blood Grease")],
-        3,
-      ),
-    );
-    expect(greased.attackStatus![AttackPowerType.BLEED]).toBe(145);
-  });
+      attack: "R1",
+      chainWeight: 0.5,
+      buffs: [
+        "Wise Man's Mask",
+        "Ansbach's Attire",
+        "Ansbach's Manchettes",
+        "Ansbach's Boots",
+        "Shard of Alexander",
+        { name: "Bloodflame Blade", kind: "spell" },
+      ],
+      catalyst: { weapon: "Finger Seal" },
+      stepLimit: 1,
+      hits: [514, 514],
+      extra: ({ build }) => {
+        // Only the weapon buff is active on the R1: the armor and the Shard are for skills     expect(r1Build.activeBuffs).toEqual(["Bloodflame Blade"]);
+        expect(build.activeBuffs).toEqual(["Bloodflame Blade"]);
+      },
+    },
+    {
+      name: "Blood Blade's fire on a Backhand Blade with Bloodflame Blade cast with a Finger Seal",
+      note: "The breakdown shows the buff's attack power before defenses: 40 fire × the seal's 349 Faith scaling, on a weapon with no fire of its own",
+      weapon: "Backhand Blade",
+      ash: "Blood Blade",
+      buffs: [
+        "Wise Man's Mask",
+        "Ansbach's Attire",
+        "Ansbach's Manchettes",
+        "Ansbach's Boots",
+        "Shard of Alexander",
+        { name: "Bloodflame Blade", kind: "spell" },
+      ],
+      catalyst: { weapon: "Finger Seal" },
+      extra: ({ build }) => {
+        const fireRow = build.breakdown!.find((row) => row.damageType === AttackPowerType.FIRE)!;
+        expect(fireRow.buff).toBeCloseTo(139.6, 1);
+        expect(fireRow.total).toBeCloseTo(139.6, 1);
+      },
+    },
+    {
+      name: "Blood Blade on a Backhand Blade with Ansbach's set, the Shard of Alexander and Blood Grease",
+      note: "With Blood Grease instead: Blood Blade builds up 145 blood loss, its own 55 + 60 plus the grease's 30 on the slash (by its status motion value, though it gets none of a weapon buff's flat attack); the projectile gets none of the weapon's status",
+      weapon: "Backhand Blade",
+      ash: "Blood Blade",
+      buffs: [
+        "Wise Man's Mask",
+        "Ansbach's Attire",
+        "Ansbach's Manchettes",
+        "Ansbach's Boots",
+        "Shard of Alexander",
+        "Blood Grease",
+      ],
+      attackStatus: { [AttackPowerType.BLEED]: 145 },
+    },
+  ]);
 
   inGameCases([
     {
@@ -2429,6 +2428,23 @@ describe("Ashes of War", () => {
       buffs: ["Wise Man's Mask", "Ansbach's Attire", "Ansbach's Manchettes", "Ansbach's Boots"],
       hits: [null, 639],
       total: 921,
+      extra: ({ build }) => {
+        // The active buffs list every piece, though their bonuses are merged     expect(ansbachBuild.activeBuffs).toEqual(ansbach.map((buff) => buff.name));
+        expect(build.activeBuffs).toEqual(
+          (gameBuffs() as Buff[])
+            .filter(
+              (buff) =>
+                buff.kind === "armor" &&
+                [
+                  "Wise Man's Mask",
+                  "Ansbach's Attire",
+                  "Ansbach's Manchettes",
+                  "Ansbach's Boots",
+                ].includes(buff.name),
+            )
+            .map((buff) => buff.name),
+        );
+      },
     },
   ]);
 

@@ -173,6 +173,8 @@ export interface InGameCase {
   /** The names of the buffs on (the first of each name, or the one of the kind given), at this stack tier (default 3) */
   buffs?: (string | { name: string; kind: string })[];
   buffTier?: number;
+  /** The catalyst whose spell scaling buffs from spells use (default upgrade 25) */
+  catalyst?: { weapon: string; upgrade?: number };
   /** The player's HP in percent, for buffs that depend on it (default none) */
   health?: number;
   /** The weapon-only buffs on, by name, with the effects they have for this weapon (a weapon's own skill's buff) */
@@ -287,6 +289,7 @@ type Request = Pick<
   | "buffs"
   | "buffTier"
   | "health"
+  | "catalyst"
   | "weaponBuffs"
   | "offhand"
   | "scadutreeBlessingRate"
@@ -373,6 +376,10 @@ function stepsOf(c: Request) {
     scadutreeBlessingRate: c.scadutreeBlessingRate,
     buffs,
     offhand,
+    ...(c.catalyst && {
+      catalyst: getWeapon(c.catalyst.weapon),
+      catalystUpgradeLevel: c.catalyst.upgrade ?? 25,
+    }),
     limits: noLimits,
     attack,
   } as Parameters<typeof optimizeBuild>[0]);
@@ -417,6 +424,7 @@ const notChecks = new Set([
   "buffs",
   "buffTier",
   "health",
+  "catalyst",
   "weaponBuffs",
   "offhand",
   "scadutreeBlessingRate",
