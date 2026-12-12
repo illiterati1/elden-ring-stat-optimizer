@@ -274,29 +274,48 @@ pub fn describe_critical_effects(effects: &IndexMap<String, CriticalEffect>) -> 
 /// The debug Training Dummy area's name (TS `trainingDummyArea.name`)
 pub const TRAINING_DUMMY_AREA: &str = "Training Dummy";
 
-/// The Boss Arena mod's training dummy (NpcParam 36600015), for in-game tests: the TS
-/// `trainingDummyArea`, which says where each number comes from. Only offered with ?debug.
-const TRAINING_DUMMY_JSON: &str = r#"{"areas": [{
-  "name": "Training Dummy",
-  "region": "Boss Arena (mod)",
-  "defense": [123.2, 123.2, 123.2, 123.2, 123.2],
-  "ngPlusDefense": [144.4, 144.4, 144.4, 144.4, 144.4],
-  "enemies": [{
-    "name": "Training Dummy",
-    "npcParamIds": [36600015],
-    "hp": 74212,
-    "stance": 100,
-    "defense": [123.2, 123.2, 123.2, 123.2, 123.2],
-    "negation": [0, -10, -20, -30, -5, -15, -25, -35],
-    "ngPlus": {"hp": 254846, "defense": [144.4, 144.4, 144.4, 144.4, 144.4]},
-    "ripostes": ["Riposte"]
-  }]
-}]}"#;
-
 /// The debug Training Dummy area alone, as an enemies file (its one area is
-/// [`TRAINING_DUMMY_AREA`])
+/// [`TRAINING_DUMMY_AREA`]): the Boss Arena mod's training dummy (NpcParam 36600015), for in-game
+/// tests (the TS `trainingDummyArea`, which says where each number comes from). Only offered with
+/// ?debug. Built as values, not read from JSON, so the WASM doesn't carry a JSON reader for it
+/// (~160 KB); a test checks it's what the JSON in `tests::TRAINING_DUMMY_JSON` reads as.
 pub fn training_dummy() -> EnemiesFile {
-    serde_json::from_str(TRAINING_DUMMY_JSON).expect("the training dummy's JSON is valid")
+    use super::data::{Enemy, EnemyArea, EnemyNgPlus, EnemyRole, EnemyTypes, ItemRange};
+    EnemiesFile {
+        areas: vec![EnemyArea {
+            name: TRAINING_DUMMY_AREA.into(),
+            region: "Boss Arena (mod)".into(),
+            enemies: vec![Enemy {
+                rare: None,
+                hp: 74212,
+                ng_plus: Some(EnemyNgPlus {
+                    hp: 254846.0,
+                    defense: 0,
+                    radahn_hp_rate: None,
+                }),
+                name: 0,
+                defense: 1,
+                negation: 0,
+                stance: Some(100),
+                npc_param_ids: ItemRange { start: 0, len: 1 },
+                ripostes: 0,
+                types: EnemyTypes::default(),
+                role: EnemyRole::Normal,
+            }],
+            defense: 1,
+            ng_plus_defense: 0,
+            dlc: false,
+        }],
+        names: vec!["Training Dummy".into()],
+        // NG+ first: the JSON reader adds an enemy's NG+ defenses before its NG ones
+        defenses: vec![[144.4; 5], [123.2; 5]],
+        negations: vec![[0.0, -10.0, -20.0, -30.0, -5.0, -15.0, -25.0, -35.0]],
+        npc_param_ids: vec![36600015],
+        ripostes: vec![vec!["Riposte".into()]],
+        critical_effects: vec![],
+        stance_notes: vec![],
+        riposte_notes: vec![],
+    }
 }
 
 #[cfg(test)]
@@ -317,6 +336,30 @@ mod tests {
             "Cannot read properties of undefined (reading 'hp')"
         );
         assert!(ng_plus_rates(7, "hp").is_ok());
+    }
+
+    /// The training dummy as enemies.json would hold it
+    const TRAINING_DUMMY_JSON: &str = r#"{"areas": [{
+      "name": "Training Dummy",
+      "region": "Boss Arena (mod)",
+      "defense": [123.2, 123.2, 123.2, 123.2, 123.2],
+      "ngPlusDefense": [144.4, 144.4, 144.4, 144.4, 144.4],
+      "enemies": [{
+        "name": "Training Dummy",
+        "npcParamIds": [36600015],
+        "hp": 74212,
+        "stance": 100,
+        "defense": [123.2, 123.2, 123.2, 123.2, 123.2],
+        "negation": [0, -10, -20, -30, -5, -15, -25, -35],
+        "ngPlus": {"hp": 254846, "defense": [144.4, 144.4, 144.4, 144.4, 144.4]},
+        "ripostes": ["Riposte"]
+      }]
+    }]}"#;
+
+    #[test]
+    fn training_dummy_is_its_json() {
+        let read: EnemiesFile = serde_json::from_str(TRAINING_DUMMY_JSON).unwrap();
+        assert_eq!(training_dummy(), read);
     }
 
     #[test]
