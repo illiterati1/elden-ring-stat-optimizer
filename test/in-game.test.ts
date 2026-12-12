@@ -12112,27 +12112,26 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Sleep Evermore on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 14-14-33, Thiollier's Hidden Needle +10, one handed,
-    // five casts): 844 with 15 stance and 42 then 55 sleep 46-47 frames into the animation (45 here),
-    // 37 stamina at 45; recast 113 frames in (113 here), rolled out 91 into the last (91). The fifth
-    // put the dummy to sleep, and its sleeping bonus, 16864 (6.5% of the dummy's 254846 HP plus 300),
-    // landed a frame after its hit
-    expect(loggedOnNg1Dummy("Thiollier's Hidden Needle", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Sleep Evermore on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 14-14-33, Thiollier's Hidden Needle +10, one handed, five casts): 844 with 15 stance and 42 then 55 sleep 46-47 frames into the animation (45 here), 37 stamina at 45; recast 113 frames in (113 here), rolled out 91 into the last (91). The fifth put the dummy to sleep, and its sleeping bonus, 16864 (6.5% of the dummy's 254846 HP plus 300), landed a frame after its hit",
+      weapon: "Thiollier's Hidden Needle",
+      ash: "Lion's Claw",
       hits: [[[844, 15]]],
       hitFrames: [[47]],
       stamina: [37],
       cycles: [113],
       rolls: [91],
-    });
-    const asleep = getAshAttacks(getWeapon("Thiollier's Hidden Needle"), "Lion's Claw", false).find(
-      ({ variant }) => variant?.short === "Sleeping target",
-    )!.ash;
-    if (!("attack" in asleep)) throw new Error(asleep.unavailableReason);
-    expect(onNg1Dummy("Thiollier's Hidden Needle", () => asleep.attack).build.finalValue).toBe(
-      844 + 16864,
-    );
-  });
+      and: [
+        {
+          weapon: "Thiollier's Hidden Needle",
+          ash: { ash: "Sleep Evermore", followUp: "Sleeping target" },
+          finalValue: 844 + 16864,
+        },
+      ],
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -12349,55 +12348,61 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches the Beastman's Jar-Shield's Shield Bash, Shield Crash and Shield Strike on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy, a Beastman's Jar-Shield +25, one handed. Shield Bash (log 2026-11-29
-    // 14-44-27, two casts): 311 with 6.88 stance 52 frames into the animation (51 here), 33 stamina at
-    // 51; recast 115 frames in (116 here), rolled out 95 into the recast (96)
-    const bash = loggedOnNg1Dummy("Beastman's Jar-Shield", "Shield Bash");
-    expect(bash).toMatchObject({ hitFrames: [[53]], stamina: [33], cycles: [116], rolls: [96] });
-    expect(bash.hits[0].map(([damage, stance]) => [damage, +stance.toFixed(2)])).toEqual([
-      [311, 6.88],
-    ]);
-    // Shield Crash (log 14-45-14, six casts), fully charged (L2 held 164): 110 with 4.12 stance 64, 78,
-    // 91 and 106 frames in (64, 78, 92 and 106 here) and 251 with 6.88 at 142 (142), 4 stamina at each
-    // 110 and 26 at the 251 (42), 12 FP; rolled out 195 frames in (196). Released sooner (held 7-105),
-    // its release (40001) starts at the next charging window, 72, 86 or 106 frames in, after one, two
-    // or three 110s: its 251 25 frames into it, 26 stamina at 24, and it goes on to another cast 73
-    // frames in (L2 cancel 72), rolled out 78. Not offered (the sheet's "Early Release")
-    const crash = loggedOnNg1Dummy(
-      "Beastman's Jar-Shield",
-      withFollowUp("Shield Crash", "Fully charged"),
-    );
-    expect(crash).toMatchObject({
-      hitFrames: [[66, 80, 94, 108, 144]],
-      stamina: [42],
-      cycles: [192],
-      rolls: [196],
-    });
-    expect(crash.hits[0].map(([damage, stance]) => [damage, +stance.toFixed(2)])).toEqual([
-      [110, 4.13],
-      [110, 4.13],
-      [110, 4.13],
-      [110, 4.13],
-      [251, 6.88],
-    ]);
-    // Shield Strike (log 14-47-50), two handed, L2 mashed, two chains: 202, 205, 208 and 223 with 7.15
-    // stance (14.3 for #4), 10 stamina each, 32-33, 31, 32 and 35 frames into each step (33, 30, 32
-    // and 34 here: #1 and #3 land 2.7 and 4 frames after their windows open, HIT_DELAYS in
-    // check_animations.py); each step 54 frames after the last, and #1 again 90 after #4, at their L2
-    // cancels (54, 54, 54 and 90 here: pressedWithL2); rolled out 53 frames into #1 and 86 into #4
-    // (52 and 86). One handed, with the shield in the right hand, it punched with the empty left hand
-    // instead (42035000-42035020: 5 damage, 1 stance and 8 stamina each)
-    expect(
-      loggedOnNg1Dummy("Beastman's Jar-Shield", "Shield Strike", { twoHanding: true }),
-    ).toMatchObject({
-      hits: [[[202, 7.15]], [[205, 7.15]], [[208, 7.15]], [[223, 14.3]]],
-      hitFrames: [[35], [32], [34], [36]],
-      stamina: [10, 10, 10, 10],
-      cycles: [54, 54, 54, 90],
-      rolls: [52, 50, 52, 86],
-    });
-  });
+  ng1DummyCases([
+    {
+      name: "the Beastman's Jar-Shield's Shield Bash, Shield Crash and Shield Strike on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy, a Beastman's Jar-Shield +25, one handed. Shield Bash (log 2026-11-29 14-44-27, two casts): 311 with 6.88 stance 52 frames into the animation (51 here), 33 stamina at 51; recast 115 frames in (116 here), rolled out 95 into the recast (96)",
+      weapon: "Beastman's Jar-Shield",
+      ash: "Shield Bash",
+      hits: [[[311, 6.875]]],
+      hitFrames: [[53]],
+      stamina: [33],
+      cycles: [116],
+      rolls: [96],
+      and: [
+        {
+          // Shield Crash (log 14-45-14, six casts), fully charged (L2 held 164): 110 with 4.12 stance 64, 78,
+          // 91 and 106 frames in (64, 78, 92 and 106 here) and 251 with 6.88 at 142 (142), 4 stamina at each
+          // 110 and 26 at the 251 (42), 12 FP; rolled out 195 frames in (196). Released sooner (held 7-105),
+          // its release (40001) starts at the next charging window, 72, 86 or 106 frames in, after one, two
+          // or three 110s: its 251 25 frames into it, 26 stamina at 24, and it goes on to another cast 73
+          // frames in (L2 cancel 72), rolled out 78. Not offered (the sheet's "Early Release")
+          weapon: "Beastman's Jar-Shield",
+          ash: { ash: "Shield Crash", followUp: "Fully charged" },
+          hits: [
+            [
+              [110, 4.125],
+              [110, 4.125],
+              [110, 4.125],
+              [110, 4.125],
+              [251, 6.875],
+            ],
+          ],
+          hitFrames: [[66, 80, 94, 108, 144]],
+          stamina: [42],
+          cycles: [192],
+          rolls: [196],
+        },
+        {
+          // Shield Strike (log 14-47-50), two handed, L2 mashed, two chains: 202, 205, 208 and 223 with 7.15
+          // stance (14.3 for #4), 10 stamina each, 32-33, 31, 32 and 35 frames into each step (33, 30, 32
+          // and 34 here: #1 and #3 land 2.7 and 4 frames after their windows open, HIT_DELAYS in
+          // check_animations.py); each step 54 frames after the last, and #1 again 90 after #4, at their L2
+          // cancels (54, 54, 54 and 90 here: pressedWithL2); rolled out 53 frames into #1 and 86 into #4
+          // (52 and 86). One handed, with the shield in the right hand, it punched with the empty left hand
+          // instead (42035000-42035020: 5 damage, 1 stance and 8 stamina each)
+          weapon: "Beastman's Jar-Shield",
+          ash: "Shield Strike",
+          twoHanding: true,
+          hits: [[[202, 7.15]], [[205, 7.15]], [[208, 7.15]], [[223, 14.3]]],
+          hitFrames: [[35], [32], [34], [36]],
+          stamina: [10, 10, 10, 10],
+          cycles: [54, 54, 54, 90],
+          rolls: [52, 50, 52, 86],
+        },
+      ],
+    },
+  ]);
 
   it("matches powerstance L1 chains with another left hand weapon on the NG+1 dummy in game", () => {
     // Tested on the NG+1 dummy (logs 2026-11-29 14-52-01 to 14-57-46), +25 (+10 somber), 99 in every
