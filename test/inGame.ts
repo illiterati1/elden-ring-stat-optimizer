@@ -175,6 +175,8 @@ export interface InGameCase {
   buffTier?: number;
   /** The catalyst whose spell scaling buffs from spells use (default upgrade 25) */
   catalyst?: { weapon: string; upgrade?: number };
+  /** The equip load's weight in the build, for buffs that depend on it (default none) */
+  equipWeight?: number;
   /** The player's HP in percent, for buffs that depend on it (default none) */
   health?: number;
   /** The weapon-only buffs on, by name, with the effects they have for this weapon (a weapon's own skill's buff) */
@@ -289,6 +291,7 @@ type Request = Pick<
   | "buffs"
   | "buffTier"
   | "health"
+  | "equipWeight"
   | "catalyst"
   | "weaponBuffs"
   | "offhand"
@@ -376,6 +379,7 @@ function stepsOf(c: Request) {
     scadutreeBlessingRate: c.scadutreeBlessingRate,
     buffs,
     offhand,
+    equipWeight: c.equipWeight,
     ...(c.catalyst && {
       catalyst: getWeapon(c.catalyst.weapon),
       catalystUpgradeLevel: c.catalyst.upgrade ?? 25,
@@ -424,6 +428,7 @@ const notChecks = new Set([
   "buffs",
   "buffTier",
   "health",
+  "equipWeight",
   "catalyst",
   "weaponBuffs",
   "offhand",

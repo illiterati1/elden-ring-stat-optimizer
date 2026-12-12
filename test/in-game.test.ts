@@ -6799,38 +6799,44 @@ describe("Ashes of War", () => {
       ).toEqual([[1138], [331, 902]]);
     });
 
-    it("matches attack power buffs and debuffs on the Longsword", () => {
-      // The Blue Dancer Charm alone on a Longsword +0 (4.4 equip weight with the charm): its R1 143
-      const longsword = getWeapon("Longsword");
-      const r1 = optimizeBuild({
-        weapon: longsword,
-        regularUpgradeLevel: 0,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: moveset("Longsword", "R1"),
-        buffs: getBuffEffects(buffsNamed(["Blue Dancer Charm"]), 3),
+    inGameCases([
+      {
+        name: "a Longsword's R1 with the Blue Dancer Charm",
+        note: "The Blue Dancer Charm alone on a Longsword +0 (4.4 equip weight with the charm): its R1 143 Confirmed right in game at +25 (+10 somber) with 99 in every stat on the training dummy; the values are the calculator's",
+        weapon: "Longsword",
+        upgrade: 0,
+        attack: "R1",
+        chainWeight: 0.5,
+        buffs: ["Blue Dancer Charm"],
         equipWeight: 0.9,
-      }).attackSteps![0][0];
-      expect(Math.floor(r1.damage)).toBe(143);
-      // The Silver Tear Mask's ×0.95 physical attack: the R2 605
-      expect(steps("Longsword", moveset("Longsword", "R2"), ["Silver Tear Mask"])[0]).toEqual([
-        605,
-      ]);
-      // Flame of the Redmanes with Soul Stifler and a Hefty Oil Pot on the enemy, 1669, and with the
-      // Flame-Shrouding Cracked Tear alone, 1055
-      const redmanes = skill("Longsword", "Flame of the Redmanes");
-      expect(steps("Longsword", redmanes, ["Soul Stifler", "Hefty Oil Pot"])).toEqual([[1669]]);
-      expect(steps("Longsword", redmanes, ["Flame-Shrouding Cracked Tear"])).toEqual([[1055]]);
-    });
+        hits: [143],
+      },
+      {
+        name: "a Longsword's R2 with the Silver Tear Mask",
+        note: "The Silver Tear Mask's ×0.95 physical attack: the R2 605 Confirmed right in game at +25 (+10 somber) with 99 in every stat on the training dummy; the values are the calculator's",
+        weapon: "Longsword",
+        attack: "R2",
+        chainWeight: 0.5,
+        buffs: ["Silver Tear Mask"],
+        hits: [605],
+      },
+      {
+        name: "Flame of the Redmanes on a Longsword with Soul Stifler and a Hefty Oil Pot",
+        note: "Flame of the Redmanes with Soul Stifler and a Hefty Oil Pot on the enemy, 1669, and with the Flame-Shrouding Cracked Tear alone, 1055 Confirmed right in game at +25 (+10 somber) with 99 in every stat on the training dummy; the values are the calculator's",
+        weapon: "Longsword",
+        ash: "Flame of the Redmanes",
+        buffs: ["Soul Stifler", "Hefty Oil Pot"],
+        steps: [[1669]],
+      },
+      {
+        name: "Flame of the Redmanes on a Longsword with the Flame-Shrouding Cracked Tear",
+        note: "Flame of the Redmanes with Soul Stifler and a Hefty Oil Pot on the enemy, 1669, and with the Flame-Shrouding Cracked Tear alone, 1055 Confirmed right in game at +25 (+10 somber) with 99 in every stat on the training dummy; the values are the calculator's",
+        weapon: "Longsword",
+        ash: "Flame of the Redmanes",
+        buffs: ["Flame-Shrouding Cracked Tear"],
+        steps: [[1055]],
+      },
+    ]);
 
     it("matches the Dagger Talisman's critical hits", () => {
       // Tested in game: a Longsword's backstab 1414 (a point under the calculator's, within the
