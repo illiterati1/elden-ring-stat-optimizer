@@ -18,6 +18,7 @@ import {
   AttackPowerType,
   allDamageTypes,
   gameBuffs,
+  gameAmmo,
   gameEnemyAreas,
   getAshAttack,
   getAttackData,
@@ -27,6 +28,7 @@ import {
   getWeapon,
   optimizeBuild,
   readGameData,
+  withAmmo,
   withFollowUp,
   withOffhandRows,
 } from "./engineApi.ts";
@@ -117,6 +119,8 @@ export interface InGameCase {
   /** What was done in game, and why the numbers are what they are */
   note?: string;
   weapon: string;
+  /** For a bow or crossbow: the name of the ammunition it fires (any in its group) */
+  ammo?: string;
   /** Default 25 */
   upgrade?: number;
   /** Default false */
@@ -215,7 +219,12 @@ type Request = Omit<
 
 /** What each hit of each step does, as the engine has it (damage includes any percentage of max HP) */
 function stepsOf(c: Request) {
-  const weapon: Weapon = getWeapon(c.weapon);
+  let weapon: Weapon = getWeapon(c.weapon);
+  if (c.ammo !== undefined) {
+    const group = gameAmmo().find((candidate) => candidate.names.includes(c.ammo!));
+    if (!group) throw new Error(`No ammunition named ${c.ammo}`);
+    weapon = withAmmo(weapon, group);
+  }
   const twoHanding = c.twoHanding ?? false;
   const enemy = c.enemy ?? DUMMY;
   let attack: AttackData | undefined;
