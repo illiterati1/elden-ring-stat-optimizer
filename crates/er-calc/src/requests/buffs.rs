@@ -4,6 +4,7 @@ use indexmap::IndexMap;
 
 use super::data::{Buff, BuffKind, GameData, HpRange};
 use crate::attributes::{Attribute, Attributes};
+use crate::js::fround;
 use crate::optimizer::build::attack::truthy;
 use crate::optimizer::build::buffs::BuffEffect;
 use crate::weapon::Weapon;
@@ -139,6 +140,23 @@ fn merge_key(effect: &BuffEffect) -> String {
 
 type Rates = Option<Vec<Option<f64>>>;
 
+/// The rates of a group multiplied together in single precision, one at a time as the game does
+/// (get_attack_rates then keeps the product of all effects' rates as a whole percent, rounded
+/// down, so merging the group's rates doesn't change that product)
+fn multiply_rates(rates: &[&Rates]) -> Rates {
+    let first = rates[0].as_ref()?;
+    Some(
+        (0..first.len())
+            .map(|i| {
+                Some(rates.iter().fold(1.0, |product, rate| {
+                    let value = rate.as_ref().and_then(|rate| rate.get(i).copied().flatten());
+                    fround(product * fround(value.unwrap_or(1.0)))
+                }))
+            })
+            .collect(),
+    )
+}
+
 /// The rates of a group added together rather than multiplied: 1 + the sum of each one's bonus
 fn add_rates(rates: &[&Rates]) -> Rates {
     let first = rates[0].as_ref()?;
@@ -158,10 +176,10 @@ fn add_rates(rates: &[&Rates]) -> Rates {
     )
 }
 
-/// @returns armor effects for some attack categories with the same conditions merged into one,
-/// adding their bonuses; the others as they are, multiplying. The game multiplies the pieces'
-/// attack rates and truncates the product to a whole percent; adding gives the same for the sets
-/// tested (Ansbach's ×1.14, Dancer's ×1.10; see data/fits.md)
+/// @returns armor effects for some attack categories with the same conditions merged into one:
+/// their attack rates multiplied (the game multiplies them and keeps the product as a whole percent,
+/// rounded down: Ansbach's set ×1.14, Dancer's ×1.10; see data/fits.md), their attack power and
+/// damage rates added (no merged piece has either; untested); the others as they are, multiplying
 fn merge_armor_effects(effects: Vec<BuffEffect>) -> Vec<BuffEffect> {
     let mut groups: Vec<Vec<BuffEffect>> = Vec::new();
     let mut by_key: IndexMap<String, usize> = IndexMap::new();
@@ -186,7 +204,7 @@ fn merge_armor_effects(effects: Vec<BuffEffect>) -> Vec<BuffEffect> {
                 return group.into_iter().next().unwrap();
             }
             let attack_power_rates = add_rates(&group.iter().map(|e| &e.attack_power_rates).collect::<Vec<_>>());
-            let attack_rates = add_rates(&group.iter().map(|e| &e.attack_rates).collect::<Vec<_>>());
+            let attack_rates = multiply_rates(&group.iter().map(|e| &e.attack_rates).collect::<Vec<_>>());
             let damage_rates = add_rates(&group.iter().map(|e| &e.damage_rates).collect::<Vec<_>>());
             let sources: Vec<String> = group.iter().flat_map(|e| e.sources.iter().flatten().cloned()).collect();
             let mut merged = group.into_iter().next().unwrap();
@@ -291,4 +309,31 @@ pub fn is_buffable(data: &GameData, weapon: &Weapon) -> bool {
     data.buffable
         .get(&*weapon.weapon_name)
         .is_some_and(|ids| ids.contains(&weapon.affinity_id))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::optimizer::build::buffs::get_attack_rates;
+
+    fn effect(rate: f64) -> BuffEffect {
+        BuffEffect {
+            categories: Some(vec![1.0]),
+            attack_rates: Some(vec![Some(rate); 5]),
+            ..BuffEffect::default()
+        }
+    }
+
+    /// Ansbach's set (×1.05 and three ×1.03) and the Dancer's set (4 × ×1.025) in game: the pieces'
+    /// attack rates multiply, and the product is kept as a whole percent, rounded down
+    #[test]
+    fn merged_armor_attack_rates_multiply_then_truncate() {
+        let ansbach = merge_armor_effects(vec![effect(1.05), effect(1.03), effect(1.03), effect(1.03)]);
+        assert_eq!(ansbach.len(), 1);
+        let rate = ansbach[0].attack_rates.as_ref().unwrap()[0].unwrap();
+        assert!(rate > 1.147 && rate < 1.148, "multiplied, not added (1.14): {rate}");
+        assert_eq!(get_attack_rates(&[&ansbach[0]])[0], 1.14);
+        let dancer = merge_armor_effects(vec![effect(1.025); 4]);
+        assert_eq!(get_attack_rates(&[&dancer[0]])[0], 1.10);
+    }
 }
