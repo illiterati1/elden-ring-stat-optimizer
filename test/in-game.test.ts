@@ -4036,50 +4036,40 @@ describe("Ashes of War", () => {
       }).attackSteps!;
     const noPhysicalNegation = { standard: 0, slash: 0, strike: 0, pierce: 0 };
 
-    it("matches Blind Spot on a Cold Reverse-Bladed Sword in game", () => {
-      // On a Cold Reverse-Bladed Sword +25, one-handed (log 2026-11-26 00-22-12, three casts): 1101
-      // with 10 stance and 105 frostbite; 12 stamina at the press, then 30 at the hit, 41 frames after
-      // L2 (40 here); L2 buffered in it started the next cast 82 frames after the last press, twice
-      // (80 here). Retested with no talismans or armor (log 2026-11-28 14-47-07, three casts): 1164
-      // each, as calculated with its physical as pierce, and the next cast 79-80 frames after the
-      // last one started (80 here); the third's frostbite proc did 25514. The first log's 1101 was
-      // presumably another setup
-      const attack = skill("Cold Reverse-Bladed Sword", "Blind Spot");
-      expect({
-        stamina: attack.stamina,
-        hits: attack.stepTimes!.map((step) => step.hitTimes!.map(frames)),
-        cycles: attack.cycleTimes!.map(frames),
-      }).toEqual({ stamina: [42], hits: [[40]], cycles: [80] });
-      expect(
-        build("Cold Reverse-Bladed Sword", "Blind Spot").map((step) =>
-          step.map((hit) => [
-            Math.floor(hit.damage),
-            hit.stance,
-            hit.status[AttackPowerType.FROST],
-          ]),
-        ),
-      ).toEqual([[[1164, 10, expect.closeTo(105, 0)]]]);
-    });
-
-    it("matches Blind Spot on a Keen Reverse-Bladed Sword and Smithscript Cirque in game", () => {
-      // One-handed, no talismans or armor (log 2026-11-28 14-41-37, three casts each): 941 on a Keen
-      // Reverse-Bladed Sword +25, its pierce (the weapon's second type), and 938 on a Keen
-      // Smithscript Cirque +25 (slash only), 10 stance each; 12 stamina and 9 FP at the press, then
-      // 30 stamina at the hit, 40-41 frames after L2 (40 here). L2 buffered in it started the next
-      // cast 80 frames after the last one started, every time (80 here)
-      for (const [weaponName, damage] of [
-        ["Keen Reverse-Bladed Sword", 941],
-        ["Keen Smithscript Cirque", 938],
-      ] as const) {
-        const { hits, hitTimes, cycles, stamina } = loggedSkill(weaponName, "Blind Spot");
-        expect({ hits, hitTimes, cycles, stamina }).toEqual({
-          hits: [[[expect.closeTo(damage, -0.5), 10]]],
-          hitTimes: [[40]],
-          cycles: [80],
-          stamina: [42],
-        });
-      }
-    });
+    ng1DummyCases([
+      {
+        name: "Blind Spot on a Cold Reverse-Bladed Sword",
+        note: "On a Cold Reverse-Bladed Sword +25, one-handed (log 2026-11-26 00-22-12, three casts): 1101 with 10 stance and 105 frostbite; 12 stamina at the press, then 30 at the hit, 41 frames after L2 (40 here); L2 buffered in it started the next cast 82 frames after the last press, twice (80 here). Retested with no talismans or armor (log 2026-11-28 14-47-07, three casts): 1164 each, as calculated with its physical as pierce, and the next cast 79-80 frames after the last one started (80 here); the third's frostbite proc did 25514. The first log's 1101 was presumably another setup",
+        weapon: "Cold Reverse-Bladed Sword",
+        ash: "Blind Spot",
+        floorDamage: true,
+        status: [AttackPowerType.FROST],
+        hits: [[[1164, 10, expect.closeTo(105, 0)]]],
+        stamina: [42],
+        hitFrames: [[40]],
+        cycles: [80],
+      },
+      {
+        name: "Blind Spot on a Keen Reverse-Bladed Sword and Smithscript Cirque",
+        note: "One-handed, no talismans or armor (log 2026-11-28 14-41-37, three casts each): 941 on a Keen Reverse-Bladed Sword +25, its pierce (the weapon's second type), and 938 on a Keen Smithscript Cirque +25 (slash only), 10 stance each; 12 stamina and 9 FP at the press, then 30 stamina at the hit, 40-41 frames after L2 (40 here). L2 buffered in it started the next cast 80 frames after the last one started, every time (80 here)",
+        weapon: "Keen Reverse-Bladed Sword",
+        ash: "Blind Spot",
+        hits: [[[expect.closeTo(941, -0.5), 10]]],
+        hitFrames: [[40]],
+        cycles: [80],
+        stamina: [42],
+        and: [
+          {
+            weapon: "Keen Smithscript Cirque",
+            ash: "Blind Spot",
+            hits: [[[expect.closeTo(938, -0.5), 10]]],
+            hitFrames: [[40]],
+            cycles: [80],
+            stamina: [42],
+          },
+        ],
+      },
+    ]);
 
     it("matches Blinkbolt on a Lightning Dagger in game", () => {
       // On a Lightning Dagger +25, one-handed (log 2026-11-26 00-30-05, five casts): 322 each, the
@@ -6459,21 +6449,18 @@ describe("Ashes of War", () => {
     expect(build(charm)).toEqual([[[621, 5]], [[621, 5]]]);
   });
 
-  it("matches Thunderbolt's recast in game", () => {
-    // On a Lightning Iron Greatsword +25, one handed, on the NG+1 dummy (log 2026-11-28 15-52-52, L2
-    // mashed: a cast and three recasts, then a cast alone): each bolt 771 with 5 stance, 10 stamina
-    // at its window. Mashing L2 recasts it as 40010 (ANIMATION_SEQUENCES), again and again: 40010
-    // starts 116 frames after the first cast's press (L2 pressed at 113, buffered), then 85-86 after
-    // the last recast started; the bolt 75-77 frames after the first cast's animation starts (74
-    // here: it falls from the sky), 77-79 from the press (76 here), and 44 after the recast's (42
-    // here; 46 from its press, 44 here). Rolled out 80 frames into a recast's animation, at its roll
-    // cancel
-    const thunderbolt = loggedSkill("Lightning Iron Greatsword", "Thunderbolt");
-    expect(thunderbolt.hits).toEqual([[[771, 5]], [[771, 5]]]);
-    expect(thunderbolt.stamina).toEqual([10, 10]);
-    expect(thunderbolt.hitTimes).toEqual([[76], [44]]);
-    expect(thunderbolt.cycles).toEqual([116, 86]);
-  });
+  ng1DummyCases([
+    {
+      name: "Thunderbolt's recast",
+      note: "On a Lightning Iron Greatsword +25, one handed, on the NG+1 dummy (log 2026-11-28 15-52-52, L2 mashed: a cast and three recasts, then a cast alone): each bolt 771 with 5 stance, 10 stamina at its window. Mashing L2 recasts it as 40010 (ANIMATION_SEQUENCES), again and again: 40010 starts 116 frames after the first cast's press (L2 pressed at 113, buffered), then 85-86 after the last recast started; the bolt 75-77 frames after the first cast's animation starts (74 here: it falls from the sky), 77-79 from the press (76 here), and 44 after the recast's (42 here; 46 from its press, 44 here). Rolled out 80 frames into a recast's animation, at its roll cancel",
+      weapon: "Lightning Iron Greatsword",
+      ash: "Thunderbolt",
+      hits: [[[771, 5]], [[771, 5]]],
+      stamina: [10, 10],
+      hitFrames: [[76], [44]],
+      cycles: [116, 86],
+    },
+  ]);
 
   it("matches Troll's Roar in game", () => {
     // One chain entry: the roar, then the R2. The inner and outer roars hit one or the other, so only
@@ -6507,22 +6494,18 @@ describe("Ashes of War", () => {
     expect(attackSteps!.map((step) => step.map((hit) => hit.damage))).toEqual([[953], [1226]]);
   });
 
-  it("matches Troll's Roar on a Fire Giant-Crusher in game", () => {
-    // Fire Giant-Crusher +25, one handed, on the NG+1 dummy (log 2026-11-28 16-26-10, four roars,
-    // two R2s): the roar 1264 with 40 stance for 38 stamina, 86-88 frames after L2 (84-85 into its
-    // animation); the R2 1882 with 45 for 51, 103 frames into its animation. Mashed, by wall clock
-    // (the log's frame count dropped a few frames here): a recast started 156 frames after the last
-    // cast's animation (156 here, at its L2 cancel plus the press's delay), the R2 129-130 after the
-    // roar's (130), and L2 in the R2 the next roar 184 after it (185). 22 FP a roar (not modeled)
-    const { hits, stamina, hitFrames, cycles } = loggedOnNg1Dummy(
-      "Fire Giant-Crusher",
-      withFollowUp("Troll's Roar", " chain"),
-    );
-    expect(hits).toEqual([[[1264, 40]], [[1882, 45]]]);
-    expect(stamina).toEqual([38, 51]);
-    expect(hitFrames).toEqual([[86], [105]]);
-    expect(cycles).toEqual([130, 185]);
-  });
+  ng1DummyCases([
+    {
+      name: "Troll's Roar on a Fire Giant-Crusher",
+      note: "Fire Giant-Crusher +25, one handed, on the NG+1 dummy (log 2026-11-28 16-26-10, four roars, two R2s): the roar 1264 with 40 stance for 38 stamina, 86-88 frames after L2 (84-85 into its animation); the R2 1882 with 45 for 51, 103 frames into its animation. Mashed, by wall clock (the log's frame count dropped a few frames here): a recast started 156 frames after the last cast's animation (156 here, at its L2 cancel plus the press's delay), the R2 129-130 after the roar's (130), and L2 in the R2 the next roar 184 after it (185). 22 FP a roar (not modeled)",
+      weapon: "Fire Giant-Crusher",
+      ash: { ash: "Troll's Roar", followUp: " chain" },
+      hits: [[[1264, 40]], [[1882, 45]]],
+      stamina: [38, 51],
+      hitFrames: [[86], [105]],
+      cycles: [130, 185],
+    },
+  ]);
 
   it("matches Unsheathe in game", () => {
     // Tested in game on an Uchigatana +25 with 99 in every stat on the training dummy: the R1 1109 with
@@ -6554,32 +6537,32 @@ describe("Ashes of War", () => {
     expect(build("R2")).toEqual([[[1430, 30, 45]]]);
   });
 
-  it("matches Unsheathe on a Nagakiba in game", () => {
-    // Nagakiba +25, one handed, on the NG+1 dummy (log 2026-11-28 16-34-57, four R1s and four R2s):
-    // the R1 1189 with 15 stance and 45 blood loss 28-29 frames after its press (27 into its
-    // animation; 28 here, 26), 27 stamina (the first R1, the log's first attack, cost none); the R2
-    // 1534 with 30 and 45, 32-33 after it (30-31 in; 32 here), 45 stamina. With L2 held, back in the
-    // stance 101 frames after the R1 (102 here) and 116 after the R2 (116). Rolls out (the roll's
-    // stamina) 64 after the R1 (64) and 76 after the R2 (76). Out of a fresh stance, an R1 pressed 13
-    // frames after L2 started 19 after it (not modeled: the stance's lead is the press's delay
-    // only). 10 FP an R1, 15 an R2 (not modeled)
-    const r1 = loggedOnNg1Dummy("Nagakiba", withFollowUp("Unsheathe", "R1"));
-    const r2 = loggedOnNg1Dummy("Nagakiba", withFollowUp("Unsheathe", "R2"));
-    const bleed = (steps: typeof r1.steps) =>
-      steps.map((step) => step.map((hit) => hit.status[AttackPowerType.BLEED]));
-    expect(r1.hits).toEqual([[[1189, 15]]]);
-    expect(bleed(r1.steps)).toEqual([[45]]);
-    expect(r1.stamina).toEqual([27]);
-    expect(r1.hitFrames).toEqual([[28]]);
-    expect(r1.cycles).toEqual([102]);
-    expect(r1.rolls).toEqual([64]);
-    expect(r2.hits).toEqual([[[1534, 30]]]);
-    expect(bleed(r2.steps)).toEqual([[45]]);
-    expect(r2.stamina).toEqual([45]);
-    expect(r2.hitFrames).toEqual([[32]]);
-    expect(r2.cycles).toEqual([116]);
-    expect(r2.rolls).toEqual([76]);
-  });
+  ng1DummyCases([
+    {
+      name: "Unsheathe on a Nagakiba",
+      note: "Nagakiba +25, one handed, on the NG+1 dummy (log 2026-11-28 16-34-57, four R1s and four R2s): the R1 1189 with 15 stance and 45 blood loss 28-29 frames after its press (27 into its animation; 28 here, 26), 27 stamina (the first R1, the log's first attack, cost none); the R2 1534 with 30 and 45, 32-33 after it (30-31 in; 32 here), 45 stamina. With L2 held, back in the stance 101 frames after the R1 (102 here) and 116 after the R2 (116). Rolls out (the roll's stamina) 64 after the R1 (64) and 76 after the R2 (76). Out of a fresh stance, an R1 pressed 13 frames after L2 started 19 after it (not modeled: the stance's lead is the press's delay only). 10 FP an R1, 15 an R2 (not modeled)",
+      weapon: "Nagakiba",
+      ash: { ash: "Unsheathe", followUp: "R1" },
+      status: [AttackPowerType.BLEED],
+      hits: [[[1189, 15, 45]]],
+      stamina: [27],
+      hitFrames: [[28]],
+      cycles: [102],
+      rolls: [64],
+      and: [
+        {
+          weapon: "Nagakiba",
+          ash: { ash: "Unsheathe", followUp: "R2" },
+          status: [AttackPowerType.BLEED],
+          hits: [[[1534, 30, 45]]],
+          stamina: [45],
+          hitFrames: [[32]],
+          cycles: [116],
+          rolls: [76],
+        },
+      ],
+    },
+  ]);
 
   it("matches Vacuum Slice in game", () => {
     // Tested in game on an Uchigatana +25 with 99 in every stat on the training dummy: the slash 385
@@ -6615,27 +6598,24 @@ describe("Ashes of War", () => {
     ]);
   });
 
-  it("matches Vacuum Slice on a Quality Watchdog's Greatsword in game", () => {
-    // On a Quality Watchdog's Greatsword +25, one handed, 99 in every stat on the NG+1 dummy, no
-    // buffs (log 2026-11-28 16-45-56): the slash 583 with 9 stance 74 frames after L2, the vacuum
-    // 1111 with 20 stance at 76, 26 stamina at 75. Re-used, its next animation started 146 frames
-    // after the first's (147 here), and hit 1 frame later in it (73 and 75); a roll after the
-    // re-use started 130 frames into its animation (128 here: 130 from the press)
-    const { hits, stamina, hitFrames, cycles, rolls } = loggedOnNg1Dummy(
-      "Watchdog's Quality Greatsword",
-      "Vacuum Slice",
-    );
-    expect(hits).toEqual([
-      [
-        [583, 9],
-        [1111, 20],
+  ng1DummyCases([
+    {
+      name: "Vacuum Slice on a Quality Watchdog's Greatsword",
+      note: "On a Quality Watchdog's Greatsword +25, one handed, 99 in every stat on the NG+1 dummy, no buffs (log 2026-11-28 16-45-56): the slash 583 with 9 stance 74 frames after L2, the vacuum 1111 with 20 stance at 76, 26 stamina at 75. Re-used, its next animation started 146 frames after the first's (147 here), and hit 1 frame later in it (73 and 75); a roll after the re-use started 130 frames into its animation (128 here: 130 from the press)",
+      weapon: "Watchdog's Quality Greatsword",
+      ash: "Vacuum Slice",
+      hits: [
+        [
+          [583, 9],
+          [1111, 20],
+        ],
       ],
-    ]);
-    expect(stamina).toEqual([26]);
-    expect(hitFrames).toEqual([[74, 76]]);
-    expect(cycles).toEqual([147]);
-    expect(rolls).toEqual([130]);
-  });
+      stamina: [26],
+      hitFrames: [[74, 76]],
+      cycles: [147],
+      rolls: [130],
+    },
+  ]);
 
   it("matches Wall of Sparks in game", () => {
     // Tested in game on a Firespark Perfume Bottle +25 with 99 in every stat on the training dummy:
@@ -6691,38 +6671,29 @@ describe("Ashes of War", () => {
     });
   });
 
-  it("matches Wall of Sparks on a Chilling Perfume Bottle in game", () => {
-    // On a Chilling Perfume Bottle +25, one handed, 99 in every stat on the NG+1 dummy, no buffs
-    // (log 2026-11-28 16-51-36, frames by wall clock): explosions of 249 with 1.2 stance and 30
-    // frost (2 to 4 a cast), sparks of 8 with 11 frost; frostbite (×1.2) made later ones 299 and
-    // 10. Tapped, it costs 20 stamina, its release (40001) starts 38 frames into its start (36
-    // here), the first explosion lands 137 frames after L2 (twice; 135 once when re-used), and a
-    // mashed roll started 100 frames into the release, 139 from the press (136 here); charged, it
-    // costs 30 and its explosions are the same (only the first wall's reach the dummy), the first
-    // landing 171 to 173 frames after L2 (174 here), and it's used again 214 frames after the last
-    // cast's animation started
-    const tapped = loggedOnNg1Dummy(
-      "Chilling Perfume Bottle",
-      withFollowUp("Wall of Sparks", "Uncharged"),
-    );
-    expect(tapped).toMatchObject({
-      hits: [[[249, 1.2]]],
+  ng1DummyCases([
+    {
+      name: "Wall of Sparks on a Chilling Perfume Bottle",
+      note: "On a Chilling Perfume Bottle +25, one handed, 99 in every stat on the NG+1 dummy, no buffs (log 2026-11-28 16-51-36, frames by wall clock): explosions of 249 with 1.2 stance and 30 frost (2 to 4 a cast), sparks of 8 with 11 frost; frostbite (×1.2) made later ones 299 and 10. Tapped, it costs 20 stamina, its release (40001) starts 38 frames into its start (36 here), the first explosion lands 137 frames after L2 (twice; 135 once when re-used), and a mashed roll started 100 frames into the release, 139 from the press (136 here); charged, it costs 30 and its explosions are the same (only the first wall's reach the dummy), the first landing 171 to 173 frames after L2 (174 here), and it's used again 214 frames after the last cast's animation started",
+      weapon: "Chilling Perfume Bottle",
+      ash: { ash: "Wall of Sparks", followUp: "Uncharged" },
+      status: [AttackPowerType.FROST],
+      hits: [[[249, 1.2, 30]]],
       stamina: [20],
       hitFrames: [[137]],
       rolls: [136],
-    });
-    expect(tapped.steps[0][0].status[AttackPowerType.FROST]).toBe(30);
-    const charged = loggedOnNg1Dummy(
-      "Chilling Perfume Bottle",
-      withFollowUp("Wall of Sparks", "Charged"),
-    );
-    expect(charged).toMatchObject({
-      hits: tapped.hits,
-      stamina: [30],
-      hitFrames: [[174]],
-      cycles: [214],
-    });
-  });
+      and: [
+        {
+          weapon: "Chilling Perfume Bottle",
+          ash: { ash: "Wall of Sparks", followUp: "Charged" },
+          hits: [[[249, 1.2]]],
+          stamina: [30],
+          hitFrames: [[174]],
+          cycles: [214],
+        },
+      ],
+    },
+  ]);
 
   it("matches Waves of Darkness in game", () => {
     // One chain entry. Tested in game on Great Stars +25 with 99 in every stat on the training dummy:
@@ -8466,23 +8437,19 @@ describe("Ashes of War", () => {
     expect(build.attackSteps!.map((step) => step.map((hit) => hit.stance))).toEqual([[12], [24]]);
   });
 
-  it("matches White Light Charge on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-04-42, +10, one handed, five casts of #1, two of
-    // #2): #1's swing 903 with 12 stance 58-59 frames into its animation (60 here from the press),
-    // 15 stamina and 10 FP; #2 78 frames into #1 with L2 pressed early (78), 80 when pressed late;
-    // L2 104 frames into #1 did nothing, as its first L2 window (76-98) had closed. #2's explosion
-    // 2167 with 24, 33 frames into its animation both times (35 here: it grows to 1.5 m over 0.06 s,
-    // HIT_TIME_FITS), 21 stamina and 25 FP; #1 again 109 frames into #2 (110). Rolled out of #1 88
-    // and 90 frames in, on B's release (88), and of #2 76-77 in, mashed (78)
-    const charge = loggedOnNg1Dummy("Ancient Meteoric Ore Greatsword", "Lion's Claw");
-    expect(charge).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "White Light Charge on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-04-42, +10, one handed, five casts of #1, two of #2): #1's swing 903 with 12 stance 58-59 frames into its animation (60 here from the press), 15 stamina and 10 FP; #2 78 frames into #1 with L2 pressed early (78), 80 when pressed late; L2 104 frames into #1 did nothing, as its first L2 window (76-98) had closed. #2's explosion 2167 with 24, 33 frames into its animation both times (35 here: it grows to 1.5 m over 0.06 s, HIT_TIME_FITS), 21 stamina and 25 FP; #1 again 109 frames into #2 (110). Rolled out of #1 88 and 90 frames in, on B's release (88), and of #2 76-77 in, mashed (78)",
+      weapon: "Ancient Meteoric Ore Greatsword",
+      ash: "Lion's Claw",
       hits: [[[903, 12]], [[2167, 24]]],
       hitFrames: [[60], [35]],
       stamina: [15, 21],
       cycles: [78, 110],
       rolls: [88, 78],
-    });
-  });
+    },
+  ]);
 
   it("matches The Queen's Black Flame in game", () => {
     // The Godslayer's Greatsword's skill, one chain. Tested in game at +10 with 99 in every stat on

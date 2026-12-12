@@ -313,6 +313,8 @@ export interface Ng1DummySpec {
   status?: AttackPowerType[] | "all";
   /** Whether the hits that do no damage (e.g. a roar's) are left out of the hits */
   skipNoDamage?: boolean;
+  /** Whether each hit's damage is rounded down before it's compared (as the game does) */
+  floorDamage?: boolean;
   /** Each hit as [damage, stance, ...status], in each step */
   hits?: unknown[][] | unknown[];
   /** Each hit's frames from the press, in each step (hitTimes, or the hits' times where there are none) */
@@ -452,7 +454,7 @@ function checkNg1Dummy(spec: Ng1DummySpec) {
         hits
           .filter((hit) => !spec.skipNoDamage || hit.damage > 0)
           .map((hit) => [
-            hit.damage,
+            spec.floorDamage ? Math.floor(hit.damage) : hit.damage,
             hit.stance,
             ...(spec.status === "all"
               ? [hit.status]
