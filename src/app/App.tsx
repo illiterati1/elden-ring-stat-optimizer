@@ -16,24 +16,15 @@ import {
   ThemeProvider,
   Typography,
 } from "@mui/material";
-import { allAttributes, AttackPowerType, type Attributes } from "../calculator/calculator.ts";
-import type { BuildResult } from "../optimizer/build.ts";
-import type { BuildRequest } from "../engine/types.ts";
-import type { Stats } from "../optimizer/startingClasses.ts";
-import theme from "./theme.ts";
-import { CloseIcon, useBackClosable, useTouch } from "./Details.tsx";
-import useAppState, { defaultAppState, statusSortBy } from "./useAppState.ts";
-import type { Weapon } from "../calculator/weapon.ts";
-import BuffSettings from "./BuffSettings.tsx";
-import ReportIssueDialog from "./ReportIssueDialog.tsx";
-import useBuildResults, { useDpsCurves } from "./useBuildResults.ts";
-import useStableArray from "./useStableArray.ts";
-import useStableObject from "./useStableObject.ts";
-import CharacterSettings from "./CharacterSettings.tsx";
-import SaveImport from "./SaveImport.tsx";
-import { toScenario } from "./scenario.ts";
-import { getScenarioLink, useScenarioLink } from "./scenarioLink.ts";
-import { useWebMcp } from "./webMcp.ts";
+import {
+  allAttributes,
+  AttackPowerType,
+  type Attributes,
+  type BuildResult,
+  type Stats,
+  type Weapon,
+  type AttackChoice,
+} from "../engine/types.ts";
 import {
   getAttributes,
   getChosenAshes,
@@ -44,7 +35,21 @@ import {
   getScadutreeBlessing,
   getUpgradeLevels,
   getValidSelectedWeapons,
-} from "./appRequests.ts";
+} from "./pageState.ts";
+import type { BuildRequest } from "../engine/types.ts";
+import theme from "./theme.ts";
+import { CloseIcon, useBackClosable, useTouch } from "./Details.tsx";
+import useAppState, { defaultAppState, statusSortBy } from "./useAppState.ts";
+import BuffSettings from "./BuffSettings.tsx";
+import ReportIssueDialog from "./ReportIssueDialog.tsx";
+import useBuildResults, { useDpsCurves } from "./useBuildResults.ts";
+import useStableArray from "./useStableArray.ts";
+import useStableObject from "./useStableObject.ts";
+import CharacterSettings from "./CharacterSettings.tsx";
+import SaveImport from "./SaveImport.tsx";
+import { toScenario } from "./scenario.ts";
+import { getScenarioLink, useScenarioLink } from "./scenarioLink.ts";
+import { useWebMcp } from "./webMcp.ts";
 import BuildSettings from "./BuildSettings.tsx";
 import TimingSettings from "./TimingSettings.tsx";
 import LimitSettings from "./LimitSettings.tsx";
@@ -121,7 +126,6 @@ import {
   withUpgradeLevel,
 } from "../engine/engine.ts";
 import type { AmmoItem, BuffItem, WeaponSummary } from "../engine/pageData.ts";
-import type { AttackChoice } from "./useMovesets.ts";
 
 /** No requests (the same array each time) */
 const noRequests: BuildRequest[] = [];

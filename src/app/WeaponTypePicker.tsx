@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Box, Button, Checkbox, FormControlLabel } from "@mui/material";
-import type { WeaponType } from "../calculator/calculator.ts";
+import type { WeaponType } from "../engine/types.ts";
 import {
   catalystTypes,
   compareWeaponTypes,

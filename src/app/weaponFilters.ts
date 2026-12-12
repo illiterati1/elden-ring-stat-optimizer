@@ -1,6 +1,4 @@
-import type { AttackPowerType } from "../calculator/attackPowerTypes.ts";
-import type { Attribute } from "../calculator/attributes.ts";
-import type { PhysicalType } from "../optimizer/defense.ts";
+import type { AttackPowerType, Attribute, PhysicalType } from "../engine/types.ts";
 
 /** Filters on the weapons calculated, from the weapon settings' Filters section */
 export interface WeaponFilters {

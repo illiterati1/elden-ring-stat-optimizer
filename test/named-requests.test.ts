@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import * as engine from "../src/engine/engine.ts";
-import type { BuildRequest, BuildResult } from "../src/optimizer/build.ts";
+import type { WeaponRequest, BuildResult } from "../src/engine/types.ts";
 import { toNamedRequest } from "./toNamedRequest.ts";
 import { FixtureWriter, differences, fixtureFiles, readFixtures } from "./fixtures.ts";
 
@@ -20,7 +20,7 @@ describe("requests with weapons by name", () => {
     // The generated requests (optimizer.jsonl.gz), whose weapons are the game data's (ranged ones with
     // their ammunition). (Saved with only the levels they use, as levelOverrides, so that can't tell
     // them from the optimizer tests' own weapons: those can't go by name.)
-    const records = readFixtures<{ label: string; request: BuildRequest; result: BuildResult }>(
+    const records = readFixtures<{ label: string; request: WeaponRequest; result: BuildResult }>(
       fixtureFiles.optimizer,
     );
     expect(records.length).toBeGreaterThan(count);
@@ -40,7 +40,7 @@ describe("requests with weapons by name", () => {
   });
 
   it("throw for a weapon name that isn't the game data's", () => {
-    const [{ request }] = readFixtures<{ request: BuildRequest }>(fixtureFiles.optimizer);
+    const [{ request }] = readFixtures<{ request: WeaponRequest }>(fixtureFiles.optimizer);
     expect(() => engine.optimizeBuildNamed({ ...toNamedRequest(request), weapon: "Nope" })).toThrow(
       "no weapon named Nope",
     );

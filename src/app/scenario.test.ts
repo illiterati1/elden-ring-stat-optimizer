@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { AttackPowerType } from "../calculator/attackPowerTypes.ts";
-import { WeaponType } from "../calculator/calculator.ts";
-import { startingClasses } from "../optimizer/startingClasses.ts";
+import { AttackPowerType, WeaponType } from "../engine/types.ts";
+import { startingClasses } from "../engine/constants.ts";
 import { getPageData } from "../engine/pageData.ts";
 import { fromScenario, toScenario, type ScenarioData, type ScenarioSettings } from "./scenario.ts";
 import { getScenarioQuery, readScenarioQuery } from "./scenarioLink.ts";

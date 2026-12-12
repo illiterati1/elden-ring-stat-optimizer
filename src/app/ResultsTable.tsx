@@ -29,10 +29,17 @@ import {
   Typography,
   alpha,
 } from "@mui/material";
-import { allAttributes, type AttackPowerType, type Attributes } from "../calculator/calculator.ts";
-import type { AttackResultHit, BuildResult, StepTimes } from "../optimizer/build.ts";
-import { getStatLabel, type Stats } from "../optimizer/startingClasses.ts";
-import type { ScalingSource } from "../optimizer/optimizer.ts";
+import {
+  allAttributes,
+  type AttackPowerType,
+  type Attributes,
+  type AttackResultHit,
+  type BuildResult,
+  type StepTimes,
+  type Stats,
+  type ScalingSource,
+} from "../engine/types.ts";
+import { getStatLabel } from "./uiUtils.ts";
 import { damageTypeLabels, limitReasonLabels, physicalTypeLabels, statusTypes } from "./uiUtils.ts";
 import {
   getChainTimes,

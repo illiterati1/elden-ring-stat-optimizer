@@ -1,11 +1,6 @@
 import { memo } from "react";
 import { Box, Button, Checkbox, FormControlLabel, Typography } from "@mui/material";
-import {
-  allDamageTypes,
-  allEnemyTypes,
-  AttackPowerType,
-  type EnemyType,
-} from "../calculator/calculator.ts";
+import { allDamageTypes, allEnemyTypes, AttackPowerType, type EnemyType } from "../engine/types.ts";
 import NumberTextField from "./NumberTextField.tsx";
 import EnemyPicker from "./EnemyPicker.tsx";
 import Section from "./Section.tsx";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { packAllocations } from "../optimizer/allocations.ts";
-import type { BuildResult } from "../optimizer/build.ts";
+import { packAllocations } from "../engine/allocations.ts";
+import type { BuildResult } from "../engine/types.ts";
 import {
   getAllocationAtLevel,
   getAttacksToBreak,

@@ -8,16 +8,21 @@ import * as wasm from "../../crates/er-calc-wasm/pkg/er_calc_wasm.js";
 // (imported here, not when initEngine runs, so the page's first render doesn't wait for one more
 // file before it fetches the WASM)
 import wasmUrl from "../../crates/er-calc-wasm/pkg/er_calc_wasm_bg.wasm?url";
-import type { BuildRequest, BuildResult } from "../optimizer/build.ts";
-import type { Stats } from "../optimizer/startingClasses.ts";
-import type { Weapon } from "../calculator/weapon.ts";
-import type { EnemySettings } from "../app/useEnemies.ts";
+import type {
+  AttackPowerType,
+  Attribute,
+  Attributes,
+  BuildRequest,
+  BuildResult,
+  EnemySettings,
+  Stats,
+  Weapon,
+  WeaponRequest,
+} from "./types.ts";
 import type { NamedRequest } from "../optimizer/worker.ts";
 import type { RequestState } from "../app/rustRequests.ts";
 import type { GameConstants } from "./constants.ts";
 import type { PageData } from "./pageData.ts";
-import type { Attribute, Attributes } from "../calculator/attributes.ts";
-import type { AttackPowerType } from "../calculator/attackPowerTypes.ts";
 import type { WeaponFilters } from "../app/weaponFilters.ts";
 
 let started: Promise<void> | undefined;
@@ -99,6 +104,15 @@ export const withUpgradeLevel = (
   name: string,
   regularUpgradeLevel: number,
 ): string => wasm.withUpgradeLevel(weapon, name, regularUpgradeLevel);
+
+/**
+ * The picked attacks that are choices, each once: a riposte the picked enemy can't take becomes one
+ * it can
+ */
+export const getChosenAttacks = (
+  savedAttacks: readonly string[],
+  attackChoices: readonly string[],
+): string[] => wasm.getChosenAttacks([...savedAttacks], [...attackChoices]);
 
 // Game data needed (throw "game data not loaded" before loadEngineData)
 
@@ -183,6 +197,14 @@ export const passesFilters = (request: NamedRequest, filters: WeaponFilters): bo
 export const getRequestTypes = (request: NamedRequest): Set<AttackPowerType> =>
   new Set(Array.from(wasm.getRequestTypes(request)) as AttackPowerType[]);
 
+/**
+ * A not applicable result saying what went wrong, for a request (weapons by name) that couldn't be
+ * calculated
+ * @throws if the request can't be read or its weapons found
+ */
+export const getErrorResult = (request: BuildRequest, error: string): BuildResult =>
+  wasm.getErrorResult(request, error) as BuildResult;
+
 /** Optimizes a request whose weapons are named, looked up in the game data */
 export const optimizeBuildNamed = (request: NamedRequest): BuildResult =>
   wasm.optimizeBuildNamed(request) as BuildResult;
@@ -190,5 +212,5 @@ export const optimizeBuildNamed = (request: NamedRequest): BuildResult =>
 // No game data needed: the request carries its weapons
 
 /** Optimizes a request with its weapons */
-export const optimizeBuild = (request: BuildRequest): BuildResult =>
+export const optimizeBuild = (request: WeaponRequest): BuildResult =>
   wasm.optimizeBuild(request) as BuildResult;

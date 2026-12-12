@@ -5,15 +5,18 @@ import {
   type Attribute,
   type EnemyType,
   type WeaponType,
-} from "../calculator/calculator.ts";
-import type { CriticalEffects } from "../optimizer/build.ts";
-import type { Defense } from "../optimizer/defense.ts";
-import type { Objective } from "../optimizer/optimizer.ts";
-import type { AttackChoice } from "./useMovesets.ts";
-import type { StackTier } from "./useBuffs.ts";
+  type CriticalEffects,
+  type Defense,
+  type Objective,
+  type AttackChoice,
+  type StackTier,
+  type StartingClassName,
+  type Stats,
+  allPhysicalTypes,
+  type PhysicalType,
+} from "../engine/types.ts";
 import { defaultWeaponFilters, type WeaponFilters } from "./weaponFilters.ts";
 import { isPin, type Pin } from "./pins.ts";
-import type { StartingClassName, Stats } from "../optimizer/startingClasses.ts";
 import { ashAttack, fixedSkillsChoice, startingClasses } from "../engine/constants.ts";
 
 /** The least equip weight there can be with the Blue Dancer Charm on: the charm's own */
@@ -60,7 +63,6 @@ export type DamageTypeDefenses = Record<
   Defense
 >;
 
-import { allPhysicalTypes, type PhysicalType } from "../optimizer/defense.ts";
 export { allPhysicalTypes, type PhysicalType };
 
 export interface TooltipTimings {

@@ -433,6 +433,31 @@ export function getCharacterLevel(stats) {
 }
 
 /**
+ * The picked attacks that are choices: a riposte the picked enemy can't take becomes one it can
+ * (TS `getChosenAttacks`)
+ * @param {string[]} saved_attacks
+ * @param {string[]} attack_choices
+ * @returns {string[]}
+ */
+export function getChosenAttacks(saved_attacks, attack_choices) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayJsValueToWasm0(saved_attacks, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayJsValueToWasm0(attack_choices, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__externref_drop_slice(ptr1, len1); wasm.__wbindgen_free(ptr1, len1 * 4, 4); }
+        if (ptr0) { wasm.__externref_drop_slice(ptr0, len0); wasm.__wbindgen_free(ptr0, len0 * 4, 4); }
+        throw e;
+    }
+    const ret = wasm.getChosenAttacks(ptr0, len0, ptr1, len1);
+    var v3 = getArrayJsValueFromWasm0(ret[0], ret[1]);
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v3;
+}
+
+/**
  * The game constants the page reads (er_calc `GameConstants`: starting classes, maximum levels,
  * attack lists…); no game data needed
  * @returns {any}
@@ -544,6 +569,24 @@ export function getEnemyStats(area_name, enemy_key, ng_plus, radahn_beaten) {
 export function getEquipWeightRate(weight) {
     const ret = wasm.getEquipWeightRate(weight);
     return ret;
+}
+
+/**
+ * A not applicable result saying what went wrong, for a request with its weapons by name
+ * (resolve_request) the worker couldn't calculate (TS `getErrorResult`). Throws if the request
+ * can't be read or its weapon found.
+ * @param {any} request
+ * @param {string} error
+ * @returns {any}
+ */
+export function getErrorResult(request, error) {
+    const ptr0 = passStringToWasm0(error, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.getErrorResult(request, ptr0, len0);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
 }
 
 /**
@@ -794,18 +837,6 @@ export function getUsableAshChoices(state) {
  */
 export function getWeaponAttacks(weapon, options) {
     const ret = wasm.getWeaponAttacks(weapon, options);
-    if (ret[2]) {
-        throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-}
-
-/**
- * The decoded weapons, as decodeRegulationData gives them (for tests)
- * @returns {any}
- */
-export function getWeapons() {
-    const ret = wasm.getWeapons();
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }

@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as engine from "../engine/engine.ts";
-import type { Weapon } from "../calculator/weapon.ts";
+import type { Weapon } from "../engine/types.ts";
 import type { BuildRequest } from "../engine/types.ts";
 import { weaponTypeAmmoClasses } from "../engine/constants.ts";
 import { getPageData } from "../engine/pageData.ts";

@@ -39,11 +39,11 @@ use er_calc::requests::weapon_requests::{
     get_ammo_offhand_effects, powerstances_with, with_grip, with_upgrade_level_on_scale, RowChoice,
 };
 use er_calc::requests::{
-    get_attack_choices, get_offhand_buff_choices, get_offhand_weapon_data, get_usable_ash_choices, GameData,
-    RequestBuilder, RequestState,
+    get_attack_choices, get_chosen_attacks, get_offhand_buff_choices, get_offhand_weapon_data, get_usable_ash_choices,
+    GameData, RequestBuilder, RequestState,
 };
 use er_calc::weapon::{get_level_attack, get_level_scaling};
-use er_calc::{get_weapon_attack, Attribute, Attributes, ByType, Weapon, WeaponAttackOptions};
+use er_calc::{get_weapon_attack, Attribute, Attributes, ByType, CalcError, Weapon, WeaponAttackOptions};
 use js_sys::{Array, Float64Array, Reflect};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
@@ -151,12 +151,6 @@ pub fn with_upgrade_level_js(weapon: JsValue, name: &str, regular_upgrade_level:
         name,
         regular_upgrade_level,
     ))
-}
-
-/// The decoded weapons, as decodeRegulationData gives them (for tests)
-#[wasm_bindgen(js_name = getWeapons)]
-pub fn get_weapons() -> Result<JsValue, JsError> {
-    to_js(&game_data()?.weapons)
 }
 
 /// getAttackData for the weapon with this name, or this weapon (TS `getAttackData`): the attack's
@@ -460,6 +454,13 @@ pub fn get_attack_choices_js(state: JsValue) -> Result<Vec<String>, JsError> {
     Ok(get_attack_choices(&data, &state))
 }
 
+/// The picked attacks that are choices: a riposte the picked enemy can't take becomes one it can
+/// (TS `getChosenAttacks`)
+#[wasm_bindgen(js_name = getChosenAttacks)]
+pub fn get_chosen_attacks_js(saved_attacks: Vec<String>, attack_choices: Vec<String>) -> Vec<String> {
+    get_chosen_attacks(&saved_attacks, &attack_choices)
+}
+
 /// The Ash of War picker's choices for the state's picked weapons (TS `getUsableAshChoices`):
 /// `[{value, label}]`
 #[wasm_bindgen(js_name = getUsableAshChoices)]
@@ -720,6 +721,15 @@ pub fn optimize_build_cached(request: JsValue) -> Result<JsValue, JsError> {
         get_error_result(&request, &error)
     });
     result_to_js(result)
+}
+
+/// A not applicable result saying what went wrong, for a request with its weapons by name
+/// (resolve_request) the worker couldn't calculate (TS `getErrorResult`). Throws if the request
+/// can't be read or its weapon found.
+#[wasm_bindgen(js_name = getErrorResult)]
+pub fn get_error_result_js(request: JsValue, error: &str) -> Result<JsValue, JsError> {
+    let request = resolve_request(request)?;
+    result_to_js(get_error_result(&request, &CalcError(error.to_owned())))
 }
 
 /// A result with its curve's values and dps as Float64Arrays, as the TS has them (so they move from

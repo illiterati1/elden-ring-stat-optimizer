@@ -1,4 +1,4 @@
-import type { Stats } from "../optimizer/startingClasses.ts";
+import type { Stats } from "../engine/types.ts";
 
 /**
  * Reads characters from an Elden Ring save file (ER0000.sl2). The PC save is a BND4 container

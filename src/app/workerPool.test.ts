@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { BuildResult } from "../optimizer/build.ts";
+import type { BuildResult } from "../engine/types.ts";
 import type { BuildRequest } from "../engine/types.ts";
 import type {
   DpsCurveRequest,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { WeaponType } from "../calculator/weaponTypes.ts";
+import { WeaponType } from "../engine/types.ts";
+import { ashAttack } from "../engine/constants.ts";
 import type { BuildRequest } from "../engine/types.ts";
 import { findWeapon } from "../engine/engine.ts";
 import { getPageData } from "../engine/pageData.ts";
@@ -27,7 +28,6 @@ import {
   type Pin,
   type PinSettings,
 } from "./pins.ts";
-import { ashAttack } from "./useAshes.ts";
 import { defaultAppState, type AppState } from "./useAppState.ts";
 
 const hasWeapon = (name: string) => findWeapon(name) !== undefined;

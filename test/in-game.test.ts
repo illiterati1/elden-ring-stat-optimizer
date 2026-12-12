@@ -1,15 +1,21 @@
 import { describe, expect, it } from "vitest";
-import type { Attributes, Weapon } from "../src/calculator/calculator.ts";
+import type {
+  Attributes,
+  Weapon,
+  Limits,
+  AmmoGroup,
+  AttackChoice,
+  ChainLimit,
+  Buff,
+  Ashes,
+  AttackData,
+  BuffEffect,
+  WeaponRequest,
+  EnemyArea,
+  OptimizeOptions,
+} from "../src/engine/types.ts";
 import { getTypedBuffs, groupBuffsByKind } from "../src/app/buffListing.tsx";
 import { getPageData } from "../src/engine/pageData.ts";
-import type { Limits } from "../src/optimizer/limits.ts";
-import type { AmmoGroup } from "../src/app/useAmmo.ts";
-import type { AttackChoice, ChainLimit } from "../src/app/useMovesets.ts";
-import type { Buff } from "../src/app/useBuffs.ts";
-import type { Ashes } from "../src/app/useAshes.ts";
-import type { AttackData, BuffEffect, BuildRequest } from "../src/optimizer/build.ts";
-import type { EnemyArea } from "../src/app/useEnemies.ts";
-import type { OptimizeOptions } from "../src/optimizer/optimizer.ts";
 import {
   allAttributes,
   allDamageTypes,
@@ -1457,7 +1463,7 @@ describe("attacks", () => {
         maxLevels = 0,
         ...options
       }: Partial<
-        Pick<BuildRequest, "castingRequirements" | "meetRequirements" | "catalystUpgradeLevel">
+        Pick<WeaponRequest, "castingRequirements" | "meetRequirements" | "catalystUpgradeLevel">
       > & {
         attributes?: Attributes;
         maxLevels?: number;
@@ -2454,7 +2460,7 @@ describe("Ashes of War", () => {
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return result.attack;
     };
-    const build = (ash: string, buffs: BuffEffect[] = [], options: Partial<BuildRequest> = {}) =>
+    const build = (ash: string, buffs: BuffEffect[] = [], options: Partial<WeaponRequest> = {}) =>
       optimizeBuild({
         weapon,
         buffs,
@@ -18016,7 +18022,7 @@ describe("Ashes of War", () => {
 
   it("matches Torch Attack two handed in game", () => {
     // Torches' built-in skill (the Sentry's Torch's fixed one). Two handed, L2 does the torch's two
-    // handed R2 chain (useAshes.ts movesetSkills). Tested in game with er-logger (log 2026-11-28
+    // handed R2 chain (the engine's MovesetSkill). Tested in game with er-logger (log 2026-11-28
     // 16-00-34) on a Torch +0 two handed, 99 in every stat, on the NG+1 dummy, three chains: each step
     // 91 with 12.65 stance and 16 stamina, #1's stamina 19-20 frames into its animation and its hit
     // 20-21 (20 here), #2's 24 and 24-25 (24). L2 held 82 frames still released it tapped. #1's
@@ -18516,7 +18522,7 @@ describe("Ashes of War", () => {
       return {
         hits: hits[0],
         bleed: steps[0].map((hit) => Math.floor(hit.status[AttackPowerType.BLEED]!)),
-        stamina: stamina[0],
+        stamina: stamina?.[0],
         hitFrames: hitFrames[0],
       };
     };
@@ -20857,7 +20863,7 @@ describe("enemy types", () => {
   const ammo: AmmoGroup[] = gameAmmo();
   const damage = (
     weapon: Weapon,
-    enemyTypes: BuildRequest["enemyTypes"],
+    enemyTypes: WeaponRequest["enemyTypes"],
     buffs: BuffEffect[] = [],
   ) =>
     optimizeBuild({

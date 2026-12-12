@@ -41,11 +41,15 @@
 import { readFileSync } from "node:fs";
 // (first: the modules below read the game constants from the engine when they load)
 import "../test/setupEngine.ts";
-import type { Attributes } from "../src/calculator/calculator.ts";
-import type { Weapon } from "../src/calculator/weapon.ts";
-import type { AttackData, CriticalEffects, StepTimes } from "../src/optimizer/build.ts";
-import type { AttackName } from "../src/app/useMovesets.ts";
-import type { Enemy } from "../src/app/useEnemies.ts";
+import type {
+  Attributes,
+  Weapon,
+  AttackData,
+  CriticalEffects,
+  StepTimes,
+  AttackName,
+  Enemy,
+} from "../src/engine/types.ts";
 import type { SaveItems } from "../src/app/saveImport.ts";
 import { allAttacks, maxSpecialUpgradeLevel } from "../src/engine/constants.ts";
 import { getPageData } from "../src/engine/pageData.ts";
@@ -347,7 +351,8 @@ function predict(
       Number(option(`--${name}`) ?? stat),
     ]),
   ) as Attributes;
-  // A powerstance attack's left hand hits with the off hand weapon, as weaponRequests.ts does
+  // A powerstance attack's left hand hits with the off hand weapon, as request building does
+  // (crates/er-calc requests/weapon_requests.rs)
   const offhand = label.startsWith("Powerstance") && usesOffhand ? left : undefined;
   const result = optimizeBuild({
     weapon,

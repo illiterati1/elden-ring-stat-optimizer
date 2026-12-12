@@ -129,6 +129,12 @@ export function getBuffStats(buff_keys: string[]): any;
 export function getCharacterLevel(stats: any): number;
 
 /**
+ * The picked attacks that are choices: a riposte the picked enemy can't take becomes one it can
+ * (TS `getChosenAttacks`)
+ */
+export function getChosenAttacks(saved_attacks: string[], attack_choices: string[]): string[];
+
+/**
  * The game constants the page reads (er_calc `GameConstants`: starting classes, maximum levels,
  * attack lists…); no game data needed
  */
@@ -160,6 +166,13 @@ export function getEnemyStats(area_name: string, enemy_key: string, ng_plus: num
  * The equip load's damage multiplier for the Blue Dancer Charm (TS `getEquipWeightRate`)
  */
 export function getEquipWeightRate(weight: number): number;
+
+/**
+ * A not applicable result saying what went wrong, for a request with its weapons by name
+ * (resolve_request) the worker couldn't calculate (TS `getErrorResult`). Throws if the request
+ * can't be read or its weapon found.
+ */
+export function getErrorResult(request: any, error: string): any;
 
 /**
  * Percentage of max HP damage over all its ticks, each rounded down (TS `getHpDamage`)
@@ -248,11 +261,6 @@ export function getUsableAshChoices(state: any): any;
  * …}`), so the weapon is converted once
  */
 export function getWeaponAttacks(weapon: any, options: any): any;
-
-/**
- * The decoded weapons, as decodeRegulationData gives them (for tests)
- */
-export function getWeapons(): any;
 
 /**
  * Reads public/game-data.rkyv's bytes (`npm run data:rkyv`) and keeps the game data for the
@@ -368,12 +376,14 @@ export interface InitOutput {
     readonly getBuffEffects: (a: any, b: number, c: number) => [number, number, number];
     readonly getBuffStats: (a: number, b: number) => [number, number, number];
     readonly getCharacterLevel: (a: any) => [number, number, number];
+    readonly getChosenAttacks: (a: number, b: number, c: number, d: number) => [number, number];
     readonly getConstants: () => [number, number, number];
     readonly getDamage: (a: number, b: number, c: any, d: any) => [number, number, number];
     readonly getDamageAfterDefense: (a: number, b: any, c: number, d: number) => [number, number, number];
     readonly getEnemySettings: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly getEnemyStats: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly getEquipWeightRate: (a: number) => number;
+    readonly getErrorResult: (a: any, b: number, c: number) => [number, number, number];
     readonly getHpDamage: (a: any, b: number, c: number, d: number) => [number, number, number];
     readonly getHpStops: (a: number, b: number) => [number, number, number, number];
     readonly getLevelAttack: (a: any, b: number) => [number, number, number];
@@ -390,7 +400,6 @@ export interface InitOutput {
     readonly getUpkeepAtDex: (a: any, b: number) => [number, number, number];
     readonly getUsableAshChoices: (a: any) => [number, number, number];
     readonly getWeaponAttacks: (a: any, b: any) => [number, number, number];
-    readonly getWeapons: () => [number, number, number];
     readonly loadGameData: (a: number, b: number) => [number, number];
     readonly optimizeAttributes: (a: any) => [number, number, number];
     readonly optimizeBuild: (a: any, b: number) => [number, number, number];

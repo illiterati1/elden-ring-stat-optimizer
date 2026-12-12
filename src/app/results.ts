@@ -1,7 +1,11 @@
-import type { AttackPowerType } from "../calculator/calculator.ts";
-import type { Attribute } from "../calculator/attributes.ts";
-import { getAllocation, getAllocationCount } from "../optimizer/allocations.ts";
-import type { BuildResult, StepTimes, ValueCurve } from "../optimizer/build.ts";
+import type {
+  AttackPowerType,
+  Attribute,
+  BuildResult,
+  StepTimes,
+  ValueCurve,
+} from "../engine/types.ts";
+import { getAllocation, getAllocationCount } from "../engine/allocations.ts";
 import type { BuildRequest } from "../engine/types.ts";
 import type { AppState, SortBy } from "./useAppState.ts";
 import type { TopN } from "./workerPool.ts";

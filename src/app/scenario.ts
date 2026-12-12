@@ -3,11 +3,19 @@
  * than by ID, for share links and agents. Display preferences (columns, chart, pins, tooltips) aren't
  * part of it.
  */
-import { AttackPowerType } from "../calculator/attackPowerTypes.ts";
-import { allAttributes } from "../calculator/attributes.ts";
-import { allEnemyTypes, type EnemyType } from "../calculator/weapon.ts";
-import type { Objective } from "../optimizer/optimizer.ts";
-import { allStats, type StartingClassName, type Stats } from "../optimizer/startingClasses.ts";
+import {
+  AttackPowerType,
+  allAttributes,
+  allEnemyTypes,
+  type EnemyType,
+  type Objective,
+  allStats,
+  type StartingClassName,
+  type Stats,
+  type StackTier,
+  type EnemySettings,
+  type AttackChoice,
+} from "../engine/types.ts";
 import type { WeaponFilters } from "./weaponFilters.ts";
 import {
   affinityOptions,
@@ -29,9 +37,6 @@ import {
   type PhysicalType,
   type SortBy,
 } from "./useAppState.ts";
-import type { StackTier } from "./useBuffs.ts";
-import type { EnemySettings } from "./useEnemies.ts";
-import type { AttackChoice } from "./useMovesets.ts";
 import {
   allAttacks,
   fixedSkillsChoice,

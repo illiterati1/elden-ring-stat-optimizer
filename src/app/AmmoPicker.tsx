@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Box, Button, Checkbox, FormControlLabel } from "@mui/material";
-import type { AmmoClass } from "./useAmmo.ts";
+import type { AmmoClass } from "../engine/types.ts";
 import type { AmmoItem } from "../engine/pageData.ts";
 import { ammoClassLabels } from "../engine/constants.ts";
 

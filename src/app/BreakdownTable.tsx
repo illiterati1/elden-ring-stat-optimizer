@@ -1,8 +1,7 @@
 import { memo } from "react";
 import { Box, Table, TableBody, TableCell, TableHead, TableRow } from "@mui/material";
-import { allAttributes } from "../calculator/calculator.ts";
-import type { BreakdownRow } from "../optimizer/optimizer.ts";
-import { getStatLabel } from "../optimizer/startingClasses.ts";
+import { allAttributes, type BreakdownRow } from "../engine/types.ts";
+import { getStatLabel } from "./uiUtils.ts";
 import { damageTypeIcons, damageTypeLabels } from "./uiUtils.ts";
 
 interface Props {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { startingClasses } from "../optimizer/startingClasses.ts";
+import { startingClasses } from "../engine/constants.ts";
 import { getPageData } from "../engine/pageData.ts";
 import type { ScenarioData } from "./scenario.ts";
 import { defaultAppState, type AppState } from "./useAppState.ts";

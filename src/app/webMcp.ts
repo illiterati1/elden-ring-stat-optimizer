@@ -5,10 +5,8 @@
  * and the display preferences a view, which only agents use.
  */
 import { useEffect, useRef, useState } from "react";
-import type { AttackPowerType } from "../calculator/attackPowerTypes.ts";
-import type { BuildResult } from "../optimizer/build.ts";
+import { type AttackPowerType, type BuildResult, allStats, type Stats } from "../engine/types.ts";
 import type { BuildRequest } from "../engine/types.ts";
-import { allStats, type Stats } from "../optimizer/startingClasses.ts";
 import {
   getDamagePerStamina,
   getRequestKey,

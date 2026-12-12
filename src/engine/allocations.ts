@@ -1,4 +1,4 @@
-import { allAttributes, type Attributes } from "../calculator/attributes.ts";
+import { allAttributes, type Attributes } from "./types.ts";
 
 const width = allAttributes.length;
 

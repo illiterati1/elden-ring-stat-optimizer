@@ -1,6 +1,6 @@
 import type { BuildRequest } from "../engine/types.ts";
-import { allStats, getStatLabel, type Stats } from "../optimizer/startingClasses.ts";
-import { AttackPowerType } from "../calculator/calculator.ts";
+import { allStats, type Stats, AttackPowerType } from "../engine/types.ts";
+import { getStatLabel } from "./uiUtils.ts";
 import { affinityOptions, objectiveOptions } from "./uiUtils.ts";
 import type { AppState } from "./useAppState.ts";
 import { ashAttack } from "../engine/constants.ts";

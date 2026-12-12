@@ -18,7 +18,7 @@ import {
   type BuffSetup,
   type UpdateAppState,
 } from "./useAppState.ts";
-import type { ArmorSlot, BuffKind, BuffType } from "./useBuffs.ts";
+import type { ArmorSlot, BuffKind, BuffType } from "../engine/types.ts";
 import type { BuffItem, WeaponSummary } from "../engine/pageData.ts";
 import { buffsConflict, getHpStops, getSpellScalingAttribute } from "../engine/engine.ts";
 import {

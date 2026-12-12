@@ -3,7 +3,7 @@
  * state with some settings changed
  */
 import { describe, expect, it } from "vitest";
-import { AttackPowerType } from "../calculator/attackPowerTypes.ts";
+import { AttackPowerType } from "../engine/types.ts";
 import * as engine from "../engine/engine.ts";
 import { getPageData } from "../engine/pageData.ts";
 import { parseRequests, type RawRequests } from "./rustRequests.ts";

@@ -3,7 +3,7 @@
  * optimizer's results worked out on Node workers when asked for (the page's job in WebMCP)
  */
 import { readFileSync } from "node:fs";
-import type { BuildResult } from "../src/optimizer/build.ts";
+import type { BuildResult } from "../src/engine/types.ts";
 import type { BuildRequest } from "../src/engine/types.ts";
 import { loadRustRequestsSync, RustRequestBuilder } from "../src/app/rustRequests.ts";
 import { getPageData, type PageData } from "../src/engine/pageData.ts";

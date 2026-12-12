@@ -4,10 +4,7 @@
  * their labels and descriptions. Items are the old TS types with these extras, so code written for
  * those still type-checks.
  */
-import type { Weapon } from "../calculator/weapon.ts";
-import type { AmmoGroup } from "../app/useAmmo.ts";
-import type { Buff } from "../app/useBuffs.ts";
-import type { Enemy, EnemyArea } from "../app/useEnemies.ts";
+import type { Weapon, AmmoGroup, Buff, Enemy, EnemyArea } from "./types.ts";
 import { getPageDataJs } from "./engine.ts";
 
 /** What the page reads of a weapon */

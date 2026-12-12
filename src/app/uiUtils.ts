@@ -1,7 +1,12 @@
-import type { PhysicalType } from "../optimizer/defense.ts";
-import { AttackPowerType, WeaponType } from "../calculator/calculator.ts";
-import type { Objective } from "../optimizer/optimizer.ts";
-import type { LimitReason } from "../optimizer/limits.ts";
+import {
+  AttackPowerType,
+  WeaponType,
+  type Attribute,
+  type LimitReason,
+  type Objective,
+  type PhysicalType,
+  type Stat,
+} from "../engine/types.ts";
 import standardAffinityIcon from "./img/standardAffinity.webp";
 import heavyAffinityIcon from "./img/heavyAffinity.webp";
 import keenAffinityIcon from "./img/keenAffinity.webp";
@@ -114,6 +119,27 @@ export const physicalTypeLabels: Record<PhysicalType, string> = {
   strike: "Strike",
   pierce: "Pierce",
 };
+
+export function getStatLabel(stat: Stat | Attribute) {
+  switch (stat) {
+    case "vig":
+      return "Vigor";
+    case "min":
+      return "Mind";
+    case "end":
+      return "Endurance";
+    case "str":
+      return "Strength";
+    case "dex":
+      return "Dexterity";
+    case "int":
+      return "Intelligence";
+    case "fai":
+      return "Faith";
+    case "arc":
+      return "Arcane";
+  }
+}
 
 /**
  * Weapon types in the order the game lists them (also the motion value sheet's order). Dual

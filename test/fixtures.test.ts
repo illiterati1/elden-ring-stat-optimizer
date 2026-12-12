@@ -6,8 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import * as wasm from "../crates/er-calc-wasm/pkg/er_calc_wasm.js";
-import type { Weapon } from "../src/calculator/calculator.ts";
-import type { BuildRequest } from "../src/optimizer/build.ts";
+import type { Weapon, WeaponRequest } from "../src/engine/types.ts";
 import { FixtureWriter, differences, fixtureFiles, readFixtures } from "./fixtures.ts";
 import { toNamedRequest } from "./toNamedRequest.ts";
 
@@ -36,7 +35,7 @@ function check<T extends { label: string }>(records: T[], compare: (record: T) =
   expect(found).toEqual([]);
 }
 
-type BuildRecord = { label: string; request: BuildRequest; result: unknown };
+type BuildRecord = { label: string; request: WeaponRequest; result: unknown };
 
 const compareBuild = ({ request, result }: BuildRecord) =>
   differences(

@@ -15,10 +15,13 @@ import {
   ToggleButtonGroup,
   Typography,
 } from "@mui/material";
-import type { Objective } from "../optimizer/optimizer.ts";
-import { allAttributes } from "../calculator/attributes.ts";
-import { allPhysicalTypes } from "../optimizer/defense.ts";
-import { getStatLabel } from "../optimizer/startingClasses.ts";
+import {
+  allAttributes,
+  allPhysicalTypes,
+  type AttackName,
+  type Objective,
+} from "../engine/types.ts";
+import { getStatLabel } from "./uiUtils.ts";
 import Section from "./Section.tsx";
 import type { AppState, Grip, UpdateAppState } from "./useAppState.ts";
 import {
@@ -31,7 +34,6 @@ import {
 import { countActiveFilters, type WeaponFilters } from "./weaponFilters.ts";
 import WeaponTypePicker from "./WeaponTypePicker.tsx";
 import NumberTextField from "./NumberTextField.tsx";
-import type { AttackName } from "./useMovesets.ts";
 import AffinityPicker from "./AffinityPicker.tsx";
 import AmmoPicker from "./AmmoPicker.tsx";
 import OffhandPicker from "./OffhandPicker.tsx";

@@ -1,4 +1,4 @@
-import type { StartingClassName, Stats } from "../optimizer/startingClasses.ts";
+import type { StartingClassName, Stats } from "../engine/types.ts";
 import { weaponSlots, type SaveCharacter, type WeaponSlot } from "./saveFile.ts";
 import type { AppState, Grip } from "./useAppState.ts";
 import { fixedSkillsChoice, maxNgPlus, maxSpecialUpgradeLevel } from "../engine/constants.ts";

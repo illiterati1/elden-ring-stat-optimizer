@@ -1,4 +1,4 @@
-import type { AttackResultHit } from "../optimizer/build.ts";
+import type { AttackResultHit } from "../engine/types.ts";
 
 /**
  * The results table's hits cell text, e.g. "312 | 315 | 150 + 160". The workers send this instead

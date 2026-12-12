@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AttackPowerType } from "../calculator/attackPowerTypes.ts";
-import type { AttackDataHit } from "../optimizer/build.ts";
+import { AttackPowerType, type AttackDataHit } from "../engine/types.ts";
 import type { BuildRequest } from "../engine/types.ts";
 import { findWeapon, getRequestTypes, passesFilters } from "../engine/engine.ts";
 import { defaultWeaponFilters, type WeaponFilters } from "./weaponFilters.ts";

@@ -1,5 +1,5 @@
 import { Box, Typography } from "@mui/material";
-import type { BuffKind, BuffType } from "./useBuffs.ts";
+import type { BuffKind, BuffType } from "../engine/types.ts";
 import type { BuffItem } from "../engine/pageData.ts";
 
 // Kinds of buff in the stacking group pickers, in order, with their sections' labels

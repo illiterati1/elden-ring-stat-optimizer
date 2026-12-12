@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { Box, Button, FormControl, InputLabel, MenuItem, Select, Typography } from "@mui/material";
-import { allStats, getStatLabel, type StartingClassName } from "../optimizer/startingClasses.ts";
+import { allStats, type StartingClassName } from "../engine/types.ts";
+import { getStatLabel } from "./uiUtils.ts";
 import NumberTextField from "./NumberTextField.tsx";
 import Section from "./Section.tsx";
 import type { AppState, UpdateAppState } from "./useAppState.ts";

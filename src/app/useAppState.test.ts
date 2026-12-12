@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { AttackPowerType } from "../calculator/attackPowerTypes.ts";
+import { AttackPowerType } from "../engine/types.ts";
+import { ashAttack, fixedSkillsChoice } from "../engine/constants.ts";
 import type { Pin } from "./pins.ts";
-import { ashAttack, fixedSkillsChoice } from "./useAshes.ts";
 import { defaultAppState, parseStoredAppState } from "./useAppState.ts";
 
 const parse = (stored: unknown) => parseStoredAppState(JSON.stringify(stored));

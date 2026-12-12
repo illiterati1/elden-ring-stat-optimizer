@@ -5,16 +5,15 @@
  * their values are, so the optimizer only reruns when the requests change.
  */
 import * as engine from "../engine/engine.ts";
-import type { Weapon } from "../calculator/weapon.ts";
+import type { Weapon, Stats } from "../engine/types.ts";
 import type { BuildRequest } from "../engine/types.ts";
-import type { Stats } from "../optimizer/startingClasses.ts";
 import type { RowChoice } from "./pins.ts";
 import { getRequestKey } from "./results.ts";
 import type { AppState } from "./useAppState.ts";
 
 /**
  * The app state's fields requests are built from (crates/er-calc RequestState: every field
- * appRequests.ts reads)
+ * request building reads)
  */
 export const requestStateKeys = [
   "startingClass",

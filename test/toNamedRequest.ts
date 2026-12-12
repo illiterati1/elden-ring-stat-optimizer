@@ -1,4 +1,4 @@
-import type { BuildRequest as WeaponRequest } from "../src/optimizer/build.ts";
+import type { WeaponRequest } from "../src/engine/types.ts";
 import type { BuildRequest } from "../src/engine/types.ts";
 
 /**

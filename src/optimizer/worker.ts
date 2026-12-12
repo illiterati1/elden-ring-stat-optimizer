@@ -1,5 +1,4 @@
-import type { BuildResult } from "./build.ts";
-import type { BuildRequest } from "../engine/types.ts";
+import type { BuildRequest, BuildResult } from "../engine/types.ts";
 import { formatAttackSteps } from "../app/hitsText.ts";
 import { gameDataUrl } from "../app/gameDataUrl.ts";
 

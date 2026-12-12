@@ -3,15 +3,19 @@
  * loads: the engine must have started first (initEngine / initEngineSync; src/index.tsx starts it
  * before importing the app)
  */
-import type { AttackPowerType } from "../calculator/attackPowerTypes.ts";
-import type { Attribute } from "../calculator/attributes.ts";
-import type { EnemyType } from "../calculator/weapon.ts";
-import type { WeaponType } from "../calculator/weaponTypes.ts";
-import type { PhysicalType } from "../optimizer/defense.ts";
-import type { StartingClassName, Stat, Stats } from "../optimizer/startingClasses.ts";
-import type { AmmoClass } from "../app/useAmmo.ts";
-import type { StackTier } from "../app/useBuffs.ts";
-import type { AttackName } from "../app/useMovesets.ts";
+import type {
+  AttackPowerType,
+  Attribute,
+  EnemyType,
+  WeaponType,
+  PhysicalType,
+  StartingClassName,
+  Stat,
+  Stats,
+  AmmoClass,
+  StackTier,
+  AttackName,
+} from "./types.ts";
 import { getConstants } from "./engine.ts";
 
 /** The constants as the engine gives them (sets as arrays, maps as pairs) */

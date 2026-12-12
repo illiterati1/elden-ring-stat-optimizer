@@ -1,11 +1,5 @@
 import * as engine from "../engine/engine.ts";
-import {
-  getErrorResult,
-  type AttackResultHit,
-  type BuildRequest as WeaponRequest,
-  type BuildResult,
-} from "../optimizer/build.ts";
-import type { BuildRequest } from "../engine/types.ts";
+import type { AttackResultHit, BuildRequest, BuildResult } from "../engine/types.ts";
 import type {
   DpsCurveRequest,
   DpsCurveResponse,
@@ -59,8 +53,13 @@ const createWebWorker = (): OptimizerWorker =>
  * applicable, saying what went wrong, with the request's weapon if the engine has it
  */
 function getFailedResult(request: BuildRequest, error: string): BuildResult {
-  const weapon = engine.isEngineDataLoaded() ? engine.findWeapon(request.weapon) : undefined;
-  if (weapon) return getErrorResult({ ...request, weapon } as unknown as WeaponRequest, error);
+  if (engine.isEngineDataLoaded()) {
+    try {
+      return engine.getErrorResult(request, error);
+    } catch {
+      // (a weapon name it doesn't know, or a request it can't read: the result without the weapon)
+    }
+  }
   const { startLevel, attributes, skillVariant, row } = request;
   return {
     weaponName: request.weapon,

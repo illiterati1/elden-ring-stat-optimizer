@@ -9,30 +9,35 @@
  */
 import { readFileSync } from "node:fs";
 import * as wasm from "../crates/er-calc-wasm/pkg/er_calc_wasm.js";
-import type { Attributes, Weapon, WeaponAttackResult } from "../src/calculator/calculator.ts";
-import type { Attribute } from "../src/calculator/attributes.ts";
-import type { AttackPowerType } from "../src/calculator/attackPowerTypes.ts";
 import type {
+  Attributes,
+  Weapon,
+  WeaponAttackResult,
+  Attribute,
+  AttackPowerType,
   AttackData,
   BuffEffect,
-  BuildRequest,
+  WeaponRequest,
   BuildResult,
   HpDamage,
   SkillUpkeep,
-} from "../src/optimizer/build.ts";
-import type { OptimizationCurve, OptimizeOptions } from "../src/optimizer/optimizer.ts";
-import type { Defense } from "../src/optimizer/defense.ts";
-import type { AttackChoice, ChainLimit } from "../src/app/useMovesets.ts";
-import type { AshAttack, SkillVariant } from "../src/app/useAshes.ts";
-import type { AmmoGroup } from "../src/app/useAmmo.ts";
-import type { Buff } from "../src/app/useBuffs.ts";
-import type { Enemy } from "../src/app/useEnemies.ts";
+  OptimizationCurve,
+  OptimizeOptions,
+  Defense,
+  AttackChoice,
+  ChainLimit,
+  AshAttack,
+  SkillVariant,
+  AmmoGroup,
+  Buff,
+  Enemy,
+} from "../src/engine/types.ts";
+export { AttackPowerType } from "../src/engine/types.ts";
+export { getAllocation } from "../src/engine/allocations.ts";
 import { canTwoHand as canTwoHandByName, findWeapon } from "../src/engine/engine.ts";
 import { constants } from "../src/engine/constants.ts";
 import { getPageData, type EnemyAreaItem } from "../src/engine/pageData.ts";
 
-export { AttackPowerType } from "../src/calculator/attackPowerTypes.ts";
-export { getAllocation } from "../src/optimizer/allocations.ts";
 export { getAshChoices, parseAshChoice } from "../src/engine/engine.ts";
 export { attackTimingNotes, scadutreeBlessingRates } from "../src/engine/constants.ts";
 
@@ -281,6 +286,6 @@ export const optimizeAttributes = (options: OptimizeOptions): OptimizationCurve 
  * finds (with optimizeAttributes), and what it throws is thrown on
  */
 export const optimizeBuild = (
-  request: BuildRequest,
+  request: WeaponRequest,
   onCurveOptions?: (options: OptimizeOptions) => unknown,
 ): BuildResult => wasm.optimizeBuild(request, onCurveOptions) as BuildResult;
