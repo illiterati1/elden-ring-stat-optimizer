@@ -10229,60 +10229,39 @@ describe("Ashes of War", () => {
     expect(r1s().cycles!.at(-1)).toBe(88);
   });
 
-  it("matches Bloodblade Dance in game", () => {
-    // Eleonora's Poleblade's skill, one chain: its dance (its second slash doesn't land), then its
-    // follow-up. Its slashes' own blood loss effect also gets their status motion value, like Corpse
-    // Piler's. Tested in game at +25 with 99 in every stat on the training dummy: 1949 and about 350
-    // blood loss for #1, and the follow-up
-    const weapon = getWeapon("Eleonora's Poleblade");
-    const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "Bloodblade Dance on an Eleonora's Poleblade",
+      note: "Eleonora's Poleblade's skill, one chain: its dance (its second slash doesn't land), then its follow-up. Its slashes' own blood loss effect also gets their status motion value, like Corpse Piler's. Tested in game at +25 with 99 in every stat on the training dummy: 1949 and about 350 blood loss for #1, and the follow-up (352 since its first slash's own blood loss gets its byPoint rate, 50, not its 30 twice: OWN_STATUS_MOTION_ROWS, from the NG+1 retest below; each hit's rounded down)",
+      weapon: "Eleonora's Poleblade",
+      ash: "Lion's Claw",
+      total: 1949,
+      stepStatusTotals: { [AttackPowerType.BLEED]: [352, 126] },
+    },
+    {
+      name: "Bloodblade Dance's follow-up on an Eleonora's Poleblade",
+      note: "And the follow-up, right in game too",
+      weapon: "Eleonora's Poleblade",
+      ash: "Lion's Claw",
+      step: 1,
+      hits: [376, 632],
+    },
+  ]);
+
+  it("has Bloodblade Dance as one chain of two steps", () => {
+    const variants = getAshAttacks(getWeapon("Eleonora's Poleblade"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
     expect(result.attack.stepLabels).toEqual(["Bloodblade Dance #1", "#2"]);
-    const steps = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    }).attackSteps!;
-    expect(steps[0].reduce((sum, hit) => sum + Math.floor(hit.damage), 0)).toBe(1949);
-    // (352 since its first slash's own blood loss gets its byPoint rate, 50, not its 30 twice:
-    // OWN_STATUS_MOTION_ROWS, from the NG+1 retest below; each hit's rounded down)
-    expect(steps[0].reduce((sum, hit) => sum + (hit.status[AttackPowerType.BLEED] ?? 0), 0)).toBe(
-      352,
-    );
-    // And the follow-up, right in game too
-    expect(steps[1].map((hit) => Math.floor(hit.damage))).toEqual([376, 632]);
-    expect(steps[1].reduce((sum, hit) => sum + (hit.status[AttackPowerType.BLEED] ?? 0), 0)).toBe(
-      126,
-    );
   });
 
-  it("matches Bloodblade Dance on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-44-15, +10, one handed, four #1s and three #2s,
-    // L2 mashed): #1's slashes 172 with 2.5 stance and 37 blood loss, then 308 four times (5, 5, 7.5
-    // and 7.5 stance) and 507 with 15, 63 blood loss each, 16-17, 62-63, 66-68, 98-99, 120-122 and
-    // 122-124 frames after L2 (16, 60, 66, 96, 118 and 122 here: the swings reach the dummy 1-4
-    // frames into their windows); 43 stamina (4, 4, 5, 5, 7, 7 and 11), 11 FP. #2 147-148 frames into
-    // #1 (148 here), 375 and 643 with 15 stance each and 63 blood loss, 28-29 and 39-42 frames into
-    // its animation (28 and 38 here), 28 stamina (13 and 15), 6 FP. Rolled out 102-104 frames into #2
-    // (104 here) and 167 into #1 (168). The first slash's 37 is the weapon's 84.7 × its 30% (25) and
-    // its own 6402's 55 × 30% × its byPoint 50% × the 1.54 correction (12), each effect's fraction
-    // dropped (37 and 63 here too: OWN_STATUS_MOTION_ROWS, each rounded down in getHitStatus). #2's first slash built up none 54-55 frames after a
-    // blood loss proc (twice), and once #1's first slash missed
-    const dance = loggedOnNg1Dummy("Eleonora's Poleblade", "Lion's Claw");
-    expect(dance).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Bloodblade Dance on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-44-15, +10, one handed, four #1s and three #2s, L2 mashed): #1's slashes 172 with 2.5 stance and 37 blood loss, then 308 four times (5, 5, 7.5 and 7.5 stance) and 507 with 15, 63 blood loss each, 16-17, 62-63, 66-68, 98-99, 120-122 and 122-124 frames after L2 (16, 60, 66, 96, 118 and 122 here: the swings reach the dummy 1-4 frames into their windows); 43 stamina (4, 4, 5, 5, 7, 7 and 11), 11 FP. #2 147-148 frames into #1 (148 here), 375 and 643 with 15 stance each and 63 blood loss, 28-29 and 39-42 frames into its animation (28 and 38 here), 28 stamina (13 and 15), 6 FP. Rolled out 102-104 frames into #2 (104 here) and 167 into #1 (168). The first slash's 37 is the weapon's 84.7 × its 30% (25) and its own 6402's 55 × 30% × its byPoint 50% × the 1.54 correction (12), each effect's fraction dropped (37 and 63 here too: OWN_STATUS_MOTION_ROWS, each rounded down in getHitStatus). #2's first slash built up none 54-55 frames after a blood loss proc (twice), and once #1's first slash missed",
+      weapon: "Eleonora's Poleblade",
+      ash: "Lion's Claw",
       hits: [
         [
           [172, 2.5],
@@ -10304,85 +10283,48 @@ describe("Ashes of War", () => {
       stamina: [43, 28],
       cycles: [148, 112],
       rolls: [168, 104],
-    });
-    expect(dance.steps.map((step) => step.map((hit) => hit.status[AttackPowerType.BLEED]))).toEqual(
-      [[37, ...Array(5).fill(63)], Array(2).fill(63)],
-    );
-  });
+      statuses: { [AttackPowerType.BLEED]: [[37, ...Array(5).fill(63)], Array(2).fill(63)] },
+    },
+  ]);
 
-  it("matches the Gargoyle's Black Blades' Spinning Slash in game", () => {
-    // Its fixed skill, the Spinning Slash chain (its Var1 follow-up). Tested in game at +25 with 99 in
-    // every stat on the training dummy
-    const weapon = getWeapon("Gargoyle's Black Blades");
-    const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "the Gargoyle's Black Blades' Spinning Slash",
+      note: "Its fixed skill, the Spinning Slash chain (its Var1 follow-up). Tested in game at +25 with 99 in every stat on the training dummy",
+      weapon: "Gargoyle's Black Blades",
+      ash: "Lion's Claw",
+      steps: [[643], [315, 682]],
+      stances: [[14.5], [4.5, 14.5]],
+    },
+    {
+      name: "the Gargoyle's Black Halberd's Spinning Slash",
+      note: "The Gargoyle's Black Halberd's, also right in game at +25 with 99 in every stat: 797, then 395 and 845",
+      weapon: "Gargoyle's Black Halberd",
+      ash: "Lion's Claw",
+      steps: [[797], [395, 845]],
+      stances: [[11.5], [3.8, 11.5]],
+      roundStance: true,
+    },
+  ]);
+
+  it("has the Gargoyle's Black Blades' Spinning Slash as one chain of two steps", () => {
+    // Its fixed skill, the Spinning Slash chain (its Var1 follow-up)
+    const variants = getAshAttacks(getWeapon("Gargoyle's Black Blades"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
     expect(result.attack.stepLabels).toEqual(["Spinning Slash #1", "#2"]);
     expect(
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) => step.map((hit) => [Math.floor(hit.damage), hit.stance])),
-    ).toEqual([
-      [[643, 14.5]],
-      [
-        [315, 4.5],
-        [682, 14.5],
-      ],
-    ]);
-    // The Gargoyle's Black Halberd's, also right in game at +25 with 99 in every stat: 797, then 395
-    // and 845
-    const halberd = getWeapon("Gargoyle's Black Halberd");
-    const halberdResult = getAshAttack(halberd, "Lion's Claw", false);
-    if (!("attack" in halberdResult)) throw new Error(halberdResult.unavailableReason);
-    expect(
-      optimizeBuild({
-        weapon: halberd,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: halberdResult.attack,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
-      ),
-    ).toEqual([
-      [[797, 11.5]],
-      [
-        [395, 3.8],
-        [845, 11.5],
-      ],
-    ]);
+      getAshAttack(getWeapon("Gargoyle's Black Halberd"), "Lion's Claw", false),
+    ).toHaveProperty("attack");
   });
 
-  it("matches the Gargoyle's Black Blades' Spinning Slash on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-45-51, +10, one handed, four #1s and two #2s, L2
-    // mashed): #1 705 with 14.5 stance 37 frames into its animation, 38-39 after L2 (38 here), 20
-    // stamina and 6 FP at 36; #2 50 frames into #1 (50 here), 331 with 4.5 and 747 with 14.5, 17 and
-    // 45 frames in (16 and 44 here), 10 then 20 stamina and 12 FP; #1 again 106 frames into #2 (106).
-    // Rolled out 70 frames into #1 and 98 into #2, mashed (70 and 98 here)
-    expect(loggedOnNg1Dummy("Gargoyle's Black Blades", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "the Gargoyle's Black Blades' Spinning Slash on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-45-51, +10, one handed, four #1s and two #2s, L2 mashed): #1 705 with 14.5 stance 37 frames into its animation, 38-39 after L2 (38 here), 20 stamina and 6 FP at 36; #2 50 frames into #1 (50 here), 331 with 4.5 and 747 with 14.5, 17 and 45 frames in (16 and 44 here), 10 then 20 stamina and 12 FP; #1 again 106 frames into #2 (106). Rolled out 70 frames into #1 and 98 into #2, mashed (70 and 98 here)",
+      weapon: "Gargoyle's Black Blades",
+      ash: "Lion's Claw",
       hits: [
         [[705, 14.5]],
         [
@@ -10394,38 +10336,25 @@ describe("Ashes of War", () => {
       stamina: [20, 30],
       cycles: [50, 106],
       rolls: [70, 98],
-    });
-  });
+    },
+  ]);
 
-  it("matches Blinkbolt: Twinaxe in game", () => {
-    // The Death Knight's Twin Axes' skill, one chain: its blink's lightning, then its R2. Tested in
-    // game at +10 with 99 in every stat on the training dummy
-    const weapon = getWeapon("Death Knight's Twin Axes");
-    const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "Blinkbolt: Twinaxe on a Death Knight's Twin Axes",
+      note: "The Death Knight's Twin Axes' skill, one chain: its blink's lightning, then its R2. Tested in game at +10 with 99 in every stat on the training dummy",
+      weapon: "Death Knight's Twin Axes",
+      ash: "Lion's Claw",
+      steps: [[198], [158, 172, 283, 290, 312, 371]],
+    },
+  ]);
+
+  it("has Blinkbolt: Twinaxe as one chain of two steps", () => {
+    const variants = getAshAttacks(getWeapon("Death Knight's Twin Axes"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
     expect(result.attack.stepLabels).toEqual(["Blinkbolt: Twinaxe #1", "#2"]);
-    expect(build.attackSteps!.map((step) => step.map((hit) => Math.floor(hit.damage)))).toEqual([
-      [198],
-      [158, 172, 283, 290, 312, 371],
-    ]);
   });
 
   it("matches Dragonform Flame in game", () => {

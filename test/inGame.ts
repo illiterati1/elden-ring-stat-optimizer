@@ -190,6 +190,8 @@ export interface InGameCase {
   hpDamage?: { label: string; damage: number };
   /** Every hit of every step's buildup of a status, added up (by AttackPowerType) */
   statusTotals?: Record<number, number>;
+  /** Each step's hits' buildup of a status added up (by AttackPowerType), exactly */
+  stepStatusTotals?: Record<number, number[]>;
   /** Whether no hit is a damage-over-time tick (the lava hits of a skill are hits) */
   noTicks?: boolean;
   /** The build's attack stance damage (all hits' added up) */
@@ -236,6 +238,7 @@ type Request = Omit<
   | "allStance"
   | "noTicks"
   | "statusTotals"
+  | "stepStatusTotals"
 >;
 
 /** What each hit of each step does, as the engine has it (damage includes any percentage of max HP) */
@@ -352,6 +355,7 @@ export function inGameCases(cases: InGameCase[]) {
         allStance,
         noTicks,
         statusTotals,
+        stepStatusTotals,
         ...request
       } = rest;
       const { steps: allSteps, build } = stepsOf(request);
@@ -407,6 +411,16 @@ export function inGameCases(cases: InGameCase[]) {
             .reduce((sum, hit) => sum + (hit.hit.status[Number(type) as AttackPowerType] ?? 0), 0),
         ).toBe(expected);
       }
+      for (const [type, expected] of Object.entries(stepStatusTotals ?? {})) {
+        expect(
+          all.map((hits) =>
+            hits.reduce(
+              (sum, hit) => sum + (hit.hit.status[Number(type) as AttackPowerType] ?? 0),
+              0,
+            ),
+          ),
+        ).toEqual(expected);
+      }
       if (noTicks) expect(all.flat().some((hit) => hit.hit.tick)).toBe(false);
       if (attackNote) expect(build.attackNote).toMatch(attackNote);
       if (attackNote === false) expect(build.attackNote).toBeUndefined();
@@ -446,6 +460,7 @@ export function inGameCases(cases: InGameCase[]) {
         allStance,
         noTicks,
         statusTotals,
+        stepStatusTotals,
       ];
       if (checks.every((check) => check === undefined)) {
         throw new Error("A case needs something to check");
