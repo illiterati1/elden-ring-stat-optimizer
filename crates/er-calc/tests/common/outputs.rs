@@ -1,6 +1,7 @@
 //! What each saved record's output works out to with the Rust engine, from its saved input: shared
 //! by the tests that check the files (tests/golden.rs, tests/requests.rs) and the fixture updater
-//! (src/bin/update_fixtures.rs), which rewrites the outputs.
+//! (src/bin/update_fixtures.rs), which rewrites the outputs. Outputs keep their objects' keys in
+//! the order the engine gives them ([`Json`]), as the files do.
 
 use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
@@ -29,33 +30,34 @@ use er_calc::requests::{
     get_usable_ash_choices, get_valid_selected_weapons, GameData, RequestBuilder, RequestState,
 };
 use er_calc::{get_weapon_attack, CalcError, Weapon, WeaponAttackOptions};
-use serde_json::{json, Map, Value};
+use serde_json::Value;
 
-use super::encode;
+use super::encode_ordered as encode;
+use super::ordered::{object, Json};
 
 /// getWeaponAttack on a calculator.jsonl.gz case (`request`: the options without the weapon), or
 /// `"error: …"`
-pub fn weapon_attack(weapon: &Weapon, request: &Value) -> Value {
+pub fn weapon_attack(weapon: &Weapon, request: &Value) -> Json {
     let options: WeaponAttackOptions = serde_json::from_value(request.clone()).expect("options");
     match get_weapon_attack(weapon, &options) {
         Ok(result) => encode(&result),
-        Err(error) => Value::String(format!("error: {error}")),
+        Err(error) => Json::String(format!("error: {error}")),
     }
 }
 
 /// optimizeBuild on an optimizer file's request (optimizeAttributes finding the curves), or
 /// `"error: …"`
-pub fn build(request: &Value) -> Value {
+pub fn build(request: &Value) -> Json {
     let request: BuildRequest = serde_json::from_value(request.clone()).expect("request");
     match optimize_build(&request, &mut |options| optimize_attributes(options)) {
         Ok(result) => encode(&result),
-        Err(error) => Value::String(format!("error: {error}")),
+        Err(error) => Json::String(format!("error: {error}")),
     }
 }
 
 /// `{error}`, as the saved outputs hold what the TS threw
-fn error(error: CalcError) -> Value {
-    json!({ "error": error.0 })
+fn error(error: CalcError) -> Json {
+    object([("error", error.0.into())])
 }
 
 /// Works out the request-building file's records (fixtures/requests.jsonl.gz)
@@ -66,7 +68,7 @@ pub struct RequestOutputs {
     /// The last weaponRequests state's builder (the records of one state come together)
     last_builder: RefCell<Option<(Value, RequestBuilder<'static>)>>,
     /// The page data, encoded, without and with `debug`
-    page_data: [OnceCell<Value>; 2],
+    page_data: [OnceCell<Json>; 2],
     training_dummy: OnceCell<EnemiesFile>,
 }
 
@@ -93,7 +95,7 @@ impl RequestOutputs {
     }
 
     /// The output of a record of this kind with this input, as the TS saved it
-    pub fn output(&self, kind: &str, input: &Value) -> Value {
+    pub fn output(&self, kind: &str, input: &Value) -> Json {
         let data = self.data;
         match kind {
             "weapons" => {
@@ -161,7 +163,7 @@ impl RequestOutputs {
     /// getWeaponRequests (one weapon's rows, as for a pinned row). A ranged weapon's input is its
     /// name with the ammunition's key; the builder takes the name with the ammunition's label, as a
     /// pin has it ("Longbow (Arrow)").
-    fn weapon_requests(&self, input: &Value) -> Value {
+    fn weapon_requests(&self, input: &Value) -> Json {
         let mut last = self.last_builder.borrow_mut();
         if last.as_ref().map(|(state, _)| state) != Some(&input["state"]) {
             let builder = match RequestBuilder::new(self.data, &input_state(&input["state"])) {
@@ -183,7 +185,7 @@ impl RequestOutputs {
     }
 
     /// The records saved from the TS's live compare tests (`input.call` names what they call)
-    fn call(&self, input: &Value) -> Value {
+    fn call(&self, input: &Value) -> Json {
         let data = self.data;
         match str_field(input, "call") {
             "getEnemySettings" => {
@@ -215,7 +217,10 @@ impl RequestOutputs {
                     .filter(|other| buffs_conflict(buff, other))
                     .map(get_buff_key)
                     .collect();
-                json!({ "hpStops": encode(&get_hp_stops(&[buff])), "conflicts": conflicts })
+                object([
+                    ("hpStops", encode(&get_hp_stops(&[buff]))),
+                    ("conflicts", encode(&conflicts)),
+                ])
             }
             "getHpStops" => {
                 let buffs: Vec<&Buff> = string_list(input, "buffs").iter().map(|key| self.buff(key)).collect();
@@ -235,39 +240,38 @@ impl RequestOutputs {
                             .map(|a| a.as_str()),
                     )
                     .collect();
-                let two_hand: Vec<Value> = picked
+                let two_hand: Vec<Json> = picked
                     .iter()
                     .map(|weapon| {
                         let can: Vec<bool> = attacks
                             .iter()
                             .map(|&attack| can_two_hand(data, weapon, attack))
                             .collect();
-                        json!([weapon.name, can])
+                        Json::Array(vec![encode(&weapon.name), encode(&can)])
                     })
                     .collect();
-                json!({
-                    "attackChoices": get_attack_choices(data, &state),
-                    "ashChoices": encode(&get_usable_ash_choices(data, &state)),
-                    "canTwoHand": two_hand,
-                })
+                object([
+                    ("attackChoices", encode(&get_attack_choices(data, &state))),
+                    ("ashChoices", encode(&get_usable_ash_choices(data, &state))),
+                    ("canTwoHand", Json::Array(two_hand)),
+                ])
             }
             "canTwoHand" => {
                 let weapon = find_weapon(data, str_field(input, "weapon")).expect("weapon").weapon;
-                Value::Bool(can_two_hand(data, &weapon, input.get("attack").and_then(Value::as_str)))
+                Json::Bool(can_two_hand(data, &weapon, input.get("attack").and_then(Value::as_str)))
             }
             "chainLimits" => {
                 let weapon = self.weapon(str_field(input, "weapon"));
                 let two_handing = bool_field(input, "twoHanding");
                 let limit = input_limit(input);
-                let attacks: Vec<Value> = ["R1", "R2", "Charged R2", "Powerstance L1"]
+                let attacks: Vec<Json> = ["R1", "R2", "Charged R2", "Powerstance L1"]
                     .into_iter()
                     .map(|name| {
                         let attack = get_attack_data(data, weapon, name, two_handing, 0.5, false, limit.as_ref());
-                        json!({ "name": name, "attack": encode(&attack) })
+                        object([("name", name.into()), ("attack", encode(&attack))])
                     })
                     .collect();
-                let mut output = Map::new();
-                output.insert("attacks".into(), Value::Array(attacks));
+                let mut output = object([("attacks", Json::Array(attacks))]);
                 if bool_field(input, "fixed") {
                     let fixed = get_ash_attacks(
                         data,
@@ -278,9 +282,9 @@ impl RequestOutputs {
                         false,
                         limit.as_ref(),
                     );
-                    output.insert("fixed".into(), fixed.map_or_else(error, |fixed| encode(&fixed)));
+                    output.set("fixed", fixed.map_or_else(error, |fixed| encode(&fixed)));
                 }
-                Value::Object(output)
+                output
             }
             "getConstants" => encode(&game_constants()),
             "getCharacterLevel" => encode(&get_character_level(&stats_field(input, "stats"))),
@@ -295,14 +299,14 @@ impl RequestOutputs {
             "toSpecialUpgradeLevel" => encode(&to_special_upgrade_level(level_field(input, "level"))),
             "ngPlus" => {
                 let ng_plus = input["ngPlus"].as_u64().expect("ngPlus") as u32;
-                json!({
-                    "stanceRate": encode(&get_ng_plus_stance_rate(ng_plus)),
-                    "label": get_ng_plus_label(ng_plus),
-                })
+                object([
+                    ("stanceRate", encode(&get_ng_plus_stance_rate(ng_plus))),
+                    ("label", get_ng_plus_label(ng_plus).into()),
+                ])
             }
             "parseAshChoice" => encode(&parse_ash_choice(str_field(input, "choice"))),
-            "withGrip" => Value::String(with_grip(str_field(input, "label"), bool_field(input, "twoHanding"))),
-            "withUpgradeLevel" => Value::String(with_upgrade_level_on_scale(
+            "withGrip" => Json::String(with_grip(str_field(input, "label"), bool_field(input, "twoHanding"))),
+            "withUpgradeLevel" => Json::String(with_upgrade_level_on_scale(
                 input
                     .get("maxUpgradeLevel")
                     .map(|max| max.as_u64().expect("maxUpgradeLevel") as u8),
@@ -312,7 +316,7 @@ impl RequestOutputs {
             "pageData" => {
                 let debug = bool_field(input, "debug");
                 let page = self.page_data[usize::from(debug)].get_or_init(|| encode(&page_data(data, debug)));
-                page[str_field(input, "field")].clone()
+                page.get(str_field(input, "field")).expect("a page data field").clone()
             }
             "getBuffStats" => {
                 // (the buffs with these keys in the game data's order; keys it doesn't have are
@@ -323,12 +327,11 @@ impl RequestOutputs {
                     .iter()
                     .filter(|buff| keys.contains(&get_buff_key(buff)))
                     .collect();
-                let mut output = Map::new();
-                output.insert("stats".into(), encode(&get_buff_stats(&buffs)));
+                let mut output = object([("stats", encode(&get_buff_stats(&buffs)))]);
                 if let Some(attribute) = get_spell_scaling_attribute(&buffs) {
-                    output.insert("spellScalingAttribute".into(), attribute.name().into());
+                    output.set("spellScalingAttribute", attribute.name().into());
                 }
-                Value::Object(output)
+                output
             }
             "getOffhandBuffChoices" => {
                 let offhand = get_offhand_weapon_data(

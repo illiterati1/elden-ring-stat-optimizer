@@ -83,7 +83,7 @@ fn attack_data_matches() {
 /// Compares each record of a kind with what the engine gives for its input
 /// (tests/common/outputs.rs); returns the count compared
 fn compare_kind(kind: &'static str) -> usize {
-    OUTPUTS.with(|outputs| compare_records(kind, |input| outputs.output(kind, input)))
+    OUTPUTS.with(|outputs| compare_records(kind, |input| outputs.output(kind, input).into()))
 }
 
 /// Compares each record of a kind with what `run` gives for its input; returns the count compared

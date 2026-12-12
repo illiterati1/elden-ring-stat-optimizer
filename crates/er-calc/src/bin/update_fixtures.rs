@@ -17,12 +17,13 @@ use std::collections::HashMap;
 use std::io::Write;
 use std::process::ExitCode;
 
+use common::ordered::{object, Json};
 use common::outputs::{self, RequestOutputs};
 use common::{differences, fixture_path, game_data, strict_differences, FixtureFile};
 use er_calc::Weapon;
 use flate2::write::GzEncoder;
 use flate2::Compression;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 /// The fixture files, and whether each interns attacks and weapons (the request-building file)
 const FILES: [(&str, bool); 4] = [
@@ -53,6 +54,15 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// An output in a record: a request-building record's `output`, an optimizer record's `result`, or
+/// a calculator record's `cases[i].result`
+#[derive(Clone, Copy, Debug)]
+enum Slot {
+    Output,
+    Result,
+    Case(usize),
+}
+
 /// Works out each record's output; writes the file if any differ (unless `check`). Returns how
 /// many records differ.
 fn update(name: &str, intern: bool, check: bool) -> usize {
@@ -61,7 +71,7 @@ fn update(name: &str, intern: bool, check: bool) -> usize {
     let decoder = file.decoder();
     let mut shown = Vec::new();
     // The records whose outputs changed, by line, with their new outputs
-    let mut changed: Vec<(usize, Value)> = Vec::new();
+    let mut changed: Vec<(usize, Vec<(Slot, Json)>)> = Vec::new();
     let mut note = |label: &str, found: Vec<String>| {
         let room = SHOWN.saturating_sub(shown.len());
         shown.extend(
@@ -72,54 +82,42 @@ fn update(name: &str, intern: bool, check: bool) -> usize {
         );
     };
     if name == "requests.jsonl.gz" {
-        // (the pickers records name appRequests records, for their states)
-        let app_requests: Vec<Value> = file
-            .lines
-            .iter()
-            .filter(|line| line.contains(r#""kind":"appRequests""#))
-            .map(|line| decoder.decode(line))
-            .collect();
-        let outputs = RequestOutputs::new(game_data(), &app_requests);
-        drop(app_requests);
+        let outputs = request_outputs(&file);
         for (i, line) in file.lines.iter().enumerate() {
-            let mut record = decoder.decode(line);
-            let kind = record["kind"].as_str().expect("kind").to_owned();
-            let actual = outputs.output(&kind, &record["input"]);
-            let found = strict_differences(&record["output"], &actual, "");
+            let record = decoder.decode(line);
+            let actual = outputs.output(record["kind"].as_str().expect("kind"), &record["input"]);
+            let found = strict_differences(&record["output"], &actual.clone().into(), "");
             if !found.is_empty() {
                 note(record["label"].as_str().unwrap_or_default(), found);
-                record["output"] = actual;
-                changed.push((i, record));
+                changed.push((i, vec![(Slot::Output, actual)]));
             }
         }
     } else if name == "calculator.jsonl.gz" {
         for (i, line) in file.lines.iter().enumerate() {
-            let mut record = decoder.decode(line);
+            let record = decoder.decode(line);
             let weapon: Weapon = serde_json::from_value(record["weapon"].clone()).expect("weapon");
-            let label = record["label"].as_str().unwrap_or_default().to_owned();
-            let mut record_changed = false;
-            for (j, case) in record["cases"].as_array_mut().expect("cases").iter_mut().enumerate() {
+            let label = record["label"].as_str().unwrap_or_default();
+            let mut slots = Vec::new();
+            for (j, case) in record["cases"].as_array().expect("cases").iter().enumerate() {
                 let actual = outputs::weapon_attack(&weapon, &case["request"]);
-                let found = differences(&case["result"], &actual, &format!("[{j}]"));
+                let found = differences(&case["result"], &actual.clone().into(), &format!("[{j}]"));
                 if !found.is_empty() {
-                    note(&label, found);
-                    case["result"] = actual;
-                    record_changed = true;
+                    note(label, found);
+                    slots.push((Slot::Case(j), actual));
                 }
             }
-            if record_changed {
-                changed.push((i, record));
+            if !slots.is_empty() {
+                changed.push((i, slots));
             }
         }
     } else {
         for (i, line) in file.lines.iter().enumerate() {
-            let mut record = decoder.decode(line);
+            let record = decoder.decode(line);
             let actual = outputs::build(&record["request"]);
-            let found = differences(&record["result"], &actual, "");
+            let found = differences(&record["result"], &actual.clone().into(), "");
             if !found.is_empty() {
                 note(record["label"].as_str().unwrap_or_default(), found);
-                record["result"] = actual;
-                changed.push((i, record));
+                changed.push((i, vec![(Slot::Result, actual)]));
             }
         }
     }
@@ -129,24 +127,32 @@ fn update(name: &str, intern: bool, check: bool) -> usize {
     }
     let count = changed.len();
     if !check && count > 0 {
-        write(&path, &file, intern, count, changed.into_iter());
+        write(&path, &file, intern, changed);
     }
     count
 }
 
+/// Works out the request-building file's records (the pickers records name appRequests records, for
+/// their states)
+fn request_outputs(file: &FixtureFile) -> RequestOutputs {
+    let decoder = file.decoder();
+    let app_requests: Vec<Value> = file
+        .lines
+        .iter()
+        .filter(|line| line.contains(r#""kind":"appRequests""#))
+        .map(|line| decoder.decode(line))
+        .collect();
+    RequestOutputs::new(game_data(), &app_requests)
+}
+
 /// Writes the file: the header with any new interned values, the unchanged records' lines as they
-/// were, and the changed records encoded
-fn write(
-    path: &std::path::Path,
-    file: &FixtureFile,
-    intern: bool,
-    count: usize,
-    changed: impl Iterator<Item = (usize, Value)>,
-) {
-    let mut writer = FixtureWriter::new(&file.header, intern);
+/// were, and the changed records with their new outputs
+fn write(path: &std::path::Path, file: &FixtureFile, intern: bool, changed: Vec<(usize, Vec<(Slot, Json)>)>) {
+    let count = changed.len();
+    let mut writer = FixtureWriter::new(&file.header_line, intern);
     let mut lines = file.lines.clone();
-    for (i, record) in changed {
-        lines[i] = writer.line(&record);
+    for (i, slots) in changed {
+        lines[i] = writer.rewrite(&lines[i], slots);
     }
     let mut text = writer.header();
     text.push('\n');
@@ -160,8 +166,8 @@ fn write(
     println!("  {count} records rewritten in {}", path.display());
 }
 
-/// test/fixtures.ts FixtureWriter, on decoded records (graphs and interned values whole), adding
-/// to the interned values a file has
+/// test/fixtures.ts FixtureWriter, adding to the interned values a file has. Records are changed in
+/// place: only their new outputs are encoded, and every object keeps its keys' order.
 struct FixtureWriter {
     intern: bool,
     graphs: Interned,
@@ -169,90 +175,113 @@ struct FixtureWriter {
     weapons: Interned,
 }
 
-/// Values written once in the header, each by its index; equal ones (by their JSON with sorted
-/// keys) share one
+/// Values written once in the header, each by its index, in order. Equal ones share one: equal by
+/// their JSON with sorted keys, as FixtureWriter's `canonical` tells them apart (so two attacks that
+/// differ only in key order are one).
 #[derive(Default)]
 struct Interned {
-    list: Vec<Value>,
+    list: Vec<Json>,
     ids: HashMap<String, usize>,
 }
 
 impl Interned {
-    fn from_header(header: &Value, key: &str) -> Interned {
+    fn from_header(header: &Json, key: &str) -> Interned {
         let mut interned = Interned::default();
-        for value in header.get(key).and_then(Value::as_array).into_iter().flatten() {
-            interned.id(value.clone());
+        if let Some(Json::Array(values)) = header.get(key) {
+            for value in values {
+                interned.id(value.clone());
+            }
         }
         interned
     }
 
     /// The value's index, adding it if new
-    fn id(&mut self, encoded: Value) -> Value {
-        // (serde_json's maps keep their keys sorted)
-        let key = serde_json::to_string(&encoded).unwrap();
+    fn id(&mut self, encoded: Json) -> Json {
+        // (serde_json's Value keeps its keys sorted)
+        let key = serde_json::to_string(&Value::from(encoded.clone())).unwrap();
         let next = self.list.len();
         let id = *self.ids.entry(key).or_insert(next);
         if id == next {
             self.list.push(encoded);
         }
-        id.into()
+        Json::Number(id.into())
     }
 }
 
 impl FixtureWriter {
-    fn new(header: &Value, intern: bool) -> FixtureWriter {
+    /// For a file with this header line
+    fn new(header_line: &str, intern: bool) -> FixtureWriter {
+        let header: Json = serde_json::from_str(header_line).expect("header");
         FixtureWriter {
             intern,
-            graphs: Interned::from_header(header, "graphs"),
-            attacks: Interned::from_header(header, "attacks"),
-            weapons: Interned::from_header(header, "weapons"),
+            graphs: Interned::from_header(&header, "graphs"),
+            attacks: Interned::from_header(&header, "attacks"),
+            weapons: Interned::from_header(&header, "weapons"),
         }
     }
 
     /// The header line: `{graphs, attacks?, weapons?}`
     fn header(&self) -> String {
-        let list = |interned: &Interned| serde_json::to_string(&interned.list).unwrap();
-        if self.intern {
-            format!(
-                r#"{{"graphs":{},"attacks":{},"weapons":{}}}"#,
-                list(&self.graphs),
-                list(&self.attacks),
-                list(&self.weapons)
-            )
+        let list = |interned: &Interned| Json::Array(interned.list.clone());
+        let header = if self.intern {
+            object([
+                ("graphs", list(&self.graphs)),
+                ("attacks", list(&self.attacks)),
+                ("weapons", list(&self.weapons)),
+            ])
         } else {
-            format!(r#"{{"graphs":{}}}"#, list(&self.graphs))
-        }
+            object([("graphs", list(&self.graphs))])
+        };
+        serde_json::to_string(&header).unwrap()
     }
 
-    /// A record's line (FixtureWriter.add)
-    fn line(&mut self, record: &Value) -> String {
-        let mut encoded = self.encode(record, None);
-        if self.intern && record["kind"] == "attackData" && encoded["output"].is_object() {
-            let output = encoded["output"].take();
-            encoded["output"] = self.attacks.id(output);
+    /// A record's line with new outputs (each encoded as FixtureWriter.add encodes it)
+    fn rewrite(&mut self, line: &str, slots: Vec<(Slot, Json)>) -> String {
+        let mut record: Json = serde_json::from_str(line).expect("record");
+        let attack_data = record.get("kind") == Some(&Json::from("attackData"));
+        for (slot, output) in slots {
+            let place = match slot {
+                Slot::Output => record.get_mut("output"),
+                Slot::Result => record.get_mut("result"),
+                Slot::Case(i) => match record.get_mut("cases") {
+                    Some(Json::Array(cases)) => cases[i].get_mut("result"),
+                    _ => None,
+                },
+            }
+            .unwrap_or_else(|| panic!("no {slot:?} in {line}"));
+            let key = match slot {
+                Slot::Output => "output",
+                _ => "result",
+            };
+            let mut encoded = self.encode(&output, Some(key));
+            if self.intern && attack_data && matches!(encoded, Json::Object(_)) {
+                encoded = self.attacks.id(encoded);
+            }
+            *place = encoded;
         }
-        serde_json::to_string(&encoded).unwrap()
+        serde_json::to_string(&record).unwrap()
     }
 
-    /// A value as plain JSON (FixtureWriter.encode): interned values by their index, whole numbers
-    /// written whole (as JSON.stringify writes them)
-    fn encode(&mut self, value: &Value, key: Option<&str>) -> Value {
+    /// A value as plain JSON (FixtureWriter.encode, `key` being the value's own): interned values
+    /// by their index, whole numbers written whole (as JSON.stringify writes them)
+    fn encode(&mut self, value: &Json, key: Option<&str>) -> Json {
         match value {
-            Value::Number(number) => match number.as_f64() {
-                Some(x) if number.is_f64() && x.fract() == 0.0 && x.abs() < 9e15 => (x as i64).into(),
+            Json::Number(number) => match number.as_f64() {
+                Some(x) if number.is_f64() && x.fract() == 0.0 && x.abs() < 9e15 => Json::Number((x as i64).into()),
                 _ => value.clone(),
             },
-            Value::Array(items) => Value::Array(items.iter().map(|item| self.encode(item, None)).collect()),
-            Value::Object(map) => {
-                let mut out = Map::new();
-                for (k, v) in map {
+            Json::Array(items) => Json::Array(items.iter().map(|item| self.encode(item, None)).collect()),
+            Json::Object(entries) => {
+                let mut out = Vec::with_capacity(entries.len());
+                for (k, v) in entries {
+                    let is_object = matches!(v, Json::Object(_));
                     let encoded = if key == Some("calcCorrectGraphs") {
                         let graph = self.encode(v, None);
                         self.graphs.id(graph)
                     } else if self.intern && key == Some("derivedWeapons") {
                         let weapon = self.encode(v, None);
                         self.weapons.id(weapon)
-                    } else if self.intern && v.is_object() && (k == "attack" || k == "weapon") {
+                    } else if self.intern && is_object && (k == "attack" || k == "weapon") {
                         let interned = self.encode(v, None);
                         if k == "attack" {
                             self.attacks.id(interned)
@@ -261,14 +290,14 @@ impl FixtureWriter {
                         }
                     } else {
                         assert!(
-                            !(self.intern && (k == "attack" || k == "weapon") && v.is_number()),
+                            !(self.intern && (k == "attack" || k == "weapon") && matches!(v, Json::Number(_))),
                             "a number under {k} would read back as an interned one"
                         );
                         self.encode(v, Some(k))
                     };
-                    out.insert(k.clone(), encoded);
+                    out.push((k.clone(), encoded));
                 }
-                Value::Object(out)
+                Json::Object(out)
             }
             _ => value.clone(),
         }
@@ -278,73 +307,194 @@ impl FixtureWriter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use common::assert_no_differences;
     use serde_json::json;
 
-    /// Records written by the writer read back as they were, sharing the file's interned values
-    fn round_trip(file: &FixtureFile, intern: bool) -> FixtureWriter {
-        let decoder = file.decoder();
-        let mut writer = FixtureWriter::new(&file.header, intern);
-        let records: Vec<Value> = file.lines.iter().map(|line| decoder.decode(line)).collect();
-        let lines: Vec<String> = records.iter().map(|record| writer.line(record)).collect();
-        let written = FixtureFile {
-            header: serde_json::from_str(&writer.header()).unwrap(),
-            lines,
-        };
-        let decoder = written.decoder();
-        for (record, line) in records.iter().zip(&written.lines) {
-            assert_eq!(&decoder.decode(line), record);
+    /// A file from its header and records' lines
+    fn file(header: Value, lines: &[&str]) -> FixtureFile {
+        FixtureFile {
+            header_line: header.to_string(),
+            header,
+            lines: lines.iter().map(|line| line.to_string()).collect(),
         }
-        writer
+    }
+
+    /// The file as the writer would write it, with these lines
+    fn written(writer: &FixtureWriter, lines: Vec<String>) -> FixtureFile {
+        let header_line = writer.header();
+        FixtureFile {
+            header: serde_json::from_str(&header_line).unwrap(),
+            header_line,
+            lines,
+        }
     }
 
     #[test]
-    fn writes_records_as_they_read_back() {
-        let file = FixtureFile {
-            header: json!({
+    fn writes_new_outputs_interned_in_place() {
+        let file = file(
+            json!({
                 "graphs": [[0, 1.5, 2]],
                 "attacks": [{ "x": 1, "y": [1, 2.5] }],
                 "weapons": [{ "name": "Bow (Arrow)", "calcCorrectGraphs": { "0": 0 } }],
             }),
-            lines: [
-                json!({ "label": "a", "kind": "attackData", "input": { "weapon": "Bow" }, "output": 0 }),
-                json!({ "label": "b", "kind": "ashAttack", "input": {}, "output": { "skill": "S", "attack": 0 } }),
-                json!({ "label": "c", "kind": "appRequests", "input": {},
-                    "output": { "requests": [{ "weapon": "Bow (Arrow)" }], "derivedWeapons": { "Bow (Arrow)": 0 } } }),
-                json!({ "label": "d", "kind": "ammoWeapon", "input": {},
-                    "output": { "name": "Bow (Arrow)", "calcCorrectGraphs": { "0": 0, "1": 0 }, "x": "Infinity" } }),
-            ]
+            // (the outputs' keys sorted, as the decoded outputs written again below have them)
+            &[
+                r#"{"label":"a","kind":"attackData","input":{"weapon":"Bow"},"output":0}"#,
+                r#"{"label":"b","kind":"ashAttack","input":{},"output":{"attack":0,"skill":"S"}}"#,
+                r#"{"label":"c","kind":"appRequests","input":{},"output":{"derivedWeapons":{"Bow (Arrow)":0},"requests":[{"weapon":"Bow (Arrow)"}]}}"#,
+            ],
+        );
+        let decoder = file.decoder();
+        let mut writer = FixtureWriter::new(&file.header_line, true);
+        // Each record's own output written again: the same line, nothing new to intern
+        let lines: Vec<String> = file
+            .lines
             .iter()
-            .map(|record| record.to_string())
-            .collect(),
-        };
-        let mut writer = round_trip(&file, true);
-        // Nothing new to intern
+            .map(|line| {
+                let output: Json = serde_json::from_value(decoder.decode(line)["output"].clone()).unwrap();
+                writer.rewrite(line, vec![(Slot::Output, output)])
+            })
+            .collect();
+        assert_eq!(lines, file.lines);
         assert_eq!(serde_json::from_str::<Value>(&writer.header()).unwrap(), file.header);
-        // A changed output: its new attack is added, whole numbers are written whole
-        let mut record = file.decoder().decode(&file.lines[1]);
-        record["output"]["attack"] = json!({ "x": 2.0, "y": [1, 2.5] });
-        let line = writer.line(&record);
-        assert!(line.contains(r#""attack":1"#), "{line}");
-        let header: Value = serde_json::from_str(&writer.header()).unwrap();
-        assert_eq!(header["attacks"][1], json!({ "x": 2, "y": [1, 2.5] }));
-        assert_eq!(header["attacks"][1].to_string(), r#"{"x":2,"y":[1,2.5]}"#);
-        let written = FixtureFile {
-            header,
-            lines: vec![line],
-        };
-        // (2.0 reads back as the whole number 2)
-        record["output"]["attack"]["x"] = json!(2);
-        assert_eq!(written.decoder().decode(&written.lines[0]), record);
+        // A changed output: its new attack is added, whole numbers are written whole, keys keep
+        // their order
+        let output = object([
+            ("skill", "S".into()),
+            (
+                "attack",
+                object([
+                    ("y", serde_json::from_str("[1, 2.5]").unwrap()),
+                    ("x", serde_json::from_str("2.0").unwrap()),
+                ]),
+            ),
+        ]);
+        let line = writer.rewrite(&file.lines[1], vec![(Slot::Output, output)]);
+        assert_eq!(
+            line,
+            r#"{"label":"b","kind":"ashAttack","input":{},"output":{"skill":"S","attack":1}}"#
+        );
+        assert!(
+            writer
+                .header()
+                .contains(r#""attacks":[{"x":1,"y":[1,2.5]},{"y":[1,2.5],"x":2}]"#),
+            "{}",
+            writer.header()
+        );
+        let written = written(&writer, vec![line]);
+        assert_eq!(
+            written.decoder().decode(&written.lines[0])["output"]["attack"],
+            json!({ "x": 2, "y": [1, 2.5] })
+        );
     }
 
     #[test]
-    fn writes_the_saved_records_as_they_read_back() {
+    fn writes_the_saved_build_results_as_they_were() {
         let mut file = FixtureFile::read(&fixture_path("optimizer-tests.jsonl.gz"));
         file.lines.truncate(50);
-        let writer = round_trip(&file, false);
+        let mut writer = FixtureWriter::new(&file.header_line, false);
+        for line in &file.lines {
+            // (the results hold nothing interned)
+            let original: Json = serde_json::from_str(line).unwrap();
+            let result = original.get("result").unwrap().clone();
+            let rewritten = writer.rewrite(line, vec![(Slot::Result, result)]);
+            let (original, rewritten): (Json, Json) = (
+                serde_json::from_str(line).unwrap(),
+                serde_json::from_str(&rewritten).unwrap(),
+            );
+            assert_eq!(rewritten.key_order(), original.key_order());
+            assert_eq!(Value::from(rewritten), Value::from(original));
+        }
         assert_eq!(
             writer.graphs.list.len(),
             file.header["graphs"].as_array().unwrap().len()
         );
+    }
+
+    /// The engine's constants and page data, written from their saved inputs, keep the saved key
+    /// order (the starting classes', the weapon skills'…: not alphabetical), and read back as saved.
+    /// (Except where the engine writes a struct in its fields' order, which isn't the JSON files':
+    /// buffs' and their effects', and enemy areas'. Nothing reads those in order, and the WASM gives
+    /// the page the same order.)
+    #[test]
+    fn rewritten_constants_and_page_data_keep_their_key_order() {
+        const STRUCT_ORDER: [&str; 3] = ["pageData buffs", "pageData enemyAreas", "pageData enemyAreas debug"];
+        let file = FixtureFile::read(&fixture_path("requests.jsonl.gz"));
+        let outputs = request_outputs(&file);
+        let decoder = file.decoder();
+        let mut writer = FixtureWriter::new(&file.header_line, true);
+        let mut lines = Vec::new();
+        let mut struct_order = Vec::new();
+        for line in &file.lines {
+            if !(line.contains(r#""kind":"constants""#) || line.contains(r#""kind":"pageData""#)) {
+                continue;
+            }
+            let record = decoder.decode(line);
+            let label = record["label"].as_str().unwrap();
+            let output = outputs.output(record["kind"].as_str().unwrap(), &record["input"]);
+            let rewritten = writer.rewrite(line, vec![(Slot::Output, output)]);
+            let (original, ordered): (Json, Json) = (
+                serde_json::from_str(line).unwrap(),
+                serde_json::from_str(&rewritten).unwrap(),
+            );
+            let (saved_order, rewritten_order) = (original.key_order(), ordered.key_order());
+            assert_eq!(saved_order.len(), rewritten_order.len(), "{label}");
+            if STRUCT_ORDER.contains(&label) {
+                // (the same keys, in another order)
+                let sorted = |order: Vec<String>| {
+                    order
+                        .into_iter()
+                        .map(|keys| {
+                            let (path, keys) = keys.split_once(": ").unwrap();
+                            let mut keys: Vec<&str> = keys.split(',').collect();
+                            keys.sort_unstable();
+                            format!("{path}: {}", keys.join(","))
+                        })
+                        .collect::<Vec<_>>()
+                };
+                assert_eq!(sorted(saved_order.clone()), sorted(rewritten_order.clone()), "{label}");
+                struct_order.extend((saved_order != rewritten_order).then(|| label.to_owned()));
+            } else {
+                let differing: Vec<_> = saved_order
+                    .iter()
+                    .zip(&rewritten_order)
+                    .filter(|(a, b)| a != b)
+                    .take(5)
+                    .collect();
+                assert!(differing.is_empty(), "{label}: saved / rewritten {differing:#?}");
+            }
+            lines.push((line.clone(), rewritten));
+        }
+        assert_eq!(
+            struct_order, STRUCT_ORDER,
+            "the records with structs in the engine's order"
+        );
+        assert!(lines.len() > 4_000, "{} records", lines.len());
+        let written = written(&writer, lines.iter().map(|(_, rewritten)| rewritten.clone()).collect());
+        let written_decoder = written.decoder();
+        for (original, rewritten) in &lines {
+            let label = decoder.decode(original)["label"].clone();
+            assert_no_differences(
+                strict_differences(
+                    &decoder.decode(original),
+                    &written_decoder.decode(rewritten),
+                    label.as_str().unwrap(),
+                )
+                .into_iter(),
+            );
+        }
+        // (the orders meant: not alphabetical)
+        let constants = &lines
+            .iter()
+            .find(|(line, _)| line.contains(r#""label":"constants""#))
+            .unwrap()
+            .1;
+        assert!(constants.find("Vagabond").unwrap() < constants.find("Astrologer").unwrap());
+        let skills = &lines
+            .iter()
+            .find(|(line, _)| line.contains(r#""label":"pageData weaponSkills""#))
+            .unwrap()
+            .1;
+        assert!(skills.find("Unarmed").unwrap() < skills.find("Black Knife").unwrap());
     }
 }

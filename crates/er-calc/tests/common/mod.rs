@@ -8,13 +8,15 @@ use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
+pub mod ordered;
 pub mod outputs;
 
 use er_calc::requests::{GameData, GameDataFiles};
 
 use flate2::read::GzDecoder;
+use ordered::Json;
 use serde::ser::{self, Serialize};
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 pub fn fixture_path(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -74,6 +76,8 @@ pub fn read_fixtures(name: &str) -> Vec<Value> {
 /// A fixture file as written: its header (`{graphs, attacks?, weapons?}`) and its records' lines
 pub struct FixtureFile {
     pub header: Value,
+    /// The header as written (its values' keys in order)
+    pub header_line: String,
     pub lines: Vec<String>,
 }
 
@@ -81,9 +85,10 @@ impl FixtureFile {
     pub fn read(path: &std::path::Path) -> FixtureFile {
         let file = std::fs::File::open(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let mut lines = BufReader::new(GzDecoder::new(file)).lines().map(|line| line.unwrap());
-        let header: Value = serde_json::from_str(&lines.next().expect("header line")).unwrap();
+        let header_line = lines.next().expect("header line");
         FixtureFile {
-            header,
+            header: serde_json::from_str(&header_line).unwrap(),
+            header_line,
             lines: lines.collect(),
         }
     }
@@ -265,6 +270,11 @@ pub fn assert_no_differences(found: impl Iterator<Item = String>) {
 /// `Infinity`, `-Infinity` and `NaN` as those strings (serde_json would write null), bytes as
 /// arrays, and None in arrays as null
 pub fn encode<T: ?Sized + Serialize>(value: &T) -> Value {
+    encode_ordered(value).into()
+}
+
+/// [`encode`], with objects' keys in the order the value gives them (its fields' order)
+pub fn encode_ordered<T: ?Sized + Serialize>(value: &T) -> Json {
     value.serialize(Encoder).expect("encodable")
 }
 
@@ -287,15 +297,15 @@ impl ser::Error for EncodeError {
     }
 }
 
-struct SeqEncoder(Vec<Value>);
+struct SeqEncoder(Vec<Json>);
 
 struct MapEncoder {
-    map: Map<String, Value>,
+    entries: Vec<(String, Json)>,
     key: Option<String>,
 }
 
 impl ser::Serializer for Encoder {
-    type Ok = Value;
+    type Ok = Json;
     type Error = EncodeError;
     type SerializeSeq = SeqEncoder;
     type SerializeTuple = SeqEncoder;
@@ -305,70 +315,70 @@ impl ser::Serializer for Encoder {
     type SerializeStruct = MapEncoder;
     type SerializeStructVariant = MapEncoder;
 
-    fn serialize_bool(self, v: bool) -> Result<Value, EncodeError> {
-        Ok(Value::Bool(v))
+    fn serialize_bool(self, v: bool) -> Result<Json, EncodeError> {
+        Ok(Json::Bool(v))
     }
-    fn serialize_i8(self, v: i8) -> Result<Value, EncodeError> {
-        Ok(v.into())
+    fn serialize_i8(self, v: i8) -> Result<Json, EncodeError> {
+        Ok(Json::Number(v.into()))
     }
-    fn serialize_i16(self, v: i16) -> Result<Value, EncodeError> {
-        Ok(v.into())
+    fn serialize_i16(self, v: i16) -> Result<Json, EncodeError> {
+        Ok(Json::Number(v.into()))
     }
-    fn serialize_i32(self, v: i32) -> Result<Value, EncodeError> {
-        Ok(v.into())
+    fn serialize_i32(self, v: i32) -> Result<Json, EncodeError> {
+        Ok(Json::Number(v.into()))
     }
-    fn serialize_i64(self, v: i64) -> Result<Value, EncodeError> {
-        Ok(v.into())
+    fn serialize_i64(self, v: i64) -> Result<Json, EncodeError> {
+        Ok(Json::Number(v.into()))
     }
-    fn serialize_u8(self, v: u8) -> Result<Value, EncodeError> {
-        Ok(v.into())
+    fn serialize_u8(self, v: u8) -> Result<Json, EncodeError> {
+        Ok(Json::Number(v.into()))
     }
-    fn serialize_u16(self, v: u16) -> Result<Value, EncodeError> {
-        Ok(v.into())
+    fn serialize_u16(self, v: u16) -> Result<Json, EncodeError> {
+        Ok(Json::Number(v.into()))
     }
-    fn serialize_u32(self, v: u32) -> Result<Value, EncodeError> {
-        Ok(v.into())
+    fn serialize_u32(self, v: u32) -> Result<Json, EncodeError> {
+        Ok(Json::Number(v.into()))
     }
-    fn serialize_u64(self, v: u64) -> Result<Value, EncodeError> {
-        Ok(v.into())
+    fn serialize_u64(self, v: u64) -> Result<Json, EncodeError> {
+        Ok(Json::Number(v.into()))
     }
-    fn serialize_f32(self, v: f32) -> Result<Value, EncodeError> {
+    fn serialize_f32(self, v: f32) -> Result<Json, EncodeError> {
         self.serialize_f64(v.into())
     }
-    fn serialize_f64(self, v: f64) -> Result<Value, EncodeError> {
+    fn serialize_f64(self, v: f64) -> Result<Json, EncodeError> {
         Ok(if v.is_nan() {
-            Value::String("NaN".into())
+            Json::String("NaN".into())
         } else if v.is_infinite() {
-            Value::String(if v > 0.0 { "Infinity" } else { "-Infinity" }.into())
+            Json::String(if v > 0.0 { "Infinity" } else { "-Infinity" }.into())
         } else {
-            v.into()
+            Json::Number(serde_json::Number::from_f64(v).expect("finite"))
         })
     }
-    fn serialize_char(self, v: char) -> Result<Value, EncodeError> {
-        Ok(Value::String(v.into()))
+    fn serialize_char(self, v: char) -> Result<Json, EncodeError> {
+        Ok(Json::String(v.into()))
     }
-    fn serialize_str(self, v: &str) -> Result<Value, EncodeError> {
-        Ok(Value::String(v.into()))
+    fn serialize_str(self, v: &str) -> Result<Json, EncodeError> {
+        Ok(Json::String(v.into()))
     }
-    fn serialize_bytes(self, v: &[u8]) -> Result<Value, EncodeError> {
-        Ok(Value::Array(v.iter().map(|&b| b.into()).collect()))
+    fn serialize_bytes(self, v: &[u8]) -> Result<Json, EncodeError> {
+        Ok(Json::Array(v.iter().map(|&b| Json::Number(b.into())).collect()))
     }
-    fn serialize_none(self) -> Result<Value, EncodeError> {
-        Ok(Value::Null)
+    fn serialize_none(self) -> Result<Json, EncodeError> {
+        Ok(Json::Null)
     }
-    fn serialize_some<T: ?Sized + Serialize>(self, value: &T) -> Result<Value, EncodeError> {
+    fn serialize_some<T: ?Sized + Serialize>(self, value: &T) -> Result<Json, EncodeError> {
         value.serialize(self)
     }
-    fn serialize_unit(self) -> Result<Value, EncodeError> {
-        Ok(Value::Null)
+    fn serialize_unit(self) -> Result<Json, EncodeError> {
+        Ok(Json::Null)
     }
-    fn serialize_unit_struct(self, _: &'static str) -> Result<Value, EncodeError> {
-        Ok(Value::Null)
+    fn serialize_unit_struct(self, _: &'static str) -> Result<Json, EncodeError> {
+        Ok(Json::Null)
     }
-    fn serialize_unit_variant(self, _: &'static str, _: u32, variant: &'static str) -> Result<Value, EncodeError> {
-        Ok(Value::String(variant.into()))
+    fn serialize_unit_variant(self, _: &'static str, _: u32, variant: &'static str) -> Result<Json, EncodeError> {
+        Ok(Json::String(variant.into()))
     }
-    fn serialize_newtype_struct<T: ?Sized + Serialize>(self, _: &'static str, value: &T) -> Result<Value, EncodeError> {
+    fn serialize_newtype_struct<T: ?Sized + Serialize>(self, _: &'static str, value: &T) -> Result<Json, EncodeError> {
         value.serialize(self)
     }
     fn serialize_newtype_variant<T: ?Sized + Serialize>(
@@ -377,10 +387,8 @@ impl ser::Serializer for Encoder {
         _: u32,
         variant: &'static str,
         value: &T,
-    ) -> Result<Value, EncodeError> {
-        let mut map = Map::new();
-        map.insert(variant.into(), encode(value));
-        Ok(Value::Object(map))
+    ) -> Result<Json, EncodeError> {
+        Ok(Json::Object(vec![(variant.into(), encode_ordered(value))]))
     }
     fn serialize_seq(self, len: Option<usize>) -> Result<SeqEncoder, EncodeError> {
         Ok(SeqEncoder(Vec::with_capacity(len.unwrap_or(0))))
@@ -402,7 +410,7 @@ impl ser::Serializer for Encoder {
     }
     fn serialize_map(self, _: Option<usize>) -> Result<MapEncoder, EncodeError> {
         Ok(MapEncoder {
-            map: Map::new(),
+            entries: Vec::new(),
             key: None,
         })
     }
@@ -428,89 +436,89 @@ impl SeqEncoder {
 }
 
 impl ser::SerializeSeq for SeqEncoder {
-    type Ok = Value;
+    type Ok = Json;
     type Error = EncodeError;
     fn serialize_element<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), EncodeError> {
         self.push(value)
     }
-    fn end(self) -> Result<Value, EncodeError> {
-        Ok(Value::Array(self.0))
+    fn end(self) -> Result<Json, EncodeError> {
+        Ok(Json::Array(self.0))
     }
 }
 
 impl ser::SerializeTuple for SeqEncoder {
-    type Ok = Value;
+    type Ok = Json;
     type Error = EncodeError;
     fn serialize_element<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), EncodeError> {
         self.push(value)
     }
-    fn end(self) -> Result<Value, EncodeError> {
-        Ok(Value::Array(self.0))
+    fn end(self) -> Result<Json, EncodeError> {
+        Ok(Json::Array(self.0))
     }
 }
 
 impl ser::SerializeTupleStruct for SeqEncoder {
-    type Ok = Value;
+    type Ok = Json;
     type Error = EncodeError;
     fn serialize_field<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), EncodeError> {
         self.push(value)
     }
-    fn end(self) -> Result<Value, EncodeError> {
-        Ok(Value::Array(self.0))
+    fn end(self) -> Result<Json, EncodeError> {
+        Ok(Json::Array(self.0))
     }
 }
 
 impl ser::SerializeTupleVariant for SeqEncoder {
-    type Ok = Value;
+    type Ok = Json;
     type Error = EncodeError;
     fn serialize_field<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), EncodeError> {
         self.push(value)
     }
-    fn end(self) -> Result<Value, EncodeError> {
-        Ok(Value::Array(self.0))
+    fn end(self) -> Result<Json, EncodeError> {
+        Ok(Json::Array(self.0))
     }
 }
 
 impl ser::SerializeMap for MapEncoder {
-    type Ok = Value;
+    type Ok = Json;
     type Error = EncodeError;
     fn serialize_key<T: ?Sized + Serialize>(&mut self, key: &T) -> Result<(), EncodeError> {
         self.key = Some(match key.serialize(Encoder)? {
-            Value::String(key) => key,
-            other => other.to_string(),
+            Json::String(key) => key,
+            other => serde_json::to_string(&other).expect("a key"),
         });
         Ok(())
     }
     fn serialize_value<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), EncodeError> {
         let key = self.key.take().expect("a key before its value");
-        self.map.insert(key, value.serialize(Encoder)?);
+        self.entries.push((key, value.serialize(Encoder)?));
         Ok(())
     }
-    fn end(self) -> Result<Value, EncodeError> {
-        Ok(Value::Object(self.map))
+    fn end(self) -> Result<Json, EncodeError> {
+        Ok(Json::Object(self.entries))
     }
 }
 
 impl ser::SerializeStruct for MapEncoder {
-    type Ok = Value;
+    type Ok = Json;
     type Error = EncodeError;
     fn serialize_field<T: ?Sized + Serialize>(&mut self, key: &'static str, value: &T) -> Result<(), EncodeError> {
-        self.map.insert(key.into(), value.serialize(Encoder)?);
+        self.entries.push((key.into(), value.serialize(Encoder)?));
         Ok(())
     }
-    fn end(self) -> Result<Value, EncodeError> {
-        Ok(Value::Object(self.map))
+    fn end(self) -> Result<Json, EncodeError> {
+        Ok(Json::Object(self.entries))
     }
 }
 
 impl ser::SerializeStructVariant for MapEncoder {
-    type Ok = Value;
+    type Ok = Json;
     type Error = EncodeError;
     fn serialize_field<T: ?Sized + Serialize>(&mut self, key: &'static str, value: &T) -> Result<(), EncodeError> {
-        self.map.insert(key.into(), value.serialize(Encoder)?);
+        self.entries.push((key.into(), value.serialize(Encoder)?));
         Ok(())
     }
-    fn end(self) -> Result<Value, EncodeError> {
-        Ok(Value::Object(self.map))
+    fn end(self) -> Result<Json, EncodeError> {
+        Ok(Json::Object(self.entries))
     }
 }

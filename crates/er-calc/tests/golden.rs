@@ -25,7 +25,7 @@ fn get_weapon_attack_matches_ts() {
             .iter()
             .enumerate()
             .flat_map(|(i, case)| {
-                let actual = outputs::weapon_attack(&weapon, &case["request"]);
+                let actual: Value = outputs::weapon_attack(&weapon, &case["request"]).into();
                 differences(&case["result"], &actual, &format!("[{i}]"))
             })
             .map(|difference| format!("{label}  {difference}"))
