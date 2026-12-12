@@ -7520,103 +7520,201 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Lifesteal Fist in game", () => {
-    // Its confirmed grab's 3 + 2 hits (motion values 62 and 91) scale with AttackElementCorrectParam
-    // 52000's Influence*CorrectRate (the lower of 0.7 × each of Str's and Dex's multipliers if either
-    // is below 1) and the weapon's Critical before defenses (eldenring.exe, 2026-11-24). er-logger
-    // 2026-11-23 on the training dummy (NG 123.2, NG+1 144.4), each hit's damage in game, and each
-    // hit 68-70, 121-122, 184-186, 262-264, and 265-266 frames after L2
-    const ironBall = getWeapon("Iron Ball");
-    const [{ ash }] = getAshAttacks(ironBall, "Lifesteal Fist", true);
-    if (!ash || !("attack" in ash)) throw new Error();
-    const hits = (
-      upgrade: number,
-      defense: number,
-      attributes: Partial<Attributes> = {},
-      twoHanding = true,
-      weapon = ironBall,
-      buffs: string[] = [],
-      crucibleKnight = false,
-    ) => {
-      const crucibleKnightNegation: Partial<Record<AttackPowerType, number>> = {
-        [AttackPowerType.MAGIC]: 40,
-        [AttackPowerType.FIRE]: 20,
-        [AttackPowerType.LIGHTNING]: 20,
-        [AttackPowerType.HOLY]: 40,
-      };
-      const [{ ash: weaponAsh }] = getAshAttacks(weapon, "Lifesteal Fist", true);
-      if (!weaponAsh || !("attack" in weaponAsh)) throw new Error();
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: upgrade,
-        twoHanding,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99, ...attributes },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [
-            damageType,
-            { defense, negation: (crucibleKnight && crucibleKnightNegation[damageType]) || 0 },
-          ]),
-        ),
-        physicalNegation: crucibleKnight
-          ? { standard: 35, slash: 35, strike: 35, pierce: 35 }
-          : { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        ...(crucibleKnight && { criticalEffects: crucibleKnightEffects }),
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: weaponAsh.attack,
-        buffs: getBuffEffects(
-          (gameBuffs() as Buff[]).filter((buff) => buffs.includes(buff.name)),
-          3,
-        ),
-      }).attackSteps![0].map((hit) => Math.floor(hit.damage));
-    };
-    expect(hits(25, 123.2)).toEqual([281, 281, 281, 341, 341]);
-    expect(hits(25, 123.2, { arc: 10 })).toEqual([167, 167, 167, 227, 227]);
-    expect(hits(25, 123.2, { str: 15, dex: 10 })).toEqual([256, 256, 256, 303, 303]);
-    expect(hits(25, 123.2, { str: 15, dex: 99 })).toEqual([270, 270, 270, 323, 323]);
-    expect(hits(25, 144.4)).toEqual([265, 265, 265, 323, 323]);
-    expect(hits(25, 144.4, {}, false)).toEqual([265, 265, 265, 323, 323]);
-    expect(hits(0, 144.4, {}, false)).toEqual([14, 14, 14, 21, 21]);
-    // The Dagger Talisman's ×1.16 (fitted) applies to its critical hits too: er-logger 2026-11-25,
-    // Occult Iron Ball +25, two handed, 99 in every stat, NG+1 dummy (238 and 278 without it)
-    const occultIronBall = getWeapon("Occult Iron Ball");
-    expect(hits(25, 144.4, {}, true, occultIronBall)).toEqual([238, 238, 238, 278, 278]);
-    expect(hits(25, 144.4, {}, true, occultIronBall, ["Dagger Talisman"])).toEqual([
-      277, 277, 277, 323, 323,
-    ]);
-    // Crucible Knights' ×0.7 for critical hits applies to it too: er-logger 2026-11-25, the same
-    // with the Dagger Talisman on the Stormhill Evergaol one (NpcParam 25000010), NG+1 (122 defense,
-    // 35% physical negation), twice
-    expect(hits(25, 122, {}, true, occultIronBall, ["Dagger Talisman"], true)).toEqual([
-      124, 124, 124, 147, 147,
-    ]);
-    // Clinging Bone (+10, its somber level for 25), one handed
-    const clingingBone = getWeapon("Clinging Bone");
-    expect(hits(25, 144.4, {}, false, clingingBone)).toEqual([299, 299, 299, 366, 366]);
-    expect(hits(25, 123.2, { arc: 16 }, false, clingingBone)).toEqual([207, 207, 207, 266, 266]);
-    expect(hits(0, 144.4, {}, false, clingingBone)).toEqual([19, 19, 19, 27, 27]);
-    expect(hits(25, 123.2, { str: 10 }, false, clingingBone)).toEqual([309, 309, 309, 373, 373]);
-    // Beast Claw, two handed
-    const beastClaw = getWeapon("Beast Claw");
-    expect(hits(25, 144.4, {}, true, beastClaw)).toEqual([307, 307, 307, 391, 391]);
-    expect(hits(25, 123.2, { str: 13, arc: 10 }, true, beastClaw)).toEqual([
-      149, 149, 149, 199, 199,
-    ]);
-    expect(hits(25, 123.2, { arc: 10 }, true, beastClaw)).toEqual([211, 211, 211, 294, 294]);
-    expect(hits(25, 123.2, { dex: 11, arc: 10 }, true, beastClaw)).toEqual([
-      142, 142, 142, 188, 188,
-    ]);
-    // Hookclaws (Critical 110), two handed: its first hit at Str 99 / Arc 10 did 189
-    const hookclaws = getWeapon("Hookclaws");
-    expect(hits(25, 123.2, { str: 10 }, true, hookclaws)).toEqual([286, 286, 286, 334, 334]);
-    expect(hits(25, 123.2, { arc: 10 }, true, hookclaws)[0]).toBe(189);
-    const frames = (seconds: number) => Math.round(seconds * 60);
-    const step = ash.attack.stepTimes![0];
-    expect(step.hitTimes!.map((time) => frames(time!))).toEqual([69, 121, 185, 263, 265]);
-  });
+  inGameCases([
+    {
+      name: "Lifesteal Fist on an Iron Ball (training dummy)",
+      note: "Its confirmed grab's 3 + 2 hits (motion values 62 and 91) scale with AttackElementCorrectParam 52000's Influence*CorrectRate (the lower of 0.7 × each of Str's and Dex's multipliers if either is below 1) and the weapon's Critical before defenses (eldenring.exe, 2026-11-24). er-logger 2026-11-23 on the training dummy (NG 123.2, NG+1 144.4), each hit's damage in game, and each hit 68-70, 121-122, 184-186, 262-264, and 265-266 frames after L2",
+      weapon: "Iron Ball",
+      twoHanding: true,
+      ash: "Lifesteal Fist",
+      enemy: { defense: 123.2 },
+      steps: [[281, 281, 281, 341, 341]],
+      hitFrames: [[69, 121, 185, 263, 265]],
+    },
+    {
+      name: "Lifesteal Fist on an Iron Ball with 10 Arcane",
+      note: "Its confirmed grab's 3 + 2 hits (motion values 62 and 91) scale with AttackElementCorrectParam 52000's Influence*CorrectRate (the lower of 0.7 × each of Str's and Dex's multipliers if either is below 1) and the weapon's Critical before defenses (eldenring.exe, 2026-11-24). er-logger 2026-11-23 on the training dummy (NG 123.2, NG+1 144.4), each hit's damage in game, and each hit 68-70, 121-122, 184-186, 262-264, and 265-266 frames after L2",
+      weapon: "Iron Ball",
+      twoHanding: true,
+      ash: "Lifesteal Fist",
+      attributes: { arc: 10 },
+      enemy: { defense: 123.2 },
+      steps: [[167, 167, 167, 227, 227]],
+    },
+    {
+      name: "Lifesteal Fist on an Iron Ball with 15 Strength and 10 Dexterity",
+      note: "Its confirmed grab's 3 + 2 hits (motion values 62 and 91) scale with AttackElementCorrectParam 52000's Influence*CorrectRate (the lower of 0.7 × each of Str's and Dex's multipliers if either is below 1) and the weapon's Critical before defenses (eldenring.exe, 2026-11-24). er-logger 2026-11-23 on the training dummy (NG 123.2, NG+1 144.4), each hit's damage in game, and each hit 68-70, 121-122, 184-186, 262-264, and 265-266 frames after L2",
+      weapon: "Iron Ball",
+      twoHanding: true,
+      ash: "Lifesteal Fist",
+      attributes: { str: 15, dex: 10 },
+      enemy: { defense: 123.2 },
+      steps: [[256, 256, 256, 303, 303]],
+    },
+    {
+      name: "Lifesteal Fist on an Iron Ball with 15 Strength and 99 Dexterity",
+      note: "Its confirmed grab's 3 + 2 hits (motion values 62 and 91) scale with AttackElementCorrectParam 52000's Influence*CorrectRate (the lower of 0.7 × each of Str's and Dex's multipliers if either is below 1) and the weapon's Critical before defenses (eldenring.exe, 2026-11-24). er-logger 2026-11-23 on the training dummy (NG 123.2, NG+1 144.4), each hit's damage in game, and each hit 68-70, 121-122, 184-186, 262-264, and 265-266 frames after L2",
+      weapon: "Iron Ball",
+      twoHanding: true,
+      ash: "Lifesteal Fist",
+      attributes: { str: 15, dex: 99 },
+      enemy: { defense: 123.2 },
+      steps: [[270, 270, 270, 323, 323]],
+    },
+    {
+      name: "Lifesteal Fist on an Iron Ball on the NG+1 dummy",
+      note: "Its confirmed grab's 3 + 2 hits (motion values 62 and 91) scale with AttackElementCorrectParam 52000's Influence*CorrectRate (the lower of 0.7 × each of Str's and Dex's multipliers if either is below 1) and the weapon's Critical before defenses (eldenring.exe, 2026-11-24). er-logger 2026-11-23 on the training dummy (NG 123.2, NG+1 144.4), each hit's damage in game, and each hit 68-70, 121-122, 184-186, 262-264, and 265-266 frames after L2",
+      weapon: "Iron Ball",
+      twoHanding: true,
+      ash: "Lifesteal Fist",
+      enemy: { defense: 144.4 },
+      steps: [[265, 265, 265, 323, 323]],
+    },
+    {
+      name: "Lifesteal Fist on an Iron Ball one handed on the NG+1 dummy",
+      note: "Its confirmed grab's 3 + 2 hits (motion values 62 and 91) scale with AttackElementCorrectParam 52000's Influence*CorrectRate (the lower of 0.7 × each of Str's and Dex's multipliers if either is below 1) and the weapon's Critical before defenses (eldenring.exe, 2026-11-24). er-logger 2026-11-23 on the training dummy (NG 123.2, NG+1 144.4), each hit's damage in game, and each hit 68-70, 121-122, 184-186, 262-264, and 265-266 frames after L2",
+      weapon: "Iron Ball",
+      ash: "Lifesteal Fist",
+      enemy: { defense: 144.4 },
+      steps: [[265, 265, 265, 323, 323]],
+    },
+    {
+      name: "Lifesteal Fist on an Iron Ball +0 one handed on the NG+1 dummy",
+      note: "Its confirmed grab's 3 + 2 hits (motion values 62 and 91) scale with AttackElementCorrectParam 52000's Influence*CorrectRate (the lower of 0.7 × each of Str's and Dex's multipliers if either is below 1) and the weapon's Critical before defenses (eldenring.exe, 2026-11-24). er-logger 2026-11-23 on the training dummy (NG 123.2, NG+1 144.4), each hit's damage in game, and each hit 68-70, 121-122, 184-186, 262-264, and 265-266 frames after L2",
+      weapon: "Iron Ball",
+      upgrade: 0,
+      ash: "Lifesteal Fist",
+      enemy: { defense: 144.4 },
+      steps: [[14, 14, 14, 21, 21]],
+    },
+    {
+      name: "Lifesteal Fist on an Occult Iron Ball",
+      note: "The Dagger Talisman's ×1.16 (fitted) applies to its critical hits too: er-logger 2026-11-25, Occult Iron Ball +25, two handed, 99 in every stat, NG+1 dummy (238 and 278 without it)",
+      weapon: "Occult Iron Ball",
+      twoHanding: true,
+      ash: "Lifesteal Fist",
+      enemy: { defense: 144.4 },
+      steps: [[238, 238, 238, 278, 278]],
+    },
+    {
+      name: "Lifesteal Fist on an Occult Iron Ball with the Dagger Talisman",
+      note: "The Dagger Talisman's ×1.16 (fitted) applies to its critical hits too: er-logger 2026-11-25, Occult Iron Ball +25, two handed, 99 in every stat, NG+1 dummy (238 and 278 without it)",
+      weapon: "Occult Iron Ball",
+      twoHanding: true,
+      ash: "Lifesteal Fist",
+      enemy: { defense: 144.4 },
+      buffs: ["Dagger Talisman"],
+      steps: [[277, 277, 277, 323, 323]],
+    },
+    {
+      name: "Lifesteal Fist on an Occult Iron Ball with the Dagger Talisman on a Crucible Knight",
+      note: "Crucible Knights' ×0.7 for critical hits applies to it too: er-logger 2026-11-25, the same with the Dagger Talisman on the Stormhill Evergaol one (NpcParam 25000010), NG+1 (122 defense, 35% physical negation), twice",
+      weapon: "Occult Iron Ball",
+      twoHanding: true,
+      ash: "Lifesteal Fist",
+      enemy: {
+        ...CRUCIBLE_KNIGHT,
+        defense: 122,
+        negation: [0, 40, 20, 20, 40],
+      },
+      buffs: ["Dagger Talisman"],
+      steps: [[124, 124, 124, 147, 147]],
+    },
+    {
+      name: "Lifesteal Fist on a Clinging Bone",
+      note: "Clinging Bone (+10, its somber level for 25), one handed",
+      weapon: "Clinging Bone",
+      ash: "Lifesteal Fist",
+      enemy: { defense: 144.4 },
+      steps: [[299, 299, 299, 366, 366]],
+    },
+    {
+      name: "Lifesteal Fist on a Clinging Bone with 16 Arcane",
+      note: "Clinging Bone (+10, its somber level for 25), one handed",
+      weapon: "Clinging Bone",
+      ash: "Lifesteal Fist",
+      attributes: { arc: 16 },
+      enemy: { defense: 123.2 },
+      steps: [[207, 207, 207, 266, 266]],
+    },
+    {
+      name: "Lifesteal Fist on a Clinging Bone +0",
+      note: "Clinging Bone (+10, its somber level for 25), one handed",
+      weapon: "Clinging Bone",
+      upgrade: 0,
+      ash: "Lifesteal Fist",
+      enemy: { defense: 144.4 },
+      steps: [[19, 19, 19, 27, 27]],
+    },
+    {
+      name: "Lifesteal Fist on a Clinging Bone with 10 Strength",
+      note: "Clinging Bone (+10, its somber level for 25), one handed",
+      weapon: "Clinging Bone",
+      ash: "Lifesteal Fist",
+      attributes: { str: 10 },
+      enemy: { defense: 123.2 },
+      steps: [[309, 309, 309, 373, 373]],
+    },
+    {
+      name: "Lifesteal Fist on a Beast Claw",
+      note: "Beast Claw, two handed",
+      weapon: "Beast Claw",
+      twoHanding: true,
+      ash: "Lifesteal Fist",
+      enemy: { defense: 144.4 },
+      steps: [[307, 307, 307, 391, 391]],
+    },
+    {
+      name: "Lifesteal Fist on a Beast Claw with 13 Strength and 10 Arcane",
+      note: "Beast Claw, two handed",
+      weapon: "Beast Claw",
+      twoHanding: true,
+      ash: "Lifesteal Fist",
+      attributes: { str: 13, arc: 10 },
+      enemy: { defense: 123.2 },
+      steps: [[149, 149, 149, 199, 199]],
+    },
+    {
+      name: "Lifesteal Fist on a Beast Claw with 10 Arcane",
+      note: "Beast Claw, two handed",
+      weapon: "Beast Claw",
+      twoHanding: true,
+      ash: "Lifesteal Fist",
+      attributes: { arc: 10 },
+      enemy: { defense: 123.2 },
+      steps: [[211, 211, 211, 294, 294]],
+    },
+    {
+      name: "Lifesteal Fist on a Beast Claw with 11 Dexterity and 10 Arcane",
+      note: "Beast Claw, two handed",
+      weapon: "Beast Claw",
+      twoHanding: true,
+      ash: "Lifesteal Fist",
+      attributes: { dex: 11, arc: 10 },
+      enemy: { defense: 123.2 },
+      steps: [[142, 142, 142, 188, 188]],
+    },
+    {
+      name: "Lifesteal Fist on Hookclaws with 10 Strength",
+      note: "Hookclaws (Critical 110), two handed: its first hit at Str 99 / Arc 10 did 189",
+      weapon: "Hookclaws",
+      twoHanding: true,
+      ash: "Lifesteal Fist",
+      attributes: { str: 10 },
+      enemy: { defense: 123.2 },
+      steps: [[286, 286, 286, 334, 334]],
+    },
+    {
+      name: "Lifesteal Fist on Hookclaws with 10 Arcane",
+      note: "Hookclaws (Critical 110), two handed: its first hit at Str 99 / Arc 10 did 189",
+      weapon: "Hookclaws",
+      twoHanding: true,
+      ash: "Lifesteal Fist",
+      attributes: { arc: 10 },
+      enemy: { defense: 123.2 },
+      hits: [189, null, null, null, null],
+    },
+  ]);
 
   it("optimizes Lifesteal Fist's influenced scaling exactly", () => {
     // Its grab's physical is the lower of Str's and Dex's multipliers while either is below 1, so it
