@@ -136,8 +136,8 @@ export interface InGameCase {
   enemy?: Enemy;
   /** Default 99 in every attribute */
   attributes?: Partial<Attributes>;
-  /** The names of the buffs on (the first of each name), at this stack tier (default 3) */
-  buffs?: string[];
+  /** The names of the buffs on (the first of each name, or the one of the kind given), at this stack tier (default 3) */
+  buffs?: (string | { name: string; kind: string })[];
   buffTier?: number;
   /** The weapon in the off hand (default upgrade 25), and whether its own attack rows are used */
   offhand?: { weapon: string; upgrade?: number; rows?: boolean };
@@ -178,6 +178,8 @@ export interface InGameCase {
   attackNote?: RegExp;
   /** Each step's hits' buildup of a status, rounded down (by AttackPowerType) */
   statuses?: Record<number, number[][]>;
+  /** The build's percentage-of-HP damage (e.g. Destined Death's) */
+  hpDamage?: { label: string; damage: number };
   /** The build's attack stance damage (all hits' added up) */
   attackStance?: number;
 }
@@ -215,6 +217,7 @@ type Request = Omit<
   | "attackStatus"
   | "attackNote"
   | "statuses"
+  | "hpDamage"
 >;
 
 /** What each hit of each step does, as the engine has it (damage includes any percentage of max HP) */
@@ -248,7 +251,14 @@ function stepsOf(c: Request) {
   }
   const buffs = c.buffs?.length
     ? getBuffEffects(
-        c.buffs.map((name) => gameBuffs().find((buff) => buff.name === name)!),
+        c.buffs.map(
+          (spec) =>
+            gameBuffs().find((buff) =>
+              typeof spec === "string"
+                ? buff.name === spec
+                : buff.name === spec.name && buff.kind === spec.kind,
+            )!,
+        ),
         c.buffTier ?? 3,
       )
     : undefined;
@@ -317,6 +327,7 @@ export function inGameCases(cases: InGameCase[]) {
         attackStatus,
         attackNote,
         statuses,
+        hpDamage,
         ...request
       } = rest;
       const { steps: allSteps, build } = stepsOf(request);
@@ -353,6 +364,7 @@ export function inGameCases(cases: InGameCase[]) {
       if (finalValue !== undefined) expect(build.finalValue).toBe(finalValue);
       if (attackStance !== undefined) expect(round(build.attackStance!)).toBe(attackStance);
       if (attackStatus) expect(build.attackStatus).toMatchObject(attackStatus);
+      if (hpDamage) expect(build.hpDamage).toEqual(hpDamage);
       if (attackNote) expect(build.attackNote).toMatch(attackNote);
       for (const [type, expected] of Object.entries(statuses ?? {})) {
         expect(
@@ -378,6 +390,7 @@ export function inGameCases(cases: InGameCase[]) {
         attackStatus,
         attackNote,
         statuses,
+        hpDamage,
       ];
       if (checks.every((check) => check === undefined)) {
         throw new Error("A case needs something to check");

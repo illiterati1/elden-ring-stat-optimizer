@@ -7258,42 +7258,28 @@ describe("Ashes of War", () => {
     });
   });
 
-  it("matches Blade of Death in game", () => {
-    // The Black Knife's skill: its projectile applies Destined Death, 0.045% of the enemy's max HP
-    // (lowered to 90% by it) plus 4 every 0.1s for 5s, 51 ticks. Tested in game on the training dummy
-    // (74212 HP) with 99 in every stat: 1090 for the projectile and the first tick (1056 and 34), and
-    // 2916 in all with the Sacred Scorpion Charm (the projectile 1182, then 51 ticks of 34)
-    const weapon = getWeapon("Black Knife");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const charm = getBuffEffects(
-      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Sacred Scorpion Charm"),
-      3,
-    );
-    const build = (buffs: BuffEffect[] = []) =>
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-        enemyHp: 74212,
-        buffs,
-      });
-    const plain = build();
-    expect(plain.attackSteps![0][0].damage).toBe(1056);
-    expect(plain.hpDamage).toEqual({ label: "Destined Death", damage: 51 * 34 });
-    expect(build(charm).finalValue).toBe(2916);
+  inGameCases([
+    {
+      name: "Blade of Death on a Black Knife",
+      note: "The Black Knife's skill: its projectile applies Destined Death, 0.045% of the enemy's max HP (lowered to 90% by it) plus 4 every 0.1s for 5s, 51 ticks. Tested in game on the training dummy (74212 HP) with 99 in every stat: 1090 for the projectile and the first tick (1056 and 34), and 2916 in all with the Sacred Scorpion Charm (the projectile 1182, then 51 ticks of 34)",
+      weapon: "Black Knife",
+      ash: "Lion's Claw",
+      enemy: { defense: 123.2, hp: 74212 },
+      hitProps: [[{ damage: 1056 }]],
+      hpDamage: { label: "Destined Death", damage: 51 * 34 },
+    },
+    {
+      name: "Blade of Death on a Black Knife with the Sacred Scorpion Charm",
+      note: "The Black Knife's skill: its projectile applies Destined Death, 0.045% of the enemy's max HP (lowered to 90% by it) plus 4 every 0.1s for 5s, 51 ticks. Tested in game on the training dummy (74212 HP) with 99 in every stat: 1090 for the projectile and the first tick (1056 and 34), and 2916 in all with the Sacred Scorpion Charm (the projectile 1182, then 51 ticks of 34)",
+      weapon: "Black Knife",
+      ash: "Lion's Claw",
+      enemy: { defense: 123.2, hp: 74212 },
+      buffs: ["Sacred Scorpion Charm"],
+      finalValue: 2916,
+    },
+  ]);
 
+  it("matches Blade of Death on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (254846 HP, log 2026-11-28 17-23-05): the projectile 1425 with 10
     // stance and 39 stamina, 103-104 frames into its animation (102 here), then 51 ticks of 107
     // each cast, every 6 frames (a recast's overlapping the last one's), recast 176-178 frames
@@ -7312,32 +7298,19 @@ describe("Ashes of War", () => {
     });
   });
 
-  it("matches Corpse Wax Cutter in game", () => {
-    // The Gargoyle's Blackblade's skill: its projectile applies Destined Death (860), 0.1% of the
-    // enemy's max HP plus 1 every 0.1s for 2s, 21 ticks of 75 on the training dummy (74212 HP).
-    // Tested in game with 99 in every stat: 3062 in all
-    const weapon = getWeapon("Gargoyle's Blackblade");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-      enemyHp: 74212,
-    });
-    expect(build.hpDamage).toEqual({ label: "Destined Death", damage: 21 * 75 });
-    expect(build.finalValue).toBe(3062);
+  inGameCases([
+    {
+      name: "Corpse Wax Cutter on a Gargoyle's Blackblade",
+      note: "The Gargoyle's Blackblade's skill: its projectile applies Destined Death (860), 0.1% of the enemy's max HP plus 1 every 0.1s for 2s, 21 ticks of 75 on the training dummy (74212 HP). Tested in game with 99 in every stat: 3062 in all",
+      weapon: "Gargoyle's Blackblade",
+      ash: "Lion's Claw",
+      enemy: { defense: 123.2, hp: 74212 },
+      hpDamage: { label: "Destined Death", damage: 21 * 75 },
+      finalValue: 3062,
+    },
+  ]);
+
+  it("matches Corpse Wax Cutter on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-28 20-49-21, two casts, +10, one handed): the swing
     // 581 with 8.25 stance 71-73 frames into the animation (72 here), the wave 1309 with 20 at 73-75
     // (74 here), then 21 ticks of 255 every 6 frames (254846 HP), 26 stamina. Recast at 146 into
@@ -7359,31 +7332,16 @@ describe("Ashes of War", () => {
     expect(ng1.rolls).toEqual([130]);
   });
 
-  it("matches Ruinous Ghostflame in game", () => {
-    // Helphen's Steeple's skill puts 110 magic and 80 frost a hit on the weapon (1806, 1809), then
-    // swings. Tested in game on the training dummy with 99 in every stat: 1003, about 78 frost
-    const weapon = getWeapon("Helphen's Steeple");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(build.finalValue).toBe(1003);
-    expect(build.attackStatus![AttackPowerType.FROST]).toBeCloseTo(80, 0);
-  });
+  inGameCases([
+    {
+      name: "Ruinous Ghostflame on Helphen's Steeple",
+      note: "Helphen's Steeple's skill puts 110 magic and 80 frost a hit on the weapon (1806, 1809), then swings. Tested in game on the training dummy with 99 in every stat: 1003, about 78 frost",
+      weapon: "Helphen's Steeple",
+      ash: "Lion's Claw",
+      finalValue: 1003,
+      attackStatus: { [AttackPowerType.FROST]: 80 },
+    },
+  ]);
 
   it("matches Ruinous Ghostflame and its R2s on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-28 20-54-05, +10, one handed, five casts): the swing
@@ -7438,52 +7396,26 @@ describe("Ashes of War", () => {
     ]);
   });
 
-  it("matches Shriek of Milos in game", () => {
-    // The Sword of Milos's skill: its shriek gives the R2s War Cry's buff (1681) and the enemy takes
-    // 5% more damage (the Shriek of Milos enemy debuff). Tested in game at +10 with 99 in every stat
-    // on the training dummy, with the debuff: R2 #1 1738 (three hits), R2 #2 1155; charged R2 #1
-    // 2082, charged R2 #2 1669. One handed: its two handed R2s have higher motion values
-    const weapon = getWeapon("Sword of Milos");
-    const debuff = getBuffEffects(
-      (gameBuffs() as Buff[]).filter(
-        (buff) => buff.kind === "debuff" && buff.name === "Shriek of Milos",
-      ),
-      3,
-    );
-    const hits = (chain: string) => {
-      const result = getAshAttack(weapon, withFollowUp("Shriek of Milos", chain), false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-        buffs: debuff,
-      }).attackSteps!;
-    };
-    const damage = (chain: string) =>
-      hits(chain).map((step) => step.map((hit) => Math.floor(hit.damage)));
-    expect(damage("R2 chain")).toEqual([[563, 563, 612], [1155]]);
-    expect(damage("Charged R2 chain")).toEqual([[681, 681, 720], [1669]]);
-    // Its stance damage and blood loss are right too
-    expect(hits("R2 chain").map((step) => step.map((hit) => hit.stance))).toEqual([
-      [5.5, 5.5, 8.25],
-      [11],
-    ]);
-    expect(
-      hits("R2 chain").map((step) => step.map((hit) => hit.status[AttackPowerType.BLEED])),
-    ).toEqual([[41, 41, 41], [82]]);
-  });
+  inGameCases([
+    {
+      name: "Shriek of Milos's R2 chain on the Sword of Milos",
+      note: "The Sword of Milos's skill: its shriek gives the R2s War Cry's buff (1681) and the enemy takes 5% more damage (the Shriek of Milos enemy debuff). Tested in game at +10 with 99 in every stat on the training dummy, with the debuff: R2 #1 1738 (three hits), R2 #2 1155; charged R2 #1 2082, charged R2 #2 1669. One handed: its two handed R2s have higher motion values",
+      weapon: "Sword of Milos",
+      ash: { ash: "Shriek of Milos", followUp: "R2 chain" },
+      buffs: [{ name: "Shriek of Milos", kind: "debuff" }],
+      steps: [[563, 563, 612], [1155]],
+      stances: [[5.5, 5.5, 8.25], [11]],
+      bleeds: [[41, 41, 41], [82]],
+    },
+    {
+      name: "Shriek of Milos's charged R2 chain on the Sword of Milos",
+      note: "The Sword of Milos's skill: its shriek gives the R2s War Cry's buff (1681) and the enemy takes 5% more damage (the Shriek of Milos enemy debuff). Tested in game at +10 with 99 in every stat on the training dummy, with the debuff: R2 #1 1738 (three hits), R2 #2 1155; charged R2 #1 2082, charged R2 #2 1669. One handed: its two handed R2s have higher motion values",
+      weapon: "Sword of Milos",
+      ash: { ash: "Shriek of Milos", followUp: "Charged R2 chain" },
+      buffs: [{ name: "Shriek of Milos", kind: "debuff" }],
+      steps: [[681, 681, 720], [1669]],
+    },
+  ]);
 
   it("matches Shriek of Milos's R2s on the NG+1 dummy in game", () => {
     // Retested on the NG+1 dummy (log 2026-11-28 21-02-19, +10, one handed). The shriek: 16 stance,
@@ -7550,36 +7482,24 @@ describe("Ashes of War", () => {
     });
   });
 
-  it("matches White Light Charge in game", () => {
-    // The Ancient Meteoric Ore Greatsword's skill, one chain: the swing, then the projectile. Tested
-    // in game at +10 with 99 in every stat on the training dummy (damage and stance)
+  inGameCases([
+    {
+      name: "White Light Charge on an Ancient Meteoric Ore Greatsword",
+      note: "The Ancient Meteoric Ore Greatsword's skill, one chain: the swing, then the projectile. Tested in game at +10 with 99 in every stat on the training dummy (damage and stance)",
+      weapon: "Ancient Meteoric Ore Greatsword",
+      ash: "Lion's Claw",
+      steps: [[736], [1713]],
+      stances: [[12], [24]],
+    },
+  ]);
+
+  it("has White Light Charge as one chain with two steps", () => {
     const weapon = getWeapon("Ancient Meteoric Ore Greatsword");
     const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
     expect(result.attack.stepLabels).toEqual(["White Light Charge #1", "#2"]);
-    expect(build.attackSteps!.map((step) => step.map((hit) => Math.floor(hit.damage)))).toEqual([
-      [736],
-      [1713],
-    ]);
-    expect(build.attackSteps!.map((step) => step.map((hit) => hit.stance))).toEqual([[12], [24]]);
   });
 
   ng1DummyCases([
@@ -7596,37 +7516,22 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches The Queen's Black Flame in game", () => {
-    // The Godslayer's Greatsword's skill, one chain. Tested in game at +10 with 99 in every stat on
-    // the training dummy (74212 HP): the first swing 606, the second 3634 with its black flame (21
-    // ticks of 75), then the follow-up 3733 with its black flame. With #2 at its earliest, #2's
-    // black flame restarts #1's after 16 ticks (tested on the NG+1 dummy, below): 3259 here
+  inGameCases([
+    {
+      name: "The Queen's Black Flame on a Godslayer's Greatsword",
+      note: "The Godslayer's Greatsword's skill, one chain. Tested in game at +10 with 99 in every stat on the training dummy (74212 HP): the first swing 606, the second 3634 with its black flame (21 ticks of 75), then the follow-up 3733 with its black flame. With #2 at its earliest, #2's black flame restarts #1's after 16 ticks (tested on the NG+1 dummy, below): 3259 here",
+      weapon: "Godslayer's Greatsword",
+      ash: "Lion's Claw",
+      enemy: { defense: 123.2, hp: 74212 },
+      steps: [[606, 3259], [3733]],
+    },
+  ]);
+
+  it("times The Queen's Black Flame as in game", () => {
     const weapon = getWeapon("Godslayer's Greatsword");
     const result = getAshAttack(weapon, "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-      enemyHp: 74212,
-    });
     expect(result.attack.stepLabels).toEqual(["The Queen's Black Flame #1", "#2"]);
-    expect(
-      build.attackSteps!.map((step) =>
-        step.map((hit) => Math.floor(hit.damage) + (hit.hpDamage?.damage ?? 0)),
-      ),
-    ).toEqual([[606, 3259], [3733]]);
     // er-logger 2026-11-23 (+10, NG+1 dummy at 144.4, 416171 HP): #1 575 (stance 6) and 2038
     // (stance 18) 36 and 138 from the press, as calculated, stamina 5 + 20, then 21 ticks of black
     // flame 6 apart, which go on through a roll. With B mashed, it rolled out 86 after the press
