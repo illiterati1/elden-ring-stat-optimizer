@@ -16316,99 +16316,66 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Sacred Ring of Light in game", () => {
-    // Tested in game on a Scythe +25 with 99 in every stat on the training dummy: the swing 348 and
-    // the ring 620, with 5 and 3 stance. Mashed (er-logger, 2026-11-27 20-06-29, the Sacred Scythe
-    // +25: 406 and 911 a cast): the first cast (40000), then recasts going back and forth between
-    // 40010 and 40020, each starting 80, 52, and 64 frames after the last's press (+2). Each ring
-    // hits 47 frames after its window opens at point blank, during the next cast: 125, 97, and 109
-    // after its press. The swing is logged 4-5, 0-1 and 2 frames after its window (70, 42, 54 here)
-    const weapon = getWeapon("Scythe");
-    const result = getAshAttack(weapon, "Sacred Ring of Light", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    expect(result.attack.repeatFrom).toBe(1);
-    expect(result.attack.cycleTimes!.map((time) => Math.round(time * 60))).toEqual([80, 52, 64]);
-    expect(
-      result.attack.stepTimes!.map(({ hits, hitTimes }) =>
-        hits.map((time, i) => Math.round((hitTimes?.[i] ?? time) * 60)),
-      ),
-    ).toEqual([
-      [70, 125],
-      [42, 97],
-      [54, 109],
-    ]);
-    const { attackSteps } = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(attackSteps![0].map((hit) => [hit.damage, hit.stance])).toEqual([
-      [348, 5],
-      [620, 3],
-    ]);
-  });
+  inGameCases([
+    {
+      name: "Sacred Ring of Light",
+      note: "Tested in game on a Scythe +25 with 99 in every stat on the training dummy: the swing 348 and the ring 620, with 5 and 3 stance. Mashed (er-logger, 2026-11-27 20-06-29, the Sacred Scythe +25: 406 and 911 a cast): the first cast (40000), then recasts going back and forth between 40010 and 40020, each starting 80, 52, and 64 frames after the last's press (+2). Each ring hits 47 frames after its window opens at point blank, during the next cast: 125, 97, and 109 after its press. The swing is logged 4-5, 0-1 and 2 frames after its window (70, 42, 54 here)",
+      weapon: "Scythe",
+      ash: "Sacred Ring of Light",
+      attackProps: { repeatFrom: 1 },
+      cycles: [80, 52, 64],
+      hitFrames: [
+        [70, 125],
+        [42, 97],
+        [54, 109],
+      ],
+      stepLimit: 1,
+      exactHits: [[348, 620]],
+      stances: [[5, 3]],
+    },
+  ]);
 
-  it("matches Sacred Blade in game", () => {
-    // Tested in game at +25 with 99 in every stat on the training dummy (123.2 defense, no
-    // negation): on a Longsword the slash does 306 and the whole skill 1232; on a Sacred Longsword
-    // the projectile does 1020 and the whole skill 1375. The slash gets Sacred Blade's 90 holy
-    // weapon buff, added to the hit's holy attack before defenses.
-    const sacredBladeBuild = (name: string) => {
-      const weapon = getWeapon(name);
-      const result = getAshAttack(weapon, "Sacred Blade", false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      });
-    };
-    const sacredBlade = (name: string) =>
-      sacredBladeBuild(name).attackSteps![0].map((hit) => Math.floor(hit.damage));
-    const [slash, projectile] = sacredBlade("Longsword");
-    expect(slash).toBe(306);
-    expect(slash + projectile).toBe(1232);
-    const [sacredSlash, sacredProjectile] = sacredBlade("Sacred Longsword");
-    expect(sacredProjectile).toBe(1020);
-    expect(sacredSlash + sacredProjectile).toBe(1375);
-    // The breakdown shows the skill's own buff's attack power: a holy row of its 90 on a Longsword
-    const holy = sacredBladeBuild("Longsword").breakdown.find(
-      (row) => row.damageType === AttackPowerType.HOLY,
-    )!;
-    expect([holy.buff, holy.total]).toEqual([90, 90]);
-    // The Inseparable Sword +10 (tested in game, damage and stance): 524 and 939, 18.5 stance
-    const inseparable = sacredBladeBuild("Inseparable Sword");
-    expect(inseparable.attackSteps![0].map((hit) => Math.floor(hit.damage))).toEqual([524, 939]);
-    expect(inseparable.finalValue).toBe(1463);
-    expect(inseparable.attackStance).toBe(18.5);
-    // Mashed on a Sacred Uchigatana +25 (er-logger): each recast's animation starts 145-147 frames
-    // after the last one's
-    const uchigatana = getAshAttack(getWeapon("Sacred Uchigatana"), "Sacred Blade", false);
-    if (!("attack" in uchigatana)) throw new Error(uchigatana.unavailableReason);
-    expect(Math.round(uchigatana.attack.cycleTimes![0] * 60)).toBe(147);
+  inGameCases([
+    {
+      name: "Sacred Blade on a Longsword",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy (123.2 defense, no negation): on a Longsword the slash does 306 and the whole skill 1232; on a Sacred Longsword the projectile does 1020 and the whole skill 1375. The slash gets Sacred Blade's 90 holy weapon buff, added to the hit's holy attack before defenses. The breakdown shows the skill's own buff's attack power: a holy row of its 90 on a Longsword",
+      weapon: "Longsword",
+      ash: "Sacred Blade",
+      hits: [306, null],
+      total: 1232,
+      extra: ({ build }) => {
+        const holy = build.breakdown.find((row) => row.damageType === AttackPowerType.HOLY)!;
+        expect([holy.buff, holy.total]).toEqual([90, 90]);
+      },
+    },
+    {
+      name: "Sacred Blade on a Sacred Longsword",
+      note: "Tested in game at +25 with 99 in every stat on the training dummy (123.2 defense, no negation): on a Longsword the slash does 306 and the whole skill 1232; on a Sacred Longsword the projectile does 1020 and the whole skill 1375. The slash gets Sacred Blade's 90 holy weapon buff, added to the hit's holy attack before defenses.",
+      weapon: "Sacred Longsword",
+      ash: "Sacred Blade",
+      hits: [null, 1020],
+      total: 1375,
+    },
+    {
+      name: "Sacred Blade on the Inseparable Sword",
+      note: "The Inseparable Sword +10 (tested in game, damage and stance): 524 and 939, 18.5 stance",
+      weapon: "Inseparable Sword",
+      ash: "Sacred Blade",
+      hits: [524, 939],
+      finalValue: 1463,
+      attackStance: 18.5,
+    },
+    {
+      name: "Sacred Blade on a Sacred Uchigatana",
+      note: "Mashed on a Sacred Uchigatana +25 (er-logger): each recast's animation starts 145-147 frames after the last one's",
+      weapon: "Sacred Uchigatana",
+      ash: "Sacred Blade",
+      cycles: [147],
+      prefix: ["cycles"],
+    },
+  ]);
 
+  it("optimizes Sacred Blade like brute force", () => {
     // The optimizer agrees with brute force when hits' attack is added up before defenses
     const weapon = getWeapon("Sacred Longsword");
     const attack = getAshAttack(weapon, "Sacred Blade", false);
@@ -16537,214 +16504,205 @@ describe("Ashes of War", () => {
     ]);
   });
 
-  it("counts Black Flame Tornado's black flame with the enemy's HP", () => {
+  it("offers Black Flame Tornado tapped and fully charged", () => {
     const labels = getAshChoices().map(({ label }) => label);
     expect(labels).toContain("Black Flame Tornado (Tap)");
     expect(labels).toContain("Black Flame Tornado (Fully charged)");
-    // Tested in game: a Standard Twinblade +25 with 99 in every stat does 2881 tapped (two swings,
-    // 432 together, and the finisher) and 11905 fully charged (one swing, 5 loops, and the
-    // finisher) on the training dummy (74212 HP). Each bullet does 273 (loop) or 874 (finisher), and
-    // its black flame 21 × 75 (75.212 a tick: 11910 here, 5 more, with the 5 times 5 ticks land
-    // together; in game some land a frame apart)
-    const weapon = getWeapon("Twinblade");
-    const build = (followUp: string, enemyHp?: number) => {
-      const attack = getAshAttack(weapon, withFollowUp("Black Flame Tornado", followUp), false);
-      if (!("attack" in attack)) throw new Error(attack.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: attack.attack,
-        enemyHp,
-      });
-    };
-    const total = (result: ReturnType<typeof build>) =>
-      result.attackSteps![0].reduce(
-        (sum, hit) => sum + Math.floor(hit.damage) + (hit.hpDamage?.damage ?? 0),
-        0,
-      );
-    const tap = build("Tap", 74212);
-    expect(total(tap)).toBe(2881);
-    const charged = build("Fully charged", 74212);
-    const swing = Math.floor(tap.attackSteps![0][0].damage);
-    expect(total(charged)).toBe(11910);
-    expect(build("Fully charged", 74212).hpDamage).toEqual({ label: "Black flame", damage: 9455 });
-    // Without an enemy, black flame isn't counted, and the result says so
-    const unknown = build("Tap");
-    expect(Math.floor(unknown.finalValue)).toBe(874 + 2 * swing);
-    expect(unknown.uncountedHpDamage).toEqual({
-      label: "Black flame",
-      rate: 0.001,
-      ticks: 21,
-      flat: 1,
-      interval: 0.1,
-      burn: true,
-    });
   });
 
-  it("doesn't raise black flame with the Scadutree Blessing, as tested in game", () => {
-    // Tested in game: Black Flame Tornado tapped with a Standard Halberd +0 at the Vagabond's starting stats,
-    // blessing +5, on a Scadu Altus Omenkiller in NG+3 with Radahn beaten (7,813 HP; 131.8 defenses, 40%
-    // fire negation): 272, its black flame 21 × 8 like without the blessing. Fully charged: 1,187, the
-    // swing 16, loops 8, finisher 72, and its 6 burns' 8.813 ticks 8 alone, 17 for two landing on
-    // the same frame, 26 for three: 1,059 (1,008 rounding each tick down). 1,211 here, every burn's
-    // ticks lined up (in game some land a frame apart)
-    const weapon = getWeapon("Halberd");
-    const build = (followUp: string) => {
-      const attack = getAshAttack(weapon, withFollowUp("Black Flame Tornado", followUp), false);
-      if (!("attack" in attack)) throw new Error(attack.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 0,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 14, dex: 13, int: 9, fai: 9, arc: 7 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType, i) => [
-            damageType,
-            { defense: 125.5 * 1.05, negation: [0, 20, 40, 20, 20][i] },
-          ]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: attack.attack,
-        enemyHp: 7813,
-        scadutreeBlessingRate: scadutreeBlessingRates[5],
-      });
-    };
-    const tap = build("Tap");
-    expect(tap.finalValue).toBe(272);
-    expect(tap.hpDamage).toEqual({ label: "Black flame", damage: 168 });
-    const charged = build("Fully charged");
-    expect(charged.hpDamage).toEqual({ label: "Black flame", damage: 1083 });
-    expect(charged.finalValue).toBe(1211);
-  });
-
-  it("counts only Beast's Roar's shockwave", () => {
-    // Tested in game: a Quality Longsword +25 with 99 in every stat does 542 with the bullet on the
-    // training dummy (or 363 with the AoE, never both)
-    const weapon = getWeapon("Quality Longsword");
-    const attack = getAshAttack(weapon, "Beast's Roar", false);
-    if (!("attack" in attack)) throw new Error(attack.unavailableReason);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: attack.attack,
-    });
-    expect(build.attackSteps!.map((step) => step.map((hit) => hit.kind))).toEqual([["Shockwave"]]);
-    // Its physical damage is all flat attack, standard: its Bullet row's type replaces the AtkParam
-    // row's strike (tested in game: 619 on the training dummy with strike ×1.2, standard ×1.0)
-    expect(build.attackSteps![0][0].physicalType).toBe("standard");
-    expect(Math.floor(build.finalValue)).toBe(542);
-    expect(build.attackStance).toBe(6);
-  });
-
-  it("matches Beast's Roar on the NG+1 dummy in game", () => {
-    // One-handed, on the NG+1 dummy (logs 2026-11-26 00-13-18 and 14-48-38, 2026-11-27 16-36-45 to
-    // 17-00-33): the shockwave 586 on a Keen Dagger +25, 619 on a Keen Longsword +25 and 681 on a Keen
-    // Highland Axe +25 (its own ×1.1 for roars), 6 stance each; 30 stamina (32 on the Highland Axe)
-    // at the hit's window. On the Keen Dagger: 674 with the Roar Medallion or the Shard of Alexander,
-    // 645 with a Highland Axe +25 in the left hand (its passive), 719 with that and Golden Vow (the
-    // skill), 774 with that and frostbite; with four Rakshasa pieces, 698 with the Highland Axe and
-    // 730 with the Roar Medallion (the pieces multiplied, ×1.0824: adding them, ×1.08, gives 696 and
-    // 728). The Highland Axe's passive and the talismans are attackRates, kept as a whole percent
-    // (getAttackRates): with one talisman ×1.26, not ×1.265: 739 on the Keen Dagger and 780 on the
-    // Keen Highland Axe; with both ×1.45: 850 and 897; both talismans alone ×1.32: 774 (838 with
-    // four Rakshasa pieces, exact: atkEnemyDmgCorrectRate, not attackRates); with four
-    // Rakshasa pieces and the Highland Axe in the left hand, 799 and 920 on the dagger. Not asserted: the hit, 43-51 frames into the
-    // animation as it travels (42 here)
-    const allBuffs = gameBuffs() as Buff[];
-    const named = (...names: string[]) =>
-      getBuffEffects(
-        allBuffs.filter(
-          (buff) =>
-            buff.kind !== "armor" &&
-            names.includes(buff.name) &&
-            (buff.name !== "Golden Vow" || buff.kind === "skill"),
-        ),
-        3,
-      );
-    const rakshasa = getBuffEffects(
-      allBuffs.filter((buff) => buff.kind === "armor" && buff.name.startsWith("Rakshasa ")),
-      3,
+  const blackFlameTotal = (steps: { hit: { damage: number; hpDamage?: { damage: number } } }[][]) =>
+    steps[0].reduce(
+      (sum, hit) => sum + Math.floor(hit.hit.damage) + (hit.hit.hpDamage?.damage ?? 0),
+      0,
     );
-    const build = (weaponName: string, buffs: BuffEffect[] = []) => {
-      const weapon = getWeapon(weaponName);
-      const result = getAshAttack(weapon, "Beast's Roar", false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      const [[hit]] = optimizeBuild({
+  inGameCases([
+    {
+      name: "Black Flame Tornado tapped",
+      note: "Tested in game: a Standard Twinblade +25 with 99 in every stat does 2881 tapped (two swings, 432 together, and the finisher) and 11905 fully charged (one swing, 5 loops, and the finisher) on the training dummy (74212 HP). Each bullet does 273 (loop) or 874 (finisher), and its black flame 21 × 75 (75.212 a tick: 11910 here, 5 more, with the 5 times 5 ticks land together; in game some land a frame apart)",
+      weapon: "Twinblade",
+      ash: { ash: "Black Flame Tornado", followUp: "Tap" },
+      enemy: { defense: 123.2, hp: 74212 },
+      extra: ({ steps }) => expect(blackFlameTotal(steps)).toBe(2881),
+    },
+    {
+      name: "Black Flame Tornado fully charged",
+      note: "Tested in game: a Standard Twinblade +25 with 99 in every stat does 2881 tapped (two swings, 432 together, and the finisher) and 11905 fully charged (one swing, 5 loops, and the finisher) on the training dummy (74212 HP). Each bullet does 273 (loop) or 874 (finisher), and its black flame 21 × 75 (75.212 a tick: 11910 here, 5 more, with the 5 times 5 ticks land together; in game some land a frame apart)",
+      weapon: "Twinblade",
+      ash: { ash: "Black Flame Tornado", followUp: "Fully charged" },
+      enemy: { defense: 123.2, hp: 74212 },
+      hpDamage: { label: "Black flame", damage: 9455 },
+      extra: ({ steps }) => expect(blackFlameTotal(steps)).toBe(11910),
+    },
+    {
+      name: "Black Flame Tornado tapped without the enemy's HP",
+      note: "Tested in game: a Standard Twinblade +25 with 99 in every stat does 2881 tapped (two swings, 432 together, and the finisher) and 11905 fully charged (one swing, 5 loops, and the finisher) on the training dummy (74212 HP). Each bullet does 273 (loop) or 874 (finisher), and its black flame 21 × 75 (75.212 a tick: 11910 here, 5 more, with the 5 times 5 ticks land together; in game some land a frame apart) Without an enemy, black flame isn't counted, and the result says so",
+      weapon: "Twinblade",
+      ash: { ash: "Black Flame Tornado", followUp: "Tap" },
+      extra: ({ build, steps }) => {
+        const swing = Math.floor(steps[0][0].hit.damage);
+        expect(Math.floor(build.finalValue)).toBe(874 + 2 * swing);
+        expect(build.uncountedHpDamage).toEqual({
+          label: "Black flame",
+          rate: 0.001,
+          ticks: 21,
+          flat: 1,
+          interval: 0.1,
+          burn: true,
+        });
+      },
+    },
+  ]);
+
+  const OMENKILLER: Enemy = { defense: 125.5 * 1.05, negation: [0, 20, 40, 20, 20], hp: 7813 };
+  inGameCases([
+    {
+      name: "Black Flame Tornado tapped with the Scadutree Blessing",
+      note: "Tested in game: Black Flame Tornado tapped with a Standard Halberd +0 at the Vagabond's starting stats, blessing +5, on a Scadu Altus Omenkiller in NG+3 with Radahn beaten (7,813 HP; 131.8 defenses, 40% fire negation): 272, its black flame 21 × 8 like without the blessing. Fully charged: 1,187, the swing 16, loops 8, finisher 72, and its 6 burns' 8.813 ticks 8 alone, 17 for two landing on the same frame, 26 for three: 1,059 (1,008 rounding each tick down). 1,211 here, every burn's ticks lined up (in game some land a frame apart)",
+      weapon: "Halberd",
+      upgrade: 0,
+      attributes: { str: 14, dex: 13, int: 9, fai: 9, arc: 7 },
+      ash: { ash: "Black Flame Tornado", followUp: "Tap" },
+      enemy: OMENKILLER,
+      scadutreeBlessingRate: scadutreeBlessingRates[5],
+      finalValue: 272,
+      hpDamage: { label: "Black flame", damage: 168 },
+    },
+    {
+      name: "Black Flame Tornado fully charged with the Scadutree Blessing",
+      note: "Tested in game: Black Flame Tornado tapped with a Standard Halberd +0 at the Vagabond's starting stats, blessing +5, on a Scadu Altus Omenkiller in NG+3 with Radahn beaten (7,813 HP; 131.8 defenses, 40% fire negation): 272, its black flame 21 × 8 like without the blessing. Fully charged: 1,187, the swing 16, loops 8, finisher 72, and its 6 burns' 8.813 ticks 8 alone, 17 for two landing on the same frame, 26 for three: 1,059 (1,008 rounding each tick down). 1,211 here, every burn's ticks lined up (in game some land a frame apart)",
+      weapon: "Halberd",
+      upgrade: 0,
+      attributes: { str: 14, dex: 13, int: 9, fai: 9, arc: 7 },
+      ash: { ash: "Black Flame Tornado", followUp: "Fully charged" },
+      enemy: OMENKILLER,
+      scadutreeBlessingRate: scadutreeBlessingRates[5],
+      hpDamage: { label: "Black flame", damage: 1083 },
+      finalValue: 1211,
+    },
+  ]);
+
+  inGameCases([
+    {
+      name: "Beast's Roar's shockwave",
+      note: "Tested in game: a Quality Longsword +25 with 99 in every stat does 542 with the bullet on the training dummy (or 363 with the AoE, never both). Its physical damage is all flat attack, standard: its Bullet row's type replaces the AtkParam row's strike (tested in game: 619 on the training dummy with strike ×1.2, standard ×1.0)",
+      weapon: "Quality Longsword",
+      ash: "Beast's Roar",
+      hitProps: [[{ kind: "Shockwave", physicalType: "standard" }]],
+      attackStance: 6,
+      extra: ({ build }) => expect(Math.floor(build.finalValue)).toBe(542),
+    },
+  ]);
+
+  const RAKSHASA = ["Rakshasa Helm", "Rakshasa Armor", "Rakshasa Gauntlets", "Rakshasa Greaves"];
+  const GOLDEN_VOW = { name: "Golden Vow", kind: "skill" };
+  inGameCases(
+    (
+      [
+        ["the Keen Dagger", "Keen Dagger", [], 586, 30],
+        ["the Keen Longsword", "Keen Longsword", [], 619, 30],
+        // The Highland Axe's own passive, as the app applies it
+        [
+          "the Keen Highland Axe with the Highland Axe",
+          "Keen Highland Axe",
+          ["Highland Axe"],
+          681,
+          32,
+        ],
+        ["the Keen Dagger with the Roar Medallion", "Keen Dagger", ["Roar Medallion"], 674],
+        ["the Keen Dagger with the Shard of Alexander", "Keen Dagger", ["Shard of Alexander"], 674],
+        ["the Keen Dagger with the Highland Axe", "Keen Dagger", ["Highland Axe"], 645],
+        [
+          "the Keen Dagger with the Highland Axe and Golden Vow",
+          "Keen Dagger",
+          ["Highland Axe", GOLDEN_VOW],
+          719,
+        ],
+        [
+          "the Keen Dagger with the Highland Axe and Frostbite",
+          "Keen Dagger",
+          ["Highland Axe", "Frostbite"],
+          774,
+        ],
+        [
+          "the Keen Dagger with Rakshasa and the Highland Axe",
+          "Keen Dagger",
+          [...RAKSHASA, "Highland Axe"],
+          698,
+        ],
+        [
+          "the Keen Dagger with Rakshasa and the Roar Medallion",
+          "Keen Dagger",
+          [...RAKSHASA, "Roar Medallion"],
+          730,
+        ],
+        [
+          "the Keen Dagger with the Highland Axe and the Roar Medallion",
+          "Keen Dagger",
+          ["Highland Axe", "Roar Medallion"],
+          739,
+        ],
+        [
+          "the Keen Dagger with the Highland Axe, the Roar Medallion and the Shard of Alexander",
+          "Keen Dagger",
+          ["Highland Axe", "Roar Medallion", "Shard of Alexander"],
+          850,
+        ],
+        [
+          "the Keen Dagger with the Roar Medallion and the Shard of Alexander",
+          "Keen Dagger",
+          ["Roar Medallion", "Shard of Alexander"],
+          774,
+        ],
+        [
+          "the Keen Dagger with Rakshasa, the Roar Medallion and the Shard of Alexander",
+          "Keen Dagger",
+          [...RAKSHASA, "Roar Medallion", "Shard of Alexander"],
+          838,
+        ],
+        [
+          "the Keen Highland Axe with the Highland Axe and the Roar Medallion",
+          "Keen Highland Axe",
+          ["Highland Axe", "Roar Medallion"],
+          780,
+        ],
+        [
+          "the Keen Highland Axe with the Highland Axe and the Shard of Alexander",
+          "Keen Highland Axe",
+          ["Highland Axe", "Shard of Alexander"],
+          780,
+        ],
+        [
+          "the Keen Highland Axe with the Highland Axe, the Roar Medallion and the Shard of Alexander",
+          "Keen Highland Axe",
+          ["Highland Axe", "Roar Medallion", "Shard of Alexander"],
+          897,
+        ],
+        [
+          "the Keen Dagger with Rakshasa, the Highland Axe and the Roar Medallion",
+          "Keen Dagger",
+          [...RAKSHASA, "Highland Axe", "Roar Medallion"],
+          799,
+        ],
+        [
+          "the Keen Dagger with Rakshasa, the Highland Axe, the Roar Medallion and the Shard of Alexander",
+          "Keen Dagger",
+          [...RAKSHASA, "Highland Axe", "Roar Medallion", "Shard of Alexander"],
+          920,
+        ],
+      ] as [string, string, (string | { name: string; kind: string })[], number, number?][]
+    ).map(
+      ([name, weapon, buffs, damage, stamina]): InGameCase => ({
+        name: `Beast's Roar on ${name}`,
+        note: "One-handed, on the NG+1 dummy (logs 2026-11-26 00-13-18 and 14-48-38, 2026-11-27 16-36-45 to 17-00-33): the shockwave 586 on a Keen Dagger +25, 619 on a Keen Longsword +25 and 681 on a Keen Highland Axe +25 (its own ×1.1 for roars), 6 stance each; 30 stamina (32 on the Highland Axe) at the hit's window. On the Keen Dagger: 674 with the Roar Medallion or the Shard of Alexander, 645 with a Highland Axe +25 in the left hand (its passive), 719 with that and Golden Vow (the skill), 774 with that and frostbite; with four Rakshasa pieces, 698 with the Highland Axe and 730 with the Roar Medallion (the pieces multiplied, ×1.0824: adding them, ×1.08, gives 696 and 728). The Highland Axe's passive and the talismans are attackRates, kept as a whole percent (getAttackRates): with one talisman ×1.26, not ×1.265: 739 on the Keen Dagger and 780 on the Keen Highland Axe; with both ×1.45: 850 and 897; both talismans alone ×1.32: 774 (838 with four Rakshasa pieces, exact: atkEnemyDmgCorrectRate, not attackRates); with four Rakshasa pieces and the Highland Axe in the left hand, 799 and 920 on the dagger. Not asserted: the hit, 43-51 frames into the animation as it travels (42 here)",
         weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        // The NG+1 dummy's (trainingDummyArea)
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType, i) => [
-            damageType,
-            { defense: 144.4, negation: [0, -5, -15, -25, -35][i] },
-          ]),
-        ),
-        physicalNegation: { standard: 0, slash: -10, strike: -20, pierce: -30 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
+        ash: "Beast's Roar",
+        enemy: NG1_DUMMY,
         buffs,
-      }).attackSteps!;
-      return [hit.damage, hit.stance, result.attack.stamina![0]];
-    };
-    expect(build("Keen Dagger")).toEqual([586, 6, 30]);
-    expect(build("Keen Longsword")).toEqual([619, 6, 30]);
-    // The Highland Axe's own passive, as the app applies it
-    expect(build("Keen Highland Axe", named("Highland Axe"))).toEqual([681, 6, 32]);
-    const dagger = (...buffs: BuffEffect[]) => build("Keen Dagger", buffs)[0];
-    expect(dagger(...named("Roar Medallion"))).toBe(674);
-    expect(dagger(...named("Shard of Alexander"))).toBe(674);
-    expect(dagger(...named("Highland Axe"))).toBe(645);
-    expect(dagger(...named("Highland Axe", "Golden Vow"))).toBe(719);
-    expect(dagger(...named("Highland Axe", "Frostbite"))).toBe(774);
-    expect(dagger(...rakshasa, ...named("Highland Axe"))).toBe(698);
-    expect(dagger(...rakshasa, ...named("Roar Medallion"))).toBe(730);
-    expect(dagger(...named("Highland Axe", "Roar Medallion"))).toBe(739);
-    expect(dagger(...named("Highland Axe", "Roar Medallion", "Shard of Alexander"))).toBe(850);
-    expect(dagger(...named("Roar Medallion", "Shard of Alexander"))).toBe(774);
-    expect(dagger(...rakshasa, ...named("Roar Medallion", "Shard of Alexander"))).toBe(838);
-    const axe = (...buffs: BuffEffect[]) =>
-      build("Keen Highland Axe", [...named("Highland Axe"), ...buffs])[0];
-    expect(axe(...named("Roar Medallion"))).toBe(780);
-    expect(axe(...named("Shard of Alexander"))).toBe(780);
-    expect(axe(...named("Roar Medallion", "Shard of Alexander"))).toBe(897);
-    expect(dagger(...rakshasa, ...named("Highland Axe", "Roar Medallion"))).toBe(799);
-    expect(
-      dagger(...rakshasa, ...named("Highland Axe", "Roar Medallion", "Shard of Alexander")),
-    ).toBe(920);
-  });
+        exactHits: [[damage]],
+        ...(stamina && { stances: [[6]], stamina: [stamina], prefix: ["stamina" as const] }),
+      }),
+    ),
+  );
 
   it("treats War Cry's and Barbaric Roar's R2s as chains", () => {
     const labels = getAshChoices().map(({ label }) => label);
@@ -16767,93 +16725,10 @@ describe("Ashes of War", () => {
     ]);
     expect(result.attack.weights).toEqual([expect.closeTo(2 / 3), expect.closeTo(1 / 3)]);
 
-    // War Cry's buff gives them ×1.075 physical attack power and +0.05 Strength scaling. Tested in
-    // game: a Heavy Longsword +25 with 99 in every stat does 742 (R2 #1) and 973 (charged R2 #1) on
-    // the training dummy.
     const heavy = getWeapon("Heavy Longsword");
-    const firstHit = (chain: string, skill = "War Cry", twoHanding = false, weapon = heavy) => {
-      const attack = getAshAttack(weapon, withFollowUp(skill, chain), twoHanding);
-      if (!("attack" in attack)) throw new Error(attack.unavailableReason);
-      const steps = optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: attack.attack,
-      }).attackSteps!;
-      return steps[0].reduce((sum, hit) => sum + Math.floor(hit.damage), 0);
-    };
-    expect(firstHit("R2 chain")).toBe(742);
-    expect(firstHit("Charged R2 chain")).toBe(973);
-    // Barbaric Roar's R2 #1 (three hits) does 1024 in game, with the same buff
-    expect(firstHit("R2 chain", "Barbaric Roar")).toBe(1024);
-    // On a Longsword +25 one handed, R2 #1 1088 and charged R2 #1 1316 (tested in game)
-    const longsword = getWeapon("Longsword");
-    expect([
-      firstHit("R2 chain", "Barbaric Roar", false, longsword),
-      firstHit("Charged R2 chain", "Barbaric Roar", false, longsword),
-    ]).toEqual([1088, 1316]);
-    // Braggart's Roar uses War Cry's two handed R2s with ×1.1 physical attack power and no Strength
-    // bonus: 875 and 1116 (charged) in game
-    expect(firstHit("R2 chain", "Braggart's Roar", true)).toBe(875);
-    expect(firstHit("Charged R2 chain", "Braggart's Roar", true)).toBe(1116);
     expect(getAshAttack(heavy, withFollowUp("Braggart's Roar", "R2 chain"), false)).toEqual({
       unavailableReason: "Two handed only",
     });
-
-    // Barbaric Roar's Fist and Hand-to-Hand versions, two handed with the Roar Medallion (×1.15 for
-    // roar attacks): its charged R2 #1 does 1875 with 27 stance on a Golem Fist, 1668 on an Iron Ball,
-    // and 1497 with 21.6 stance with Dryleaf Arts in game, each of its three hits the same (fitted: the
-    // data's third hit is higher). The Claw version's third hit is higher, as the data says (tested
-    // on the Hookclaws, 505, 505, and 598)
-    const buffList = gameBuffs() as Buff[];
-    const roarMedallion = getBuffEffects(
-      [buffList.find((buff) => buff.name === "Roar Medallion")!],
-      1,
-    );
-    const fistFirstHit = (name: string) => {
-      const weapon = getWeapon(name);
-      const attack = getAshAttack(weapon, withFollowUp("Barbaric Roar", "Charged R2 chain"), true);
-      if (!("attack" in attack)) throw new Error(attack.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: true,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        buffs: roarMedallion,
-        attack: attack.attack,
-      }).attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance]);
-    };
-    expect(fistFirstHit("Golem Fist")).toEqual([
-      [625, 9],
-      [625, 9],
-      [625, 9],
-    ]);
-    expect(fistFirstHit("Iron Ball").map(([damage]) => damage)).toEqual([556, 556, 556]);
-    expect(fistFirstHit("Dryleaf Arts")).toEqual([
-      [499, 7.2],
-      [499, 7.2],
-      [499, 7.2],
-    ]);
-    expect(fistFirstHit("Hookclaws").map(([damage]) => damage)).toEqual([505, 505, 598]);
 
     // Chosen as a weapon buff, War Cry gives the weapon's own attacks the same Strength scaling
     const warCry = (gameBuffs() as Buff[]).find(
@@ -16886,25 +16761,111 @@ describe("Ashes of War", () => {
     expect(r2Damage(r2, getBuffEffects([warCry], 3))).toBeGreaterThan(r2Damage(r2, rateOnly));
   });
 
-  it("adds skills' flat stance damage", () => {
-    // Tested in game: Sacred Blade's projectile does 13 stance damage from a Longsword +25
-    const longsword = getWeapon("Longsword");
-    const result = getAshAttack(longsword, "Sacred Blade", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = optimizeBuild({
-      weapon: longsword,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(build.attackSteps![0][1].stance).toBe(13);
-  });
+  inGameCases([
+    {
+      name: "War Cry's R2 #1",
+      note: "War Cry's buff gives them ×1.075 physical attack power and +0.05 Strength scaling. Tested in game: a Heavy Longsword +25 with 99 in every stat does 742 (R2 #1) and 973 (charged R2 #1) on the training dummy.",
+      weapon: "Heavy Longsword",
+      ash: { ash: "War Cry", followUp: "R2 chain" },
+      total: 742,
+    },
+    {
+      name: "War Cry's charged R2 #1",
+      note: "War Cry's buff gives them ×1.075 physical attack power and +0.05 Strength scaling. Tested in game: a Heavy Longsword +25 with 99 in every stat does 742 (R2 #1) and 973 (charged R2 #1) on the training dummy.",
+      weapon: "Heavy Longsword",
+      ash: { ash: "War Cry", followUp: "Charged R2 chain" },
+      total: 973,
+    },
+    {
+      name: "Barbaric Roar's R2 #1",
+      note: "Barbaric Roar's R2 #1 (three hits) does 1024 in game, with the same buff",
+      weapon: "Heavy Longsword",
+      ash: { ash: "Barbaric Roar", followUp: "R2 chain" },
+      total: 1024,
+    },
+    {
+      name: "Barbaric Roar's R2 #1 on a Longsword",
+      note: "On a Longsword +25 one handed, R2 #1 1088 and charged R2 #1 1316 (tested in game)",
+      weapon: "Longsword",
+      ash: { ash: "Barbaric Roar", followUp: "R2 chain" },
+      total: 1088,
+    },
+    {
+      name: "Barbaric Roar's charged R2 #1 on a Longsword",
+      note: "On a Longsword +25 one handed, R2 #1 1088 and charged R2 #1 1316 (tested in game)",
+      weapon: "Longsword",
+      ash: { ash: "Barbaric Roar", followUp: "Charged R2 chain" },
+      total: 1316,
+    },
+    {
+      name: "Braggart's Roar's R2 #1",
+      note: "Braggart's Roar uses War Cry's two handed R2s with ×1.1 physical attack power and no Strength bonus: 875 and 1116 (charged) in game",
+      weapon: "Heavy Longsword",
+      twoHanding: true,
+      ash: { ash: "Braggart's Roar", followUp: "R2 chain" },
+      total: 875,
+    },
+    {
+      name: "Braggart's Roar's charged R2 #1",
+      note: "Braggart's Roar uses War Cry's two handed R2s with ×1.1 physical attack power and no Strength bonus: 875 and 1116 (charged) in game",
+      weapon: "Heavy Longsword",
+      twoHanding: true,
+      ash: { ash: "Braggart's Roar", followUp: "Charged R2 chain" },
+      total: 1116,
+    },
+    {
+      name: "Barbaric Roar's charged R2 #1 on Golem Fist",
+      note: "Barbaric Roar's Fist and Hand-to-Hand versions, two handed with the Roar Medallion (×1.15 for roar attacks): its charged R2 #1 does 1875 with 27 stance on a Golem Fist, 1668 on an Iron Ball, and 1497 with 21.6 stance with Dryleaf Arts in game, each of its three hits the same (fitted: the data's third hit is higher). The Claw version's third hit is higher, as the data says (tested on the Hookclaws, 505, 505, and 598)",
+      weapon: "Golem Fist",
+      twoHanding: true,
+      ash: { ash: "Barbaric Roar", followUp: "Charged R2 chain" },
+      buffs: ["Roar Medallion"],
+      buffTier: 1,
+      hits: [625, 625, 625],
+      stance: [9, 9, 9],
+    },
+    {
+      name: "Barbaric Roar's charged R2 #1 on Iron Ball",
+      note: "Barbaric Roar's Fist and Hand-to-Hand versions, two handed with the Roar Medallion (×1.15 for roar attacks): its charged R2 #1 does 1875 with 27 stance on a Golem Fist, 1668 on an Iron Ball, and 1497 with 21.6 stance with Dryleaf Arts in game, each of its three hits the same (fitted: the data's third hit is higher). The Claw version's third hit is higher, as the data says (tested on the Hookclaws, 505, 505, and 598)",
+      weapon: "Iron Ball",
+      twoHanding: true,
+      ash: { ash: "Barbaric Roar", followUp: "Charged R2 chain" },
+      buffs: ["Roar Medallion"],
+      buffTier: 1,
+      hits: [556, 556, 556],
+    },
+    {
+      name: "Barbaric Roar's charged R2 #1 on Dryleaf Arts",
+      note: "Barbaric Roar's Fist and Hand-to-Hand versions, two handed with the Roar Medallion (×1.15 for roar attacks): its charged R2 #1 does 1875 with 27 stance on a Golem Fist, 1668 on an Iron Ball, and 1497 with 21.6 stance with Dryleaf Arts in game, each of its three hits the same (fitted: the data's third hit is higher). The Claw version's third hit is higher, as the data says (tested on the Hookclaws, 505, 505, and 598)",
+      weapon: "Dryleaf Arts",
+      twoHanding: true,
+      ash: { ash: "Barbaric Roar", followUp: "Charged R2 chain" },
+      buffs: ["Roar Medallion"],
+      buffTier: 1,
+      hits: [499, 499, 499],
+      stance: [7.2, 7.2, 7.2],
+    },
+    {
+      name: "Barbaric Roar's charged R2 #1 on Hookclaws",
+      note: "Barbaric Roar's Fist and Hand-to-Hand versions, two handed with the Roar Medallion (×1.15 for roar attacks): its charged R2 #1 does 1875 with 27 stance on a Golem Fist, 1668 on an Iron Ball, and 1497 with 21.6 stance with Dryleaf Arts in game, each of its three hits the same (fitted: the data's third hit is higher). The Claw version's third hit is higher, as the data says (tested on the Hookclaws, 505, 505, and 598)",
+      weapon: "Hookclaws",
+      twoHanding: true,
+      ash: { ash: "Barbaric Roar", followUp: "Charged R2 chain" },
+      buffs: ["Roar Medallion"],
+      buffTier: 1,
+      hits: [505, 505, 598],
+    },
+  ]);
+
+  inGameCases([
+    {
+      name: "Sacred Blade's flat stance damage",
+      note: "Tested in game: Sacred Blade's projectile does 13 stance damage from a Longsword +25",
+      weapon: "Longsword",
+      ash: "Sacred Blade",
+      extra: ({ steps }) => expect(steps[0][1].stance).toBe(13),
+    },
+  ]);
 
   it("counts only the main attack, and gives the ticks' interval", () => {
     const club = getWeapon("Large Club");
@@ -16932,75 +16893,99 @@ describe("Ashes of War", () => {
     expect(result.attack.stepLabels![0]).toBe("Eruption");
   });
 
-  it("matches movement attacks' damage and stamina on the NG+1 dummy in game", () => {
-    // The hits of the presser.exe timing runs (their timing is in "timing coverage" and
-    // data/in-game-tests.md), 99 in every stat. Stamina includes the backstep's or jump's (8 and 10,
-    // taken as it starts)
-    const moved = (
-      weaponName: string,
-      attack: AttackChoice,
-      options: Parameters<typeof onNg1Dummy>[4] = {},
-    ) => {
-      const { hits, stamina } = loggedOnNg1Dummy(
-        weaponName,
-        (weapon) => getAttackData(weapon, attack, !!options.twoHanding, 0.5)!,
-        options,
-      );
-      return { hits, stamina };
-    };
-    // Queelign's Greatsword +25, one handed. Log 2026-12-01 22-15-05: backstep R1s (030400) 843
-    // with 11 stance, 19 stamina + 8 for the backstep. 22-26-48: crouching R1s (030310) 606 with 5.5,
-    // 19 stamina, no crouch stamina (605 here: off by one). 2026-12-02 01-04-30: running R1 (030200)
-    // 745 with 5.5, 19; running R2 (030210) 891 with 11, 27; and from presses before the dash's
-    // attack window, R1 1 and 2 (030000, 030010) 698 and 707 with 5.5, 16 each, and a tapped R2 #1
-    // (030505) 939 with 11, 27
-    const queelign = (attack: AttackChoice) => moved("Queelign's Greatsword", attack);
-    expect(queelign("Backstep R1")).toEqual({ hits: [[[843, 11]]], stamina: [19 + 8] });
-    expect(queelign("Crouching R1")).toEqual({ hits: [[[605, 5.5]]], stamina: [19] });
-    expect(queelign("Running R1")).toEqual({ hits: [[[745, 5.5]]], stamina: [19] });
-    expect(queelign("Running R2")).toEqual({ hits: [[[891, 11]]], stamina: [27] });
-    expect(queelign("R1").hits.slice(0, 2)).toEqual([[[698, 5.5]], [[707, 5.5]]]);
-    expect(queelign("R1").stamina?.slice(0, 2)).toEqual([16, 16]);
-    expect(queelign("R2")).toMatchObject({ hits: [[[939, 11]], [[939, 11]]], stamina: [27, 30] });
-    // Jumping attacks, from a standing (202000) or moving (202020) jump and, pressed late, from the
-    // falling ones (0310x0, 0312x0). Log 2026-12-02 00-23-09, Rapier +25 one handed: jumping R1 547
-    // with 6 stance, jumping R2 679 with 16; 10 and 20 stamina + 10 for the jump
-    expect(moved("Rapier", "Jumping R1")).toEqual({ hits: [[[547, 6]]], stamina: [10 + 10] });
-    expect(moved("Rapier", "Jumping R2")).toEqual({ hits: [[[679, 16]]], stamina: [10 + 20] });
-    // 00-39-17, Iron Ball +0 two handed: jumping R1 two hits of 103 with 4.5 (often on one frame:
-    // 206), 14 stamina; jumping R2 two of 128 with 12 (often 256), 24 stamina; + 10 for the jump
-    const ironBall = (attack: AttackChoice) =>
-      moved("Iron Ball", attack, { twoHanding: true, upgradeLevel: 0 });
-    expect(ironBall("Jumping R1")).toEqual({
-      hits: [
-        [
-          [103, 4.5],
-          [103, 4.5],
-        ],
+  ng1DummyCases([
+    {
+      name: "movement attacks' damage and stamina on the NG+1 dummy",
+      note: "The hits of the presser.exe timing runs (their timing is in \"timing coverage\" and data/in-game-tests.md), 99 in every stat. Stamina includes the backstep's or jump's (8 and 10, taken as it starts). Queelign's Greatsword +25, one handed. Log 2026-12-01 22-15-05: backstep R1s (030400) 843 with 11 stance, 19 stamina + 8 for the backstep. 22-26-48: crouching R1s (030310) 606 with 5.5, 19 stamina, no crouch stamina (605 here: off by one). 2026-12-02 01-04-30: running R1 (030200) 745 with 5.5, 19; running R2 (030210) 891 with 11, 27; and from presses before the dash's attack window, R1 1 and 2 (030000, 030010) 698 and 707 with 5.5, 16 each, and a tapped R2 #1 (030505) 939 with 11, 27. Jumping attacks, from a standing (202000) or moving (202020) jump and, pressed late, from the falling ones (0310x0, 0312x0). Log 2026-12-02 00-23-09, Rapier +25 one handed: jumping R1 547 with 6 stance, jumping R2 679 with 16; 10 and 20 stamina + 10 for the jump. 00-39-17, Iron Ball +0 two handed: jumping R1 two hits of 103 with 4.5 (often on one frame: 206), 14 stamina; jumping R2 two of 128 with 12 (often 256), 24 stamina; + 10 for the jump. 00-52-45, Keen Backhand Blade +25 two handed: jumping R2 two hits of 569 with 11 (often 1138 on one frame), 13 + 14 stamina + 10 for the jump",
+      weapon: "Queelign's Greatsword",
+      ash: { attack: "Backstep R1", chainWeight: 0.5 },
+      hits: [[[843, 11]]],
+      stamina: [19 + 8],
+      and: [
+        {
+          weapon: "Queelign's Greatsword",
+          ash: { attack: "Crouching R1", chainWeight: 0.5 },
+          hits: [[[605, 5.5]]],
+          stamina: [19],
+        },
+        {
+          weapon: "Queelign's Greatsword",
+          ash: { attack: "Running R1", chainWeight: 0.5 },
+          hits: [[[745, 5.5]]],
+          stamina: [19],
+        },
+        {
+          weapon: "Queelign's Greatsword",
+          ash: { attack: "Running R2", chainWeight: 0.5 },
+          hits: [[[891, 11]]],
+          stamina: [27],
+        },
+        {
+          weapon: "Queelign's Greatsword",
+          ash: { attack: "R1", chainWeight: 0.5 },
+          hits: [[[698, 5.5]], [[707, 5.5]]],
+          stamina: [16, 16],
+          prefix: ["hits", "stamina"],
+        },
+        {
+          weapon: "Queelign's Greatsword",
+          ash: { attack: "R2", chainWeight: 0.5 },
+          hits: [[[939, 11]], [[939, 11]]],
+          stamina: [27, 30],
+        },
+        {
+          weapon: "Rapier",
+          ash: { attack: "Jumping R1", chainWeight: 0.5 },
+          hits: [[[547, 6]]],
+          stamina: [10 + 10],
+        },
+        {
+          weapon: "Rapier",
+          ash: { attack: "Jumping R2", chainWeight: 0.5 },
+          hits: [[[679, 16]]],
+          stamina: [10 + 20],
+        },
+        {
+          weapon: "Iron Ball",
+          ash: { attack: "Jumping R1", chainWeight: 0.5 },
+          twoHanding: true,
+          upgrade: 0,
+          hits: [
+            [
+              [103, 4.5],
+              [103, 4.5],
+            ],
+          ],
+          stamina: [10 + 14],
+        },
+        {
+          weapon: "Iron Ball",
+          ash: { attack: "Jumping R2", chainWeight: 0.5 },
+          twoHanding: true,
+          upgrade: 0,
+          hits: [
+            [
+              [128, 12],
+              [128, 12],
+            ],
+          ],
+          stamina: [10 + 24],
+        },
+        {
+          weapon: "Keen Backhand Blade",
+          ash: { attack: "Jumping R2", chainWeight: 0.5 },
+          twoHanding: true,
+          hits: [
+            [
+              [569, 11],
+              [569, 11],
+            ],
+          ],
+          stamina: [10 + 13 + 14],
+        },
       ],
-      stamina: [10 + 14],
-    });
-    expect(ironBall("Jumping R2")).toEqual({
-      hits: [
-        [
-          [128, 12],
-          [128, 12],
-        ],
-      ],
-      stamina: [10 + 24],
-    });
-    // 00-52-45, Keen Backhand Blade +25 two handed: jumping R2 two hits of 569 with 11 (often 1138
-    // on one frame), 13 + 14 stamina + 10 for the jump
-    expect(moved("Keen Backhand Blade", "Jumping R2", { twoHanding: true })).toEqual({
-      hits: [
-        [
-          [569, 11],
-          [569, 11],
-        ],
-      ],
-      stamina: [10 + 13 + 14],
-    });
-  });
+    },
+  ]);
 });
 
 describe("enemy types", () => {
