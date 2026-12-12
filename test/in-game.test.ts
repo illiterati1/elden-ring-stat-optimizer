@@ -10849,15 +10849,12 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches the Icerind Hatchet's Hoarfrost Stomp on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-07-33, +10, one handed, five casts): its ice
-    // spikes 155 with 70 frost 45-48 frames into the animation (47 here), its shatter 511 with 110
-    // frost 108 in (108), 29 stamina at 42; recast 109 frames in, L2 mashed (110 here); rolled out 93
-    // frames in (94). Once the dummy was frostbitten (25514, at the third shatter), its spikes 186
-    // (×1.2). A recast at 109 frames hit nothing (its stamina taken): not explained, and taken as a
-    // one-off, as a Quality Dagger's recast at 109 hit with both (log 2026-11-30 18-31-52)
-    const stomp = loggedOnNg1Dummy("Icerind Hatchet", "Lion's Claw");
-    expect(stomp).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "the Icerind Hatchet's Hoarfrost Stomp on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-07-33, +10, one handed, five casts): its ice spikes 155 with 70 frost 45-48 frames into the animation (47 here), its shatter 511 with 110 frost 108 in (108), 29 stamina at 42; recast 109 frames in, L2 mashed (110 here); rolled out 93 frames in (94). Once the dummy was frostbitten (25514, at the third shatter), its spikes 186 (×1.2). A recast at 109 frames hit nothing (its stamina taken): not explained, and taken as a one-off, as a Quality Dagger's recast at 109 hit with both (log 2026-11-30 18-31-52)",
+      weapon: "Icerind Hatchet",
+      ash: "Lion's Claw",
       hits: [
         [
           [155, 0],
@@ -10868,9 +10865,9 @@ describe("Ashes of War", () => {
       stamina: [29],
       cycles: [110],
       rolls: [94],
-    });
-    expect(stomp.steps[0].map((hit) => hit.status[AttackPowerType.FROST])).toEqual([70, 110]);
-  });
+      statuses: { [AttackPowerType.FROST]: [[70, 110]] },
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -11031,55 +11028,55 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Flower Dragonbolt on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-16-49, the Flowerstone Gavel +10, one handed):
-    // tapped, its release (40001) 37 frames into the start (37 here; 42 when L2 was pressed again
-    // before then, held until 41), its bolt 1271 with 5 stance 42 frames into the release (40 here),
-    // 16 stamina at 40 and 18 FP; held, its bolt 1876 with 5 at 116 frames in (114 here), 16 stamina
-    // at 114, recast 176 frames in (178 here, its L2 cancel's 176 plus 2). Held 80 frames, it's
-    // released at 79, before the charge ends: the tapped one. Its bolt's debuff (×1.12 lightning
-    // tapped, ×1.17 held, each replacing the other) shows in the next: the first bolt 1271, then held
-    // 1876 (×1.12; 1675 here unbuffed), tapped 1487 after a held one (×1.17) and 1424 after a tapped
-    // one (×1.12). Rolled out 80 frames into the release (78 here) and 138 into the held one (136)
-    const bolt = (version: string) =>
-      loggedOnNg1Dummy("Flowerstone Gavel", withFollowUp("Flower Dragonbolt", version));
-    expect(bolt("Uncharged")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Flower Dragonbolt on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-16-49, the Flowerstone Gavel +10, one handed): tapped, its release (40001) 37 frames into the start (37 here; 42 when L2 was pressed again before then, held until 41), its bolt 1271 with 5 stance 42 frames into the release (40 here), 16 stamina at 40 and 18 FP; held, its bolt 1876 with 5 at 116 frames in (114 here), 16 stamina at 114, recast 176 frames in (178 here, its L2 cancel's 176 plus 2). Held 80 frames, it's released at 79, before the charge ends: the tapped one. Its bolt's debuff (×1.12 lightning tapped, ×1.17 held, each replacing the other) shows in the next: the first bolt 1271, then held 1876 (×1.12; 1675 here unbuffed), tapped 1487 after a held one (×1.17) and 1424 after a tapped one (×1.12). Rolled out 80 frames into the release (78 here) and 138 into the held one (136)",
+      weapon: "Flowerstone Gavel",
+      ash: { ash: "Flower Dragonbolt", followUp: "Uncharged" },
       hits: [[[1271, 5]]],
       hitFrames: [[79]],
       stamina: [16],
       cycles: [145],
       rolls: [117],
-    });
-    expect(bolt("Charged")).toMatchObject({
-      hits: [[[1675, 5]]],
-      hitFrames: [[116]],
-      stamina: [16],
-      cycles: [178],
-      rolls: [136],
-    });
-    const buffList = gameBuffs() as Buff[];
-    const debuffed = (version: string, debuff: string) =>
-      onNg1Dummy(
-        "Flowerstone Gavel",
-        withFollowUp("Flower Dragonbolt", version),
-        true,
-        buffList.filter((buff) => buff.name === debuff),
-      ).build.attackSteps![0][0].damage;
-    expect(debuffed("Uncharged", "Flower Dragonbolt (charged)")).toBe(1487);
-    expect(debuffed("Uncharged", "Flower Dragonbolt")).toBe(1424);
-    expect(debuffed("Charged", "Flower Dragonbolt")).toBe(1876);
-  });
+      and: [
+        {
+          weapon: "Flowerstone Gavel",
+          ash: { ash: "Flower Dragonbolt", followUp: "Charged" },
+          hits: [[[1675, 5]]],
+          hitFrames: [[116]],
+          stamina: [16],
+          cycles: [178],
+          rolls: [136],
+        },
+        {
+          weapon: "Flowerstone Gavel",
+          ash: { ash: "Flower Dragonbolt", followUp: "Uncharged" },
+          buffs: ["Flower Dragonbolt (charged)"],
+          damages: [[1487]],
+        },
+        {
+          weapon: "Flowerstone Gavel",
+          ash: { ash: "Flower Dragonbolt", followUp: "Uncharged" },
+          buffs: ["Flower Dragonbolt"],
+          damages: [[1424]],
+        },
+        {
+          weapon: "Flowerstone Gavel",
+          ash: { ash: "Flower Dragonbolt", followUp: "Charged" },
+          buffs: ["Flower Dragonbolt"],
+          damages: [[1876]],
+        },
+      ],
+    },
+  ]);
 
-  it("matches Gold Breaker and Claw Flick on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (logs 2026-11-29 13-17-29 and 13-18-45, Marika's Hammer and the
-    // Ringed Finger +10, one handed, three casts each). Gold Breaker's slam (829040004) 129-131 frames
-    // into its leap (40000), its hit 746 with 26.65 stance 134 frames after L2 (135 here) and its AoE
-    // 2174 with 16.25 9-10 frames into the slam (6 here; the AoE alone once), 27 stamina at the slam's
-    // start and 26 FP; L2 again 107 frames into the slam (108 here); rolled out 60 into it (60).
-    // Claw Flick's flick 13 stance (no damage) 42 frames in (42 here), 15 stamina and 14 FP, its claw
-    // 1969 with 26 stance 92-93 frames in (92), 31 stamina; recast 178 frames in (178), rolled out 166
-    // (166)
-    expect(loggedOnNg1Dummy("Marika's Hammer", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Gold Breaker and Claw Flick on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (logs 2026-11-29 13-17-29 and 13-18-45, Marika's Hammer and the Ringed Finger +10, one handed, three casts each). Gold Breaker's slam (829040004) 129-131 frames into its leap (40000), its hit 746 with 26.65 stance 134 frames after L2 (135 here) and its AoE 2174 with 16.25 9-10 frames into the slam (6 here; the AoE alone once), 27 stamina at the slam's start and 26 FP; L2 again 107 frames into the slam (108 here); rolled out 60 into it (60). Claw Flick's flick 13 stance (no damage) 42 frames in (42 here), 15 stamina and 14 FP, its claw 1969 with 26 stance 92-93 frames in (92), 31 stamina; recast 178 frames in (178), rolled out 166 (166)",
+      weapon: "Marika's Hammer",
+      ash: "Lion's Claw",
       hits: [
         [
           [746, 26.65],
@@ -11090,29 +11087,31 @@ describe("Ashes of War", () => {
       stamina: [27],
       cycles: [241],
       rolls: [193],
-    });
-    expect(loggedOnNg1Dummy("Ringed Finger", "Lion's Claw")).toMatchObject({
-      hits: [
-        [
-          [0, 13],
-          [1969, 26],
-        ],
+      and: [
+        {
+          weapon: "Ringed Finger",
+          ash: "Lion's Claw",
+          hits: [
+            [
+              [0, 13],
+              [1969, 26],
+            ],
+          ],
+          hitFrames: [[44, 94]],
+          stamina: [46],
+          cycles: [178],
+          rolls: [166],
+        },
       ],
-      hitFrames: [[44, 94]],
-      stamina: [46],
-      cycles: [178],
-      rolls: [166],
-    });
-  });
+    },
+  ]);
 
-  it("matches Blood Tax on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-20-06, Varré's Bouquet +10, one handed, two casts):
-    // its hits 238, 72, 72 and 311 with 6.5, 2.6, 2.6 and 6.5 stance, 41-42, 66, 76 and 95 frames
-    // into the animation (40, 64, 74 and 96 here), 141, 70 and 70 bleed, the fourth hit's 141 making
-    // the dummy bleed (38426); 8, 8, 8 and 13 stamina at 40, 63, 73 and 95 (the first cast's first 8
-    // not seen) and 14 FP; recast 129 frames in, L2 mashed (130 here); rolled out 129 frames in (130)
-    const tax = loggedOnNg1Dummy("Varré's Bouquet", "Lion's Claw");
-    expect(tax).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Blood Tax on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-20-06, Varré's Bouquet +10, one handed, two casts): its hits 238, 72, 72 and 311 with 6.5, 2.6, 2.6 and 6.5 stance, 41-42, 66, 76 and 95 frames into the animation (40, 64, 74 and 96 here), 141, 70 and 70 bleed, the fourth hit's 141 making the dummy bleed (38426); 8, 8, 8 and 13 stamina at 40, 63, 73 and 95 (the first cast's first 8 not seen) and 14 FP; recast 129 frames in, L2 mashed (130 here); rolled out 129 frames in (130)",
+      weapon: "Varré's Bouquet",
+      ash: "Lion's Claw",
       hits: [
         [
           [238, 6.5],
@@ -11125,11 +11124,9 @@ describe("Ashes of War", () => {
       stamina: [37],
       cycles: [130],
       rolls: [130],
-    });
-    expect(tax.steps[0].map((hit) => hit.status[AttackPowerType.BLEED])).toEqual([
-      141, 70, 70, 141,
-    ]);
-  });
+      statuses: { [AttackPowerType.BLEED]: [[141, 70, 70, 141]] },
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -11151,13 +11148,12 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Familial Rancor on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-23-56, the Family Heads +10, one handed, five
-    // casts): its large skull 289 with 5.4 stance, medium ones 174 with 3.6 and small ones 193 with
-    // 1.8, as here, but slowly homing in from a few steps away, 112-340 frames after its window (72
-    // here), some landing after the next cast or a roll, and some never; 25 FP at 70, no stamina.
-    // Recast 219-236 frames in (220 here); rolled out 111 frames in (its early roll cancel's 110 here)
-    expect(loggedOnNg1Dummy("Family Heads", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Familial Rancor on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-23-56, the Family Heads +10, one handed, five casts): its large skull 289 with 5.4 stance, medium ones 174 with 3.6 and small ones 193 with 1.8, as here, but slowly homing in from a few steps away, 112-340 frames after its window (72 here), some landing after the next cast or a roll, and some never; 25 FP at 70, no stamina. Recast 219-236 frames in (220 here); rolled out 111 frames in (its early roll cancel's 110 here)",
+      weapon: "Family Heads",
+      ash: "Lion's Claw",
       hits: [
         [
           [289, 5.4],
@@ -11170,10 +11166,9 @@ describe("Ashes of War", () => {
         ],
       ],
       cycles: [220],
-    });
-    const { attack } = onNg1Dummy("Family Heads", "Lion's Claw");
-    expect(attack.stepTimes![0].earlyRolls!.map(frames)).toEqual([110]);
-  });
+      earlyRolls: [[110]],
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -11267,14 +11262,12 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Regal Roar on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-29-19, the Axe of Godfrey +10, one handed, three
-    // casts): its roar 3 stance 38 frames into the animation, its shockwave 1774 with 18 at 157-158 by
-    // wall clock (33 and 145 here before: fitted, HIT_TIME_FITS), 1946 roaring again (its own buff),
-    // 35 stamina at 144 and 25 FP; recast 253 frames in by wall clock (253 here); rolled out 179-181
-    // frames in by wall clock (181). With the buff its rolling R1 did 819 with 14.4 (819 here), 16
-    // stamina after the roll's 12 (28)
-    expect(loggedOnNg1Dummy("Axe of Godfrey", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Regal Roar on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-29-19, the Axe of Godfrey +10, one handed, three casts): its roar 3 stance 38 frames into the animation, its shockwave 1774 with 18 at 157-158 by wall clock (33 and 145 here before: fitted, HIT_TIME_FITS), 1946 roaring again (its own buff), 35 stamina at 144 and 25 FP; recast 253 frames in by wall clock (253 here); rolled out 179-181 frames in by wall clock (181). With the buff its rolling R1 did 819 with 14.4 (819 here), 16 stamina after the roll's 12 (28)",
+      weapon: "Axe of Godfrey",
+      ash: "Lion's Claw",
       hits: [
         [
           [0, 3],
@@ -11285,38 +11278,30 @@ describe("Ashes of War", () => {
       stamina: [35],
       cycles: [253],
       rolls: [181],
-    });
-    const allBuffs = gameBuffs() as Buff[];
-    const regalRoar = allBuffs.find((buff) => buff.name === "Regal Roar")!;
-    const buffed = [{ ...regalRoar, effects: regalRoar.weapons!["Axe of Godfrey"] }];
-    expect(
-      onNg1Dummy("Axe of Godfrey", "Lion's Claw", true, buffed).build.attackSteps![0][1].damage,
-    ).toBe(1946);
-    const rolling = onNg1Dummy(
-      "Axe of Godfrey",
-      (weapon) => getAttackData(weapon, "Rolling R1", false, 0.5)!,
-      true,
-      buffed,
-    );
-    expect(rolling.build.attackSteps![0].map((hit) => [hit.damage, hit.stance])).toEqual([
-      [819, 14.4],
-    ]);
-    expect(rolling.attack.stamina).toEqual([28]);
-  });
+      and: [
+        {
+          weapon: "Axe of Godfrey",
+          ash: "Lion's Claw",
+          weaponBuffs: ["Regal Roar"],
+          damages: [[0, 1946]],
+        },
+        {
+          weapon: "Axe of Godfrey",
+          ash: { attack: "Rolling R1", chainWeight: 0.5 },
+          weaponBuffs: ["Regal Roar"],
+          hits: [[[819, 14.4]]],
+          stamina: [28],
+        },
+      ],
+    },
+  ]);
 
-  it("matches Devonia's Vortex on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-30-02, Devonia's Hammer +10, one handed).
-    // Uncharged, three times: its release (40001) 53 frames after L2 held 10 (51 here), its swing 432
-    // with 7.5 stance 66-67 frames into it (64 here), its vortex 364 with 7.5 at 79 (78; 363 here, the
-    // stacked buff rounding), its explosion 1564 with 22.5 at 90-92 (78 here before: fitted,
-    // HIT_TIME_FITS; 145 frames after L2, as data/in-game-tests.md guessed), 40 stamina at 64 and 16
-    // FP; L2 again 157 frames into the release (about 158 here); rolled out 111 into it (about 112).
-    // Charged, three times: 613, 517, 517 and 1975 with 7.5, 7.5, 7.5 and 30, 204-207, 216-218,
-    // 234-237 and 242-244 frames in (204, 218, 236 and 245 here), 71 stamina at 201-204 and 16 FP;
-    // recast 299 frames in by wall clock (302 here); rolled out 248-251 frames in (254)
-    const vortex = (version: string) =>
-      loggedOnNg1Dummy("Devonia's Hammer", withFollowUp("Devonia's Vortex", version));
-    expect(vortex("Uncharged")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Devonia's Vortex on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-30-02, Devonia's Hammer +10, one handed). Uncharged, three times: its release (40001) 53 frames after L2 held 10 (51 here), its swing 432 with 7.5 stance 66-67 frames into it (64 here), its vortex 364 with 7.5 at 79 (78; 363 here, the stacked buff rounding), its explosion 1564 with 22.5 at 90-92 (78 here before: fitted, HIT_TIME_FITS; 145 frames after L2, as data/in-game-tests.md guessed), 40 stamina at 64 and 16 FP; L2 again 157 frames into the release (about 158 here); rolled out 111 into it (about 112). Charged, three times: 613, 517, 517 and 1975 with 7.5, 7.5, 7.5 and 30, 204-207, 216-218, 234-237 and 242-244 frames in (204, 218, 236 and 245 here), 71 stamina at 201-204 and 16 FP; recast 299 frames in by wall clock (302 here); rolled out 248-251 frames in (254)",
+      weapon: "Devonia's Hammer",
+      ash: { ash: "Devonia's Vortex", followUp: "Uncharged" },
       hits: [
         [
           [432, 7.5],
@@ -11328,22 +11313,26 @@ describe("Ashes of War", () => {
       stamina: [40],
       cycles: [209],
       rolls: [163],
-    });
-    expect(vortex("Charged")).toMatchObject({
-      hits: [
-        [
-          [613, 7.5],
-          [517, 7.5],
-          [517, 7.5],
-          [1975, 30],
-        ],
+      and: [
+        {
+          weapon: "Devonia's Hammer",
+          ash: { ash: "Devonia's Vortex", followUp: "Charged" },
+          hits: [
+            [
+              [613, 7.5],
+              [517, 7.5],
+              [517, 7.5],
+              [1975, 30],
+            ],
+          ],
+          hitFrames: [[206, 220, 238, 247]],
+          stamina: [71],
+          cycles: [302],
+          rolls: [254],
+        },
       ],
-      hitFrames: [[206, 220, 238, 247]],
-      stamina: [71],
-      cycles: [302],
-      rolls: [254],
-    });
-  });
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -11375,19 +11364,12 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Kowtower's Resentment on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-32-30, the Gazing Finger +10, one handed, two
-    // casts of each). Uncharged: its swing 722 with 7.5 stance 51-53 frames into 40000, 20 stamina at
-    // 49-50 and 31 FP; 40001 74 frames in as its charging window opens (75 here; 83 with L2 held
-    // through it), its swing 558 with 7.5 17 frames into it (16 here) and its wave 1246 with 7.5 at 25
-    // (fitted: HIT_TIME_FITS), 10 stamina at 16; recast 84 frames into 40001 by wall clock (82 here);
-    // rolled out 49-51 frames into it (48). Charged: 722 at 52, 805 at 129 (128 here), its wave 1822 at
-    // 133-134 (84 before: fitted), 20 and 25 stamina at 50 and 128; recast about 196 frames in by wall
-    // clock (196 here); rolled out about 163-167 into the recast (162). Its stamina isn't at the
-    // finger's 0.935 rate (27 and 41 here before: STAMINA_FITS)
-    const kowtower = (version: string) =>
-      loggedOnNg1Dummy("Gazing Finger", withFollowUp("Kowtower's Resentment", version));
-    expect(kowtower("Uncharged")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Kowtower's Resentment on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-32-30, the Gazing Finger +10, one handed, two casts of each). Uncharged: its swing 722 with 7.5 stance 51-53 frames into 40000, 20 stamina at 49-50 and 31 FP; 40001 74 frames in as its charging window opens (75 here; 83 with L2 held through it), its swing 558 with 7.5 17 frames into it (16 here) and its wave 1246 with 7.5 at 25 (fitted: HIT_TIME_FITS), 10 stamina at 16; recast 84 frames into 40001 by wall clock (82 here); rolled out 49-51 frames into it (48). Charged: 722 at 52, 805 at 129 (128 here), its wave 1822 at 133-134 (84 before: fitted), 20 and 25 stamina at 50 and 128; recast about 196 frames in by wall clock (196 here); rolled out about 163-167 into the recast (162). Its stamina isn't at the finger's 0.935 rate (27 and 41 here before: STAMINA_FITS)",
+      weapon: "Gazing Finger",
+      ash: { ash: "Kowtower's Resentment", followUp: "Uncharged" },
       hits: [
         [
           [722, 7.5],
@@ -11399,47 +11381,48 @@ describe("Ashes of War", () => {
       stamina: [30],
       cycles: [159],
       rolls: [125],
-    });
-    expect(kowtower("Charged")).toMatchObject({
-      hits: [
-        [
-          [722, 7.5],
-          [805, 7.5],
-          [1822, 7.5],
-        ],
+      and: [
+        {
+          weapon: "Gazing Finger",
+          ash: { ash: "Kowtower's Resentment", followUp: "Charged" },
+          hits: [
+            [
+              [722, 7.5],
+              [805, 7.5],
+              [1822, 7.5],
+            ],
+          ],
+          hitFrames: [[52, 130, 135]],
+          stamina: [45],
+          cycles: [196],
+          rolls: [162],
+        },
       ],
-      hitFrames: [[52, 130, 135]],
-      stamina: [45],
-      cycles: [196],
-      rolls: [162],
-    });
-  });
+    },
+  ]);
 
-  it("matches Spinning Wheel on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-36-46, Ghiza's Wheel +10, one handed, four casts):
-    // 184 a hit with 20 bleed; its downswing 31 frames into 40050, its spins 91, 99, 107, 115 and 123,
-    // with 1.8, 1.8, 0.6, 0.6 and 0.6 stance (the second 0.6 here before: LOOP_HIT_ORDERS, now as its
-    // windows' behaviors are), then 40051 129-131 frames in, its 8 hits 1, 8, 17, 25, 33, 41, 49 and
-    // 56-57 frames into it (0, 7, 16, ... here) with 0.9, 0.6, 0.6, 0.6, 0.9, 0.6, 0.6 and 0.6, again
-    // every 61 frames (60 here); 2 stamina a window from 74 frames into 40050 (30 for the opening, 16 a
-    // pass: LOOP_FITS) and 3 FP a pass. Rolled out 121 frames into 40050 (B pressed at 114; its early
-    // roll's 107 here)
-    const wheel = loggedOnNg1Dummy("Ghiza's Wheel", "Lion's Claw");
-    expect(wheel).toMatchObject({
+  const wheelPass = [0.9, 0.6, 0.6, 0.6, 0.9, 0.6, 0.6, 0.6];
+  ng1DummyCases([
+    {
+      name: "Spinning Wheel on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-36-46, Ghiza's Wheel +10, one handed, four casts): 184 a hit with 20 bleed; its downswing 31 frames into 40050, its spins 91, 99, 107, 115 and 123, with 1.8, 1.8, 0.6, 0.6 and 0.6 stance (the second 0.6 here before: LOOP_HIT_ORDERS, now as its windows' behaviors are), then 40051 129-131 frames in, its 8 hits 1, 8, 17, 25, 33, 41, 49 and 56-57 frames into it (0, 7, 16, ... here) with 0.9, 0.6, 0.6, 0.6, 0.9, 0.6, 0.6 and 0.6, again every 61 frames (60 here); 2 stamina a window from 74 frames into 40050 (30 for the opening, 16 a pass: LOOP_FITS) and 3 FP a pass. Rolled out 121 frames into 40050 (B pressed at 114; its early roll's 107 here)",
+      weapon: "Ghiza's Wheel",
+      ash: "Lion's Claw",
       hitFrames: [
         [33, 93, 101, 109, 117, 125, 132, 139, 148, 156, 164, 172, 180, 188],
         [0, 7, 15, 23, 31, 39, 47, 55],
       ],
       stamina: [30, 16],
       cycles: [193, 60],
-    });
-    const pass = [0.9, 0.6, 0.6, 0.6, 0.9, 0.6, 0.6, 0.6];
-    expect(wheel.hits).toEqual([
-      [0.6, 1.8, 1.8, 0.6, 0.6, 0.6, ...pass].map((stance) => [184, stance]),
-      pass.map((stance) => [184, stance]),
-    ]);
-    expect(wheel.steps.flat().every((hit) => hit.status[AttackPowerType.BLEED] === 20)).toBe(true);
-  });
+      hits: [
+        [0.6, 1.8, 1.8, 0.6, 0.6, 0.6, ...wheelPass].map((stance) => [184, stance]),
+        wheelPass.map((stance) => [184, stance]),
+      ],
+      statuses: {
+        [AttackPowerType.BLEED]: [Array(14).fill(20), Array(8).fill(20)],
+      },
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -11466,14 +11449,12 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Erdtree Slam on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (logs 2026-11-29 13-41-14 and 13-42-39, the Staff of the Avatar and
-    // the Rotten Staff +10, one handed, four and two casts): its slam (40004) 125 frames into its jump
-    // (126 here), close up its tush 2753 with 36 stance (the Rotten Staff's 1772) a frame into it, or
-    // further away (after 40003) only its shockwave, 2066 with 18 at 2; 53 stamina (51) as it starts
-    // and 19 FP; recast 113 frames into the slam by wall clock (112 here); rolled out 85-86 by wall
-    // clock (84). One cast hit nothing
-    expect(loggedOnNg1Dummy("Staff of the Avatar", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Erdtree Slam on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (logs 2026-11-29 13-41-14 and 13-42-39, the Staff of the Avatar and the Rotten Staff +10, one handed, four and two casts): its slam (40004) 125 frames into its jump (126 here), close up its tush 2753 with 36 stance (the Rotten Staff's 1772) a frame into it, or further away (after 40003) only its shockwave, 2066 with 18 at 2; 53 stamina (51) as it starts and 19 FP; recast 113 frames into the slam by wall clock (112 here); rolled out 85-86 by wall clock (84). One cast hit nothing",
+      weapon: "Staff of the Avatar",
+      ash: "Lion's Claw",
       hits: [
         [
           [2753, 36],
@@ -11484,19 +11465,23 @@ describe("Ashes of War", () => {
       stamina: [53],
       cycles: [240],
       rolls: [212],
-    });
-    expect(loggedOnNg1Dummy("Rotten Staff", "Lion's Claw")).toMatchObject({
-      hits: [
-        [
-          [1772, 36],
-          [1264, 18],
-        ],
+      and: [
+        {
+          weapon: "Rotten Staff",
+          ash: "Lion's Claw",
+          hits: [
+            [
+              [1772, 36],
+              [1264, 18],
+            ],
+          ],
+          stamina: [51],
+          cycles: [240],
+          rolls: [212],
+        },
       ],
-      stamina: [51],
-      cycles: [240],
-      rolls: [212],
-    });
-  });
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -11549,29 +11534,30 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Ancient Lightning Spear on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-45-06, the Bolt of Gransax +10, one handed).
-    // Uncharged, twice: its release (40001) 49 frames in (50 here), its bolt 1327 with 7.5 stance 52-53
-    // frames into it (52), 42 stamina at 51 and 24 FP; recast 124 frames into the release (122);
-    // rolled out 98 into it (96). Charged, three times: 1824 with 7.5 at 150 (148 here), 56 stamina at
-    // 148 and 24 FP; recast 226 frames in (224 here); rolled out 201 into the recast (199)
-    const spear = (version: string) =>
-      loggedOnNg1Dummy("Bolt of Gransax", withFollowUp("Ancient Lightning Spear", version));
-    expect(spear("Uncharged")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Ancient Lightning Spear on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-45-06, the Bolt of Gransax +10, one handed). Uncharged, twice: its release (40001) 49 frames in (50 here), its bolt 1327 with 7.5 stance 52-53 frames into it (52), 42 stamina at 51 and 24 FP; recast 124 frames into the release (122); rolled out 98 into it (96). Charged, three times: 1824 with 7.5 at 150 (148 here), 56 stamina at 148 and 24 FP; recast 226 frames in (224 here); rolled out 201 into the recast (199)",
+      weapon: "Bolt of Gransax",
+      ash: { ash: "Ancient Lightning Spear", followUp: "Uncharged" },
       hits: [[[1327, 7.5]]],
       hitFrames: [[104]],
       stamina: [42],
       cycles: [174],
       rolls: [148],
-    });
-    expect(spear("Charged")).toMatchObject({
-      hits: [[[1824, 7.5]]],
-      hitFrames: [[150]],
-      stamina: [56],
-      cycles: [226],
-      rolls: [201],
-    });
-  });
+      and: [
+        {
+          weapon: "Bolt of Gransax",
+          ash: { ash: "Ancient Lightning Spear", followUp: "Charged" },
+          hits: [[[1824, 7.5]]],
+          hitFrames: [[150]],
+          stamina: [56],
+          cycles: [226],
+          rolls: [201],
+        },
+      ],
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -11623,47 +11609,48 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches the spears' fixed Charge Forth on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (logs 2026-11-29 13-48-52, 13-49-25 and 13-50-05, the Inquisitor's
-    // Girandole and the Rotten Crystal Spear +10 and the Torchpole +25, one handed, five tapped and six
-    // charged casts), all as here: tapped, 40001 52-53 frames into 40000, its hit and thrust 15 and 39
-    // frames into it (68 and 92 from the press); charged, its four hits and thrust 54, 66, 78, 90 and
-    // 114 frames in. The Girandole's 160 with 12 blood loss and 1271 with 50, the Rotten Crystal
-    // Spear's 142 with 13 scarlet rot and 995 with 55, the Torchpole's 134 and 931; 2.5 stance, then
-    // 7.5 tapped or 10 charged. Stamina 10 (9) a hit, then 38, 34 and 36 tapped, 50, 45 and 48
-    // charged; 16 FP. Tapped, used again 96-98 frames into 40001 (96 here); rolled out 89 into it (88)
-    // and 170-171 into a charged cast (170)
-    const charge = (weaponName: string, version: string) =>
-      loggedOnNg1Dummy(weaponName, withFollowUp("Charge Forth", version));
-    const hits = (charging: number, thrust: number, stance: number, count: number) => [
-      [...Array(count).fill([charging, 2.5]), [thrust, stance]],
-    ];
-    for (const [weaponName, charging, thrust, tapped, charged] of [
+  const chargeForthHits = (charging: number, thrust: number, stance: number, count: number) => [
+    [...Array(count).fill([charging, 2.5]), [thrust, stance]],
+  ];
+  const [chargeForthFirst, ...chargeForthRest] = (
+    [
       ["Inquisitor's Girandole", 160, 1271, 48, 90],
       ["Rotten Crystal Spear", 142, 995, 43, 81],
       ["Torchpole", 134, 931, 45, 84],
-    ] as const) {
-      expect(charge(weaponName, "Uncharged")).toMatchObject({
-        hits: hits(charging, thrust, 7.5, 1),
-        hitFrames: [[68, 92]],
-        stamina: [tapped],
-        cycles: [150],
-        rolls: [142],
-      });
-      expect(charge(weaponName, "Charged")).toMatchObject({
-        hits: hits(charging, thrust, 10, 4),
-        hitFrames: [[56, 68, 80, 92, 116]],
-        stamina: [charged],
-        rolls: [172],
-      });
-    }
-    const status = (weaponName: string, type: AttackPowerType) =>
-      charge(weaponName, "Charged").steps[0].map((hit) => hit.status[type]);
-    expect(status("Inquisitor's Girandole", AttackPowerType.BLEED)).toEqual([12, 12, 12, 12, 50]);
-    expect(status("Rotten Crystal Spear", AttackPowerType.SCARLET_ROT)).toEqual([
-      13, 13, 13, 13, 55,
-    ]);
-  });
+    ] as const
+  ).flatMap(([weapon, charging, thrust, tapped, charged]) => [
+    {
+      weapon,
+      ash: { ash: "Charge Forth", followUp: "Uncharged" },
+      hits: chargeForthHits(charging, thrust, 7.5, 1),
+      hitFrames: [[68, 92]],
+      stamina: [tapped],
+      cycles: [150],
+      rolls: [142],
+    },
+    {
+      weapon,
+      ash: { ash: "Charge Forth", followUp: "Charged" },
+      hits: chargeForthHits(charging, thrust, 10, 4),
+      hitFrames: [[56, 68, 80, 92, 116]],
+      stamina: [charged],
+      rolls: [172],
+      ...(weapon === "Inquisitor's Girandole" && {
+        statuses: { [AttackPowerType.BLEED]: [[12, 12, 12, 12, 50]] },
+      }),
+      ...(weapon === "Rotten Crystal Spear" && {
+        statuses: { [AttackPowerType.SCARLET_ROT]: [[13, 13, 13, 13, 55]] },
+      }),
+    },
+  ]);
+  ng1DummyCases([
+    {
+      name: "the spears' fixed Charge Forth on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (logs 2026-11-29 13-48-52, 13-49-25 and 13-50-05, the Inquisitor's Girandole and the Rotten Crystal Spear +10 and the Torchpole +25, one handed, five tapped and six charged casts), all as here: tapped, 40001 52-53 frames into 40000, its hit and thrust 15 and 39 frames into it (68 and 92 from the press); charged, its four hits and thrust 54, 66, 78, 90 and 114 frames in. The Girandole's 160 with 12 blood loss and 1271 with 50, the Rotten Crystal Spear's 142 with 13 scarlet rot and 995 with 55, the Torchpole's 134 and 931; 2.5 stance, then 7.5 tapped or 10 charged. Stamina 10 (9) a hit, then 38, 34 and 36 tapped, 50, 45 and 48 charged; 16 FP. Tapped, used again 96-98 frames into 40001 (96 here); rolled out 89 into it (88) and 170-171 into a charged cast (170)",
+      ...chargeForthFirst,
+      and: chargeForthRest,
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -11698,18 +11685,12 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Bloodboon Ritual on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-55-12, Mohgwyn's Sacred Spear +10, one handed, five
-    // chains, L2 pressed again after each step): each step's AoE 657 with 10 stance, then 381 with 3,
-    // with 37, 47 and 56 blood loss; #1 ticks 3 times, 101-102, 119-121 and 136-140 frames into 40000
-    // (a fourth time at 155-157 if not followed by #2), #2 3 times, 58-59, 77-78 and 95-97 into 40010,
-    // #3 8 times, 75, 94, 111-112, 130, 148, 166-167, 185-186 and 204-205 into 40020 (4, 4 and 8 here
-    // before, at 98, 98, 98, 116, ... into 40000 for each: fitted, ROW_REPEATS and HIT_TIME_FITS); 27
-    // stamina at 97, 53-54 and 70; #2 147 frames into #1 (146 here), #3 105-106 into #2 (148 here
-    // before: ANIMATION_SEQUENCES, now 104), #1 again 288-289 into #3 (288); rolled out 149 into #1
-    // (148) and 123 into #3 (122)
-    const ritual = loggedOnNg1Dummy("Mohgwyn's Sacred Spear", "Lion's Claw");
-    expect(ritual).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Bloodboon Ritual on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-55-12, Mohgwyn's Sacred Spear +10, one handed, five chains, L2 pressed again after each step): each step's AoE 657 with 10 stance, then 381 with 3, with 37, 47 and 56 blood loss; #1 ticks 3 times, 101-102, 119-121 and 136-140 frames into 40000 (a fourth time at 155-157 if not followed by #2), #2 3 times, 58-59, 77-78 and 95-97 into 40010, #3 8 times, 75, 94, 111-112, 130, 148, 166-167, 185-186 and 204-205 into 40020 (4, 4 and 8 here before, at 98, 98, 98, 116, ... into 40000 for each: fitted, ROW_REPEATS and HIT_TIME_FITS); 27 stamina at 97, 53-54 and 70; #2 147 frames into #1 (146 here), #3 105-106 into #2 (148 here before: ANIMATION_SEQUENCES, now 104), #1 again 288-289 into #3 (288); rolled out 149 into #1 (148) and 123 into #3 (122)",
+      weapon: "Mohgwyn's Sacred Spear",
+      ash: "Lion's Claw",
       hits: [
         [
           [657, 10],
@@ -11731,9 +11712,13 @@ describe("Ashes of War", () => {
       stamina: [27, 27, 27],
       cycles: [148, 106, 290],
       rolls: [150, 116, 124],
-    });
-    expect(ritual.steps.map((step) => step[0].status[AttackPowerType.BLEED])).toEqual([37, 47, 56]);
-  });
+      hitProps: [
+        [{ status: { [AttackPowerType.BLEED]: 37 } }, {}, {}],
+        [{ status: { [AttackPowerType.BLEED]: 47 } }, {}, {}],
+        [{ status: { [AttackPowerType.BLEED]: 56 } }, ...Array(7).fill({})],
+      ],
+    },
+  ]);
 
   ng1DummyCases([
     {
@@ -11750,16 +11735,12 @@ describe("Ashes of War", () => {
     },
   ]);
 
-  it("matches Siluria's Woe on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-29 13-57-04, Siluria's Tree +10, one handed). Tapped
-    // (three casts): 40001 46 frames into 40000, its thrust 343 with 5.5 stance and its blast 1886 with
-    // 19.25 42 and 50 frames into it (42 here, and 46 before: fitted, HIT_TIME_FITS), 44 stamina at 41;
-    // rolled out 95 frames into it (94). Charged (two casts): 512 with 11 and 2571 with 22 128-129 and
-    // 133-134 frames in (128 and 132 here), 44 stamina at 127-128; charged again 201 frames in (202),
-    // rolled out 190 frames into that (188)
-    const woe = (version: string) =>
-      loggedOnNg1Dummy("Siluria's Tree", withFollowUp("Siluria's Woe", version));
-    expect(woe("Uncharged")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Siluria's Woe on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-29 13-57-04, Siluria's Tree +10, one handed). Tapped (three casts): 40001 46 frames into 40000, its thrust 343 with 5.5 stance and its blast 1886 with 19.25 42 and 50 frames into it (42 here, and 46 before: fitted, HIT_TIME_FITS), 44 stamina at 41; rolled out 95 frames into it (94). Charged (two casts): 512 with 11 and 2571 with 22 128-129 and 133-134 frames in (128 and 132 here), 44 stamina at 127-128; charged again 201 frames in (202), rolled out 190 frames into that (188)",
+      weapon: "Siluria's Tree",
+      ash: { ash: "Siluria's Woe", followUp: "Uncharged" },
       hits: [
         [
           [343, 5.5],
@@ -11769,20 +11750,24 @@ describe("Ashes of War", () => {
       hitFrames: [[90, 98]],
       stamina: [44],
       rolls: [142],
-    });
-    expect(woe("Charged")).toMatchObject({
-      hits: [
-        [
-          [512, 11],
-          [2571, 22],
-        ],
+      and: [
+        {
+          weapon: "Siluria's Tree",
+          ash: { ash: "Siluria's Woe", followUp: "Charged" },
+          hits: [
+            [
+              [512, 11],
+              [2571, 22],
+            ],
+          ],
+          hitFrames: [[130, 134]],
+          stamina: [44],
+          cycles: [204],
+          rolls: [190],
+        },
       ],
-      hitFrames: [[130, 134]],
-      stamina: [44],
-      cycles: [204],
-      rolls: [190],
-    });
-  });
+    },
+  ]);
 
   ng1DummyCases([
     {

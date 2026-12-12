@@ -495,6 +495,8 @@ export interface Ng1DummySpec {
   negations?: boolean;
   /** The buffs on, by name, combined as the app does (at stack tier 3) */
   buffs?: string[];
+  /** The weapon-only buffs on, by name, with the effects they have for this weapon (a weapon's own skill's buff) */
+  weaponBuffs?: string[];
   /** Default false */
   twoHanding?: boolean;
   /** Default 25 */
@@ -600,6 +602,13 @@ export function onNg1Dummy(spec: Ng1DummySpec) {
   if (buffs.length !== (spec.buffs?.length ?? 0)) {
     throw new Error(`Buffs not found or ambiguous: ${spec.buffs}`);
   }
+  const weaponBuffs = (spec.weaponBuffs ?? []).map((name) => {
+    const found = (gameBuffs() as Buff[]).filter((buff) => buff.name === name);
+    if (found.length !== 1 || !found[0].weapons?.[weapon.weaponName]) {
+      throw new Error(`Weapon buff not found or ambiguous: ${name}`);
+    }
+    return { ...found[0], effects: found[0].weapons[weapon.weaponName] };
+  });
   const build = optimizeBuild({
     weapon,
     regularUpgradeLevel: spec.upgrade ?? 25,
@@ -620,7 +629,7 @@ export function onNg1Dummy(spec: Ng1DummySpec) {
       : { standard: 0, slash: 0, strike: 0, pierce: 0 },
     limits: noLimits,
     attack,
-    buffs: [...(passive?.effects ?? []), ...getBuffEffects(buffs, 3)],
+    buffs: [...(passive?.effects ?? []), ...getBuffEffects([...buffs, ...weaponBuffs], 3)],
     enemyHp: 254846,
     // The left hand weapon, +25 (+10 somber), for a powerstance attack's left hand hits
     ...(offhandWeapon && {
