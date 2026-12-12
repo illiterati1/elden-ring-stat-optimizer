@@ -150,6 +150,8 @@ export interface InGameCase {
   hits?: (number | null)[];
   /** All hits of the step, added up */
   total?: number;
+  /** The step's hits' stance damage, added up */
+  stanceTotal?: number;
   /** Each hit of the step's stance damage */
   stance?: number[];
   /** Whether stance damage is rounded to 0.1 before it's compared */
@@ -217,6 +219,7 @@ type Request = Omit<
   | "hits"
   | "total"
   | "stance"
+  | "stanceTotal"
   | "roundStance"
   | "steps"
   | "stances"
@@ -335,6 +338,7 @@ export function inGameCases(cases: InGameCase[]) {
         hits,
         total,
         stance,
+        stanceTotal,
         steps,
         stances,
         staminas,
@@ -371,6 +375,9 @@ export function inGameCases(cases: InGameCase[]) {
       }
       if (total !== undefined) {
         expect(hitsOfStep.reduce((sum, hit) => sum + hit.damage, 0)).toBe(total);
+      }
+      if (stanceTotal !== undefined) {
+        expect(round(hitsOfStep.reduce((sum, hit) => sum + hit.stance, 0))).toBe(stanceTotal);
       }
       if (stance) expect(hitsOfStep.map((hit) => round(hit.stance))).toEqual(stance);
       if (steps) expect(all.map((hits) => hits.map((hit) => hit.damage))).toEqual(steps);
@@ -439,6 +446,7 @@ export function inGameCases(cases: InGameCase[]) {
       const checks = [
         hits,
         total,
+        stanceTotal,
         stance,
         steps,
         stances,

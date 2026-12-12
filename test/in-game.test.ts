@@ -10510,112 +10510,66 @@ describe("Ashes of War", () => {
     ]);
   });
 
-  it("matches Rosus's Summons in game", () => {
-    // Rosus' Axe's skill: its 3 summoned spirits and its swing. Tested in game at +10 with 99 in every
-    // stat on the training dummy
-    const weapon = getWeapon("Rosus' Axe");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    expect(
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance]),
-    ).toEqual([
-      [787, 7.5],
-      [787, 7.5],
-      [787, 7.5],
-      [741, 7.5],
-    ]);
-  });
+  inGameCases([
+    {
+      name: "Rosus's Summons on a Rosus' Axe",
+      note: "Rosus' Axe's skill: its 3 summoned spirits and its swing. Tested in game at +10 with 99 in every stat on the training dummy",
+      weapon: "Rosus' Axe",
+      ash: "Lion's Claw",
+      hits: [787, 787, 787, 741],
+      stance: [7.5, 7.5, 7.5, 7.5],
+    },
+  ]);
 
-  it("matches Thunderstorm in game", () => {
-    // The Stormhawk Axe's skill, one chain of three steps: its lightning strikes only (not its weapon
-    // rows), with its 120 lightning buff at their 150% share. Tested in game at +25 on the training
-    // dummy: 1470, 2632, and 3882 for the chain with 99 in every stat (#1's strikes 443, 482, 545;
-    // 28.5 stance), and 883 for #1 at 20 Strength and 15 Dexterity
-    const weapon = getWeapon("Stormhawk Axe");
-    const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "Thunderstorm on a Stormhawk Axe",
+      note: "The Stormhawk Axe's skill, one chain of three steps: its lightning strikes only (not its weapon rows), with its 120 lightning buff at their 150% share. Tested in game at +25 on the training dummy: 1470, 2632, and 3882 for the chain with 99 in every stat (#1's strikes 443, 482, 545; 28.5 stance), and 883 for #1 at 20 Strength and 15 Dexterity",
+      weapon: "Stormhawk Axe",
+      ash: "Lion's Claw",
+      steps: [
+        [443, 482, 545],
+        [561, 601],
+        [617, 633],
+      ],
+      stanceTotal: 28.5,
+    },
+    {
+      name: "Thunderstorm on a Stormhawk Axe at 20 Strength and 15 Dexterity",
+      note: "The Stormhawk Axe's skill, one chain of three steps: its lightning strikes only (not its weapon rows), with its 120 lightning buff at their 150% share. Tested in game at +25 on the training dummy: 1470, 2632, and 3882 for the chain with 99 in every stat (#1's strikes 443, 482, 545; 28.5 stance), and 883 for #1 at 20 Strength and 15 Dexterity",
+      weapon: "Stormhawk Axe",
+      ash: "Lion's Claw",
+      attributes: { str: 20, dex: 15 },
+      total: 883,
+    },
+  ]);
+
+  it("has Thunderstorm as one chain of three steps", () => {
+    const variants = getAshAttacks(getWeapon("Stormhawk Axe"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
     expect(result.attack.stepLabels).toEqual(["Thunderstorm #1", "#2", "#3"]);
-    const steps = (attributes: Attributes) =>
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes,
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!;
-    const high = steps({ str: 99, dex: 99, int: 99, fai: 99, arc: 99 });
-    expect(high.map((step) => step.map((hit) => Math.floor(hit.damage)))).toEqual([
-      [443, 482, 545],
-      [561, 601],
-      [617, 633],
-    ]);
-    expect(high[0].reduce((sum, hit) => sum + hit.stance, 0)).toBe(28.5);
-    expect(
-      steps({ str: 20, dex: 15, int: 99, fai: 99, arc: 99 })[0].reduce(
-        (sum, hit) => sum + Math.floor(hit.damage),
-        0,
-      ),
-    ).toBe(883);
   });
 
-  it("matches I Command Thee, Kneel! in game", () => {
-    // The Axe of Godrick's skill, one chain: each swing hits with the axe or its shockwave, not both,
-    // so its shockwaves are counted (less point blank, noted). Tested in game at +25 with 99 in every
-    // stat on the training dummy: #1 1663 at most, 16.5 stance
-    const weapon = getWeapon("Axe of Godrick");
-    const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "I Command Thee, Kneel! on an Axe of Godrick",
+      note: "The Axe of Godrick's skill, one chain: each swing hits with the axe or its shockwave, not both, so its shockwaves are counted (less point blank, noted). Tested in game at +25 with 99 in every stat on the training dummy: #1 1663 at most, 16.5 stance",
+      weapon: "Axe of Godrick",
+      ash: "Lion's Claw",
+      steps: [[823, 840], [1572]],
+      stanceTotal: 16.5,
+      attackNote: /point blank/,
+    },
+  ]);
+
+  it("times I Command Thee, Kneel! as in game", () => {
+    const variants = getAshAttacks(getWeapon("Axe of Godrick"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
     expect(result.attack.stepLabels).toEqual(["I Command Thee, Kneel! #1", "#2"]);
-    expect(result.attack.note).toMatch(/point blank/);
-    const steps = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    }).attackSteps!;
-    expect(steps.map((step) => step.map((hit) => Math.floor(hit.damage)))).toEqual([
-      [823, 840],
-      [1572],
-    ]);
-    expect(steps[0].reduce((sum, hit) => sum + hit.stance, 0)).toBe(16.5);
     // er-logger 2026-11-23 (+10, NG+1 dummy at 144.4), point blank, so the axe hit each time, not
     // its shockwave: 673 each, stance 8.25 each, stamina 30 at each axe window (63 and 119 into the
     // animation, as in its TAE). Rolled out 95 after L2 twice (before the 2nd swing), and 185 after
@@ -10629,92 +10583,60 @@ describe("Ashes of War", () => {
     expect(frames(step.roll!)).toBe(183);
   });
 
-  it("matches Blinkbolt: Long-hafted Axe in game", () => {
-    // The Death Knight's Longhaft Axe's skill, one chain: its blink's lightning, then its R2. Tested
-    // in game at +10 with 99 in every stat on the training dummy
-    const weapon = getWeapon("Death Knight's Longhaft Axe");
-    const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "Blinkbolt: Long-hafted Axe on a Death Knight's Longhaft Axe",
+      note: "The Death Knight's Longhaft Axe's skill, one chain: its blink's lightning, then its R2. Tested in game at +10 with 99 in every stat on the training dummy",
+      weapon: "Death Knight's Longhaft Axe",
+      ash: "Lion's Claw",
+      steps: [[198], [1335, 413]],
+      stances: [[0], [22, 10]],
+    },
+  ]);
+
+  it("has Blinkbolt: Long-hafted Axe as one chain of two steps", () => {
+    const variants = getAshAttacks(getWeapon("Death Knight's Longhaft Axe"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
     expect(result.attack.stepLabels).toEqual(["Blinkbolt: Long-hafted Axe #1", "#2"]);
-    expect(
-      build.attackSteps!.map((step) => step.map((hit) => [Math.floor(hit.damage), hit.stance])),
-    ).toEqual([
-      [[198, 0]],
-      [
-        [1335, 22],
-        [413, 10],
-      ],
-    ]);
   });
 
-  it("matches the Gargoyle's Black Axe's War Cry in game", () => {
-    // Its fixed skill, War Cry's R2 and charged R2 chains with its buff, which are its R2s with the
-    // buff picked. Tested in game two handed at +10 with 99 in every stat on the training dummy
-    const weapon = getWeapon("Gargoyle's Black Axe");
-    expect(getAshAttacks(weapon, "Lion's Claw", true)).toEqual([
+  inGameCases([
+    {
+      name: "the Gargoyle's Black Axe's War Cry, R2 chain",
+      note: "Its fixed skill, War Cry's R2 and charged R2 chains with its buff, which are its R2s with the buff picked. Tested in game two handed at +10 with 99 in every stat on the training dummy",
+      weapon: "Gargoyle's Black Axe",
+      twoHanding: true,
+      ash: { ash: "War Cry", followUp: "R2 chain" },
+      steps: [[1393], [1393]],
+      stances: [[13.2], [13.2]],
+    },
+    {
+      name: "the Gargoyle's Black Axe's War Cry, charged R2 chain",
+      note: "Its fixed skill, War Cry's R2 and charged R2 chains with its buff, which are its R2s with the buff picked. Tested in game two handed at +10 with 99 in every stat on the training dummy",
+      weapon: "Gargoyle's Black Axe",
+      twoHanding: true,
+      ash: { ash: "War Cry", followUp: "Charged R2 chain" },
+      steps: [
+        [0, 1926],
+        [0, 1972],
+      ],
+      stances: [
+        [3, 36.3],
+        [2, 36.3],
+      ],
+    },
+  ]);
+
+  it("has no War Cry damage of its own on the Gargoyle's Black Axe", () => {
+    expect(getAshAttacks(getWeapon("Gargoyle's Black Axe"), "Lion's Claw", true)).toEqual([
       {
         ash: {
           unavailableReason: "War Cry does no damage itself: pick its buff for its R2s",
           shown: true,
         },
       },
-    ]);
-    const versions = ["R2 chain", "Charged R2 chain"].map((chain) => {
-      const ash = getAshAttack(weapon, withFollowUp("War Cry", chain), true);
-      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-      return [
-        chain,
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: true,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-          ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.map((step) => step.map((hit) => [Math.floor(hit.damage), hit.stance])),
-      ];
-    });
-    expect(versions).toEqual([
-      ["R2 chain", [[[1393, 13.2]], [[1393, 13.2]]]],
-      [
-        "Charged R2 chain",
-        [
-          [
-            [0, 3],
-            [1926, 36.3],
-          ],
-          [
-            [0, 2],
-            [1972, 36.3],
-          ],
-        ],
-      ],
     ]);
   });
 
