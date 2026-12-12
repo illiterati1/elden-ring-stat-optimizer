@@ -10,10 +10,12 @@ in-game-tests.md.
 ## Damage
 
 - `mergeArmorEffects` (src/app/useBuffs.ts): armor pieces' multipliers with the same conditions are
-  added together, not multiplied. Ansbach's set (×1.05 + 3 × ×1.03) gives ×1.14 and the Dancer's
-  set (4 × ×1.025) ×1.10 in game. The four Rakshasa pieces (`atkEnemyDmgCorrectRate`, not
-  `*AttackRate`) multiply instead, ×1.0824. Unknown whether the game adds by field, by category or
-  by the armor slot.
+  added together. The game multiplies the pieces' `*AttackRate`s and truncates the product once to a
+  whole percent (er-damage-re): Ansbach's set (×1.05 × 3 × ×1.03 = 1.1474) gives ×1.14 and the
+  Dancer's set (4 × ×1.025 = 1.1038) ×1.10 in game, which adding gives too. Adding and
+  multiply-then-truncate can differ by a point for other combinations, none tested. The four
+  Rakshasa pieces (`atkEnemyDmgCorrectRate`, not `*AttackRate`) are an exact float and multiply
+  instead, ×1.0824.
 - `flailSweetSpotRate` (src/app/useMovesets.ts): ×1.125 for flails' sweet spot hits, fitted to
   Serpent Flail and Flail tests.
 - `STATUS_MOTION_VALUE_FITS` (scripts/build_ash_data.py): Red Bear Hunt's swipes build up twice

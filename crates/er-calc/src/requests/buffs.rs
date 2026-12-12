@@ -159,8 +159,9 @@ fn add_rates(rates: &[&Rates]) -> Rates {
 }
 
 /// @returns armor effects for some attack categories with the same conditions merged into one,
-/// adding their bonuses rather than multiplying them; the others as they are, multiplying (tested
-/// in game, see the TS)
+/// adding their bonuses; the others as they are, multiplying. The game multiplies the pieces'
+/// attack rates and truncates the product to a whole percent; adding gives the same for the sets
+/// tested (Ansbach's ×1.14, Dancer's ×1.10; see data/fits.md)
 fn merge_armor_effects(effects: Vec<BuffEffect>) -> Vec<BuffEffect> {
     let mut groups: Vec<Vec<BuffEffect>> = Vec::new();
     let mut by_key: IndexMap<String, usize> = IndexMap::new();
