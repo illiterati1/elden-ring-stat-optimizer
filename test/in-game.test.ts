@@ -13414,7 +13414,7 @@ describe("Ashes of War", () => {
     });
   });
 
-  it("matches Knowledge Above All and Varré's Bouquet's Blood Tax in game", () => {
+  it("matches Knowledge Above All in game", () => {
     // The Scepter of the All-Knowing's skill does no damage (tested in game; the sheet gives it Helphen's
     // Steeple's swing, which still has it)
     expect(getAshAttack(getWeapon("Scepter of the All-Knowing"), "Lion's Claw", false)).toEqual({
@@ -13423,186 +13423,232 @@ describe("Ashes of War", () => {
     });
     const steeple = getAshAttack(getWeapon("Helphen's Steeple"), "Lion's Claw", false);
     expect("attack" in steeple).toBe(true);
-    // Varré's Bouquet's Blood Tax. Tested in game at +25 with 99 in every stat on the training dummy
-    const weapon = getWeapon("Varré's Bouquet");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const hits = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    }).attackSteps![0];
-    expect(hits.map((hit) => [Math.floor(hit.damage), hit.stance])).toEqual([
-      [206, 6.5],
-      [69, 2.6],
-      [69, 2.6],
-      [270, 6.5],
-    ]);
-    expect(hits.map((hit) => hit.status[AttackPowerType.BLEED])).toEqual([141, 70, 70, 141]);
   });
 
-  it("matches Familial Rancor in game", () => {
-    // The Family Heads' skill: 1 large skull, 2 medium, and 4 small. Tested in game at +25 with 99 in
-    // every stat on the training dummy: 1417 and 19.8 stance. It costs no stamina (in game too)
-    const weapon = getWeapon("Family Heads");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    expect(result.attack.stamina).toBeUndefined();
-    const hits = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    }).attackSteps![0];
-    expect(hits.map((hit) => [hit.kind, Math.floor(hit.damage)])).toEqual([
-      ["Large Skull", 287],
-      ["Medium Skull", 177],
-      ["Medium Skull", 177],
-      ["Small Skull", 194],
-      ["Small Skull", 194],
-      ["Small Skull", 194],
-      ["Small Skull", 194],
-    ]);
-    expect(hits.reduce((sum, hit) => sum + Math.floor(hit.damage), 0)).toBe(1417);
-    expect(hits.reduce((sum, hit) => sum + hit.stance, 0)).toBeCloseTo(19.8, 5);
-    // er-logger 2026-11-23 (+10, NG+1 dummy at 144.4): the large skull 275 and small ones 184 each,
-    // stance 5.4 and 1.8 (the skulls home in, so their hit frames vary), 25 FP and no stamina.
-    // Rolled out 111 and 112 after L2 (presses buffered from 103 and 107), before the medium
-    // skulls, which never hit
-    const frames = (seconds: number) => Math.round(seconds * 60);
-    const step = result.attack.stepTimes![0];
-    expect(step.earlyRolls!.map(frames)).toEqual([110]);
-  });
+  inGameCases([
+    {
+      name: "Varré's Bouquet's Blood Tax",
+      note: "Varré's Bouquet's Blood Tax. Tested in game at +25 with 99 in every stat on the training dummy",
+      weapon: "Varré's Bouquet",
+      ash: "Lion's Claw",
+      steps: [[206, 69, 69, 270]],
+      stances: [[6.5, 2.6, 2.6, 6.5]],
+      exactStatuses: { [AttackPowerType.BLEED]: [[141, 70, 70, 141]] },
+    },
+  ]);
 
-  it("lists Causality's Wrath's levels as versions", () => {
-    // The Golden Order Flail's skill has three levels, each its own entry. Tested in game at +10 with
-    // 99 in every stat: Tier 1 right on the training dummy, and Tiers 2 and 3 right on Castle Morne's
-    // Leonine Misbegotten
-    const weapon = getWeapon("Golden Order Flail");
-    const versions = (
-      defenses: Parameters<typeof optimizeBuild>[0]["defenses"],
-      physicalNegation: Parameters<typeof optimizeBuild>[0]["physicalNegation"],
-    ) =>
-      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-        if (!ash || !("attack" in ash)) throw new Error();
-        return [
-          variant?.label,
-          optimizeBuild({
-            weapon,
-            regularUpgradeLevel: 25,
-            twoHanding: false,
-            startLevel: 9,
-            currentLevel: 9,
-            attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-            bonusAttributes: noBonus,
-            objective: "totalAttack",
-            defenses,
-            physicalNegation,
-            limits: { ...noLimits, maxLevels: 0 },
-            attack: ash.attack,
-          }).attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance]),
-        ];
-      });
-    expect(
-      versions(
-        Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      ),
-    ).toEqual([
-      ["Causality's Wrath (Tier 1)", [[893, 12]]],
-      ["Causality's Wrath (Tier 2)", [[1352, 18]]],
-      ["Causality's Wrath (Tier 3)", [[1940, 24]]],
-    ]);
-    // The Leonine Misbegotten's defenses and negation, as the enemy picker sets them
-    expect(
-      versions(
-        {
-          [AttackPowerType.PHYSICAL]: { defense: 104, negation: 0 },
-          [AttackPowerType.MAGIC]: { defense: 104, negation: 0 },
-          [AttackPowerType.FIRE]: { defense: 104, negation: 10 },
-          [AttackPowerType.LIGHTNING]: { defense: 104, negation: 10 },
-          [AttackPowerType.HOLY]: { defense: 104, negation: 20 },
-        },
-        { standard: 10, slash: 0, strike: 10, pierce: 10 },
-      ),
-    ).toEqual([
-      ["Causality's Wrath (Tier 1)", [[714, 12]]],
-      ["Causality's Wrath (Tier 2)", [[1081, 18]]],
-      ["Causality's Wrath (Tier 3)", [[1552, 24]]],
-    ]);
-    // None can follow itself (it's cast twice before even Tier 1), so each is timed as a one-off: over
-    // once anything can follow it. Its timing tested in game at Tier 1, from the cast's L2 (after the
-    // setup L2): its hit (a bullet chain's burst) 193 after it (L2 495, hit 688), and a roll about
-    // 145 (a rolling R1 right after it took its stamina at 700; and with the setup L2 at 239, a roll
-    // seen about 561 and the hit 607, the roll 147 after the press). Tier 2's hit 200 after its L2
-    // (L2 2391, hit 2591) and Tier 3's 199 (L2 1556, hit 1755); their rolls assumed the same as Tier 1's
-    const frames = (time: number) => Math.round(time * 60);
-    expect(
-      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash }) => {
-        if (!ash || !("attack" in ash)) throw new Error();
-        const [step] = ash.attack.stepTimes!;
-        expect(step.cutShort).toBe(true);
-        return [step.hitTimes!.map((time) => frames(time!)), frames(step.roll!)];
-      }),
-    ).toEqual([
-      [[193], 145],
-      [[200], 145],
-      [[199], 145],
-    ]);
-  });
+  inGameCases([
+    {
+      name: "Familial Rancor",
+      note: "The Family Heads' skill: 1 large skull, 2 medium, and 4 small. Tested in game at +25 with 99 in every stat on the training dummy: 1417 and 19.8 stance. It costs no stamina (in game too) er-logger 2026-11-23 (+10, NG+1 dummy at 144.4): the large skull 275 and small ones 184 each, stance 5.4 and 1.8 (the skulls home in, so their hit frames vary), 25 FP and no stamina. Rolled out 111 and 112 after L2 (presses buffered from 103 and 107), before the medium skulls, which never hit",
+      weapon: "Family Heads",
+      ash: "Lion's Claw",
+      attackProps: { stamina: undefined },
+      hits: [287, 177, 177, 194, 194, 194, 194],
+      hitProps: [
+        [
+          { kind: "Large Skull" },
+          { kind: "Medium Skull" },
+          { kind: "Medium Skull" },
+          { kind: "Small Skull" },
+          { kind: "Small Skull" },
+          { kind: "Small Skull" },
+          { kind: "Small Skull" },
+        ],
+      ],
+      total: 1417,
+      earlyRolls: [[110]],
+      extra: ({ steps }) => {
+        expect(steps[0].reduce((sum, hit) => sum + hit.stance, 0)).toBeCloseTo(19.8, 5);
+      },
+    },
+  ]);
+
+  const LEONINE_MISBEGOTTEN: Enemy = {
+    defense: 104,
+    negation: [0, 0, 10, 10, 20],
+    physicalNegation: { standard: 10, slash: 0, strike: 10, pierce: 10 },
+  };
+  const causalitysWrath = (tier: number) => `Causality's Wrath (Tier ${tier})`;
+  inGameCases([
+    {
+      name: "Causality's Wrath (Tier 1)",
+      note: "The Golden Order Flail's skill has three levels, each its own entry. Tested in game at +10 with 99 in every stat: Tier 1 right on the training dummy, and Tiers 2 and 3 right on Castle Morne's Leonine Misbegotten. None can follow itself (it's cast twice before even Tier 1), so each is timed as a one-off: over once anything can follow it. Its timing tested in game at Tier 1, from the cast's L2 (after the setup L2): its hit (a bullet chain's burst) 193 after it (L2 495, hit 688), and a roll about 145 (a rolling R1 right after it took its stamina at 700; and with the setup L2 at 239, a roll seen about 561 and the hit 607, the roll 147 after the press)",
+      weapon: "Golden Order Flail",
+      ash: "Lion's Claw",
+      variant: causalitysWrath(1),
+      steps: [[893]],
+      stances: [[12]],
+      hitFrames: [[193]],
+      rolls: [145],
+      extra: ({ attack }) => {
+        // The three levels, in order, each its own entry
+        expect(
+          getAshAttacks(getWeapon("Golden Order Flail"), "Lion's Claw", false).map(
+            ({ variant }) => variant?.label,
+          ),
+        ).toEqual([causalitysWrath(1), causalitysWrath(2), causalitysWrath(3)]);
+        expect(attack.stepTimes![0].cutShort).toBe(true);
+        expect(attack.stepTimes![0].hitTimes).toBeDefined();
+      },
+    },
+    {
+      name: "Causality's Wrath (Tier 2)",
+      note: "The Golden Order Flail's skill has three levels, each its own entry. Tested in game at +10 with 99 in every stat: Tier 1 right on the training dummy, and Tiers 2 and 3 right on Castle Morne's Leonine Misbegotten. Tier 2's hit 200 after its L2 (L2 2391, hit 2591); its roll assumed the same as Tier 1's",
+      weapon: "Golden Order Flail",
+      ash: "Lion's Claw",
+      variant: causalitysWrath(2),
+      steps: [[1352]],
+      stances: [[18]],
+      hitFrames: [[200]],
+      rolls: [145],
+      extra: ({ attack }) => {
+        expect(attack.stepTimes![0].cutShort).toBe(true);
+        expect(attack.stepTimes![0].hitTimes).toBeDefined();
+      },
+    },
+    {
+      name: "Causality's Wrath (Tier 3)",
+      note: "The Golden Order Flail's skill has three levels, each its own entry. Tested in game at +10 with 99 in every stat: Tier 1 right on the training dummy, and Tiers 2 and 3 right on Castle Morne's Leonine Misbegotten. Tier 3's 199 (L2 1556, hit 1755); its roll assumed the same as Tier 1's",
+      weapon: "Golden Order Flail",
+      ash: "Lion's Claw",
+      variant: causalitysWrath(3),
+      steps: [[1940]],
+      stances: [[24]],
+      hitFrames: [[199]],
+      rolls: [145],
+      extra: ({ attack }) => {
+        expect(attack.stepTimes![0].cutShort).toBe(true);
+        expect(attack.stepTimes![0].hitTimes).toBeDefined();
+      },
+    },
+    {
+      name: "Causality's Wrath (Tier 1) on Castle Morne's Leonine Misbegotten",
+      note: "The Golden Order Flail's skill has three levels, each its own entry. Tested in game at +10 with 99 in every stat: Tier 1 right on the training dummy, and Tiers 2 and 3 right on Castle Morne's Leonine Misbegotten. The Leonine Misbegotten's defenses and negation, as the enemy picker sets them",
+      weapon: "Golden Order Flail",
+      ash: "Lion's Claw",
+      variant: causalitysWrath(1),
+      enemy: LEONINE_MISBEGOTTEN,
+      steps: [[714]],
+      stances: [[12]],
+    },
+    {
+      name: "Causality's Wrath (Tier 2) on Castle Morne's Leonine Misbegotten",
+      note: "The Golden Order Flail's skill has three levels, each its own entry. Tested in game at +10 with 99 in every stat: Tier 1 right on the training dummy, and Tiers 2 and 3 right on Castle Morne's Leonine Misbegotten. The Leonine Misbegotten's defenses and negation, as the enemy picker sets them",
+      weapon: "Golden Order Flail",
+      ash: "Lion's Claw",
+      variant: causalitysWrath(2),
+      enemy: LEONINE_MISBEGOTTEN,
+      steps: [[1081]],
+      stances: [[18]],
+    },
+    {
+      name: "Causality's Wrath (Tier 3) on Castle Morne's Leonine Misbegotten",
+      note: "The Golden Order Flail's skill has three levels, each its own entry. Tested in game at +10 with 99 in every stat: Tier 1 right on the training dummy, and Tiers 2 and 3 right on Castle Morne's Leonine Misbegotten. The Leonine Misbegotten's defenses and negation, as the enemy picker sets them",
+      weapon: "Golden Order Flail",
+      ash: "Lion's Claw",
+      variant: causalitysWrath(3),
+      enemy: LEONINE_MISBEGOTTEN,
+      steps: [[1552]],
+      stances: [[24]],
+    },
+  ]);
+
+  inGameCases([
+    {
+      name: "the Serpent Flail's R1",
+      note: "Flails' weapon hits get a 12.5% sweet spot bonus. Tested in game at +10 one handed on the training dummy: the first R1 644 and R2 811 with 99 in every stat, 493 and 618 at 99 Dexterity and 21 Faith",
+      weapon: "Serpent Flail",
+      attack: "R1",
+      chainWeight: 0.5,
+      stepLimit: 1,
+      firstHits: [644],
+    },
+    {
+      name: "the Serpent Flail's R2",
+      note: "Flails' weapon hits get a 12.5% sweet spot bonus. Tested in game at +10 one handed on the training dummy: the first R1 644 and R2 811 with 99 in every stat, 493 and 618 at 99 Dexterity and 21 Faith",
+      weapon: "Serpent Flail",
+      attack: "R2",
+      chainWeight: 0.5,
+      stepLimit: 1,
+      firstHits: [811],
+    },
+    {
+      name: "the Serpent Flail's R1 at 99 Dexterity and 21 Faith",
+      note: "Flails' weapon hits get a 12.5% sweet spot bonus. Tested in game at +10 one handed on the training dummy: the first R1 644 and R2 811 with 99 in every stat, 493 and 618 at 99 Dexterity and 21 Faith",
+      weapon: "Serpent Flail",
+      attack: "R1",
+      chainWeight: 0.5,
+      attributes: { str: 10, dex: 99, int: 10, fai: 21, arc: 10 },
+      stepLimit: 1,
+      firstHits: [493],
+    },
+    {
+      name: "the Serpent Flail's R2 at 99 Dexterity and 21 Faith",
+      note: "Flails' weapon hits get a 12.5% sweet spot bonus. Tested in game at +10 one handed on the training dummy: the first R1 644 and R2 811 with 99 in every stat, 493 and 618 at 99 Dexterity and 21 Faith",
+      weapon: "Serpent Flail",
+      attack: "R2",
+      chainWeight: 0.5,
+      attributes: { str: 10, dex: 99, int: 10, fai: 21, arc: 10 },
+      stepLimit: 1,
+      firstHits: [618],
+    },
+    {
+      name: "Flare, O Serpent's R2",
+      note: "Flare, O Serpent's R2 is the flail's R2 with its 90 fire buff and its fire explosion: 1465 in 2 hits (the explosion 550) and 19 stance. Each flail's explosion is spent on its first (the buff can't be cast again mid-chain), so each attack it changes stops after it: the cast, the attack, then the cast again as soon as it can (frames from the L2 press: the cast's 62, then the R2's swing and explosion). Cast again at the attack's quick L2 cancel (flag 103: Flare, O Serpent is a quick skill). Tested in game, the attack's first hit after the L2 and the next one after it (frames), as calculated: R2 one handed 101 and 149 (103 and 149 here), two handed 102 and 144 (101 and 147: 3 frames sooner in game, cause unknown); charged R2 one handed 184 and 240 (184 and 240), two handed 185 and 243 (186 and 240, maybe a slow press)",
+      weapon: "Serpent Flail",
+      ash: { ash: "Flare, O Serpent", followUp: "R2 chain" },
+      attackProps: { ownWeaponBuff: true, upkeep: undefined },
+      hits: [915, 550],
+      stance: [12, 7],
+      roundStance: true,
+      hitFrames: [[103, 107]],
+      cycles: [149],
+      extra: ({ attack }) => {
+        expect(attack.steps.length).toBe(1);
+        expect(attack.stepTimes![0].hitTimes).toBeDefined();
+      },
+    },
+    {
+      name: "Flare, O Serpent's R2 two handed",
+      note: "Cast again at the attack's quick L2 cancel (flag 103: Flare, O Serpent is a quick skill). Tested in game, the attack's first hit after the L2 and the next one after it (frames), as calculated: R2 one handed 101 and 149 (103 and 149 here), two handed 102 and 144 (101 and 147: 3 frames sooner in game, cause unknown); charged R2 one handed 184 and 240 (184 and 240), two handed 185 and 243 (186 and 240, maybe a slow press)",
+      weapon: "Serpent Flail",
+      twoHanding: true,
+      ash: { ash: "Flare, O Serpent", followUp: "R2 chain" },
+      cycles: [147],
+      prefix: ["cycles"],
+    },
+    {
+      name: "Flare, O Serpent's Charged R2",
+      note: "Cast again at the attack's quick L2 cancel (flag 103: Flare, O Serpent is a quick skill). Tested in game, the attack's first hit after the L2 and the next one after it (frames), as calculated: R2 one handed 101 and 149 (103 and 149 here), two handed 102 and 144 (101 and 147: 3 frames sooner in game, cause unknown); charged R2 one handed 184 and 240 (184 and 240), two handed 185 and 243 (186 and 240, maybe a slow press)",
+      weapon: "Serpent Flail",
+      ash: { ash: "Flare, O Serpent", followUp: "Charged R2 chain" },
+      cycles: [240],
+      prefix: ["cycles"],
+    },
+    {
+      name: "Flare, O Serpent's Charged R2 two handed",
+      note: "Cast again at the attack's quick L2 cancel (flag 103: Flare, O Serpent is a quick skill). Tested in game, the attack's first hit after the L2 and the next one after it (frames), as calculated: R2 one handed 101 and 149 (103 and 149 here), two handed 102 and 144 (101 and 147: 3 frames sooner in game, cause unknown); charged R2 one handed 184 and 240 (184 and 240), two handed 185 and 243 (186 and 240, maybe a slow press)",
+      weapon: "Serpent Flail",
+      twoHanding: true,
+      ash: { ash: "Flare, O Serpent", followUp: "Charged R2 chain" },
+      cycles: [240],
+      prefix: ["cycles"],
+    },
+    {
+      name: "Flare, O Serpent's Powerstance Jumping L1",
+      note: "A jumping attack's explosions are in the animation the game plays (034570 for the powerstance jumping L1), after its swings: tested in game with er-logger, the swings 49 frames after the jump press and the explosions 53 (here 48 and 54, from the cast's L2 press at 62 frames before). Its swings get 90% of the buff's fire (AtkParam spEffectAtkPowerCorrectRate_byPoint, as most powerstance hits): tested in game, 2652 in all, two swings of 776 and two explosions of 550",
+      weapon: "Serpent Flail",
+      ash: { ash: "Flare, O Serpent", followUp: "Powerstance Jumping L1 chain" },
+      hits: [776, 776, 550, 550],
+      hitFrames: [[110, 110, 116, 116]],
+      prefix: ["hitFrames"],
+    },
+  ]);
 
   it("matches the Serpent Flail and its Flare, O Serpent in game", () => {
-    // Flails' weapon hits get a 12.5% sweet spot bonus. Tested in game at +10 one handed on the
-    // training dummy: the first R1 644 and R2 811 with 99 in every stat, 493 and 618 at 99 Dexterity
-    // and 21 Faith. Flare, O Serpent's R2 is the flail's R2 with its 90 fire buff and its fire
-    // explosion: 1465 in 2 hits (the explosion 550) and 19 stance
     const weapon = getWeapon("Serpent Flail");
-    const firstHit = (attack: AttackData, attributes: Attributes) =>
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes,
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack,
-      }).attackSteps![0];
     const all99 = { str: 99, dex: 99, int: 99, fai: 99, arc: 99 };
-    const low = { str: 10, dex: 99, int: 10, fai: 21, arc: 10 };
-    const normal = (attack: "R1" | "R2", attributes: Attributes) =>
-      Math.floor(firstHit(getAttackData(weapon, attack, false, 0.5)!, attributes)[0].damage);
-    expect([normal("R1", all99), normal("R2", all99)]).toEqual([644, 811]);
-    expect([normal("R1", low), normal("R2", low)]).toEqual([493, 618]);
     // Its buff (picked in the Buffs panel) adds an explosion to some of the flail's attacks, so it has
     // no entries of its own: with it, those are the flail's own with the buff and the explosion
     const own = getAshAttack(weapon, "Lion's Claw", false);
@@ -13620,39 +13666,8 @@ describe("Ashes of War", () => {
       if (!("attack" in result)) throw new Error(result.unavailableReason);
       return result.attack;
     };
-    const r2 = changed("R2");
-    expect(r2.ownWeaponBuff).toBe(true);
-    const hits = firstHit(r2, all99);
-    expect(hits.map((hit) => [Math.floor(hit.damage), hit.stance])).toEqual([
-      [915, 12],
-      [550, 7],
-    ]);
-    // Each flail's explosion is spent on its first (the buff can't be cast again mid-chain), so each
-    // attack it changes stops after it: the cast, the attack, then the cast again as soon as it can
-    // (frames from the L2 press: the cast's 62, then the R2's swing and explosion)
     const frames = (seconds: number | undefined) =>
       seconds == null ? null : Math.round(seconds * 60);
-    expect(r2.steps.length).toBe(1);
-    expect(r2.stepTimes![0].hitTimes!.map(frames)).toEqual([103, 107]);
-    // Cast again at the attack's quick L2 cancel (flag 103: Flare, O Serpent is a quick skill).
-    // Tested in game, the attack's first hit after the L2 and the next one after it (frames), as
-    // calculated: R2 one handed 101 and 149 (103 and 149 here), two handed 102 and 144 (101 and 147:
-    // 3 frames sooner in game, cause unknown); charged R2 one handed 184 and 240 (184 and 240), two
-    // handed 185 and 243 (186 and 240, maybe a slow press)
-    expect(r2.cycleTimes!.map(frames)).toEqual([149]);
-    const cycle = (attack: string, twoHanding: boolean) => {
-      const result = getAshAttack(
-        weapon,
-        withFollowUp("Flare, O Serpent", `${attack} chain`),
-        twoHanding,
-      );
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return frames(result.attack.cycleTimes![0]);
-    };
-    expect([cycle("R2", true), cycle("Charged R2", false), cycle("Charged R2", true)]).toEqual([
-      147, 240, 240,
-    ]);
-    expect(r2.upkeep).toBeUndefined();
     const kinds = (attack: AttackData) =>
       attack.steps.map((step) =>
         step.map((hit) => `${hit.kind ?? "Weapon"}${hit.leftHand ? " (left)" : ""}`),
@@ -13677,17 +13692,6 @@ describe("Ashes of War", () => {
       [false, false],
       [false, false, false],
     ]);
-    // A jumping attack's explosions are in the animation the game plays (034570 for the powerstance
-    // jumping L1), after its swings: tested in game with er-logger, the swings 49 frames after the
-    // jump press and the explosions 53 (here 48 and 54, from the cast's L2 press at 62 frames before)
-    expect(changed("Powerstance Jumping L1").stepTimes![0].hitTimes!.map(frames)).toEqual([
-      110, 110, 116, 116,
-    ]);
-    // Its swings get 90% of the buff's fire (AtkParam spEffectAtkPowerCorrectRate_byPoint, as most
-    // powerstance hits): tested in game, 2652 in all, two swings of 776 and two explosions of 550
-    expect(
-      firstHit(changed("Powerstance Jumping L1"), all99).map((hit) => Math.floor(hit.damage)),
-    ).toEqual([776, 776, 550, 550]);
     // Cut short like the flail's own chains
     const cutL1 = getAshAttack(
       weapon,
@@ -13839,85 +13843,73 @@ describe("Ashes of War", () => {
       sweetSpot,
     ]);
     expect(rates("Backstab")).toEqual([undefined, undefined]);
-    const spin = getAshAttack(weapon, "Spinning Chain", false);
-    if (!("attack" in spin)) throw new Error(spin.unavailableReason);
-    const damage = (attack: AttackData) =>
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack,
-      })
-        .attackSteps!.flat()
-        .map((hit) => Math.floor(hit.damage));
-    expect(damage(spin.attack)[0]).toBe(419);
-    expect(damage(getAttackData(weapon, "Backstab", false, 0.5)!)).toEqual([241, 1057]);
-    // Its R1 and R2 follow-ups on their own, also tested in game: their two hits after the spin
-    for (const [label, hits] of [
-      ["R1", [450, 641]],
-      ["R2", [577, 765]],
-    ] as const) {
-      const followUp = getAshAttack(weapon, withFollowUp("Spinning Chain", label), false);
-      if (!("attack" in followUp)) throw new Error(followUp.unavailableReason);
-      expect(damage(followUp.attack)).toEqual(hits);
+  });
+
+  inGameCases([
+    {
+      name: "the Flail's Spinning Chain",
+      note: "Tested in game with 99 in every stat on a 123.2 defense target: the Flail +25's Spinning Chain spin does 419 and its backstab matches, both without the bonus, and so do Spinning Chain's follow-ups",
+      weapon: "Flail",
+      ash: "Spinning Chain",
+      hits: [419],
+    },
+    {
+      name: "the Flail's backstab",
+      note: "Tested in game with 99 in every stat on a 123.2 defense target: the Flail +25's Spinning Chain spin does 419 and its backstab matches, both without the bonus, and so do Spinning Chain's follow-ups",
+      weapon: "Flail",
+      attack: "Backstab",
+      chainWeight: 0.5,
+      steps: [[241, 1057]],
+    },
+    {
+      name: "Spinning Chain's R1 follow-up",
+      note: "Its R1 and R2 follow-ups on their own, also tested in game: their two hits after the spin",
+      weapon: "Flail",
+      ash: { ash: "Spinning Chain", followUp: "R1" },
+      steps: [[450, 641]],
+    },
+    {
+      name: "Spinning Chain's R2 follow-up",
+      note: "Its R1 and R2 follow-ups on their own, also tested in game: their two hits after the spin",
+      weapon: "Flail",
+      ash: { ash: "Spinning Chain", followUp: "R2" },
+      steps: [[577, 765]],
+    },
+  ]);
+
+  it("gives Shield Strike its shield's R1 chain's steps", () => {
+    // It's the shield's R1 chain
+    for (const name of ["Carian Thrusting Shield", "Heater Shield"]) {
+      const weapon = getWeapon(name);
+      const result = getAshAttack(weapon, "Shield Strike", true, 0.5, true);
+      if (!("attack" in result)) throw new Error(result.unavailableReason);
+      expect(result.attack.steps).toEqual(getAttackData(weapon, "R1", true, 0.5, true)!.steps);
     }
   });
 
-  it("matches Shield Strike in game", () => {
-    // It's the shield's R1 chain: tested in game two handed with 99 in every stat, with the two handed
-    // R1s' stance: the Carian Thrusting Shield +25's total 2768, and the Heater Shield +25's hits with
-    // the Two-Handed Sword Talisman (×1.15 for two handed attacks)
-    const allBuffs = gameBuffs() as Buff[];
-    const talisman = getBuffEffects(
-      allBuffs.filter((buff) => buff.name === "Two-Handed Sword Talisman"),
-      3,
-    );
-    const hits = (name: string, twoHanding: boolean, buffs: BuffEffect[] = []) => {
-      const weapon = getWeapon(name);
-      const result = getAshAttack(weapon, "Shield Strike", twoHanding, 0.5, true);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      expect(result.attack.steps).toEqual(
-        getAttackData(weapon, "R1", twoHanding, 0.5, true)!.steps,
-      );
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-        buffs,
-      })
-        .attackSteps!.flat()
-        .map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]);
-    };
-    const total = (steps: number[][]) => steps.reduce((sum, [damage]) => sum + damage, 0);
-    expect(total(hits("Carian Thrusting Shield", true))).toBe(2768);
-    expect(hits("Heater Shield", true, talisman)).toEqual([
-      [288, 7.2],
-      [292, 7.2],
-      [295, 7.2],
-      [313, 14.3],
-    ]);
-  });
+  inGameCases([
+    {
+      name: "the Carian Thrusting Shield's Shield Strike",
+      note: "It's the shield's R1 chain: tested in game two handed with 99 in every stat, with the two handed R1s' stance: the Carian Thrusting Shield +25's total 2768, and the Heater Shield +25's hits with the Two-Handed Sword Talisman (×1.15 for two handed attacks)",
+      weapon: "Carian Thrusting Shield",
+      twoHanding: true,
+      ash: "Shield Strike",
+      sumChains: true,
+      allTotal: 2768,
+    },
+    {
+      name: "the Heater Shield's Shield Strike with the Two-Handed Sword Talisman",
+      note: "It's the shield's R1 chain: tested in game two handed with 99 in every stat, with the two handed R1s' stance: the Carian Thrusting Shield +25's total 2768, and the Heater Shield +25's hits with the Two-Handed Sword Talisman (×1.15 for two handed attacks)",
+      weapon: "Heater Shield",
+      twoHanding: true,
+      ash: "Shield Strike",
+      sumChains: true,
+      buffs: ["Two-Handed Sword Talisman"],
+      steps: [[288], [292], [295], [313]],
+      stances: [[7.2], [7.2], [7.2], [14.3]],
+      roundStance: true,
+    },
+  ]);
 
   it("offers built-in skills that aren't Ashes of War for their own weapons", () => {
     // Flails' Spinning Chain comes with weapons that take Ashes of War, so it's in the picker, for
@@ -13957,225 +13949,107 @@ describe("Ashes of War", () => {
     }
   });
 
-  it("matches Regal Beastclaw in game", () => {
-    // The Beastclaw Greathammer's fixed skill: its swing and its claw projectile. Tested in game at
-    // +10 with 99 in every stat on a 123.2 defense target: 588 with 7 stance, then 1946 with 20
-    const weapon = getWeapon("Beastclaw Greathammer");
-    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-      return [
-        variant?.short,
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+  inGameCases([
+    {
+      name: "Regal Beastclaw",
+      note: "The Beastclaw Greathammer's fixed skill: its swing and its claw projectile. Tested in game at +10 with 99 in every stat on a 123.2 defense target: 588 with 7 stance, then 1946 with 20",
+      weapon: "Beastclaw Greathammer",
+      ash: "Lion's Claw",
+      steps: [[588, 1946]],
+      stances: [[7, 20]],
+      roundStance: true,
+      extra: () => {
+        expect(
+          getAshAttacks(getWeapon("Beastclaw Greathammer"), "Lion's Claw", false).map(
+            ({ variant }) => variant?.short,
           ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.map((step) =>
-          step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
-        ),
-      ];
-    });
-    expect(results).toEqual([
-      [
-        undefined,
-        [
-          [
-            [588, 7],
-            [1946, 20],
-          ],
-        ],
-      ],
-    ]);
-  });
+        ).toEqual([undefined]);
+      },
+    },
+  ]);
 
-  it("matches Surge of Faith in game", () => {
-    // The Cranial Vessel Candlestand's fixed skill, a chain: a slam and an explosion, then the
-    // explosion again. Tested in game at +10 with 99 in every stat: the slam 13 with 9.1 stance, the
-    // explosion 1647 with 10.5, and its random small projectiles 336 with 4.9 each (at least 10 hit),
-    // left out of the total
-    const weapon = getWeapon("Cranial Vessel Candlestand");
-    const result = getAshAttack(weapon, "Lion's Claw", false, 0.5, true);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(
-      build.attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
-      ),
-    ).toEqual([
-      [
-        [13, 9.1],
-        [1647, 10.5],
-      ],
-      [[1647, 10.5]],
-    ]);
-    expect(build.attackNote).toBe(
-      "Doesn't count its 36 small projectiles an explosion, which fly at random: 336 damage each",
-    );
-  });
+  inGameCases([
+    {
+      name: "Surge of Faith",
+      note: "The Cranial Vessel Candlestand's fixed skill, a chain: a slam and an explosion, then the explosion again. Tested in game at +10 with 99 in every stat: the slam 13 with 9.1 stance, the explosion 1647 with 10.5, and its random small projectiles 336 with 4.9 each (at least 10 hit), left out of the total",
+      weapon: "Cranial Vessel Candlestand",
+      ash: "Lion's Claw",
+      sumChains: true,
+      steps: [[13, 1647], [1647]],
+      stances: [[9.1, 10.5], [10.5]],
+      roundStance: true,
+      attackNote:
+        "Doesn't count its 36 small projectiles an explosion, which fly at random: 336 damage each",
+    },
+  ]);
 
-  it("matches Devourer of Worlds in game", () => {
-    // The Devourer's Scepter's fixed skill, its fire projectile. Tested in game at +10 with 99 in every
-    // stat on a 123.2 defense target: 463 with 12.9 stance
-    const weapon = getWeapon("Devourer's Scepter");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    expect(
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
-      ),
-    ).toEqual([[[463, 12.9]]]);
-  });
+  inGameCases([
+    {
+      name: "Devourer of Worlds",
+      note: "The Devourer's Scepter's fixed skill, its fire projectile. Tested in game at +10 with 99 in every stat on a 123.2 defense target: 463 with 12.9 stance",
+      weapon: "Devourer's Scepter",
+      ash: "Lion's Claw",
+      steps: [[463]],
+      stances: [[12.9]],
+      roundStance: true,
+    },
+  ]);
 
-  it("matches Bubble Shower in game", () => {
-    // The Envoy's Long Horn's fixed skill: its bubbles, 6 of which usually hit a human-sized enemy (at
-    // most 17 seen on Dragonlord Placidusax). Tested in game at +10 with 99 in every stat on a 123.2
-    // defense target: 182 damage and 1.9 stance each, 1092 for the usual 6
-    const weapon = getWeapon("Envoy's Long Horn");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    expect(
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
-      ),
-    ).toEqual([Array(6).fill([182, 1.9])]);
-    expect(result.attack.note).toBe(
-      "Counts the 6 bubbles that usually hit a human-sized enemy: bigger enemies can take more",
-    );
-  });
+  inGameCases([
+    {
+      name: "Bubble Shower",
+      note: "The Envoy's Long Horn's fixed skill: its bubbles, 6 of which usually hit a human-sized enemy (at most 17 seen on Dragonlord Placidusax). Tested in game at +10 with 99 in every stat on a 123.2 defense target: 182 damage and 1.9 stance each, 1092 for the usual 6",
+      weapon: "Envoy's Long Horn",
+      ash: "Lion's Claw",
+      steps: [Array(6).fill(182)],
+      stances: [Array(6).fill(1.9)],
+      roundStance: true,
+      attackProps: {
+        note: "Counts the 6 bubbles that usually hit a human-sized enemy: bigger enemies can take more",
+      },
+    },
+  ]);
 
-  it("matches Smithing Art Spears in game", () => {
-    // The Anvil Hammer's fixed skill: its slam, then its spears and their second hit. Tested in game at
-    // +10 with 99 in every stat on a 123.2 defense target: 964 with 15 stance, 1404 with 30, and 455
-    const weapon = getWeapon("Anvil Hammer");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    expect(
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
-      ),
-    ).toEqual([
-      [
-        [964, 15],
-        [1404, 30],
-        [455, 0],
-      ],
-    ]);
-  });
+  inGameCases([
+    {
+      name: "Smithing Art Spears",
+      note: "The Anvil Hammer's fixed skill: its slam, then its spears and their second hit. Tested in game at +10 with 99 in every stat on a 123.2 defense target: 964 with 15 stance, 1404 with 30, and 455",
+      weapon: "Anvil Hammer",
+      ash: "Lion's Claw",
+      steps: [[964, 1404, 455]],
+      stances: [[15, 30, 0]],
+      roundStance: true,
+    },
+  ]);
 
-  it("matches Regal Roar in game", () => {
-    // The Axe of Godfrey's fixed skill: its roar, then its slam's shockwave. Its buff applies to the
-    // skill itself, so roaring again with it does more. Its R2s with the buff are its R2 chains.
-    // Tested in game at +10 with 99 in every stat on a 123.2 defense target: the roar 3 stance, the
-    // shockwave 1774 with 18, and 1946 roaring again
+  inGameCases([
+    {
+      name: "Regal Roar",
+      note: "The Axe of Godfrey's fixed skill: its roar, then its slam's shockwave. Its buff applies to the skill itself, so roaring again with it does more. Its R2s with the buff are its R2 chains. Tested in game at +10 with 99 in every stat on a 123.2 defense target: the roar 3 stance, the shockwave 1774 with 18, and 1946 roaring again",
+      weapon: "Axe of Godfrey",
+      ash: "Lion's Claw",
+      stepCount: 1,
+      hits: [0, 1774],
+      stance: [3, 18],
+      roundStance: true,
+    },
+    {
+      name: "Regal Roar roaring again with its buff",
+      note: "The Axe of Godfrey's fixed skill: its roar, then its slam's shockwave. Its buff applies to the skill itself, so roaring again with it does more. Its R2s with the buff are its R2 chains. Tested in game at +10 with 99 in every stat on a 123.2 defense target: the roar 3 stance, the shockwave 1774 with 18, and 1946 roaring again",
+      weapon: "Axe of Godfrey",
+      ash: "Lion's Claw",
+      weaponBuffs: ["Regal Roar"],
+      hits: [null, 1946],
+    },
+  ]);
+
+  it("gives Regal Roar's buff to its R2 chains", () => {
     const weapon = getWeapon("Axe of Godfrey");
-    const allBuffs = gameBuffs() as Buff[];
-    const regalRoar = allBuffs.find((buff) => buff.name === "Regal Roar")!;
-    const buff = getBuffEffects(
-      [{ ...regalRoar, effects: regalRoar.weapons!["Axe of Godfrey"] }],
-      3,
-    );
     const results = getAshAttacks(weapon, "Lion's Claw", false);
     expect(results.map(({ variant }) => variant)).toEqual([undefined]);
     const { ash } = results[0];
     if (!("attack" in ash)) throw new Error(ash.unavailableReason);
     expect(ash.attack.ownWeaponBuff).toBeUndefined();
-    const hits = (buffs: BuffEffect[]) =>
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: ash.attack,
-        buffs,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
-      );
-    expect(hits([])).toEqual([
-      [
-        [0, 3],
-        [1774, 18],
-      ],
-    ]);
-    expect(hits(buff)[0][1][0]).toBe(1946);
     // Its R2s with the buff picked are its R2 chains, which the picked buff applies to
     for (const [chain, labels] of [
       ["R2 chain", ["Regal Roar R2 #1", "R2 #2"]],
@@ -14188,251 +14062,179 @@ describe("Ashes of War", () => {
     }
   });
 
-  it("matches Devonia's Vortex in game", () => {
-    // Devonia's Hammer's fixed skill, uncharged and charged: a swing, its first projectile (twice
-    // charged), and its second. Tested in game at +10 with 99 in every stat on a 123.2 defense target:
-    // uncharged 2265 with 37.5 stance, charged 3504 with 52.5. The uncharged hits are 376.95 (physical
-    // and holy), which the game shows as 377 (see the stacked buff rounding note: the calculator
-    // floors them, 2263)
-    const weapon = getWeapon("Devonia's Hammer");
-    const results = Object.fromEntries(
-      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-        if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-        const hits = optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+  inGameCases([
+    {
+      name: "Devonia's Vortex uncharged",
+      note: "Devonia's Hammer's fixed skill, uncharged and charged: a swing, its first projectile (twice charged), and its second. Tested in game at +10 with 99 in every stat on a 123.2 defense target: uncharged 2265 with 37.5 stance, charged 3504 with 52.5. The uncharged hits are 376.95 (physical and holy), which the game shows as 377 (see the stacked buff rounding note: the calculator floors them, 2263)",
+      weapon: "Devonia's Hammer",
+      ash: "Lion's Claw",
+      variant: "Uncharged",
+      extra: ({ steps }) => {
+        expect(
+          getAshAttacks(getWeapon("Devonia's Hammer"), "Lion's Claw", false).map(
+            ({ variant }) => variant!.short,
           ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.flat();
-        return [
-          variant!.short,
-          [
-            hits.reduce((sum, hit) => sum + Math.floor(hit.damage), 0),
-            hits.reduce((sum, hit) => sum + hit.stance, 0),
-          ],
-        ];
-      }),
-    );
-    expect(Object.keys(results)).toEqual(["Uncharged", "Charged"]);
-    expect(Math.abs(results.Uncharged[0] - 2265)).toBeLessThanOrEqual(2);
-    expect(results.Uncharged[1]).toBeCloseTo(37.5);
-    expect(results.Charged).toEqual([3504, 52.5]);
+        ).toEqual(["Uncharged", "Charged"]);
+        const hits = steps.flat();
+        expect(Math.abs(hits.reduce((sum, hit) => sum + hit.damage, 0) - 2265)).toBeLessThanOrEqual(
+          2,
+        );
+        expect(hits.reduce((sum, hit) => sum + hit.stance, 0)).toBeCloseTo(37.5);
+      },
+    },
+    {
+      name: "Devonia's Vortex charged",
+      note: "Devonia's Hammer's fixed skill, uncharged and charged: a swing, its first projectile (twice charged), and its second. Tested in game at +10 with 99 in every stat on a 123.2 defense target: uncharged 2265 with 37.5 stance, charged 3504 with 52.5. The uncharged hits are 376.95 (physical and holy), which the game shows as 377 (see the stacked buff rounding note: the calculator floors them, 2263)",
+      weapon: "Devonia's Hammer",
+      ash: "Lion's Claw",
+      variant: "Charged",
+      allTotal: 3504,
+      allStance: 52.5,
+    },
+  ]);
 
-    // Charged on the NG+1 dummy with the Crucible set (×1.04 each piece for skills; log 2026-11-28
-    // 15-26-21): the swing 711, the vortex 600 twice and its explosion 2292, with 7.5, 7.5, 7.5 and
-    // 30 stance, for 71 stamina; the hits 209, 221, 239 and 247 frames after L2 (206, 220, 238 and
-    // 247 here: the swing lands 3 frames into its window); it rolled 254 frames after L2
-    const crucible = (gameBuffs() as Buff[]).filter(
-      (buff) => buff.kind === "armor" && buff.name.startsWith("Crucible"),
-    );
-    expect(crucible).toHaveLength(4);
-    const { attack, build } = onNg1Dummy(
-      "Devonia's Hammer",
-      withFollowUp("Devonia's Vortex", "Charged"),
-      true,
-      crucible,
-    );
-    expect(build.attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance])).toEqual([
-      [711, 7.5],
-      [600, 7.5],
-      [600, 7.5],
-      [2292, 30],
-    ]);
-    expect(attack.stamina![0]).toBe(71);
-    const [step] = attack.stepTimes!;
-    expect((step.hitTimes ?? step.hits).map(frames)).toEqual([206, 220, 238, 247]);
-    expect(frames(step.roll)).toBe(254);
-  });
-
-  it("matches Gravity Bolt in game", () => {
-    // The Fallingstar Beast Jaw's fixed skill, one bolt a cast: it can be chain cast, but one cast is
-    // counted. Tested in game at +10 with 99 in every stat on a 123.2 defense target: 1054 and 7 stance
-    const weapon = getWeapon("Fallingstar Beast Jaw");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    expect(
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
-      ),
-    ).toEqual([[[1054, 7]]]);
-  });
-
-  it("matches Kowtower's Resentment in game", () => {
-    // The Gazing Finger's fixed skill: a swing, then a second swing and its projectile, released early
-    // (uncharged) or not. Tested in game at +10 with 99 in every stat on a 123.2 defense target
-    const weapon = getWeapon("Gazing Finger");
-    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-      const hits = optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: ash.attack,
-      }).attackSteps!.flat();
-      return [
-        variant?.short,
-        hits.reduce((sum, hit) => sum + Math.floor(hit.damage), 0),
-        hits.reduce((sum, hit) => sum + hit.stance, 0),
-      ];
-    });
-    expect(results).toEqual([
-      ["Uncharged", 2091, 22.5],
-      ["Charged", 2724, 22.5],
-    ]);
-    // Its charged version isn't a charged skill: the Godfrey Icon doesn't boost it (tested in game)
-    const charged = getAshAttacks(weapon, "Lion's Claw", false)[1].ash;
-    if (!("attack" in charged)) throw new Error(charged.unavailableReason);
-    expect(charged.attack.steps.flat().some((hit) => hit.categories?.includes(111))).toBe(false);
-  });
-
-  it("loops Spinning Chain as in game", () => {
-    // Held, Flail +25 on the training dummy (log 2026-11-25 00-53-07): L2 starts its opening at
-    // once, which hits at 47 for 6 stamina, then its loop from 67, a pass every 24 frames, each a
-    // hit a frame in for 6 stamina (opening's stamina: log 2026-11-25 18-31-44)
-    const result = getAshAttack(getWeapon("Flail"), "Spinning Chain", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const frames = (time: number) => Math.round(time * 60);
-    const [opening, pass] = result.attack.stepTimes!;
-    expect(result.attack.steps.map((step) => step.length)).toEqual([1, 1]);
-    expect(opening.hits.map(frames)).toEqual([47]);
-    expect(pass.hits.map(frames)).toEqual([1]);
-    expect(result.attack.cycleTimes!.map(frames)).toEqual([67, 24]);
-    expect(result.attack.repeatFrom).toBe(1);
-    expect(result.attack.stamina).toEqual([6, 6]);
-  });
-
-  it("matches Spinning Wheel in game", () => {
-    // Ghiza's Wheel's fixed skill loops while it's held: its opening (its downswing, 5 spins, and its
-    // first loop's 8 hits) is counted once, then one pass of its loop (8 hits), the only part repeated
-    // for values per second. Tested in game at +10 with 99 in every stat on the training dummy, 194 a
-    // hit, L2 at 1056: the downswing at 1089, its other hits at 1149-1244, then 8 hits every 60
-    // frames from 1249 (39 hits by 1429). Stance: 19.5 for an earlier test's 26 hits. Rolled out of as
-    // soon as possible, the roll visibly started 83 frames after the downswing: its window opens 76
-    // after it here (a roll shows a few frames after it takes effect, as for Euporia Vortex)
-    const weapon = getWeapon("Ghiza's Wheel");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    const steps = build.attackSteps!.map((step) => step.map((hit) => Math.floor(hit.damage)));
-    expect(steps.map((step) => step.length)).toEqual([14, 8]);
-    expect(steps.flat().every((damage) => damage === 194)).toBe(true);
-    expect(Math.floor(build.finalValue)).toBe(22 * 194);
-    // Its hits' times, from the press: the opening's as measured, then the pass's from 193
-    const frames = (time: number) => Math.round(time * 60);
-    const [opening, pass] = result.attack.stepTimes!;
-    expect(opening.hits.map(frames)).toEqual([
-      33, 93, 101, 109, 117, 125, 132, 139, 148, 156, 164, 172, 180, 188,
-    ]);
-    expect(pass.hits.map(frames)).toEqual([0, 7, 15, 23, 31, 39, 47, 55]);
-    expect(result.attack.cycleTimes!.map(frames)).toEqual([193, 60]);
-    expect(result.attack.repeatFrom).toBe(1);
-    expect(frames(opening.roll!)).toBe(125);
-    expect(opening.earlyRolls!.map(frames)).toEqual([109]);
-    // Per second: a pass's 8 hits a second
-    expect(Math.floor(build.attackDps!)).toBe(Math.floor(steps[1].reduce((a, b) => a + b, 0)));
-    expect(result.attack.note).toBe(
-      "Counts its opening (its downswing, 5 spins, and its first loop's 8 hits) and one pass of its loop (8 hits); per second, only its loop, a pass a second for as long as the skill is held",
-    );
-  });
-
-  it("hits once a headbutt with Shadow Sunflower Headbutt", () => {
-    // The Shadow Sunflower Blossom's fixed skill, a chain of three headbutts (two hits in #2), each
-    // hitting with its head or the AoE around it, not both (tested in game: damage and stance right)
-    const weapon = getWeapon("Shadow Sunflower Blossom");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    expect(result.attack.steps.map((step) => step.map((hit) => hit.motionValue))).toEqual([
-      [201],
-      [90, 92],
-      [210],
-    ]);
-    // Tested in game at +10 with 99 in every stat on a 123.2 defense target
-    expect(
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
-      ),
-    ).toEqual([
-      [[1921, 21]],
-      [
-        [753, 7.5],
-        [774, 7.5],
+  ng1DummyCases([
+    {
+      name: "Devonia's Vortex charged on the NG+1 dummy with the Crucible set",
+      note: "Charged on the NG+1 dummy with the Crucible set (×1.04 each piece for skills; log 2026-11-28 15-26-21): the swing 711, the vortex 600 twice and its explosion 2292, with 7.5, 7.5, 7.5 and 30 stance, for 71 stamina; the hits 209, 221, 239 and 247 frames after L2 (206, 220, 238 and 247 here: the swing lands 3 frames into its window); it rolled 254 frames after L2",
+      weapon: "Devonia's Hammer",
+      ash: { ash: "Devonia's Vortex", followUp: "Charged" },
+      buffs: [
+        "Crucible Axe Helm / Tree Helm / Hammer-Helm",
+        "Crucible Axe Armor / Tree Armor",
+        "Crucible Gauntlets",
+        "Crucible Greaves",
       ],
-      [[2007, 30]],
-    ]);
-    // er-logger 2026-11-23 (+10, NG+1 dummy at 144.4): #1 1916 (stance 21) 96 into its animation;
-    // #2 started 131 after #1's press, 721 and 742 (stance 7.5 each) 54 and 101 in, stamina 11 + 13.
-    // Rolled out of #2 by 72 into its animation (B released then, so the window may open sooner),
-    // skipping its 2nd hit, and 143 in after it (B pressed 142 in), within 1 of these
-    const frames = (seconds: number) => Math.round(seconds * 60);
-    const step = result.attack.stepTimes![1];
-    expect(step.earlyRolls!.map(frames)).toEqual([72]);
-    expect(frames(step.roll!)).toBe(146);
-  });
+      floorDamage: true,
+      hits: [
+        [
+          [711, 7.5],
+          [600, 7.5],
+          [600, 7.5],
+          [2292, 30],
+        ],
+      ],
+      stamina: [71],
+      hitFrames: [[206, 220, 238, 247]],
+      rolls: [254],
+      prefix: ["hits", "stamina", "hitFrames", "rolls"],
+    },
+  ]);
+
+  inGameCases([
+    {
+      name: "Gravity Bolt",
+      note: "The Fallingstar Beast Jaw's fixed skill, one bolt a cast: it can be chain cast, but one cast is counted. Tested in game at +10 with 99 in every stat on a 123.2 defense target: 1054 and 7 stance",
+      weapon: "Fallingstar Beast Jaw",
+      ash: "Lion's Claw",
+      steps: [[1054]],
+      stances: [[7]],
+      roundStance: true,
+    },
+  ]);
+
+  inGameCases([
+    {
+      name: "Kowtower's Resentment uncharged",
+      note: "The Gazing Finger's fixed skill: a swing, then a second swing and its projectile, released early (uncharged) or not. Tested in game at +10 with 99 in every stat on a 123.2 defense target",
+      weapon: "Gazing Finger",
+      ash: "Lion's Claw",
+      variant: "Uncharged",
+      allTotal: 2091,
+      allStance: 22.5,
+      extra: () => {
+        expect(
+          getAshAttacks(getWeapon("Gazing Finger"), "Lion's Claw", false).map(
+            ({ variant }) => variant?.short,
+          ),
+        ).toEqual(["Uncharged", "Charged"]);
+      },
+    },
+    {
+      name: "Kowtower's Resentment charged",
+      note: "The Gazing Finger's fixed skill: a swing, then a second swing and its projectile, released early (uncharged) or not. Tested in game at +10 with 99 in every stat on a 123.2 defense target. Its charged version isn't a charged skill: the Godfrey Icon doesn't boost it (tested in game)",
+      weapon: "Gazing Finger",
+      ash: "Lion's Claw",
+      variant: "Charged",
+      allTotal: 2724,
+      allStance: 22.5,
+      extra: ({ attack }) => {
+        expect(attack.steps.flat().some((hit) => hit.categories?.includes(111))).toBe(false);
+      },
+    },
+  ]);
+
+  inGameCases([
+    {
+      name: "Spinning Chain's loop",
+      note: "Held, Flail +25 on the training dummy (log 2026-11-25 00-53-07): L2 starts its opening at once, which hits at 47 for 6 stamina, then its loop from 67, a pass every 24 frames, each a hit a frame in for 6 stamina (opening's stamina: log 2026-11-25 18-31-44)",
+      weapon: "Flail",
+      ash: "Spinning Chain",
+      cycles: [67, 24],
+      attackProps: { repeatFrom: 1, stamina: [6, 6] },
+      extra: ({ attack }) => {
+        const frames = (time: number) => Math.round(time * 60);
+        const [opening, pass] = attack.stepTimes!;
+        expect(attack.steps.map((step) => step.length)).toEqual([1, 1]);
+        expect(opening.hits.map(frames)).toEqual([47]);
+        expect(pass.hits.map(frames)).toEqual([1]);
+      },
+    },
+  ]);
+
+  inGameCases([
+    {
+      name: "Spinning Wheel",
+      note: "Ghiza's Wheel's fixed skill loops while it's held: its opening (its downswing, 5 spins, and its first loop's 8 hits) is counted once, then one pass of its loop (8 hits), the only part repeated for values per second. Tested in game at +10 with 99 in every stat on the training dummy, 194 a hit, L2 at 1056: the downswing at 1089, its other hits at 1149-1244, then 8 hits every 60 frames from 1249 (39 hits by 1429). Stance: 19.5 for an earlier test's 26 hits. Rolled out of as soon as possible, the roll visibly started 83 frames after the downswing: its window opens 76 after it here (a roll shows a few frames after it takes effect, as for Euporia Vortex)",
+      weapon: "Ghiza's Wheel",
+      ash: "Lion's Claw",
+      steps: [Array(14).fill(194), Array(8).fill(194)],
+      cycles: [193, 60],
+      rolls: [125],
+      earlyRolls: [[109], null],
+      prefix: ["rolls"],
+      attackProps: {
+        repeatFrom: 1,
+        note: "Counts its opening (its downswing, 5 spins, and its first loop's 8 hits) and one pass of its loop (8 hits); per second, only its loop, a pass a second for as long as the skill is held",
+      },
+      extra: ({ attack, build, steps }) => {
+        expect(Math.floor(build.finalValue)).toBe(22 * 194);
+        // Its hits' times, from the press: the opening's as measured, then the pass's from 193
+        const frames = (time: number) => Math.round(time * 60);
+        const [opening, pass] = attack.stepTimes!;
+        expect(opening.hits.map(frames)).toEqual([
+          33, 93, 101, 109, 117, 125, 132, 139, 148, 156, 164, 172, 180, 188,
+        ]);
+        expect(pass.hits.map(frames)).toEqual([0, 7, 15, 23, 31, 39, 47, 55]);
+        // Per second: a pass's 8 hits a second
+        expect(Math.floor(build.attackDps!)).toBe(
+          Math.floor(steps[1].reduce((sum, hit) => sum + hit.damage, 0)),
+        );
+      },
+    },
+  ]);
+
+  inGameCases([
+    {
+      name: "Shadow Sunflower Headbutt",
+      note: "The Shadow Sunflower Blossom's fixed skill, a chain of three headbutts (two hits in #2), each hitting with its head or the AoE around it, not both (tested in game: damage and stance right). Tested in game at +10 with 99 in every stat on a 123.2 defense target. er-logger 2026-11-23 (+10, NG+1 dummy at 144.4): #1 1916 (stance 21) 96 into its animation; #2 started 131 after #1's press, 721 and 742 (stance 7.5 each) 54 and 101 in, stamina 11 + 13. Rolled out of #2 by 72 into its animation (B released then, so the window may open sooner), skipping its 2nd hit, and 143 in after it (B pressed 142 in), within 1 of these",
+      weapon: "Shadow Sunflower Blossom",
+      ash: "Lion's Claw",
+      steps: [[1921], [753, 774], [2007]],
+      stances: [[21], [7.5, 7.5], [30]],
+      roundStance: true,
+      earlyRolls: [null, [72]],
+      rolls: [null, 146],
+      prefix: ["earlyRolls", "rolls"],
+      extra: ({ attack }) => {
+        expect(attack.steps.map((step) => step.map((hit) => hit.motionValue))).toEqual([
+          [201],
+          [90, 92],
+          [210],
+        ]);
+      },
+    },
+  ]);
 
   it("fires 8 bullets with Sorcery of the Crozier", () => {
     // The Watchdog's Staff's fixed skill: 8 bullets (tested in game)
@@ -14442,257 +14244,159 @@ describe("Ashes of War", () => {
     expect(result.attack.steps).toEqual([Array(8).fill(result.attack.steps[0][0])]);
   });
 
-  it("matches Ancient Lightning Spear in game", () => {
-    // The Bolt of Gransax's fixed skill, uncharged and charged. Tested in game at +10 with 99 in every
-    // stat on a 123.2 defense target: 1061 and 1459, each with 7.5 stance
-    const weapon = getWeapon("Bolt of Gransax");
-    const results = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!("attack" in ash)) throw new Error(ash.unavailableReason);
-      return [
-        variant?.short,
-        optimizeBuild({
-          weapon,
-          regularUpgradeLevel: 25,
-          twoHanding: false,
-          startLevel: 9,
-          currentLevel: 9,
-          attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-          bonusAttributes: noBonus,
-          objective: "totalAttack",
-          defenses: Object.fromEntries(
-            allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
+  inGameCases([
+    {
+      name: "Ancient Lightning Spear uncharged",
+      note: "The Bolt of Gransax's fixed skill, uncharged and charged. Tested in game at +10 with 99 in every stat on a 123.2 defense target: 1061 and 1459, each with 7.5 stance",
+      weapon: "Bolt of Gransax",
+      ash: "Lion's Claw",
+      variant: "Uncharged",
+      steps: [[1061]],
+      stances: [[7.5]],
+      roundStance: true,
+      extra: () => {
+        expect(
+          getAshAttacks(getWeapon("Bolt of Gransax"), "Lion's Claw", false).map(
+            ({ variant }) => variant?.short,
           ),
-          physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-          limits: { ...noLimits, maxLevels: 0 },
-          attack: ash.attack,
-        }).attackSteps!.map((step) =>
-          step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
-        ),
-      ];
-    });
-    expect(results).toEqual([
-      ["Uncharged", [[[1061, 7.5]]]],
-      ["Charged", [[[1459, 7.5]]]],
-    ]);
-  });
+        ).toEqual(["Uncharged", "Charged"]);
+      },
+    },
+    {
+      name: "Ancient Lightning Spear charged",
+      note: "The Bolt of Gransax's fixed skill, uncharged and charged. Tested in game at +10 with 99 in every stat on a 123.2 defense target: 1061 and 1459, each with 7.5 stance",
+      weapon: "Bolt of Gransax",
+      ash: "Lion's Claw",
+      variant: "Charged",
+      steps: [[1459]],
+      stances: [[7.5]],
+      roundStance: true,
+    },
+  ]);
 
-  it("matches Sacred Phalanx in game", () => {
-    // The Cleanrot Spear's fixed skill: its thrust and its holy spears. Tested in game at +25 with 99 in
-    // every stat on a 123.2 defense target: 911 and 1055, each with 10 stance
-    const weapon = getWeapon("Cleanrot Spear");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    expect(
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
-      ),
-    ).toEqual([
-      [
-        [911, 10],
-        [1055, 10],
-      ],
-    ]);
-  });
+  inGameCases([
+    {
+      name: "Sacred Phalanx",
+      note: "The Cleanrot Spear's fixed skill: its thrust and its holy spears. Tested in game at +25 with 99 in every stat on a 123.2 defense target: 911 and 1055, each with 10 stance",
+      weapon: "Cleanrot Spear",
+      ash: "Lion's Claw",
+      steps: [[911, 1055]],
+      stances: [[10, 10]],
+      roundStance: true,
+    },
+  ]);
 
-  it("matches Spearcall Ritual in game", () => {
-    // The Death Ritual Spear's fixed skill only hits with its spears, which fall at random; 4 are
-    // counted, as hit the NG+1 dummy (see below). Tested in game at +25 with 99 in every stat on a 123.2
-    // defense target: 305 each
-    const weapon = getWeapon("Death Ritual Spear");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    expect(
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) => step.map((hit) => Math.floor(hit.damage))),
-    ).toEqual([[305, 305, 305, 305]]);
-    expect(result.attack.note).toBe(
-      "Counts 4 of its spears, as many as usually hit a human-sized enemy: about 14 fall at random, and how many hit depends on the target",
-    );
-  });
+  inGameCases([
+    {
+      name: "Spearcall Ritual",
+      note: "The Death Ritual Spear's fixed skill only hits with its spears, which fall at random; 4 are counted, as hit the NG+1 dummy (see below). Tested in game at +25 with 99 in every stat on a 123.2 defense target: 305 each",
+      weapon: "Death Ritual Spear",
+      ash: "Lion's Claw",
+      steps: [[305, 305, 305, 305]],
+      attackProps: {
+        note: "Counts 4 of its spears, as many as usually hit a human-sized enemy: about 14 fall at random, and how many hit depends on the target",
+      },
+    },
+  ]);
 
-  it("matches the spears' fixed Charge Forth in game", () => {
-    // Four hits as it charges, then its final thrust. Tested in game at +25 with 99 in every stat on a
-    // 123.2 defense target (damage and stance)
-    const hits = (name: string) => {
-      const weapon = getWeapon(name);
-      const result = getAshAttack(weapon, "Lion's Claw", false);
-      if (!("attack" in result)) throw new Error(result.unavailableReason);
-      return optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), +hit.stance.toFixed(1)]),
-      );
-    };
-    const charge = (charging: number, thrust: number) => [
-      [...Array(4).fill([charging, 2.5]), [thrust, 10]],
-    ];
-    expect(hits("Inquisitor's Girandole")).toEqual(charge(146, 1050));
-    expect(hits("Rotten Crystal Spear")).toEqual(charge(123, 806));
-    expect(hits("Torchpole")).toEqual(charge(116, 747));
-  });
+  inGameCases([
+    {
+      name: "the Inquisitor's Girandole's fixed Charge Forth",
+      note: "Four hits as it charges, then its final thrust. Tested in game at +25 with 99 in every stat on a 123.2 defense target (damage and stance)",
+      weapon: "Inquisitor's Girandole",
+      ash: "Lion's Claw",
+      steps: [[146, 146, 146, 146, 1050]],
+      stances: [[2.5, 2.5, 2.5, 2.5, 10]],
+      roundStance: true,
+    },
+    {
+      name: "the Rotten Crystal Spear's fixed Charge Forth",
+      note: "Four hits as it charges, then its final thrust. Tested in game at +25 with 99 in every stat on a 123.2 defense target (damage and stance)",
+      weapon: "Rotten Crystal Spear",
+      ash: "Lion's Claw",
+      steps: [[123, 123, 123, 123, 806]],
+      stances: [[2.5, 2.5, 2.5, 2.5, 10]],
+      roundStance: true,
+    },
+    {
+      name: "the Torchpole's fixed Charge Forth",
+      note: "Four hits as it charges, then its final thrust. Tested in game at +25 with 99 in every stat on a 123.2 defense target (damage and stance)",
+      weapon: "Torchpole",
+      ash: "Lion's Claw",
+      steps: [[116, 116, 116, 116, 747]],
+      stances: [[2.5, 2.5, 2.5, 2.5, 10]],
+      roundStance: true,
+    },
+  ]);
 
-  it("matches Jori's Inquisition in game", () => {
-    // The Barbed Staff-Spear's fixed skill only hits with its bullet, 5 times. Tested in game at +25
-    // with 99 in every stat on a 123.2 defense target: 2300, 15 stance, and about 130 blood loss
-    const weapon = getWeapon("Barbed Staff-Spear");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const hits = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    }).attackSteps!.flat();
-    expect(hits.map((hit) => [Math.floor(hit.damage), hit.stance])).toEqual(
-      Array(5).fill([460, 3]),
-    );
-    expect(
-      hits.reduce((sum, hit) => sum + (hit.status[AttackPowerType.BLEED] ?? 0), 0),
-    ).toBeCloseTo(130, -2);
-  });
+  inGameCases([
+    {
+      name: "Jori's Inquisition",
+      note: "The Barbed Staff-Spear's fixed skill only hits with its bullet, 5 times. Tested in game at +25 with 99 in every stat on a 123.2 defense target: 2300, 15 stance, and about 130 blood loss",
+      weapon: "Barbed Staff-Spear",
+      ash: "Lion's Claw",
+      steps: [Array(5).fill(460)],
+      stances: [Array(5).fill(3)],
+      extra: ({ steps }) => {
+        expect(
+          steps.flat().reduce((sum, hit) => sum + (hit.hit.status[AttackPowerType.BLEED] ?? 0), 0),
+        ).toBeCloseTo(130, -2);
+      },
+    },
+  ]);
 
-  it("chains Bloodfiends' Bloodboon's AoEs", () => {
-    // The Bloodfiend's Sacred Spear's fixed skill, a chain whose bullets hit several times, reportedly
-    // up to 4, 4, and 8 (tested in game: 2 or 3 for #1 and #2, and at least 5 for #3; on the NG+1 dummy
-    // 2, 2 and 5, which are counted); at +25 with 99 in every stat on a 123.2 defense target, 176
-    // damage, 3 stance, and about 71 blood loss each
-    const weapon = getWeapon("Bloodfiend's Sacred Spear");
-    expect(
-      getAshAttacks(weapon, "Lion's Claw", false).map(({ ash }) =>
-        "attack" in ash
-          ? [ash.attack.stepLabels, ash.attack.steps.map((step) => step.length)]
-          : ash,
-      ),
-    ).toEqual([
-      [
-        ["Bloodfiends' Bloodboon #1", "#2", "#3"],
-        [2, 2, 5],
-      ],
-    ]);
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    expect(result.attack.note).toBe(
-      "Counts its AoEs' hits on a human-sized enemy, 2, 2, and 5: reportedly they can hit up to 4, 4, and 8 times",
-    );
-    const bullet = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    }).attackSteps![0][0];
-    expect([
-      Math.floor(bullet.damage),
-      bullet.stance,
-      Math.round(bullet.status[AttackPowerType.BLEED]!),
-    ]).toEqual([176, 3, 71]);
-  });
+  inGameCases([
+    {
+      name: "Bloodfiends' Bloodboon",
+      note: "The Bloodfiend's Sacred Spear's fixed skill, a chain whose bullets hit several times, reportedly up to 4, 4, and 8 (tested in game: 2 or 3 for #1 and #2, and at least 5 for #3; on the NG+1 dummy 2, 2 and 5, which are counted); at +25 with 99 in every stat on a 123.2 defense target, 176 damage, 3 stance, and about 71 blood loss each",
+      weapon: "Bloodfiend's Sacred Spear",
+      ash: "Lion's Claw",
+      attackProps: {
+        note: "Counts its AoEs' hits on a human-sized enemy, 2, 2, and 5: reportedly they can hit up to 4, 4, and 8 times",
+      },
+      extra: ({ steps }) => {
+        expect(
+          getAshAttacks(getWeapon("Bloodfiend's Sacred Spear"), "Lion's Claw", false).map(
+            ({ ash }) =>
+              "attack" in ash
+                ? [ash.attack.stepLabels, ash.attack.steps.map((step) => step.length)]
+                : ash,
+          ),
+        ).toEqual([
+          [
+            ["Bloodfiends' Bloodboon #1", "#2", "#3"],
+            [2, 2, 5],
+          ],
+        ]);
+        const bullet = steps[0][0];
+        expect([
+          bullet.damage,
+          bullet.stance,
+          Math.round(bullet.hit.status[AttackPowerType.BLEED]!),
+        ]).toEqual([176, 3, 71]);
+      },
+    },
+  ]);
 
-  it("matches Bloodboon Ritual in game", () => {
-    // Mohgwyn's Sacred Spear's fixed skill, a chain: each step's bullet ticks 3, 3, and 8 times (#1 a
-    // fourth time if not followed by #2), its first with 100 fire (592) and the rest 65 (346). Tested
-    // in game at +25 with 99 in every stat on a 123.2 defense target: 1284 for #1 and #2, and 3014 for #3
-    const weapon = getWeapon("Mohgwyn's Sacred Spear");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    expect(
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) => step.reduce((sum, hit) => sum + Math.floor(hit.damage), 0)),
-    ).toEqual([592 + 2 * 346, 592 + 2 * 346, 3014]);
-    // Its ticks only build up 40%, 50%, and 60% of the weapon's blood loss (94.6), not their own
-    // effect's 60: tested in game, 36 for the first tick and about 115 for #1's 3
-    const bleed = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    }).attackSteps!.map((step) => step[0].status[AttackPowerType.BLEED]);
-    expect(bleed).toEqual([37, 47, 56]);
+  inGameCases([
+    {
+      name: "Bloodboon Ritual",
+      note: "Mohgwyn's Sacred Spear's fixed skill, a chain: each step's bullet ticks 3, 3, and 8 times (#1 a fourth time if not followed by #2), its first with 100 fire (592) and the rest 65 (346). Tested in game at +25 with 99 in every stat on a 123.2 defense target: 1284 for #1 and #2, and 3014 for #3. Its ticks only build up 40%, 50%, and 60% of the weapon's blood loss (94.6), not their own effect's 60: tested in game, 36 for the first tick and about 115 for #1's 3",
+      weapon: "Mohgwyn's Sacred Spear",
+      ash: "Lion's Claw",
+      stepTotals: [592 + 2 * 346, 592 + 2 * 346, 3014],
+      attackProps: {
+        note: "Counts its AoEs' ticks on a human-sized enemy, 3, 3, and 8: #1 ticks a fourth time if not followed by #2",
+      },
+      extra: ({ steps }) => {
+        expect(steps.map((step) => step[0].hit.status[AttackPowerType.BLEED])).toEqual([
+          37, 47, 56,
+        ]);
+      },
+    },
+  ]);
+
+  it("gives Bloodboon Ritual its weapon buff", () => {
     // Its weapon buff, 30 fire for 20 seconds, which the game's scripts apply
     const buff = (gameBuffs() as Buff[]).find(
       (candidate) => candidate.name === "Bloodboon Ritual",
@@ -14700,22 +14404,22 @@ describe("Ashes of War", () => {
     expect(buff.weapons).toEqual({
       "Mohgwyn's Sacred Spear": [{ flat: [0, 0, 30, 0, 0], group: 162 }],
     });
-    expect(result.attack.note).toBe(
-      "Counts its AoEs' ticks on a human-sized enemy, 3, 3, and 8: #1 ticks a fourth time if not followed by #2",
-    );
   });
 
-  it("matches Loretta's Slash in game", () => {
-    // Seen in game on Loretta's War Sickle: its slashes' 15 and 20 stamina at the weapon's 1.1 take
-    // 16 and 22 (16.5, rounded down), 38 in all; its hits 44 and 99 frames after the L2, the next
-    // one's first hit 164 after the first (44, 98, and 162 here)
-    const result = getAshAttack(getWeapon("Loretta's War Sickle"), "Loretta's Slash", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    expect(result.attack.stamina).toEqual([38]);
-    const frames = (time: number) => Math.round(time * 60);
-    expect(result.attack.stepTimes!.map((step) => step.hits.map(frames))).toEqual([[44, 98]]);
-    expect(result.attack.cycleTimes!.map(frames)).toEqual([162]);
-  });
+  inGameCases([
+    {
+      name: "Loretta's Slash",
+      note: "Seen in game on Loretta's War Sickle: its slashes' 15 and 20 stamina at the weapon's 1.1 take 16 and 22 (16.5, rounded down), 38 in all; its hits 44 and 99 frames after the L2, the next one's first hit 164 after the first (44, 98, and 162 here)",
+      weapon: "Loretta's War Sickle",
+      ash: "Loretta's Slash",
+      stamina: [38],
+      cycles: [162],
+      extra: ({ attack }) => {
+        const frames = (time: number) => Math.round(time * 60);
+        expect(attack.stepTimes!.map((step) => step.hits.map(frames))).toEqual([[44, 98]]);
+      },
+    },
+  ]);
 
   it("matches Great-Serpent Hunt in game", () => {
     // The Serpent-Hunter's fixed skill, a chain of two thrusts. Tested in game at +25 with 99 in every

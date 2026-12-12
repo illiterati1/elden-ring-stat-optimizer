@@ -148,6 +148,8 @@ export interface InGameCase {
   /** The names of the buffs on (the first of each name, or the one of the kind given), at this stack tier (default 3) */
   buffs?: (string | { name: string; kind: string })[];
   buffTier?: number;
+  /** The weapon-only buffs on, by name, with the effects they have for this weapon (a weapon's own skill's buff) */
+  weaponBuffs?: string[];
   /** The weapon in the off hand (default upgrade 25), and whether its own attack rows are used */
   offhand?: { weapon: string; upgrade?: number; rows?: boolean };
   scadutreeBlessingRate?: number;
@@ -188,7 +190,7 @@ export interface InGameCase {
   /** The build's buildup of each status (e.g. [AttackPowerType.FROST]: 140), as a subset */
   attackStatus?: Record<number, number>;
   /** The build's note (e.g. that only one explosion is counted), or false for none */
-  attackNote?: RegExp | false;
+  attackNote?: string | RegExp | false;
   /** Each step's hits' buildup of a status, rounded down (by AttackPowerType) */
   statuses?: Record<number, number[][]>;
   /** As statuses, but each hit's buildup exactly as the engine has it (not rounded; undefined where it has none) */
@@ -252,6 +254,7 @@ type Request = Pick<
   | "attributes"
   | "buffs"
   | "buffTier"
+  | "weaponBuffs"
   | "offhand"
   | "scadutreeBlessingRate"
 >;
@@ -294,19 +297,25 @@ function stepsOf(c: Request) {
       stanceBase: movesetStances[offhandWeapon.weaponName].stance,
     };
   }
-  const buffs = c.buffs?.length
-    ? getBuffEffects(
-        c.buffs.map(
-          (spec) =>
-            gameBuffs().find((buff) =>
-              typeof spec === "string"
-                ? buff.name === spec
-                : buff.name === spec.name && buff.kind === spec.kind,
-            )!,
-        ),
-        c.buffTier ?? 3,
-      )
-    : undefined;
+  const named = (c.buffs ?? []).map(
+    (spec) =>
+      gameBuffs().find((buff) =>
+        typeof spec === "string"
+          ? buff.name === spec
+          : buff.name === spec.name && buff.kind === spec.kind,
+      )!,
+  );
+  const weaponBuffs = (c.weaponBuffs ?? []).map((name) => {
+    const found = (gameBuffs() as Buff[]).filter((buff) => buff.name === name);
+    if (found.length !== 1 || !found[0].weapons?.[weapon.weaponName]) {
+      throw new Error(`Weapon buff not found or ambiguous: ${name}`);
+    }
+    return { ...found[0], effects: found[0].weapons[weapon.weaponName] };
+  });
+  const buffs =
+    named.length + weaponBuffs.length > 0
+      ? getBuffEffects([...named, ...weaponBuffs], c.buffTier ?? 3)
+      : undefined;
   const defense = (i: number) => (Array.isArray(enemy.defense) ? enemy.defense[i] : enemy.defense);
   const result = optimizeBuild({
     weapon,
@@ -371,6 +380,7 @@ const notChecks = new Set([
   "attributes",
   "buffs",
   "buffTier",
+  "weaponBuffs",
   "offhand",
   "scadutreeBlessingRate",
 ]);
@@ -382,7 +392,7 @@ export function inGameCases(cases: InGameCase[]) {
       const { steps: allSteps, build, attack } = stepsOf(c);
       const all = allSteps.slice(0, c.stepLimit);
       const hitsOfStep = all[c.step ?? 0];
-      const round = (value: number) => (c.roundStance ? Math.round(value * 10) / 10 : value);
+      const round = (value: number) => (c.roundStance ? +value.toFixed(1) : value);
       if (c.hits) {
         expect(
           hitsOfStep
@@ -450,7 +460,8 @@ export function inGameCases(cases: InGameCase[]) {
         ).toEqual(expected);
       }
       if (c.noTicks) expect(all.flat().some((hit) => hit.hit.tick)).toBe(false);
-      if (c.attackNote) expect(build.attackNote).toMatch(c.attackNote);
+      if (typeof c.attackNote === "string") expect(build.attackNote).toBe(c.attackNote);
+      else if (c.attackNote) expect(build.attackNote).toMatch(c.attackNote);
       if (c.attackNote === false) expect(build.attackNote).toBeUndefined();
       for (const [type, expected] of Object.entries(c.statuses ?? {})) {
         expect(
@@ -564,7 +575,16 @@ interface Timings {
    * The names of the lists above that only list the first steps (and the first hits of them) the
    * original check looked at
    */
-  prefix?: ("hits" | "hitFrames" | "stamina" | "cycles" | "earliest" | "rolls" | "leads")[];
+  prefix?: (
+    | "hits"
+    | "hitFrames"
+    | "stamina"
+    | "cycles"
+    | "earliest"
+    | "rolls"
+    | "leads"
+    | "earlyRolls"
+  )[];
 }
 
 /** The actual list with null where the expected list has it (not checked) */
@@ -585,14 +605,11 @@ function truncate(actual: unknown, expected: unknown): unknown {
 function checkTimings(attack: AttackData, spec: Timings, step?: number) {
   const times = attack.stepTimes ?? [];
   const oneStep = <T>(lists: T[]) => (step === undefined ? lists : lists[step]);
-  const compare = (
-    field: NonNullable<Timings["prefix"]>[number] | "earlyRolls",
-    actual: unknown,
-  ) => {
+  const compare = (field: NonNullable<Timings["prefix"]>[number], actual: unknown) => {
     const expected = spec[field as keyof Timings];
     if (expected === undefined) return;
     expect(
-      spec.prefix?.includes(field as never) ? truncate(actual, expected) : mask(actual, expected),
+      spec.prefix?.includes(field) ? truncate(actual, expected) : mask(actual, expected),
     ).toEqual(expected);
   };
   compare(
