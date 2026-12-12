@@ -7,7 +7,9 @@
 import { expect, it } from "vitest";
 import type {
   AttackChoice,
+  AttackData,
   Attributes,
+  Buff,
   CriticalEffects,
   Weapon,
   Enemy as GameEnemy,
@@ -17,12 +19,15 @@ import {
   allDamageTypes,
   gameBuffs,
   gameEnemyAreas,
+  getAshAttack,
   getAttackData,
   getBuffEffects,
   getEnemyStats,
+  getStanceBase,
   getWeapon,
   optimizeBuild,
   readGameData,
+  withFollowUp,
   withOffhandRows,
 } from "./engineApi.ts";
 
@@ -274,6 +279,228 @@ export function inGameCases(cases: InGameCase[]) {
       if (checks.every((check) => check === undefined)) {
         throw new Error("A case needs something to check");
       }
+    });
+  }
+}
+
+/**
+ * The attack of an NG+1 dummy case: an Ash of War by name, one of its follow-ups or chains
+ * (`withFollowUp`), or one of the weapon's own attacks (e.g. R1, Charged R2, Powerstance L1; with
+ * `offhandRows`, the left hand weapon's rows are added, as in a powerstance chain)
+ */
+export type Ng1DummyAsh =
+  | string
+  | { ash: string; followUp: string }
+  | { attack: AttackChoice; chainWeight?: number; offhandRows?: boolean };
+
+/** What a case on the NG+1 dummy checks, and what it's done with */
+export interface Ng1DummySpec {
+  weapon: string;
+  ash: Ng1DummyAsh;
+  /** The dummy's negations, set in the mod on 2026-11-26 (default true); false for logs before */
+  negations?: boolean;
+  /** The buffs on, by name, combined as the app does (at stack tier 3) */
+  buffs?: string[];
+  /** Default false */
+  twoHanding?: boolean;
+  /** Default 25 */
+  upgrade?: number;
+  /** The left hand weapon of a powerstance attack (default upgrade 25) */
+  offhand?: { weapon: string; upgrade?: number };
+  /** What the hits are of: their step only (the hits are then one list) rather than every step's */
+  step?: number;
+  /** Which of the hit's statuses follow its stance (e.g. [AttackPowerType.BLEED]), or all of them as an object */
+  status?: AttackPowerType[] | "all";
+  /** Whether the hits that do no damage (e.g. a roar's) are left out of the hits */
+  skipNoDamage?: boolean;
+  /** Each hit as [damage, stance, ...status], in each step */
+  hits?: unknown[][] | unknown[];
+  /** Each hit's frames from the press, in each step (hitTimes, or the hits' times where there are none) */
+  hitFrames?: (number | undefined)[][] | (number | undefined)[];
+  /** Each step's stamina */
+  stamina?: (number | undefined)[];
+  /** Each step's cycle (how soon the next cast can start), in frames */
+  cycles?: number[];
+  /** Each step's earliest cancel: the attack and its time in frames */
+  earliest?: ({ attack: string; time: number } | undefined)[];
+  /** Each step's roll-out time in frames */
+  rolls?: (number | undefined)[];
+  /** The build's final value, that of the whole attack */
+  finalValue?: number;
+  hpDamage?: unknown;
+  /**
+   * The names of the lists above that only list the first steps (and the first hits of them) the
+   * original check looked at
+   */
+  prefix?: ("hits" | "hitFrames" | "stamina" | "cycles" | "earliest" | "rolls")[];
+  /** What was seen in game, and why the numbers are what they are, for this part of the test */
+  note?: string;
+}
+
+export interface Ng1DummyCase extends Ng1DummySpec {
+  /** The test's name, after "matches ... in game" */
+  name: string;
+  /** More checks of the same test (of other weapons, versions or buffs) */
+  and?: Ng1DummySpec[];
+}
+
+const frames = (seconds: number | undefined) =>
+  seconds == null ? undefined : Math.round(seconds * 60);
+
+/**
+ * A weapon's attack (or a skill's) on a weapon +25 with 99 in every stat, one handed (or as the spec
+ * says), with the weapon's own passive as the app applies it (e.g. Freyja's Greatsword's ×1.1 for
+ * Flame of the Redmanes), and its hits on the NG+1 training dummy as logged with er-logger:
+ * defense 144.4 and 254846 HP, and, once its negations were set in the mod on 2026-11-26
+ * (`negations` false before), slash -10, strike -20, pierce -30, magic -5, fire -15, lightning -25,
+ * holy -35.
+ */
+export function onNg1Dummy(spec: Ng1DummySpec) {
+  const twoHanding = spec.twoHanding ?? false;
+  const negations = spec.negations ?? true;
+  const weapon = getWeapon(spec.weapon);
+  const offhandWeapon = spec.offhand ? getWeapon(spec.offhand.weapon) : undefined;
+  let attack: AttackData;
+  const ash = spec.ash;
+  if (typeof ash === "object" && "attack" in ash) {
+    const data = getAttackData(weapon, ash.attack, twoHanding, ash.chainWeight ?? 0);
+    if (!data) throw new Error(`${spec.weapon} has no ${ash.attack}`);
+    attack = ash.offhandRows
+      ? withOffhandRows(data, weapon.weaponName, getWeapon(spec.offhand!.weapon).weaponName)
+      : data;
+  } else {
+    const result = getAshAttack(
+      weapon,
+      typeof ash === "string" ? ash : withFollowUp(ash.ash, ash.followUp),
+      twoHanding,
+    );
+    if (!("attack" in result)) throw new Error(result.unavailableReason);
+    attack = result.attack;
+  }
+  const passive = (gameBuffs() as Buff[]).find(
+    (buff) => buff.kind === "offhand" && buff.name === weapon.weaponName,
+  );
+  const negation: Partial<Record<AttackPowerType, number>> = negations
+    ? {
+        [AttackPowerType.MAGIC]: -5,
+        [AttackPowerType.FIRE]: -15,
+        [AttackPowerType.LIGHTNING]: -25,
+        [AttackPowerType.HOLY]: -35,
+      }
+    : {};
+  const buffs = spec.buffs
+    ? (gameBuffs() as Buff[]).filter((buff) => spec.buffs!.includes(buff.name))
+    : [];
+  if (buffs.length !== (spec.buffs?.length ?? 0)) {
+    throw new Error(`Buffs not found or ambiguous: ${spec.buffs}`);
+  }
+  const build = optimizeBuild({
+    weapon,
+    regularUpgradeLevel: spec.upgrade ?? 25,
+    twoHanding,
+    startLevel: 9,
+    currentLevel: 9,
+    attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
+    bonusAttributes: { str: 0, dex: 0, int: 0, fai: 0, arc: 0 },
+    objective: "totalAttack",
+    defenses: Object.fromEntries(
+      allDamageTypes.map((damageType) => [
+        damageType,
+        { defense: 144.4, negation: negation[damageType] ?? 0 },
+      ]),
+    ),
+    physicalNegation: negations
+      ? { standard: 0, slash: -10, strike: -20, pierce: -30 }
+      : { standard: 0, slash: 0, strike: 0, pierce: 0 },
+    limits: noLimits,
+    attack,
+    buffs: [...(passive?.effects ?? []), ...getBuffEffects(buffs, 3)],
+    enemyHp: 254846,
+    // The left hand weapon, +25 (+10 somber), for a powerstance attack's left hand hits
+    ...(offhandWeapon && {
+      offhand: {
+        weapon: offhandWeapon,
+        regularUpgradeLevel: spec.offhand!.upgrade ?? 25,
+        stanceBase: getStanceBase(offhandWeapon),
+      },
+    }),
+  } as Parameters<typeof optimizeBuild>[0]);
+  return { attack, build };
+}
+
+/** The first of a list's entries that an expected list has (recursively), for a check of only those */
+function truncate(actual: unknown, expected: unknown): unknown {
+  if (!Array.isArray(actual) || !Array.isArray(expected)) return actual;
+  return actual.slice(0, expected.length).map((entry, i) => truncate(entry, expected[i]));
+}
+
+function checkNg1Dummy(spec: Ng1DummySpec) {
+  const { attack, build } = onNg1Dummy(spec);
+  const steps = build.attackSteps!;
+  const times = attack.stepTimes!;
+  const step = spec.step;
+  const oneStep = <T>(lists: T[]) => (step === undefined ? lists : lists[step]);
+  const compare = (field: NonNullable<Ng1DummySpec["prefix"]>[number], actual: unknown) => {
+    const expected = spec[field];
+    if (expected === undefined) return;
+    expect(spec.prefix?.includes(field) ? truncate(actual, expected) : actual).toEqual(expected);
+  };
+  compare(
+    "hits",
+    oneStep(
+      steps.map((hits) =>
+        hits
+          .filter((hit) => !spec.skipNoDamage || hit.damage > 0)
+          .map((hit) => [
+            hit.damage,
+            hit.stance,
+            ...(spec.status === "all"
+              ? [hit.status]
+              : (spec.status ?? []).map((type) => hit.status[type])),
+          ]),
+      ),
+    ),
+  );
+  compare(
+    "hitFrames",
+    oneStep(
+      times.map((time) =>
+        (time.hitTimes ?? time.hits).map((seconds, i) => frames(seconds ?? time.hits[i])),
+      ),
+    ),
+  );
+  compare("stamina", attack.stamina);
+  compare("cycles", attack.cycleTimes?.map(frames));
+  compare(
+    "earliest",
+    times.map((time) => time.earliest && { ...time.earliest, time: frames(time.earliest.time)! }),
+  );
+  compare(
+    "rolls",
+    times.map((time) => frames(time.roll)),
+  );
+  if (spec.finalValue !== undefined) expect(build.finalValue).toBe(spec.finalValue);
+  if (spec.hpDamage !== undefined) expect(build.hpDamage).toEqual(spec.hpDamage);
+  const checks = [
+    spec.hits,
+    spec.hitFrames,
+    spec.stamina,
+    spec.cycles,
+    spec.earliest,
+    spec.rolls,
+    spec.finalValue,
+    spec.hpDamage,
+  ];
+  if (checks.every((check) => check === undefined)) {
+    throw new Error("A case needs something to check");
+  }
+}
+
+/** One test per case on the NG+1 training dummy: "matches <name> in game" */
+export function ng1DummyCases(cases: Ng1DummyCase[]) {
+  for (const { name, and = [], ...first } of cases) {
+    it(`matches ${name} in game`, () => {
+      for (const spec of [first, ...and]) checkNg1Dummy(spec);
     });
   }
 }
