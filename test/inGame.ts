@@ -162,6 +162,8 @@ export interface InGameCase {
   staminas?: (number | undefined)[][];
   /** Each step's hits' blood loss buildup, rounded down */
   bleeds?: number[][];
+  /** Each step's hits, rounded down, added up */
+  stepTotals?: number[];
   /** The first hit of each step, rounded down */
   firstHits?: number[];
   /** Every hit of every step, added up */
@@ -174,10 +176,12 @@ export interface InGameCase {
   finalValue?: number;
   /** The build's buildup of each status (e.g. [AttackPowerType.FROST]: 140), as a subset */
   attackStatus?: Record<number, number>;
-  /** The build's note (e.g. that only one explosion is counted) */
-  attackNote?: RegExp;
+  /** The build's note (e.g. that only one explosion is counted), or false for none */
+  attackNote?: RegExp | false;
   /** Each step's hits' buildup of a status, rounded down (by AttackPowerType) */
   statuses?: Record<number, number[][]>;
+  /** As statuses, but each hit's buildup exactly as the engine has it (not rounded; undefined where it has none) */
+  exactStatuses?: Record<number, (number | undefined)[][]>;
   /** Every hit of every step's stance damage, added up */
   allStance?: number;
   /** The first step's hits' own damage, rounded down, without any percentage-of-HP damage */
@@ -213,6 +217,7 @@ type Request = Omit<
   | "staminas"
   | "bleeds"
   | "firstHits"
+  | "stepTotals"
   | "allTotal"
   | "hitProps"
   | "stepCount"
@@ -221,6 +226,7 @@ type Request = Omit<
   | "attackStatus"
   | "attackNote"
   | "statuses"
+  | "exactStatuses"
   | "hpDamage"
   | "plainHits"
   | "allStance"
@@ -325,6 +331,7 @@ export function inGameCases(cases: InGameCase[]) {
         staminas,
         bleeds,
         firstHits,
+        stepTotals,
         allTotal,
         hitProps,
         stepCount,
@@ -333,6 +340,7 @@ export function inGameCases(cases: InGameCase[]) {
         attackStatus,
         attackNote,
         statuses,
+        exactStatuses,
         hpDamage,
         plainHits,
         allStance,
@@ -358,6 +366,11 @@ export function inGameCases(cases: InGameCase[]) {
       if (staminas) expect(all.map((hits) => hits.map((hit) => hit.stamina))).toEqual(staminas);
       if (bleeds) expect(all.map((hits) => hits.map((hit) => hit.bleed))).toEqual(bleeds);
       if (firstHits) expect(all.map((hits) => hits[0].damage)).toEqual(firstHits);
+      if (stepTotals) {
+        expect(all.map((hits) => hits.reduce((sum, hit) => sum + hit.damage, 0))).toEqual(
+          stepTotals,
+        );
+      }
       if (allTotal !== undefined) {
         expect(all.flat().reduce((sum, hit) => sum + hit.damage, 0)).toBe(allTotal);
       }
@@ -380,11 +393,17 @@ export function inGameCases(cases: InGameCase[]) {
       }
       if (hpDamage) expect(build.hpDamage).toEqual(hpDamage);
       if (attackNote) expect(build.attackNote).toMatch(attackNote);
+      if (attackNote === false) expect(build.attackNote).toBeUndefined();
       for (const [type, expected] of Object.entries(statuses ?? {})) {
         expect(
           all.map((hits) =>
             hits.map((hit) => Math.floor(hit.hit.status[Number(type) as AttackPowerType] ?? 0)),
           ),
+        ).toEqual(expected);
+      }
+      for (const [type, expected] of Object.entries(exactStatuses ?? {})) {
+        expect(
+          all.map((hits) => hits.map((hit) => hit.hit.status[Number(type) as AttackPowerType])),
         ).toEqual(expected);
       }
       const checks = [
@@ -396,6 +415,7 @@ export function inGameCases(cases: InGameCase[]) {
         staminas,
         bleeds,
         firstHits,
+        stepTotals,
         allTotal,
         hitProps,
         stepCount,
@@ -404,6 +424,7 @@ export function inGameCases(cases: InGameCase[]) {
         attackStatus,
         attackNote,
         statuses,
+        exactStatuses,
         hpDamage,
         plainHits,
         allStance,
@@ -451,6 +472,10 @@ export interface Ng1DummySpec {
   hits?: unknown[][] | unknown[];
   /** What each hit's object has beyond its damage (e.g. its kind), as a subset, in each step */
   hitProps?: Record<string, unknown>[][] | Record<string, unknown>[];
+  /** Each hit's damage alone (not rounded), in each step */
+  damages?: number[][];
+  /** Each hit's buildup of a status (by AttackPowerType; undefined where it has none), in each step */
+  statuses?: Record<number, (number | undefined)[][]>;
   /** Each hit's damage as a percentage of max HP (undefined for hits with none), in each step */
   hpDamages?: (number | undefined)[][];
   /** Each hit's frames from the press, in each step (hitTimes, or the hits' times where there are none) */
@@ -618,6 +643,13 @@ function checkNg1Dummy(spec: Ng1DummySpec) {
     times.map((time) => frames(time.lead)),
   );
   if (spec.hitProps) expect(oneStep(steps)).toMatchObject(spec.hitProps);
+  if (spec.damages)
+    expect(steps.map((hits) => hits.map((hit) => hit.damage))).toEqual(spec.damages);
+  for (const [type, expected] of Object.entries(spec.statuses ?? {})) {
+    expect(
+      steps.map((hits) => hits.map((hit) => hit.status[Number(type) as AttackPowerType])),
+    ).toEqual(expected);
+  }
   if (spec.hpDamages) {
     expect(steps.map((hits) => hits.map((hit) => hit.hpDamage?.damage))).toEqual(spec.hpDamages);
   }
@@ -626,6 +658,8 @@ function checkNg1Dummy(spec: Ng1DummySpec) {
   const checks = [
     spec.hits,
     spec.hitProps,
+    spec.damages,
+    spec.statuses,
     spec.hpDamages,
     spec.hitFrames,
     spec.stamina,

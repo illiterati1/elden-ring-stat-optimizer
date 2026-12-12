@@ -8299,7 +8299,7 @@ describe("Ashes of War", () => {
       ash: "Lion's Claw",
       hits: [899],
       stance: [24],
-      statuses: { [AttackPowerType.FROST]: [[60]] },
+      exactStatuses: { [AttackPowerType.FROST]: [[60]] },
     },
     {
       name: "the Crystal Spear's Impaling Thrust",
@@ -8386,9 +8386,20 @@ describe("Ashes of War", () => {
     expect(charged.attack.cycleTimes!.map(frames)).toEqual([239]);
   });
 
-  it("matches Dynast's Finesse in game", () => {
+  inGameCases([
+    {
+      name: "Dynast's Finesse on a Bloody Helice",
+      note: 'The Bloody Helice\'s skill, one chain labeled "Follow-up R2": its thrust, then the follow-up R2. Tested in game at +25 with 99 in every stat on the training dummy (damage, stance, and blood loss)',
+      weapon: "Bloody Helice",
+      ash: "Lion's Claw",
+      steps: [[1299], [607, 647]],
+      stances: [[33], [11, 11]],
+      exactStatuses: { [AttackPowerType.BLEED]: [[104], [104, 104]] },
+    },
+  ]);
+
+  it("times Dynast's Finesse as one chain labeled Follow-up R2", () => {
     // The Bloody Helice's skill, one chain labeled "Follow-up R2": its thrust, then the follow-up R2.
-    // Tested in game at +25 with 99 in every stat on the training dummy (damage, stance, and blood loss)
     const weapon = getWeapon("Bloody Helice");
     const variants = getAshAttacks(weapon, "Lion's Claw", false);
     expect(variants.map(({ variant }) => variant)).toEqual([
@@ -8407,84 +8418,56 @@ describe("Ashes of War", () => {
       52, 78,
     ]);
     expect(frames(chainCycle)).toBe(1890 - 1674);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(
-      build.attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), hit.stance, hit.status[AttackPowerType.BLEED]]),
-      ),
-    ).toEqual([
-      [[1299, 33, 104]],
-      [
-        [607, 11, 104],
-        [647, 11, 104],
-      ],
-    ]);
-    // On the NG+1 dummy (log 2026-11-28 15-07-00), the thrust three times: without armor 1688, with
-    // four Rakshasa pieces 1827 (their ×1.02 multiplied, ×1.0824), with Ansbach's set 1925 (Wise
-    // Man's Mask ×1.05 and the other pieces ×1.03 added up, ×1.14), each with 33 stance and 104
-    // blood loss. The backstep cost 17 stamina and the thrust 29. The thrust hit 81-83 frames after
-    // L2 (R2 pressed 34-38 frames after it, buffered until its animation started 55-56 after L2)
-    const allBuffs = gameBuffs() as Buff[];
-    const armor = (...names: string[]) =>
-      allBuffs.filter((buff) => buff.kind === "armor" && names.includes(buff.name));
-    const loggedThrust = (buffs: Buff[]) => {
-      const [[hit]] = onNg1Dummy("Bloody Helice", "Lion's Claw", true, buffs).build.attackSteps!;
-      return [Math.floor(hit.damage), hit.stance, Math.floor(hit.status[AttackPowerType.BLEED]!)];
-    };
-    const rakshasa = armor(
-      "Rakshasa Helm",
-      "Rakshasa Armor",
-      "Rakshasa Gauntlets",
-      "Rakshasa Greaves",
-    );
-    const ansbach = armor(
-      "Wise Man's Mask",
-      "Ansbach's Attire",
-      "Ansbach's Manchettes",
-      "Ansbach's Boots",
-    );
-    expect([rakshasa.length, ansbach.length]).toEqual([4, 4]);
-    expect(loggedThrust([])).toEqual([1688, 33, 104]);
-    expect(loggedThrust(rakshasa)).toEqual([1827, 33, 104]);
-    expect(loggedThrust(ansbach)).toEqual([1925, 33, 104]);
-    const { attack } = onNg1Dummy("Bloody Helice", "Lion's Claw");
-    expect(attack.stamina![0]).toBe(46);
-    const [first] = attack.stepTimes!;
-    expect(frames(first.hits[0])).toBe(82);
   });
 
-  it("matches Dynast's Finesse's whole chain on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-17-45, +10, one handed, six casts, no armor):
-    // the backstep 17 stamina (5 FP), the thrust 54 frames into it with R2 mashed (56 after L2 here),
-    // 1688 with 33 stance and 104 blood loss 82-83 frames after L2 (82), 29 stamina (7 FP); the
-    // follow-up R2 42 frames into the thrust, mashed (40 into it here, 96 after L2), 762 and 626, each
-    // 11 stance and 104 blood loss, 36-37 and 63 frames in (38 and 64 after its press here), 11 then
-    // 23 stamina (7 FP). L2 again 120 frames into the follow-up (120), rolled out 108 into it (108)
-    // and 80 into the thrust (78 into it here, its roll cancel's early window), and an R2 out of it
-    // 108 in (108), each mashed. The second hit's blood loss procs (38326, 15% of the dummy's HP
-    // plus 100)
-    const finesse = loggedOnNg1Dummy("Bloody Helice", "Lion's Claw");
-    expect(finesse).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Dynast's Finesse's thrust with armor on the NG+1 dummy",
+      note: "On the NG+1 dummy (log 2026-11-28 15-07-00), the thrust three times: without armor 1688, with four Rakshasa pieces 1827 (their ×1.02 multiplied, ×1.0824), with Ansbach's set 1925 (Wise Man's Mask ×1.05 and the other pieces ×1.03 added up, ×1.14), each with 33 stance and 104 blood loss. The backstep cost 17 stamina and the thrust 29. The thrust hit 81-83 frames after L2 (R2 pressed 34-38 frames after it, buffered until its animation started 55-56 after L2)",
+      weapon: "Bloody Helice",
+      ash: "Lion's Claw",
+      step: 0,
+      floorDamage: true,
+      status: [AttackPowerType.BLEED],
+      hits: [[1688, 33, 104]],
+      stamina: [46],
+      hitFrames: [82],
+      prefix: ["stamina", "hitFrames"],
+      and: [
+        {
+          weapon: "Bloody Helice",
+          ash: "Lion's Claw",
+          buffs: ["Rakshasa Helm", "Rakshasa Armor", "Rakshasa Gauntlets", "Rakshasa Greaves"],
+          step: 0,
+          floorDamage: true,
+          status: [AttackPowerType.BLEED],
+          hits: [[1827, 33, 104]],
+        },
+        {
+          weapon: "Bloody Helice",
+          ash: "Lion's Claw",
+          buffs: ["Wise Man's Mask", "Ansbach's Attire", "Ansbach's Manchettes", "Ansbach's Boots"],
+          step: 0,
+          floorDamage: true,
+          status: [AttackPowerType.BLEED],
+          hits: [[1925, 33, 104]],
+        },
+      ],
+    },
+  ]);
+
+  ng1DummyCases([
+    {
+      name: "Dynast's Finesse's whole chain on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-17-45, +10, one handed, six casts, no armor): the backstep 17 stamina (5 FP), the thrust 54 frames into it with R2 mashed (56 after L2 here), 1688 with 33 stance and 104 blood loss 82-83 frames after L2 (82), 29 stamina (7 FP); the follow-up R2 42 frames into the thrust, mashed (40 into it here, 96 after L2), 762 and 626, each 11 stance and 104 blood loss, 36-37 and 63 frames in (38 and 64 after its press here), 11 then 23 stamina (7 FP). L2 again 120 frames into the follow-up (120), rolled out 108 into it (108) and 80 into the thrust (78 into it here, its roll cancel's early window), and an R2 out of it 108 in (108), each mashed. The second hit's blood loss procs (38326, 15% of the dummy's HP plus 100)",
+      weapon: "Bloody Helice",
+      ash: "Lion's Claw",
+      status: [AttackPowerType.BLEED],
       hits: [
-        [[1688, 33]],
+        [[1688, 33, 104]],
         [
-          [762, 11],
-          [626, 11],
+          [762, 11, 104],
+          [626, 11, 104],
         ],
       ],
       hitFrames: [[82], [38, 64]],
@@ -8495,62 +8478,41 @@ describe("Ashes of War", () => {
         { attack: "R2", time: 96 },
         { attack: "R1/R2", time: 108 },
       ],
-    });
-    expect(frames(onNg1Dummy("Bloody Helice", "Lion's Claw").attack.stepTimes![0].lead)).toBe(56);
-    expect(
-      finesse.steps.flat().map((hit) => Math.floor(hit.status[AttackPowerType.BLEED]!)),
-    ).toEqual([104, 104, 104]);
+      leads: [56],
+      prefix: ["leads"],
+    },
+  ]);
+
+  inGameCases([
+    {
+      name: "Thundercloud Form on a Dragon King's Cragblade, uncharged",
+      note: "The Dragon King's Cragblade's skill. Tested in game at +10 with 99 in every stat on the training dummy: uncharged right as it was (its lightning once), charged 2783 and 45 stance in all (its lightning loops 6 times)",
+      weapon: "Dragon King's Cragblade",
+      ash: { ash: "Thundercloud Form", followUp: "Uncharged" },
+      allTotal: 1661,
+      allStance: 13,
+    },
+    {
+      name: "Thundercloud Form on a Dragon King's Cragblade, charged",
+      note: "The Dragon King's Cragblade's skill. Tested in game at +10 with 99 in every stat on the training dummy: uncharged right as it was (its lightning once), charged 2783 and 45 stance in all (its lightning loops 6 times)",
+      weapon: "Dragon King's Cragblade",
+      ash: { ash: "Thundercloud Form", followUp: "Charged" },
+      allTotal: 2783,
+      allStance: 45,
+    },
+  ]);
+
+  it("has Thundercloud Form as an uncharged and a charged version", () => {
+    const variants = getAshAttacks(getWeapon("Dragon King's Cragblade"), "Lion's Claw", false);
+    expect(variants.map(({ variant }) => variant?.short)).toEqual(["Uncharged", "Charged"]);
   });
 
-  it("matches Thundercloud Form in game", () => {
-    // The Dragon King's Cragblade's skill. Tested in game at +10 with 99 in every stat on the training
-    // dummy: uncharged right as it was (its lightning once), charged 2783 and 45 stance in all (its
-    // lightning loops 6 times)
-    const weapon = getWeapon("Dragon King's Cragblade");
-    const totals = getAshAttacks(weapon, "Lion's Claw", false).map(({ ash, variant }) => {
-      if (!ash || !("attack" in ash)) throw new Error();
-      const steps = optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: ash.attack,
-      }).attackSteps!.flat();
-      return [
-        variant?.short,
-        steps.reduce((sum, hit) => sum + Math.floor(hit.damage), 0),
-        steps.reduce((sum, hit) => sum + hit.stance, 0),
-      ];
-    });
-    expect(totals).toEqual([
-      ["Uncharged", 1661, 13],
-      ["Charged", 2783, 45],
-    ]);
-  });
-
-  it("matches Thundercloud Form on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-18-55, +10, one handed; by wall clock where the
-    // log's frame count fell behind). Tapped, four times: its first lightning 136 with 2 stance 64
-    // frames after L2 (64 here; was 62, before_release), 5 stamina (none the first time), its
-    // release (826040001) 66 frames into the start (68 after L2 here), then its bolt 1935 with 11
-    // 17-19 frames into it (14 here, its window's start: it lands 3-5 frames in, charged too), 33
-    // stamina and 28 FP; L2 again 114 frames into the release, mashed (180 after L2 here, 112 into
-    // it), and rolled out 106 into it (104 here). Held, four times: 6 lightning, each 136 with 2 and
-    // 5 stamina, 62, 77, 92, 107, 125 and 141 frames into it (64-143 after L2 here), then the bolt
-    // 2607 with 33 163-164 frames in (161 after L2 here), 33 stamina and 28 FP; rolled out 232 frames
-    // after L2 (233)
-    const form = (version: string) =>
-      loggedOnNg1Dummy("Dragon King's Cragblade", withFollowUp("Thundercloud Form", version));
-    expect(form("Uncharged")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Thundercloud Form on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-18-55, +10, one handed; by wall clock where the log's frame count fell behind). Tapped, four times: its first lightning 136 with 2 stance 64 frames after L2 (64 here; was 62, before_release), 5 stamina (none the first time), its release (826040001) 66 frames into the start (68 after L2 here), then its bolt 1935 with 11 17-19 frames into it (14 here, its window's start: it lands 3-5 frames in, charged too), 33 stamina and 28 FP; L2 again 114 frames into the release, mashed (180 after L2 here, 112 into it), and rolled out 106 into it (104 here). Held, four times: 6 lightning, each 136 with 2 and 5 stamina, 62, 77, 92, 107, 125 and 141 frames into it (64-143 after L2 here), then the bolt 2607 with 33 163-164 frames in (161 after L2 here), 33 stamina and 28 FP; rolled out 232 frames after L2 (233)",
+      weapon: "Dragon King's Cragblade",
+      ash: { ash: "Thundercloud Form", followUp: "Uncharged" },
       hits: [
         [
           [136, 2],
@@ -8561,59 +8523,43 @@ describe("Ashes of War", () => {
       stamina: [38],
       cycles: [180],
       rolls: [172],
-    });
-    expect(form("Charged")).toMatchObject({
-      hits: [[...Array(6).fill([136, 2]), [2607, 33]]],
-      hitFrames: [[64, 78, 93, 109, 127, 143, 161]],
-      stamina: [63],
-      rolls: [233],
-    });
-  });
+      and: [
+        {
+          weapon: "Dragon King's Cragblade",
+          ash: { ash: "Thundercloud Form", followUp: "Charged" },
+          hits: [[...Array(6).fill([136, 2]), [2607, 33]]],
+          hitFrames: [[64, 78, 93, 109, 127, 143, 161]],
+          stamina: [63],
+          rolls: [233],
+        },
+      ],
+    },
+  ]);
 
-  it("matches Unending Dance in game", () => {
-    // The Dancing Blade of Ranah's skill: its opening slash, then 12 looping slashes. Tested in game
-    // at +25 with 99 in every stat on the training dummy: right, varying with how long it's held
-    // (the loop cycles while it's held, and can stop early; noted)
-    const weapon = getWeapon("Dancing Blade of Ranah");
-    const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "Unending Dance on a Dancing Blade of Ranah",
+      note: "The Dancing Blade of Ranah's skill: its opening slash, then 12 looping slashes. Tested in game at +25 with 99 in every stat on the training dummy: right, varying with how long it's held (the loop cycles while it's held, and can stop early; noted)",
+      weapon: "Dancing Blade of Ranah",
+      ash: "Lion's Claw",
+      // (its opening, then a pass of its loop)
+      steps: [[526], [319, 409, 319, 319, 319, 319, 526, 585, 409, 297, 585, 319]],
+      finalValue: 5251,
+      attackNote: /while the skill is held/,
+    },
+  ]);
+
+  it("has Unending Dance as one version", () => {
+    const variants = getAshAttacks(getWeapon("Dancing Blade of Ranah"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
-    const result = variants[0].ash;
-    if (!result || !("attack" in result)) throw new Error();
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    // (its opening, then a pass of its loop)
-    expect(build.attackSteps!.map((step) => step.map((hit) => Math.floor(hit.damage)))).toEqual([
-      [526],
-      [319, 409, 319, 319, 319, 319, 526, 585, 409, 297, 585, 319],
-    ]);
-    expect(build.finalValue).toBe(5251);
-    expect(result.attack.note).toMatch(/while the skill is held/);
   });
 
-  it("matches Unending Dance on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-20-23, +10, one handed, held, five casts): its
-    // opening slash 556 with 6 stance 34-35 frames after L2 (35 here), 8 stamina, then its loop
-    // 44-45 after L2 (45), a pass every 252 frames (its animation's length; was 231 here, the average
-    // gap of its windows), its slashes 336 / 1.5, 431 / 2, 336 / 1.5, 336 / 2, 336 / 1.5, 336 / 2, 556
-    // / 3, 620 / 3.5, 744 / 4.5 (two at once: 431 and 313), 620 / 3.5 and 336 / 1.5 at 35, 42, 90,
-    // 99, 112, 121, 153, 163, 211, 241 and 247 frames into it (0-4 after their windows open, LOOP_FITS),
-    // 58 stamina a pass, each window's as it opens
-    const dance = loggedOnNg1Dummy("Dancing Blade of Ranah", "Lion's Claw");
-    expect(dance).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Unending Dance on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-20-23, +10, one handed, held, five casts): its opening slash 556 with 6 stance 34-35 frames after L2 (35 here), 8 stamina, then its loop 44-45 after L2 (45), a pass every 252 frames (its animation's length; was 231 here, the average gap of its windows), its slashes 336 / 1.5, 431 / 2, 336 / 1.5, 336 / 2, 336 / 1.5, 336 / 2, 556 / 3, 620 / 3.5, 744 / 4.5 (two at once: 431 and 313), 620 / 3.5 and 336 / 1.5 at 35, 42, 90, 99, 112, 121, 153, 163, 211, 241 and 247 frames into it (0-4 after their windows open, LOOP_FITS), 58 stamina a pass, each window's as it opens",
+      weapon: "Dancing Blade of Ranah",
+      ash: "Lion's Claw",
       hits: [
         [[556, 6]],
         [
@@ -8634,57 +8580,40 @@ describe("Ashes of War", () => {
       hitFrames: [[35], [35, 42, 90, 99, 112, 121, 153, 163, 211, 211, 241, 247]],
       stamina: [8, 58],
       cycles: [45, 252],
-    });
-  });
+    },
+  ]);
 
-  it("matches Death Flare in game", () => {
-    // The Eclipse Shotel's skill, labeled as a follow-up. Tested in game at +25 with 99 in every stat
-    // on the training dummy (damage and stance)
-    const weapon = getWeapon("Eclipse Shotel");
-    const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "Death Flare on an Eclipse Shotel",
+      note: "The Eclipse Shotel's skill, labeled as a follow-up. Tested in game at +25 with 99 in every stat on the training dummy (damage and stance)",
+      weapon: "Eclipse Shotel",
+      ash: "Lion's Claw",
+      hits: [1153],
+      stance: [30],
+    },
+  ]);
+
+  it("has Death Flare as one follow-up version", () => {
+    const variants = getAshAttacks(getWeapon("Eclipse Shotel"), "Lion's Claw", false);
     expect(variants.map(({ variant }) => variant)).toEqual([
       { label: "Death Flare (Follow-up)", short: "Follow-up" },
     ]);
-    const result = variants[0].ash;
-    if (!result || !("attack" in result)) throw new Error();
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(build.attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance])).toEqual([
-      [1153, 30],
-    ]);
   });
 
-  it("matches Death Flare on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-21-31, +10, one handed, three casts): its stance
-    // (16 FP, 43 frames in), then L2 again for its flare 48 frames in, mashed, twice
-    // (ANIMATION_SEQUENCES: it was timed as the flare alone), 1298 with 30 stance (1297 here) 59-60
-    // frames into the flare, 108 after the first L2 (108 here), 28 stamina and 16 FP; L2 again goes
-    // back to the stance 123 frames into the flare (172 after the stance's L2 here, 48 + 122 + 2).
-    // Rolled out 111 frames into the flare, B mashed (160 after the stance's L2 here: 48 + 110 + 2),
-    // and 83 into the stance; an R2 out of the stance 134 frames in
-    const flare = loggedOnNg1Dummy("Eclipse Shotel", "Lion's Claw");
-    expect(flare).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Death Flare on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-21-31, +10, one handed, three casts): its stance (16 FP, 43 frames in), then L2 again for its flare 48 frames in, mashed, twice (ANIMATION_SEQUENCES: it was timed as the flare alone), 1298 with 30 stance (1297 here) 59-60 frames into the flare, 108 after the first L2 (108 here), 28 stamina and 16 FP; L2 again goes back to the stance 123 frames into the flare (172 after the stance's L2 here, 48 + 122 + 2). Rolled out 111 frames into the flare, B mashed (160 after the stance's L2 here: 48 + 110 + 2), and 83 into the stance; an R2 out of the stance 134 frames in",
+      weapon: "Eclipse Shotel",
+      ash: "Lion's Claw",
       hits: [[[1297, 30]]],
       hitFrames: [[108]],
       stamina: [28],
       cycles: [172],
       rolls: [160],
-    });
-  });
+    },
+  ]);
 
   it("matches Revenger's Blade in game", () => {
     // The Falx's skill: its slash, or its charged slash, each followed by its R2. Tested in game at
@@ -8722,91 +8651,68 @@ describe("Ashes of War", () => {
     ]);
   });
 
-  it("matches Revenger's Blade on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-22-14, +10, one handed). Tapped, six times: its
-    // release (910040001) 45 frames into its start (47 after L2 here), its two slashes together, 1462
-    // with 10 stance and 110 blood loss (731, 5 and 55 each here), 63-64 frames after L2 (63), 14
-    // stamina (15 FP); L2 again 44 frames into the release, mashed (42 here), rolled out 52 into it,
-    // mashed (50). Held, twice: 1427 with 15 and 110 (929 and 498 here) 106 frames after L2 (106), 22
-    // stamina. Its R2 follow-up 32 frames into the release (79 after L2), R2 mashed (30 into it here,
-    // 77 after L2: was at the L2 cancel, 89, before the follow-up's button was R2): 5 hits of 234
-    // with 3.5 and 55, 36, 50, 64-65, 81 and 96 frames in, then 859 twice at once with 3.5 and 55
-    // each, 145-146 in (36-144 after its press here), 2 stamina each and 22 for the last two (and 10
-    // FP); rolled out 172 frames into it, mashed (172). Blood loss doesn't build up for a while after
-    // it procs (38326): the R2's first hit's after one
-    const blade = (version: string) =>
-      loggedOnNg1Dummy("Falx", withFollowUp("Revenger's Blade", version));
-    const r2 = {
-      hits: [...Array(5).fill([234, 3.5]), [859, 3.5], [859, 3.5]],
-      hitFrames: [36, 50, 64, 82, 96, 144, 144],
-    };
-    expect(blade(" chain")).toMatchObject({
+  const revengerR2 = {
+    hits: [...Array(5).fill([234, 3.5]), [859, 3.5], [859, 3.5]],
+    hitFrames: [36, 50, 64, 82, 96, 144, 144],
+  };
+  ng1DummyCases([
+    {
+      name: "Revenger's Blade on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-22-14, +10, one handed). Tapped, six times: its release (910040001) 45 frames into its start (47 after L2 here), its two slashes together, 1462 with 10 stance and 110 blood loss (731, 5 and 55 each here), 63-64 frames after L2 (63), 14 stamina (15 FP); L2 again 44 frames into the release, mashed (42 here), rolled out 52 into it, mashed (50). Held, twice: 1427 with 15 and 110 (929 and 498 here) 106 frames after L2 (106), 22 stamina. Its R2 follow-up 32 frames into the release (79 after L2), R2 mashed (30 into it here, 77 after L2: was at the L2 cancel, 89, before the follow-up's button was R2): 5 hits of 234 with 3.5 and 55, 36, 50, 64-65, 81 and 96 frames in, then 859 twice at once with 3.5 and 55 each, 145-146 in (36-144 after its press here), 2 stamina each and 22 for the last two (and 10 FP); rolled out 172 frames into it, mashed (172). Blood loss doesn't build up for a while after it procs (38326): the R2's first hit's after one",
+      weapon: "Falx",
+      ash: { ash: "Revenger's Blade", followUp: " chain" },
       hits: [
         [
           [731, 5],
           [731, 5],
         ],
-        r2.hits,
+        revengerR2.hits,
       ],
-      hitFrames: [[63, 63], r2.hitFrames],
+      hitFrames: [[63, 63], revengerR2.hitFrames],
       stamina: [14, 32],
       cycles: [77, 192],
       rolls: [97, 172],
-    });
-    expect(blade("Charged chain")).toMatchObject({
-      hits: [
-        [
-          [929, 5],
-          [498, 10],
-        ],
-        r2.hits,
+      and: [
+        {
+          weapon: "Falx",
+          ash: { ash: "Revenger's Blade", followUp: "Charged chain" },
+          hits: [
+            [
+              [929, 5],
+              [498, 10],
+            ],
+            revengerR2.hits,
+          ],
+          hitFrames: [[106, 106], revengerR2.hitFrames],
+          stamina: [22, 32],
+          cycles: [120, 192],
+        },
       ],
-      hitFrames: [[106, 106], r2.hitFrames],
-      stamina: [22, 32],
-      cycles: [120, 192],
-    });
-  });
+    },
+  ]);
 
-  it("matches Horn Calling in game", () => {
-    // The Horned Warrior's Sword's skill: its slash and its projectile. Tested in game at +10 with 99
-    // in every stat on the training dummy (damage and stance)
-    const weapon = getWeapon("Horned Warrior's Sword");
-    const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "Horn Calling on a Horned Warrior's Sword",
+      note: "The Horned Warrior's Sword's skill: its slash and its projectile. Tested in game at +10 with 99 in every stat on the training dummy (damage and stance)",
+      weapon: "Horned Warrior's Sword",
+      ash: "Lion's Claw",
+      hits: [610, 1106],
+      stance: [5, 12],
+    },
+  ]);
+
+  it("has Horn Calling as one version", () => {
+    const variants = getAshAttacks(getWeapon("Horned Warrior's Sword"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
-    const result = variants[0].ash;
-    if (!result || !("attack" in result)) throw new Error();
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(build.attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance])).toEqual([
-      [610, 5],
-      [1106, 12],
-    ]);
   });
 
-  it("matches Horn Calling on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-23-36, +10, one handed, three casts, 17 FP
-    // each): the slash 648 with 5 stance (4.78 as logged, the dummy's stance recovering) 42 frames
-    // after L2 (42 here), 71 stamina with it; the horns 1493 with 12 stance 91 frames into the
-    // animation, 51 after the slash (93 after L2 here: HIT_TIME_FITS, its chain of bullets), also
-    // on the first cast, whose slash missed from further away (and whose stamina wasn't taken, the
-    // log's first action). Recast 140-141 frames after the last, L2 mashed (141 here; the logger's
-    // frame count says 131), and rolled out 126-127 frames into it, mashed (125 here; 121 by the
-    // frame count)
-    expect(loggedOnNg1Dummy("Horned Warrior's Sword", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Horn Calling on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-23-36, +10, one handed, three casts, 17 FP each): the slash 648 with 5 stance (4.78 as logged, the dummy's stance recovering) 42 frames after L2 (42 here), 71 stamina with it; the horns 1493 with 12 stance 91 frames into the animation, 51 after the slash (93 after L2 here: HIT_TIME_FITS, its chain of bullets), also on the first cast, whose slash missed from further away (and whose stamina wasn't taken, the log's first action). Recast 140-141 frames after the last, L2 mashed (141 here; the logger's frame count says 131), and rolled out 126-127 frames into it, mashed (125 here; 121 by the frame count)",
+      weapon: "Horned Warrior's Sword",
+      ash: "Lion's Claw",
       hits: [
         [
           [648, 5],
@@ -8817,87 +8723,52 @@ describe("Ashes of War", () => {
       stamina: [71],
       cycles: [141],
       rolls: [125],
-    });
-  });
+    },
+  ]);
 
-  it("matches Magma Shower in game", () => {
-    // The Magma Blade's skill, one chain: its slash and magma, then its follow-up. Tested in game at
-    // +25 with 99 in every stat on the training dummy: stance right, and its magma's pool can hit many
-    // times, counted at the most seen: 1119 for #1, its 619 slash and 4 hits of 125, and 3239 with #2's
-    // 346 and 774 and 8 more
-    const weapon = getWeapon("Magma Blade");
-    const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "Magma Shower on a Magma Blade",
+      note: "The Magma Blade's skill, one chain: its slash and magma, then its follow-up. Tested in game at +25 with 99 in every stat on the training dummy: stance right, and its magma's pool can hit many times, counted at the most seen: 1119 for #1, its 619 slash and 4 hits of 125, and 3239 with #2's 346 and 774 and 8 more",
+      weapon: "Magma Blade",
+      ash: "Lion's Claw",
+      steps: [
+        [619, 125, 125, 125, 125],
+        [346, 774, 125, 125, 125, 125, 125, 125, 125, 125],
+      ],
+      total: 1119,
+      allTotal: 3239,
+    },
+    {
+      name: "Magma Shower with the Talisman of the Dread on a Magma Blade",
+      note: "With the Talisman of the Dread (×1.15 for its hits, category 123), also right in game",
+      weapon: "Magma Blade",
+      ash: "Lion's Claw",
+      buffs: ["Talisman of the Dread"],
+      steps: [
+        [712, 144, 144, 144, 144],
+        [397, 890, 144, 144, 144, 144, 144, 144, 144, 144],
+      ],
+    },
+  ]);
+
+  it("has Magma Shower as one chain of two steps", () => {
+    const variants = getAshAttacks(getWeapon("Magma Blade"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
     expect(result.attack.stepLabels).toEqual(["Magma Shower #1", "#2"]);
-    const steps = build.attackSteps!.map((step) => step.map((hit) => Math.floor(hit.damage)));
-    expect(steps).toEqual([
-      [619, 125, 125, 125, 125],
-      [346, 774, 125, 125, 125, 125, 125, 125, 125, 125],
-    ]);
-    const total = (step: number[]) => step.reduce((sum, damage) => sum + damage, 0);
-    expect(total(steps[0])).toBe(1119);
-    expect(total(steps[0]) + total(steps[1])).toBe(3239);
-    // With the Talisman of the Dread (×1.15 for its hits, category 123), also right in game
-    const dread = getBuffEffects(
-      (gameBuffs() as Buff[]).filter((buff) => buff.name === "Talisman of the Dread"),
-      3,
-    );
-    expect(
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-        buffs: dread,
-      }).attackSteps!.map((step) => step.map((hit) => Math.floor(hit.damage))),
-    ).toEqual([
-      [712, 144, 144, 144, 144],
-      [397, 890, 144, 144, 144, 144, 144, 144, 144, 144],
-    ]);
   });
 
-  it("matches Magma Shower on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-24-38, +10, one handed, five #1s and three
-    // #2s): #1's slash 656 with 14.5 stance 36-39 frames into its animation (36 here, 38 from the
-    // press), 15 stamina at its window; its pool's 4 hits of 129 57-58, 82-83, 106-108 and 131-133
-    // frames in (58, 83, 107 and 132 here: HIT_TIME_FITS, its magma falls before the pool forms).
-    // #2 48 frames into #1, L2 mashed (48 here): its slashes 362 with 4.5 and 833 with 14.5, 17 and
-    // 45 frames in (16 and 44 here), 10 and 15 stamina at their windows; its two pools' 8 hits of
-    // 129 from 46-48 and 74-76 frames in, then about every 25 (47 to 150 here). #1 again 91 frames
-    // into #2 (92 here). Rolled out 69-70 frames into #1 and 82 into #2, mashed (70 and 82 here)
-    const lava = [129, 0];
-    expect(loggedOnNg1Dummy("Magma Blade", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Magma Shower on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-24-38, +10, one handed, five #1s and three #2s): #1's slash 656 with 14.5 stance 36-39 frames into its animation (36 here, 38 from the press), 15 stamina at its window; its pool's 4 hits of 129 57-58, 82-83, 106-108 and 131-133 frames in (58, 83, 107 and 132 here: HIT_TIME_FITS, its magma falls before the pool forms). #2 48 frames into #1, L2 mashed (48 here): its slashes 362 with 4.5 and 833 with 14.5, 17 and 45 frames in (16 and 44 here), 10 and 15 stamina at their windows; its two pools' 8 hits of 129 from 46-48 and 74-76 frames in, then about every 25 (47 to 150 here). #1 again 91 frames into #2 (92 here). Rolled out 69-70 frames into #1 and 82 into #2, mashed (70 and 82 here)",
+      weapon: "Magma Blade",
+      ash: "Lion's Claw",
       hits: [
-        [[656, 14.5], lava, lava, lava, lava],
-        [[362, 4.5], [833, 14.5], lava, lava, lava, lava, lava, lava, lava, lava],
+        [[656, 14.5], ...Array(4).fill([129, 0])],
+        [[362, 4.5], [833, 14.5], ...Array(8).fill([129, 0])],
       ],
       hitFrames: [
         [38, 60, 85, 109, 134],
@@ -8906,57 +8777,78 @@ describe("Ashes of War", () => {
       stamina: [15, 25],
       cycles: [48, 92],
       rolls: [70, 82],
-    });
-  });
+    },
+  ]);
 
-  it("matches Flowing Form in game", () => {
-    // The Nox Flowing Sword's skill. Tested in game at +25 with 99 in every stat on the training dummy
-    // (damage and stance)
-    const weapon = getWeapon("Nox Flowing Sword");
-    const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "Flowing Form on a Nox Flowing Sword",
+      note: "The Nox Flowing Sword's skill. Tested in game at +25 with 99 in every stat on the training dummy (damage and stance)",
+      weapon: "Nox Flowing Sword",
+      ash: "Lion's Claw",
+      steps: [[1196]],
+      stances: [[22]],
+    },
+  ]);
+
+  it("has Flowing Form as one version", () => {
+    const variants = getAshAttacks(getWeapon("Nox Flowing Sword"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
-    const result = variants[0].ash;
-    if (!result || !("attack" in result)) throw new Error();
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(
-      build.attackSteps!.map((step) => step.map((hit) => [Math.floor(hit.damage), hit.stance])),
-    ).toEqual([[[1196, 22]]]);
   });
 
-  it("matches Flowing Form on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-25-16, a Nox Flowing Sword +10, one handed, two
-    // casts): 1316 with 22 stance 68 frames into the animation (68 here, 70 from the press), 27
-    // stamina a frame before it (its window at 68); recast 133 frames into it, L2 mashed (134
-    // here), and rolled out 103 frames into the recast, mashed (104 here)
-    expect(loggedOnNg1Dummy("Nox Flowing Sword", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Flowing Form on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-25-16, a Nox Flowing Sword +10, one handed, two casts): 1316 with 22 stance 68 frames into the animation (68 here, 70 from the press), 27 stamina a frame before it (its window at 68); recast 133 frames into it, L2 mashed (134 here), and rolled out 103 frames into the recast, mashed (104 here)",
+      weapon: "Nox Flowing Sword",
+      ash: "Lion's Claw",
       hits: [[[1316, 22]]],
       hitFrames: [[70]],
       stamina: [27],
       cycles: [134],
       rolls: [104],
-    });
-  });
+    },
+  ]);
 
-  it("matches Rancor Slash in game", () => {
+  inGameCases([
+    {
+      name: "Rancor Slash on a Spirit Sword",
+      note: "The Spirit Sword's and Spirit Glaive's skill, one chain: its 2 slashes and 2 spirit projectiles, then its follow-up and 3 more. Every hit gets the skill's 20 magic buff. Tested in game on the Spirit Sword +10 with 99 in every stat on the training dummy: the 5 spirits 995 by themselves, #1 1142, and 2042 with #2 (one spirit missed: 2241 if all hit), and stance right",
+      weapon: "Spirit Sword",
+      ash: "Lion's Claw",
+      steps: [
+        [372, 372, 199, 199],
+        [502, 199, 199, 199],
+      ],
+      total: 1142,
+    },
+    {
+      name: "Rancor Slash on a Spirit Glaive",
+      note: "The Spirit Glaive's, also right in game at +10 with 99 in every stat",
+      weapon: "Spirit Glaive",
+      ash: "Lion's Claw",
+      steps: [
+        [502, 502, 196, 196],
+        [673, 196, 196, 196],
+      ],
+    },
+    {
+      name: "Rancor Slash's frost on a Spirit Sword",
+      note: "Frost: the buff's 80 on the slashes, times their status motion value and share of the buff (75% each for the first two): about 170 for all three in game, none on the spirits",
+      weapon: "Spirit Sword",
+      ash: "Lion's Claw",
+      exactStatuses: {
+        [AttackPowerType.FROST]: [
+          [45, 45, undefined, undefined],
+          [80, undefined, undefined, undefined],
+        ],
+      },
+    },
+  ]);
+
+  it("has Rancor Slash as one chain of two steps", () => {
     // The Spirit Sword's and Spirit Glaive's skill, one chain: its 2 slashes and 2 spirit projectiles,
-    // then its follow-up and 3 more. Every hit gets the skill's 20 magic buff. Tested in game on the
-    // Spirit Sword +10 with 99 in every stat on the training dummy: the 5 spirits 995 by themselves,
-    // #1 1142, and 2042 with #2 (one spirit missed: 2241 if all hit), and stance right
+    // then its follow-up and 3 more
     for (const name of ["Spirit Sword", "Spirit Glaive"]) {
       const variants = getAshAttacks(getWeapon(name), "Lion's Claw", false);
       expect(variants).toHaveLength(1);
@@ -8964,95 +8856,15 @@ describe("Ashes of War", () => {
       if (!result || !("attack" in result)) throw new Error();
       expect(result.attack.stepLabels).toEqual(["Rancor Slash #1", "#2"]);
     }
-    const weapon = getWeapon("Spirit Sword");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const steps = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    }).attackSteps!.map((step) => step.map((hit) => Math.floor(hit.damage)));
-    expect(steps).toEqual([
-      [372, 372, 199, 199],
-      [502, 199, 199, 199],
-    ]);
-    expect(steps[0].reduce((sum, damage) => sum + damage, 0)).toBe(1142);
-    // The Spirit Glaive's, also right in game at +10 with 99 in every stat
-    const glaive = getWeapon("Spirit Glaive");
-    const glaiveResult = getAshAttack(glaive, "Lion's Claw", false);
-    if (!("attack" in glaiveResult)) throw new Error(glaiveResult.unavailableReason);
-    expect(
-      optimizeBuild({
-        weapon: glaive,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: glaiveResult.attack,
-      }).attackSteps!.map((step) => step.map((hit) => Math.floor(hit.damage))),
-    ).toEqual([
-      [502, 502, 196, 196],
-      [673, 196, 196, 196],
-    ]);
-    // Frost: the buff's 80 on the slashes, times their status motion value and share of the buff (75%
-    // each for the first two): about 170 for all three in game, none on the spirits
-    expect(
-      optimizeBuild({
-        weapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: result.attack,
-      }).attackSteps!.map((step) => step.map((hit) => hit.status[AttackPowerType.FROST])),
-    ).toEqual([
-      [45, 45, undefined, undefined],
-      [80, undefined, undefined, undefined],
-    ]);
   });
 
-  it("matches Rancor Slash on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-25-55, a Spirit Sword +10, one handed, seven
-    // chains, 12 FP a step): #1's slashes 382 with 4.25 stance and 45 frost each, 54-55 and 79
-    // frames into its animation (54 and 78 here, from the press 56 and 80), 18 stamina each at
-    // their windows; its 2 spirits 200 with 1 stance 61-62 and 79 frames in (62 and 79 here:
-    // HIT_TIME_FITS, they fly slowly; the second logged with the second slash, 582). #2 99-100
-    // frames into #1, L2 mashed (100 here): its slash 517 with 6 stance and 80 frost 37 frames in
-    // (36 here), 27 stamina, but only 1 or 2 of its 3 spirits, 67-74 frames in (67, 71 and 74
-    // here; the NG test also saw one miss). #1 again 97-98 frames into #2 (98 here); rolled out of
-    // #2 85 frames in, mashed (86 here). After Frostbite (25514, a tenth of the dummy's HP plus 30,
-    // from #2's frost), ×1.2: 459, 621 and 240. From further away the slashes missed and the
-    // spirits landed later (137 and 149 frames into #1)
-    const slash = loggedOnNg1Dummy("Spirit Sword", "Lion's Claw");
-    const spirit = [200, 1];
-    expect(slash).toMatchObject({
+  const spirit = [200, 1];
+  ng1DummyCases([
+    {
+      name: "Rancor Slash on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-25-55, a Spirit Sword +10, one handed, seven chains, 12 FP a step): #1's slashes 382 with 4.25 stance and 45 frost each, 54-55 and 79 frames into its animation (54 and 78 here, from the press 56 and 80), 18 stamina each at their windows; its 2 spirits 200 with 1 stance 61-62 and 79 frames in (62 and 79 here: HIT_TIME_FITS, they fly slowly; the second logged with the second slash, 582). #2 99-100 frames into #1, L2 mashed (100 here): its slash 517 with 6 stance and 80 frost 37 frames in (36 here), 27 stamina, but only 1 or 2 of its 3 spirits, 67-74 frames in (67, 71 and 74 here; the NG test also saw one miss). #1 again 97-98 frames into #2 (98 here); rolled out of #2 85 frames in, mashed (86 here). After Frostbite (25514, a tenth of the dummy's HP plus 30, from #2's frost), ×1.2: 459, 621 and 240. From further away the slashes missed and the spirits landed later (137 and 149 frames into #1)",
+      weapon: "Spirit Sword",
+      ash: "Lion's Claw",
       hits: [
         [[382, 4.25], [382, 4.25], spirit, spirit],
         [[517, 6], spirit, spirit, spirit],
@@ -9064,190 +8876,132 @@ describe("Ashes of War", () => {
       stamina: [36, 27],
       cycles: [100, 98],
       rolls: [118, 86],
-    });
-    expect(slash.steps.map((step) => step.map((hit) => hit.status[AttackPowerType.FROST]))).toEqual(
-      [
-        [45, 45, undefined, undefined],
-        [80, undefined, undefined, undefined],
+      statuses: {
+        [AttackPowerType.FROST]: [
+          [45, 45, undefined, undefined],
+          [80, undefined, undefined, undefined],
+        ],
+      },
+      and: [
+        {
+          weapon: "Spirit Sword",
+          ash: "Lion's Claw",
+          buffs: ["Frostbite"],
+          damages: [
+            [459, 459, 240, 240],
+            [621, 240, 240, 240],
+          ],
+        },
       ],
-    );
-    const frostbite = (gameBuffs() as Buff[]).filter((buff) => buff.name === "Frostbite");
-    expect(
-      onNg1Dummy("Spirit Sword", "Lion's Claw", true, frostbite).build.attackSteps!.map((step) =>
-        step.map((hit) => hit.damage),
-      ),
-    ).toEqual([
-      [459, 459, 240, 240],
-      [621, 240, 240, 240],
-    ]);
-  });
+    },
+  ]);
 
-  it("matches the Wing of Astel's and Bastard's Stars' Nebula in game", () => {
-    // Its 11 explosions can each hit, 3 on a human-sized enemy: counted, and noted. Tested in game at
-    // +25 with 99 in every stat on the training dummy: 703 and 13 stance each
-    const weapon = getWeapon("Wing of Astel");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
-    if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    expect(build.attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance])).toEqual(
-      Array.from({ length: 3 }, () => [703, 13]),
-    );
-    expect(build.attackNote).toMatch(/3 of its 11 explosions/);
+  inGameCases([
+    {
+      name: "the Wing of Astel's Nebula",
+      note: "Its 11 explosions can each hit, 3 on a human-sized enemy: counted, and noted. Tested in game at +25 with 99 in every stat on the training dummy: 703 and 13 stance each",
+      weapon: "Wing of Astel",
+      ash: "Lion's Claw",
+      hits: [703, 703, 703],
+      stance: [13, 13, 13],
+      attackNote: /3 of its 11 explosions/,
+    },
+    {
+      name: "the Bastard's Stars' Nebula",
+      note: "The Bastard's Stars' version has its own note: its swing and its projectile, which can hit several times. Tested in game at +10 with 99 in every stat: its numbers right",
+      weapon: "Bastard's Stars",
+      ash: "Lion's Claw",
+      hits: [1006, 1062],
+      stance: [9, 13],
+    },
+  ]);
+
+  it("notes that the Bastard's Stars' Nebula counts one hit of its projectile", () => {
     // The Bastard's Stars' version has its own note: its swing and its projectile, which can hit
-    // several times. Tested in game at +10 with 99 in every stat: its numbers right
-    const starsWeapon = getWeapon("Bastard's Stars");
-    const stars = getAshAttack(starsWeapon, "Lion's Claw", false);
+    // several times
+    const stars = getAshAttack(getWeapon("Bastard's Stars"), "Lion's Claw", false);
     if (!("attack" in stars)) throw new Error(stars.unavailableReason);
     expect(stars.attack.note).toBe("Counts one hit of its projectile, which can hit several times");
-    expect(
-      optimizeBuild({
-        weapon: starsWeapon,
-        regularUpgradeLevel: 25,
-        twoHanding: false,
-        startLevel: 9,
-        currentLevel: 9,
-        attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-        bonusAttributes: noBonus,
-        objective: "totalAttack",
-        defenses: Object.fromEntries(
-          allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-        ),
-        physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-        limits: { ...noLimits, maxLevels: 0 },
-        attack: stars.attack,
-      }).attackSteps![0].map((hit) => [Math.floor(hit.damage), hit.stance]),
-    ).toEqual([
-      [1006, 9],
-      [1062, 13],
-    ]);
   });
 
-  it("matches Nebula on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-26-46, a Wing of Astel +10, one handed, eleven
-    // casts, the first three from further away, missing): 27 stamina 62 frames into the animation
-    // (62 here, 64 from the press: its window); its explosions 718 with 13 stance each, but only 2
-    // or 3 a cast (3 here), 118-125, 143-156 and 153-183 frames in (fitted at 121, 150 and 168).
-    // Recast 111-113 frames after the last, L2 mashed (112 here), and
-    // rolled out 101 frames in, mashed (100 here)
-    const explosion = [718, 13];
-    expect(loggedOnNg1Dummy("Wing of Astel", "Lion's Claw")).toMatchObject({
-      hits: [[explosion, explosion, explosion]],
+  ng1DummyCases([
+    {
+      name: "Nebula on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-26-46, a Wing of Astel +10, one handed, eleven casts, the first three from further away, missing): 27 stamina 62 frames into the animation (62 here, 64 from the press: its window); its explosions 718 with 13 stance each, but only 2 or 3 a cast (3 here), 118-125, 143-156 and 153-183 frames in (fitted at 121, 150 and 168). Recast 111-113 frames after the last, L2 mashed (112 here), and rolled out 101 frames in, mashed (100 here)",
+      weapon: "Wing of Astel",
+      ash: "Lion's Claw",
+      hits: [
+        [
+          [718, 13],
+          [718, 13],
+          [718, 13],
+        ],
+      ],
       hitFrames: [[123, 152, 170]],
       stamina: [27],
       cycles: [112],
       rolls: [100],
-    });
-  });
+    },
+  ]);
 
-  it("matches Bloodhound's Finesse in game", () => {
-    // The Bloodhound's Fang's skill, one chain: its slash, then its R2. Tested in game at +10 with 99
-    // in every stat on the training dummy
-    const weapon = getWeapon("Bloodhound's Fang");
-    const result = getAshAttack(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "Bloodhound's Finesse on a Bloodhound's Fang",
+      note: "The Bloodhound's Fang's skill, one chain: its slash, then its R2. Tested in game at +10 with 99 in every stat on the training dummy",
+      weapon: "Bloodhound's Fang",
+      ash: "Lion's Claw",
+      steps: [[1658], [1785]],
+      stances: [[22], [22]],
+      exactStatuses: { [AttackPowerType.BLEED]: [[55], [55]] },
+    },
+  ]);
+
+  it("has Bloodhound's Finesse as one chain of two steps", () => {
+    const result = getAshAttack(getWeapon("Bloodhound's Fang"), "Lion's Claw", false);
     if (!("attack" in result)) throw new Error(result.unavailableReason);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
     expect(result.attack.stepLabels).toEqual(["Bloodhound's Finesse #1", "#2"]);
-    expect(
-      build.attackSteps!.map((step) =>
-        step.map((hit) => [Math.floor(hit.damage), hit.stance, hit.status[AttackPowerType.BLEED]]),
-      ),
-    ).toEqual([[[1658, 22, 55]], [[1785, 22, 55]]]);
   });
 
-  it("matches Bloodhound's Finesse on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-27-45, +10, one handed, three #1s and two
-    // #2s): #1's slash 1823 with 22 stance and 55 bleed 48-49 frames into its animation (46 here,
-    // its window's start, 48 from the press), 32 stamina at its window; #2 (R2) 108 frames into #1,
-    // pressed early (108 here), 1964 with 22 stance and 55 bleed 54 frames in (50 here, 52 from the
-    // press), 32 stamina at its window; #1 again 120 frames into #2 (120 here). Rolled out 120
-    // frames into #1 and 102 into #2, mashed (120 and 102 here)
-    const finesse = loggedOnNg1Dummy("Bloodhound's Fang", "Lion's Claw");
-    expect(finesse).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Bloodhound's Finesse on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-27-45, +10, one handed, three #1s and two #2s): #1's slash 1823 with 22 stance and 55 bleed 48-49 frames into its animation (46 here, its window's start, 48 from the press), 32 stamina at its window; #2 (R2) 108 frames into #1, pressed early (108 here), 1964 with 22 stance and 55 bleed 54 frames in (50 here, 52 from the press), 32 stamina at its window; #1 again 120 frames into #2 (120 here). Rolled out 120 frames into #1 and 102 into #2, mashed (120 and 102 here)",
+      weapon: "Bloodhound's Fang",
+      ash: "Lion's Claw",
       hits: [[[1823, 22]], [[1964, 22]]],
       hitFrames: [[48], [52]],
       stamina: [32, 32],
       cycles: [108, 120],
       rolls: [120, 102],
-    });
-    expect(finesse.steps.map((step) => step[0].status[AttackPowerType.BLEED])).toEqual([55, 55]);
-  });
+      statuses: { [AttackPowerType.BLEED]: [[55], [55]] },
+    },
+  ]);
 
-  it("matches Horn Calling: Storm in game", () => {
-    // The Horned Warrior's Greatsword's skill, one chain of three steps. Each slash fires a wind
-    // projectile, but only the first hits, and only point blank, so it's left out. Tested in
-    // game at +25 with 99 in every stat on the training dummy: 1919 for #1 (with the 131 wind), 3741
-    // with #2, and 5597 with #3
-    const weapon = getWeapon("Horned Warrior's Greatsword");
-    const variants = getAshAttacks(weapon, "Lion's Claw", false);
+  inGameCases([
+    {
+      name: "Horn Calling: Storm on a Horned Warrior's Greatsword",
+      note: "The Horned Warrior's Greatsword's skill, one chain of three steps. Each slash fires a wind projectile, but only the first hits, and only point blank, so it's left out. Tested in game at +25 with 99 in every stat on the training dummy: 1919 for #1 (with the 131 wind), 3741 with #2, and 5597 with #3",
+      weapon: "Horned Warrior's Greatsword",
+      ash: "Lion's Claw",
+      stepTotals: [1919 - 131, 3741 - 1919, 5597 - 3741],
+      attackNote: false,
+    },
+  ]);
+
+  it("has Horn Calling: Storm as one chain of three steps", () => {
+    const variants = getAshAttacks(getWeapon("Horned Warrior's Greatsword"), "Lion's Claw", false);
     expect(variants).toHaveLength(1);
     const result = variants[0].ash;
     if (!result || !("attack" in result)) throw new Error();
     expect(result.attack.stepLabels).toEqual(["Horn Calling: Storm #1", "#2", "#3"]);
-    const build = optimizeBuild({
-      weapon,
-      regularUpgradeLevel: 25,
-      twoHanding: false,
-      startLevel: 9,
-      currentLevel: 9,
-      attributes: { str: 99, dex: 99, int: 99, fai: 99, arc: 99 },
-      bonusAttributes: noBonus,
-      objective: "totalAttack",
-      defenses: Object.fromEntries(
-        allDamageTypes.map((damageType) => [damageType, { defense: 123.2, negation: 0 }]),
-      ),
-      physicalNegation: { standard: 0, slash: 0, strike: 0, pierce: 0 },
-      limits: { ...noLimits, maxLevels: 0 },
-      attack: result.attack,
-    });
-    const steps = build.attackSteps!.map((step) =>
-      step.reduce((sum, hit) => sum + Math.floor(hit.damage), 0),
-    );
-    expect(steps).toEqual([1919 - 131, 3741 - 1919, 5597 - 3741]);
-    expect(build.attackNote).toBeUndefined();
   });
 
-  it("matches Horn Calling: Storm on the NG+1 dummy in game", () => {
-    // Retested on the NG+1 dummy (log 2026-11-28 21-28-22, +10, one handed, four chains; the
-    // logger's frame count fell behind, so by game time and wall clock, up to 4 apart): each hit 1%
-    // more than the last (motion values 99 to 104), 897 with 13.2 stance, 906, then #2's 915 and
-    // 924 (923 here), #3's 932 and 941, each 5.5 stance after the first; 13 stamina a slash, #3's
-    // second 20, at their windows (56 and 94 frames into #1, 58 and 86 into #2 and #3), the
-    // slashes landing 4-9 frames later (#1's first 65, 56 here: recorded, not fitted). #2 125-127
-    // frames into #1, L2 mashed (124 here), #3 108-110 into #2 (108), #1 again 142-146 into #3
-    // (144). Rolled out 145-147 frames into #1, 141-146 into #3 and 133-136 into #2, mashed (144,
-    // 144 and 134 here). #1's winds (118 with 2.75 stance as they're made) hit 0 to 2 times a
-    // chain, #2's and #3's never, so none count
-    expect(loggedOnNg1Dummy("Horned Warrior's Greatsword", "Lion's Claw")).toMatchObject({
+  ng1DummyCases([
+    {
+      name: "Horn Calling: Storm on the NG+1 dummy",
+      note: "Retested on the NG+1 dummy (log 2026-11-28 21-28-22, +10, one handed, four chains; the logger's frame count fell behind, so by game time and wall clock, up to 4 apart): each hit 1% more than the last (motion values 99 to 104), 897 with 13.2 stance, 906, then #2's 915 and 924 (923 here), #3's 932 and 941, each 5.5 stance after the first; 13 stamina a slash, #3's second 20, at their windows (56 and 94 frames into #1, 58 and 86 into #2 and #3), the slashes landing 4-9 frames later (#1's first 65, 56 here: recorded, not fitted). #2 125-127 frames into #1, L2 mashed (124 here), #3 108-110 into #2 (108), #1 again 142-146 into #3 (144). Rolled out 145-147 frames into #1, 141-146 into #3 and 133-136 into #2, mashed (144, 144 and 134 here). #1's winds (118 with 2.75 stance as they're made) hit 0 to 2 times a chain, #2's and #3's never, so none count",
+      weapon: "Horned Warrior's Greatsword",
+      ash: "Lion's Claw",
       hits: [
         [
           [897, 13.2],
@@ -9270,8 +9024,8 @@ describe("Ashes of War", () => {
       stamina: [26, 26, 33],
       cycles: [124, 108, 144],
       rolls: [144, 134, 144],
-    });
-  });
+    },
+  ]);
 
   it("matches Magma Guillotine in game", () => {
     // The Magma Wyrm's Scalesword's skill, one chain: its slash and 5 hits of its lava (its explosion
