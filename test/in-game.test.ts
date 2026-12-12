@@ -68,6 +68,7 @@ import {
   ng1DummyCases,
   type Enemy,
   type InGameCase,
+  type Ng1DummySpec,
 } from "./inGame.ts";
 
 /** The game data's movesets as movesets.json has them (for their own stance and physical type) */
@@ -11618,7 +11619,7 @@ describe("Ashes of War", () => {
       ["Rotten Crystal Spear", 142, 995, 43, 81],
       ["Torchpole", 134, 931, 45, 84],
     ] as const
-  ).flatMap(([weapon, charging, thrust, tapped, charged]) => [
+  ).flatMap(([weapon, charging, thrust, tapped, charged]): Ng1DummySpec[] => [
     {
       weapon,
       ash: { ash: "Charge Forth", followUp: "Uncharged" },
