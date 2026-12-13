@@ -2451,6 +2451,8 @@ fn find_path(
     };
     let start = read(&allocations[0]);
     let end = read(&allocations[end_index]);
+    // Allocation n spends n points; the final run's lookup by path index relies on it
+    debug_assert_eq!(start.iter().zip(&end).map(|(s, e)| e - s).sum::<usize>(), end_index);
 
     // Where each unmet requirement is first met, per model that has the attribute
     let stops: Vec<Vec<usize>> = (0..dimensions.len())

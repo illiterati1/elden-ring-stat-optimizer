@@ -2,7 +2,7 @@
 //! dimension only rises, taking at each step the block of points with the best average gain.
 
 /// Largest single-dimension block tried at each step (besides jumps to stops).
-pub(crate) const PATH_LOOKAHEAD: usize = 4;
+const PATH_LOOKAHEAD: usize = 4;
 
 /// Average gains within this of each other count as tied.
 const TIE_EPSILON: f64 = 1e-12;
@@ -158,7 +158,7 @@ pub(crate) fn find_no_respec_path(
 
 /// Forward walks whose worst level falls this far below the curve's optimum also try the
 /// reverse walk and splice the two
-pub(crate) const SPLICE_GATE: f64 = 0.005;
+const SPLICE_GATE: f64 = 0.005;
 
 /// The forward walk, and if its worst level is `SPLICE_GATE` or more below `optimum` (the
 /// curve's value per path index), the best splice of it with the reverse walk: between each two

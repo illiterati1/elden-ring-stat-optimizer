@@ -42,7 +42,8 @@ export function getPathCurve(curve: ValueCurve): ValueCurve | null {
 
 /**
  * @returns what the no-respec path loses against the best value at a level, as "−x.x%" of it, or
- * null if it loses nothing or less than 0.1%
+ * null if it loses nothing or under 0.05%. On a local-search (inexact) curve the path can come out
+ * above the curve; that's null too.
  */
 export function formatNoRespecGap(pathValue: number, value: number) {
   const percent = ((value - pathValue) / value) * 100;
