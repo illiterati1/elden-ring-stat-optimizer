@@ -156,6 +156,194 @@ pub(crate) fn find_no_respec_path(
     (path, values)
 }
 
+/// Forward walks whose worst level falls this far below the curve's optimum also try the
+/// reverse walk and splice the two
+pub(crate) const SPLICE_GATE: f64 = 0.005;
+
+/// The forward walk, and if its worst level is `SPLICE_GATE` or more below `optimum` (the
+/// curve's value per path index), the best splice of it with the reverse walk: between each two
+/// indices where the walks are at the same point, the stretch with the larger Σ value / optimum
+pub(crate) fn find_spliced_path(
+    start: &[usize],
+    end: &[usize],
+    stops: &[Vec<usize>],
+    run: Option<&FinalRun>,
+    optimum: &[f64],
+    evaluate: &mut dyn FnMut(&[usize]) -> f64,
+) -> (Vec<Vec<usize>>, Vec<f64>) {
+    let forward = find_no_respec_path(start, end, stops, run, evaluate);
+    let worst = forward
+        .1
+        .iter()
+        .zip(optimum)
+        .map(|(&v, &o)| if o > 0.0 { (o - v) / o } else { 0.0 })
+        .fold(0.0, f64::max);
+    if worst < SPLICE_GATE {
+        return forward;
+    }
+    let backward = find_no_respec_path_reverse(start, end, stops, evaluate);
+    splice(forward, backward, optimum)
+}
+
+/// Between each two indices where the tracks meet (the start and end always do), takes the
+/// stretch with the larger Σ value / optimum; ties keep `forward`
+fn splice(
+    forward: (Vec<Vec<usize>>, Vec<f64>),
+    backward: (Vec<Vec<usize>>, Vec<f64>),
+    optimum: &[f64],
+) -> (Vec<Vec<usize>>, Vec<f64>) {
+    let (mut points, mut values) = forward;
+    let (back_points, back_values) = backward;
+    debug_assert_eq!(points.len(), back_points.len());
+    let score = |values: &[f64], range: std::ops::Range<usize>| -> f64 {
+        range
+            .map(|j| match optimum.get(j) {
+                Some(&o) if o > 0.0 => values[j] / o,
+                _ => 0.0,
+            })
+            .sum()
+    };
+    let mut meet = 0;
+    for k in 1..points.len() {
+        if points[k] != back_points[k] {
+            continue;
+        }
+        let inner = meet + 1..k;
+        if score(&back_values, inner.clone()) > score(&values, inner.clone()) + TIE_EPSILON {
+            points[inner.clone()].clone_from_slice(&back_points[inner.clone()]);
+            values[inner.clone()].copy_from_slice(&back_values[inner]);
+        }
+        meet = k;
+    }
+    (points, values)
+}
+
+/// The forward walk built backwards: from `end`, repeatedly drops the block with the smallest
+/// loss per point (one dimension by 1..=`PATH_LOOKAHEAD`, one dimension to just below a stop or
+/// to its start, or every dimension with a stop to just below it), then reverses. Ties go to
+/// fewer points, then the highest dimension. It meets requirements late where the forward walk
+/// meets them early, so the two miss different optima.
+pub(crate) fn find_no_respec_path_reverse(
+    start: &[usize],
+    end: &[usize],
+    stops: &[Vec<usize>],
+    evaluate: &mut dyn FnMut(&[usize]) -> f64,
+) -> (Vec<Vec<usize>>, Vec<f64>) {
+    debug_assert_eq!(start.len(), end.len());
+    debug_assert!(start.iter().zip(end).all(|(s, e)| s <= e));
+    let dimensions = start.len();
+    let total: usize = start.iter().zip(end).map(|(s, e)| e - s).sum();
+    let mut path = Vec::with_capacity(total + 1);
+    let mut values = Vec::with_capacity(total + 1);
+    let mut current = end.to_vec();
+    let mut current_value = evaluate(&current);
+    path.push(current.clone());
+    values.push(current_value);
+    let stops_of = |i: usize| stops.get(i).map(Vec::as_slice).unwrap_or(&[]);
+    let mut next = current.clone();
+    let mut target = current.clone();
+    // lookahead_values[i * (PATH_LOOKAHEAD + 1) + k] is the value of lowering dimension i by k
+    let mut lookahead_values = vec![f64::NAN; dimensions * (PATH_LOOKAHEAD + 1)];
+
+    while current != start {
+        // (points, highest lowered dimension, loss per point, target's value) of the best move
+        let mut best: Option<(usize, usize, f64, f64)> = None;
+        let mut consider = |next: &[usize], dim: usize, target: &mut Vec<usize>| -> f64 {
+            let points: usize = current.iter().zip(next).map(|(c, n)| c - n).sum();
+            let value = evaluate(next);
+            let loss = (current_value - value) / points as f64;
+            let better = match best {
+                None => true,
+                Some((best_points, best_dim, best_loss, _)) => {
+                    if loss < best_loss - TIE_EPSILON {
+                        true
+                    } else if loss > best_loss + TIE_EPSILON {
+                        false
+                    } else {
+                        (points, std::cmp::Reverse(dim)) < (best_points, std::cmp::Reverse(best_dim))
+                    }
+                }
+            };
+            if better {
+                best = Some((points, dim, loss, value));
+                target.copy_from_slice(next);
+            }
+            value
+        };
+        for i in 0..dimensions {
+            if current[i] <= start[i] {
+                continue;
+            }
+            let room = current[i] - start[i];
+            for k in 1..=PATH_LOOKAHEAD.min(room) {
+                next[i] = current[i] - k;
+                lookahead_values[i * (PATH_LOOKAHEAD + 1) + k] = consider(&next, i, &mut target);
+            }
+            let mut targets: Vec<usize> = stops_of(i)
+                .iter()
+                .filter(|&&s| s > start[i] && s <= current[i])
+                .map(|&s| s - 1)
+                .chain(Some(start[i]))
+                .filter(|&t| current[i] - t > PATH_LOOKAHEAD)
+                .collect();
+            targets.dedup();
+            for t in targets {
+                next[i] = t;
+                consider(&next, i, &mut target);
+            }
+            next[i] = current[i];
+        }
+        let mut covered = 0;
+        let mut last_dim = 0;
+        for i in 0..dimensions {
+            let below = stops_of(i).iter().copied().filter(|&s| s > start[i] && s <= current[i]).max();
+            if let Some(s) = below {
+                next[i] = s - 1;
+                covered += 1;
+                last_dim = i;
+            }
+        }
+        if covered >= 2 {
+            consider(&next, last_dim, &mut target);
+        }
+        next.copy_from_slice(&current);
+
+        let (.., target_value) = best.expect("a dimension above its start always has a move");
+        // Points inside the block: while only its first dimension has dropped, within the
+        // lookahead, the step already scored them
+        let block_end = path.len() + current.iter().zip(&target).map(|(c, t)| c - t).sum::<usize>();
+        let mut first_lowered: Option<(usize, usize)> = None;
+        let mut single = true;
+        for i in (0..dimensions).rev() {
+            while current[i] > target[i] {
+                current[i] -= 1;
+                match first_lowered {
+                    None => first_lowered = Some((i, 1)),
+                    Some((dim, k)) if dim == i => first_lowered = Some((dim, k + 1)),
+                    Some(_) => single = false,
+                }
+                let value = if path.len() + 1 == block_end {
+                    target_value
+                } else {
+                    match first_lowered {
+                        Some((dim, k)) if single && k <= PATH_LOOKAHEAD => {
+                            lookahead_values[dim * (PATH_LOOKAHEAD + 1) + k]
+                        }
+                        _ => evaluate(&current),
+                    }
+                };
+                path.push(current.clone());
+                values.push(value);
+            }
+        }
+        current_value = target_value;
+        next.copy_from_slice(&current);
+    }
+    path.reverse();
+    values.reverse();
+    (path, values)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -301,5 +489,88 @@ mod tests {
         let with = find_no_respec_path(&[10, 10], &[12, 12], &stops, Some(&missed), &mut f);
         let without = find_no_respec_path(&[10, 10], &[12, 12], &stops, None, &mut f);
         assert_eq!(with, without);
+    }
+
+    #[test]
+    fn reverse_steps_one_point_at_a_time_with_true_values() {
+        let w = [3.0, 2.0, 1.0];
+        let stops = vec![vec![14], vec![], vec![11]];
+        let (path, values) =
+            find_no_respec_path_reverse(&[10, 10, 10], &[20, 15, 12], &stops, &mut sqrt_sum(&w));
+        assert_eq!(path[0], [10, 10, 10]);
+        assert_eq!(path.last().unwrap(), &[20, 15, 12]);
+        assert_eq!(path.len(), 18);
+        for pair in path.windows(2) {
+            let diffs: Vec<usize> = pair[0].iter().zip(&pair[1]).map(|(&a, &b)| b - a).collect();
+            assert_eq!(diffs.iter().sum::<usize>(), 1, "{pair:?}");
+        }
+        let mut f = sqrt_sum(&w);
+        for (point, value) in path.iter().zip(&values) {
+            assert_eq!(*value, f(point), "{point:?}");
+        }
+    }
+
+    #[test]
+    fn reverse_requirement_block_is_taken() {
+        let stops = vec![vec![16], vec![]];
+        let mut f = |x: &[usize]| if x[0] < 16 { 0.0 } else { 100.0 + x[1] as f64 };
+        let path = find_no_respec_path_reverse(&[10, 10], &[16, 30], &stops, &mut f).0;
+        assert_eq!(path[6], vec![16, 10]);
+    }
+
+    /// Between meets the stretch with the larger Σ value / optimum wins; ties keep forward
+    #[test]
+    fn splice_picks_each_stretch() {
+        let p = |a: usize, b: usize| vec![a, b];
+        let forward = (
+            vec![p(0, 0), p(1, 0), p(1, 1), p(2, 1), p(2, 2)],
+            vec![0.0, 5.0, 6.0, 9.0, 10.0],
+        );
+        let backward = (
+            vec![p(0, 0), p(0, 1), p(1, 1), p(1, 2), p(2, 2)],
+            vec![0.0, 4.0, 6.0, 9.5, 10.0],
+        );
+        let optimum = [1.0, 5.0, 6.0, 10.0, 10.0];
+        let (points, values) = splice(forward, backward, &optimum);
+        assert_eq!(points, [p(0, 0), p(1, 0), p(1, 1), p(1, 2), p(2, 2)]);
+        assert_eq!(values, [0.0, 5.0, 6.0, 9.5, 10.0]);
+
+        let tied = (vec![p(0, 0), p(0, 1), p(1, 1)], vec![0.0, 5.0, 6.0]);
+        let forward = (vec![p(0, 0), p(1, 0), p(1, 1)], vec![0.0, 5.0, 6.0]);
+        assert_eq!(splice(forward.clone(), tied, &optimum), forward);
+    }
+
+    /// Dimension 1 gains nothing for 3 points, then 3 a point: the forward walk spends
+    /// dimension 0 first (worst level far below the optimum), the reverse walk dimension 1, and
+    /// with only the start and end in common the reverse track wins whole. A forward walk at the
+    /// optimum skips the reverse walk.
+    #[test]
+    fn gate_runs_the_reverse_walk_only_when_far_off() {
+        let stops = vec![vec![], vec![]];
+        let f = |x: &[usize]| (x[0] - 10) as f64 + 3.0 * x[1].saturating_sub(13) as f64;
+        let (start, end) = ([10, 10], [20, 20]);
+        let optimum: Vec<f64> = (0..=20)
+            .map(|n: usize| {
+                (0..=n.min(10)).filter(|b| n - b <= 10).map(|b| f(&[10 + n - b, 10 + b])).fold(0.0, f64::max)
+            })
+            .collect();
+        let backward = find_no_respec_path_reverse(&start, &end, &stops, &mut |x: &[usize]| f(x));
+        assert_eq!(backward.0[10], [10, 20]);
+        let spliced = find_spliced_path(&start, &end, &stops, None, &optimum, &mut |x: &[usize]| f(x));
+        assert_eq!(spliced, backward);
+
+        let forward = find_no_respec_path(&start, &end, &stops, None, &mut |x: &[usize]| f(x));
+        let mut calls = 0;
+        let spliced = find_spliced_path(&start, &end, &stops, None, &forward.1, &mut |x: &[usize]| {
+            calls += 1;
+            f(x)
+        });
+        assert_eq!(spliced, forward);
+        let mut forward_calls = 0;
+        find_no_respec_path(&start, &end, &stops, None, &mut |x: &[usize]| {
+            forward_calls += 1;
+            f(x)
+        });
+        assert_eq!(calls, forward_calls);
     }
 }

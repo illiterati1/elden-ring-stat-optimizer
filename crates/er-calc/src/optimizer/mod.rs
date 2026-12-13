@@ -2503,7 +2503,8 @@ fn find_path(
     }
     run_points.reverse();
     let run = path::FinalRun { from, points: &run_points, values: &values[from..=end_index] };
-    let (points, point_values) = path::find_no_respec_path(&start, &end, &stops, Some(&run), &mut evaluate);
+    let (points, point_values) =
+        path::find_spliced_path(&start, &end, &stops, Some(&run), values, &mut evaluate);
     if points.len() > values.len() {
         return Err(CalcError(format!(
             "A no-respec path of {} allocations is longer than its curve's {}",
