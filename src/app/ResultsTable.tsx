@@ -57,11 +57,12 @@ import Details, { detailsBackground, tooltipCueSx, tooltipCueUnderline } from ".
 import type { AppState, SortBy, TooltipTimings, UpdateAppState } from "./useAppState.ts";
 import LazyTooltip from "./LazyTooltip.tsx";
 import { maxSeries } from "./ValueChart.tsx";
-import { getPinChartKey, type Pin, type PinSettingLine } from "./pins.ts";
+import { getPinChartKey, type FrozenPin, type Pin, type PinSettingLine } from "./pins.ts";
 import { countRender } from "./perfProbe.ts";
 import RowName from "./RowName.tsx";
 import { formatHit, formatSeconds, formatValue } from "./hitsText.ts";
 import { getAttackSteps } from "./workerPool.ts";
+import LevelingDetail from "./LevelingDetail.tsx";
 
 /** A pinned row, shown above the rest with its own attack's values */
 export interface PinnedRow {
@@ -148,6 +149,12 @@ const RestoreIcon = (props: SvgIconProps) => (
   </SvgIcon>
 );
 
+const ChevronIcon = (props: SvgIconProps) => (
+  <SvgIcon {...props}>
+    <path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" />
+  </SvgIcon>
+);
+
 const AssumeIcon = (props: SvgIconProps) => (
   <SvgIcon {...props}>
     <path d="M21 3.01H3c-1.1 0-2 .9-2 2V9h2V4.99h18v14.03H3V15H1v4.01c0 1.1.9 1.98 2 1.98h18c1.1 0 2-.88 2-1.98v-14c0-1.11-.9-2-2-2zM11 16l4-4-4-4v3H1v2h10v3z" />
@@ -161,6 +168,10 @@ const pinHoverSx = {
   "@media (hover: none)": { "& .pin-hover": { opacity: 1 } },
 };
 const pinButtonSx = { p: 0.5 };
+/** The id of a row's leveling path, by its key, for its toggle's aria-controls */
+const levelingDetailId = (key: string) => `leveling-path-${encodeURIComponent(key)}`;
+/** A row's leveling path toggle, before the weapon's name */
+const expandButtonSx = { p: 0.25, mr: 0.25 };
 
 /** A frozen pin's settings, the ones different now highlighted */
 function frozenTooltip(lines: PinSettingLine[]) {
@@ -810,7 +821,37 @@ interface RowTableOptions {
   pinActions: PinActions;
   onAssumeStats: Props["onAssumeStats"];
   onToggleChart: (chartKey: string, checked: boolean) => void;
+  /** Opens or closes a row's leveling path (by its expand key) */
+  onToggleExpand: (expandKey: string) => void;
 }
+
+/**
+ * How many columns follow the Weapon column (the cell of a row that's not applicable spans them)
+ */
+function getColumnsAfterWeapon(options: RowTableOptions) {
+  const groupCount = 1 + +options.showScaling + +options.showRequirements;
+  return (
+    2 +
+    +options.showAffinity +
+    +options.showUpgrade +
+    +options.showAttack +
+    +options.showLevel +
+    +options.showStoppedBy +
+    options.statusColumns.length +
+    +options.showHits +
+    +options.showStance +
+    +options.showStamina +
+    +options.showDamagePerStamina +
+    +options.showStancePerStamina +
+    +(options.stanceBreak != null) +
+    +options.showPotential +
+    +options.showNoRespec +
+    allAttributes.length * groupCount
+  );
+}
+
+/** Every column: the chart checkbox, pin and Weapon columns, and the rest */
+const getColumnCount = (options: RowTableOptions) => 3 + getColumnsAfterWeapon(options);
 
 interface ResultRowProps extends RowAttack {
   result: BuildResult;
@@ -829,8 +870,10 @@ interface ResultRowProps extends RowAttack {
   pinned?: PinnedRow;
   /** The last pinned row, with a thicker border under it */
   lastPinned?: boolean;
-  /** Its key for assuming its stats (see Props onAssumeStats) */
+  /** Its key for assuming its stats (see Props onAssumeStats), and for opening its leveling path */
   assumeKey: string;
+  /** Its leveling path is open below it */
+  expanded: boolean;
   /** Its final stats are the ones assumed for every other row */
   assumed: boolean;
   startAttributes: Attributes;
@@ -1068,6 +1111,7 @@ const ResultRow = memo(function ResultRow({
   lastPinned = false,
   assumeKey,
   assumed,
+  expanded,
   skill,
   oneOffAttack,
   hitsNote,
@@ -1106,7 +1150,6 @@ const ResultRow = memo(function ResultRow({
   const frozen = pinned?.pin.frozen;
   const enemyStance = frozen ? frozen.settings.enemyStance ?? 0 : stanceBreak;
   const lastGroup = getLastGroup(showScaling, showRequirements);
-  const groupCount = 1 + +showScaling + +showRequirements;
   const baseRowSx = pinned
     ? pinnedRowSx(pinned.pin, lastPinned)
     : pin && !pin.frozen
@@ -1138,7 +1181,25 @@ const ResultRow = memo(function ResultRow({
           <RowPinCell result={result} pin={pin} pinActions={options.pinActions} />
         )}
       </TableCell>
-      <TableCell sx={{ whiteSpace: "nowrap" }}>
+      <TableCell sx={{ whiteSpace: "nowrap", pl: 0.5 }}>
+        {result.applicable && (
+          <IconButton
+            size="small"
+            sx={expandButtonSx}
+            aria-expanded={expanded}
+            aria-controls={expanded ? levelingDetailId(assumeKey) : undefined}
+            aria-label={`${expanded ? "Hide" : "Show"} the leveling path for ${name}`}
+            onClick={() => options.onToggleExpand(assumeKey)}
+          >
+            <ChevronIcon
+              fontSize="small"
+              sx={{
+                transform: expanded ? "rotate(90deg)" : undefined,
+                transition: "transform 120ms",
+              }}
+            />
+          </IconButton>
+        )}
         {result.url ? (
           <Link href={result.url} target="_blank" rel="noopener noreferrer" color="inherit">
             {result.applicable && parts ? parts.weapon : <RowName name={name} />}
@@ -1484,26 +1545,7 @@ const ResultRow = memo(function ResultRow({
           {showStoppedBy && <TableCell>{limitReasonLabels[result.reason]}</TableCell>}
         </>
       ) : (
-        <TableCell
-          colSpan={
-            2 +
-            +showAffinity +
-            +showUpgrade +
-            +showAttack +
-            +showLevel +
-            +showStoppedBy +
-            statusColumns.length +
-            +showHits +
-            +showStance +
-            +showStamina +
-            +showDamagePerStamina +
-            +showStancePerStamina +
-            +(stanceBreak != null) +
-            +showPotential +
-            +showNoRespec +
-            allAttributes.length * groupCount
-          }
-        >
+        <TableCell colSpan={getColumnsAfterWeapon(options)}>
           <Typography variant="body2" color="text.secondary">
             {result.unavailableReason ?? notApplicableLabel}
           </Typography>
@@ -1626,6 +1668,17 @@ function ResultsTable({
     [onChange],
   );
   const chartFull = chartWeapons.length >= maxSeries;
+  // Rows whose leveling path is open, by their assume key (not saved)
+  const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const onToggleExpand = useCallback(
+    (expandKey: string) =>
+      setExpandedKeys((keys) => {
+        const next = new Set(keys);
+        if (!next.delete(expandKey)) next.add(expandKey);
+        return next;
+      }),
+    [],
+  );
   // The same for every row, so a row only renders again when its own props change
   const rowOptions = useMemo<RowTableOptions>(
     () => ({
@@ -1653,6 +1706,7 @@ function ResultsTable({
       pinActions,
       onAssumeStats,
       onToggleChart,
+      onToggleExpand,
     }),
     [
       chartDisabled,
@@ -1679,8 +1733,30 @@ function ResultsTable({
       pinActions,
       onAssumeStats,
       onToggleChart,
+      onToggleExpand,
     ],
   );
+  const columnCount = getColumnCount(rowOptions);
+  /** @param frozen a frozen pin's settings, which its result was worked out with */
+  const levelingDetail = (
+    result: BuildResult,
+    key: string,
+    start: Attributes,
+    frozen?: FrozenPin,
+  ) =>
+    expandedKeys.has(key) &&
+    result.applicable && (
+      <LevelingDetail
+        key={`${key}-path`}
+        id={levelingDetailId(key)}
+        result={result}
+        colSpan={columnCount}
+        startAttributes={start}
+        showDps={showDps}
+        fastMode={frozen ? !!frozen.settings.fastMode : chartDisabled}
+        valueLabel={headerLabel}
+      />
+    );
 
   // Columns for each attribute, grouped: final stats, then scaling and requirements if shown
   const groups = [
@@ -1939,7 +2015,12 @@ function ResultsTable({
           </Table>
         </Box>
       </Box>
-      <TableContainer ref={stickyHead.scrollRef} onScroll={stickyHead.onScroll}>
+      {/* A container, so an open row's leveling path can fit the width that's in view */}
+      <TableContainer
+        ref={stickyHead.scrollRef}
+        onScroll={stickyHead.onScroll}
+        sx={{ containerType: "inline-size" }}
+      >
         <Table
           ref={stickyHead.tableRef}
           size="small"
@@ -1947,7 +2028,7 @@ function ResultsTable({
         >
           {head}
           <TableBody>
-            {pinnedRows.map((pinned, i) => (
+            {pinnedRows.flatMap((pinned, i) => [
               <ResultRow
                 key={pinned.pin.id}
                 result={pinned.result}
@@ -1960,6 +2041,7 @@ function ResultsTable({
                 lastPinned={i === pinnedRows.length - 1 && sorted.length > 0}
                 assumeKey={`pin:${pinned.pin.id}`}
                 assumed={assumedKey === `pin:${pinned.pin.id}`}
+                expanded={expandedKeys.has(`pin:${pinned.pin.id}`)}
                 skill={pinned.skill}
                 oneOffAttack={pinned.oneOffAttack}
                 hitsNote={pinned.hitsNote}
@@ -1969,15 +2051,21 @@ function ResultsTable({
                 assumeResult={pinned.assumeResult}
                 assumePlanStats={pinned.assumePlanStats}
                 options={rowOptions}
-              />
-            ))}
-            {shownResults.map((result) => {
+              />,
+              levelingDetail(
+                pinned.result,
+                `pin:${pinned.pin.id}`,
+                pinned.startAttributes,
+                pinned.pin.frozen,
+              ),
+            ])}
+            {shownResults.flatMap((result) => {
               const pin = rowPins.get(result);
               const key = result.row?.id ?? result.weaponName;
               // A live pin's row is the pin's line, so it's checked with the pin
               const chartKey = pin && !pin.frozen ? getPinChartKey(pin) : key;
               const { skill, oneOffAttack, hitsNote, tooltipTimings } = rowAttacks.get(result)!;
-              return (
+              return [
                 <ResultRow
                   key={key}
                   result={result}
@@ -1989,6 +2077,7 @@ function ResultsTable({
                   pin={pin}
                   assumeKey={key}
                   assumed={assumedKey === key}
+                  expanded={expandedKeys.has(key)}
                   skill={skill}
                   oneOffAttack={oneOffAttack}
                   hitsNote={hitsNote}
@@ -1998,8 +2087,9 @@ function ResultsTable({
                   assumeResult={assumeSources?.get(key)}
                   assumePlanStats={assumeSources && assumePlanStats}
                   options={rowOptions}
-                />
-              );
+                />,
+                levelingDetail(result, key, startAttributes),
+              ];
             })}
           </TableBody>
         </Table>
