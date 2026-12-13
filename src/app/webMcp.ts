@@ -39,6 +39,7 @@ import {
 } from "./uiUtils.ts";
 import { withAssumedStats } from "./assumedStats.ts";
 import { groupByOptions, isGroupBy } from "./rowGroups.ts";
+import { isResultsView, resultsViews } from "./compareGrid.ts";
 import { createSerialEvaluator } from "./workerPool.ts";
 
 /** A tool as WebMCP registers it */
@@ -77,6 +78,7 @@ const viewSettings = [
   "showNoRespec",
   "showRequirements",
   "groupBy",
+  "resultsView",
   "tooltipTimings",
   "chartWeapons",
 ] as const;
@@ -129,13 +131,17 @@ export function fromView(input: unknown, state: AppState) {
   const errors: string[] = [];
   const { chartRange, pins, ...rest } = isObject(input) ? input : {};
   const valid = (pickValid(viewSchema, rest, "", errors) ?? {}) as Partial<typeof viewSchema>;
-  const { groupBy, ...checked } = valid;
+  const { groupBy, resultsView, ...checked } = valid;
   if (groupBy !== undefined && !isGroupBy(groupBy)) {
     errors.push(`groupBy should be one of ${groupByOptions.join(", ")}`);
+  }
+  if (resultsView !== undefined && !isResultsView(resultsView)) {
+    errors.push(`resultsView should be one of ${resultsViews.join(", ")}`);
   }
   const settings: { -readonly [K in keyof AppState]?: AppState[K] } = {
     ...checked,
     ...(isGroupBy(groupBy) && { groupBy }),
+    ...(isResultsView(resultsView) && { resultsView }),
     ...(valid.tooltipTimings && {
       tooltipTimings: { ...state.tooltipTimings, ...valid.tooltipTimings },
     }),
@@ -364,7 +370,9 @@ const setViewTool = (host: WebMcpHost): ModelContextTool => ({
   title: "Change display",
   description:
     "Changes what the page shows without changing the results: columns (show*), how the table's " +
-    "rows are grouped (groupBy: none, weapon, affinity or attack), the hits " +
+    "rows are grouped (groupBy: none, weapon, affinity or attack), whether the results show " +
+    "as the table or as grids comparing one choice against another (resultsView: table or " +
+    "compare; compare needs the rows to differ in two choices), the hits " +
     "tooltip's timings, the weapons charted (chartWeapons: result keys from optimize), the " +
     "chart's level range (null for automatic), and the pins (their IDs, to keep and reorder).",
   inputSchema: {
@@ -380,6 +388,8 @@ const setViewTool = (host: WebMcpHost): ModelContextTool => ({
                 ? { type: "array", items: { type: "string" } }
                 : key === "groupBy"
                 ? { type: "string", enum: groupByOptions }
+                : key === "resultsView"
+                ? { type: "string", enum: resultsViews }
                 : key === "tooltipTimings"
                 ? {
                     type: "object",

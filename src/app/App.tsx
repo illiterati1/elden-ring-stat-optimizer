@@ -63,6 +63,9 @@ import { openSection, type SectionId } from "./Section.tsx";
 import ResultsTable, { type PinnedRow } from "./ResultsTable.tsx";
 import GroupByControl from "./GroupByControl.tsx";
 import type { GroupBy } from "./rowGroups.ts";
+import CompareView from "./CompareView.tsx";
+import ResultsViewControl from "./ResultsViewControl.tsx";
+import { attackLabels, getVaryingDims } from "./compareGrid.ts";
 import RunProgressBar from "./RunProgressBar.tsx";
 import {
   describePinSettings,
@@ -202,6 +205,8 @@ export default function App() {
     weaponFilters,
     sortBy,
     groupBy: savedGroupBy,
+    resultsView: savedResultsView,
+    compareAxes,
     reverse,
     chartWeapons,
     pins,
@@ -1202,8 +1207,10 @@ export default function App() {
     [requests],
   );
   const rowPartsCache = useRef(new Map<string, RowParts>());
-  const { assumptions, rowParts, choiceColumns } = useMemo(() => {
+  const { assumptions, rowParts, choiceColumns, attackKeys } = useMemo(() => {
     const parts = new Map<BuildResult, RowParts>();
+    // The live rows' attacks as the Attack column is decided by, for the compare grids
+    const attackKeys = new Map<BuildResult, string>();
     // (the same object for the same parts, so rows that didn't change don't render again)
     const cachedParts = (rowPart: RowParts) => {
       const key = JSON.stringify(rowPart);
@@ -1288,20 +1295,23 @@ export default function App() {
           pin,
         ),
       ),
-      ...sortedResults.map((result) =>
-        describe(
+      ...sortedResults.map((result) => {
+        const row = describe(
           result,
           result.row?.name ?? result.weaponName,
           result.row ? liveRequestsByRowId.get(result.row.id) : undefined,
           currentPinSettings,
           result.row ? parseRowKey(result.row.id) : undefined,
-        ),
-      ),
+        );
+        if (row.applicable && row.attackColumn != null) attackKeys.set(result, row.attackColumn);
+        return row;
+      }),
     ];
     return {
       assumptions: getAssumptions(rows),
       rowParts: parts,
       choiceColumns: getChoiceColumns(rows),
+      attackKeys,
     };
   }, [
     pinnedRows,
@@ -1331,6 +1341,25 @@ export default function App() {
   }, [sortedResults, rowParts, choiceColumns]);
   // A saved grouping the rows don't differ in is none, until they differ in it again
   const groupBy = groupByOptions.includes(savedGroupBy) ? savedGroupBy : "none";
+  // The compare grids lay out the choices the rows differ in, and need two; a saved compare view
+  // shows the table while there aren't two, without forgetting it
+  // (the live rows only, as pins aren't in the grids; the attack as the Attack column decides it)
+  const compareItems = useMemo(() => {
+    const live = sortedResults.filter(
+      (result) => result.applicable && rowParts.has(result) && attackKeys.has(result),
+    );
+    const labels = attackLabels([...new Set(live.map((result) => attackKeys.get(result)!))]);
+    return live.map((result) => ({
+      parts: { ...rowParts.get(result)!, attack: labels.get(attackKeys.get(result)!)! },
+      value: showDps ? result.attackDps : result.finalValue,
+      row: result,
+    }));
+  }, [sortedResults, rowParts, attackKeys, showDps]);
+  const compareDims = useMemo(() => {
+    const dims = getVaryingDims(compareItems);
+    return dims.length >= 2 ? dims : [];
+  }, [compareItems]);
+  const compareShown = savedResultsView === "compare" && compareDims.length > 0;
 
   // On touch devices the panel is in the drawer: it's opened first, and the panel once the drawer
   // has slid in (it's kept mounted, so the panel is there to expand while it does)
@@ -1493,58 +1522,87 @@ export default function App() {
                             )}
                           </Box>
                           {groupByOptions.length > 0 && (
-                            <Box px={{ xs: 2, sm: 0 }} pr={{ sm: 1 }}>
-                              <GroupByControl
-                                value={groupBy}
-                                options={groupByOptions}
-                                onChange={updateAppState}
-                              />
+                            <Box
+                              display="flex"
+                              flexWrap="wrap"
+                              alignItems="center"
+                              columnGap={2}
+                              rowGap={1}
+                              px={{ xs: 2, sm: 0 }}
+                              pr={{ sm: 1 }}
+                            >
+                              {!compareShown && (
+                                <GroupByControl
+                                  value={groupBy}
+                                  options={groupByOptions}
+                                  onChange={updateAppState}
+                                />
+                              )}
+                              {compareDims.length > 0 && (
+                                <ResultsViewControl
+                                  value={compareShown ? "compare" : "table"}
+                                  onChange={updateAppState}
+                                />
+                              )}
                             </Box>
                           )}
                         </Box>
                       )}
-                      <ResultsTable
-                        results={sortedResults}
-                        pinnedRows={pinnedRows}
-                        rowPins={rowPins}
-                        pinActions={pinActions}
-                        chartWeapons={chartWeapons}
-                        chartDisabled={fastMode}
-                        startAttributes={resultTableContext.startAttributes}
-                        planStats={assumedShown?.stats ?? resultTableContext.plan}
-                        assumedKey={assumed?.key}
-                        assumeSources={assumeSources}
-                        assumePlanStats={resultTableContext.plan}
-                        valueLabel={valueLabel}
-                        pointLabel={pointLabel}
-                        notApplicableLabel={notApplicableLabel}
-                        showScaling={showScaling}
-                        statusTypes={statusTypesShown}
-                        showHits={showHits}
-                        showStance={showStance}
-                        showStamina={showStamina}
-                        showDamagePerStamina={showDamagePerStamina}
-                        showStancePerStamina={showStancePerStamina}
-                        stanceBreak={showStanceBreak ? enemyStance : undefined}
-                        showPotential={showPotential}
-                        // (the path's values are damage, not DPS)
-                        showNoRespec={showNoRespec && !showDps}
-                        showDps={showDps}
-                        oneOffAttack={
-                          attacks.length > 0 &&
-                          !ashesOfWar.length &&
-                          attacks.every((attackName) => oneOffAttacks.has(attackName))
-                        }
-                        rowAttacks={rowAttacks}
-                        rowParts={rowParts}
-                        choiceColumns={choiceColumns}
-                        showRequirements={showRequirements}
-                        sortBy={sortBy}
-                        reverse={reverse}
-                        groupBy={groupBy}
-                        onAssumeStats={toggleAssumed}
-                        onChange={updateAppState}
-                      />
+                      {compareShown ? (
+                        <CompareView
+                          items={compareItems}
+                          varying={compareDims}
+                          savedAxes={compareAxes}
+                          showDps={showDps}
+                          valueLabel={valueLabel}
+                          startAttributes={resultTableContext.startAttributes}
+                          hasPins={pinnedRows.length > 0}
+                          onChange={updateAppState}
+                        />
+                      ) : (
+                        <ResultsTable
+                          results={sortedResults}
+                          pinnedRows={pinnedRows}
+                          rowPins={rowPins}
+                          pinActions={pinActions}
+                          chartWeapons={chartWeapons}
+                          chartDisabled={fastMode}
+                          startAttributes={resultTableContext.startAttributes}
+                          planStats={assumedShown?.stats ?? resultTableContext.plan}
+                          assumedKey={assumed?.key}
+                          assumeSources={assumeSources}
+                          assumePlanStats={resultTableContext.plan}
+                          valueLabel={valueLabel}
+                          pointLabel={pointLabel}
+                          notApplicableLabel={notApplicableLabel}
+                          showScaling={showScaling}
+                          statusTypes={statusTypesShown}
+                          showHits={showHits}
+                          showStance={showStance}
+                          showStamina={showStamina}
+                          showDamagePerStamina={showDamagePerStamina}
+                          showStancePerStamina={showStancePerStamina}
+                          stanceBreak={showStanceBreak ? enemyStance : undefined}
+                          showPotential={showPotential}
+                          // (the path's values are damage, not DPS)
+                          showNoRespec={showNoRespec && !showDps}
+                          showDps={showDps}
+                          oneOffAttack={
+                            attacks.length > 0 &&
+                            !ashesOfWar.length &&
+                            attacks.every((attackName) => oneOffAttacks.has(attackName))
+                          }
+                          rowAttacks={rowAttacks}
+                          rowParts={rowParts}
+                          choiceColumns={choiceColumns}
+                          showRequirements={showRequirements}
+                          sortBy={sortBy}
+                          reverse={reverse}
+                          groupBy={groupBy}
+                          onAssumeStats={toggleAssumed}
+                          onChange={updateAppState}
+                        />
+                      )}
                     </Stack>
                   ) : (
                     <Typography color="text.secondary" p={2}>

@@ -32,6 +32,20 @@ describe("saved settings", () => {
     expect(parse({}).groupBy).toBe("none");
     expect(parse({ groupBy: "attack" }).groupBy).toBe("attack");
     expect(parse({ groupBy: "grip" }).groupBy).toBe("none");
+    // The results were only a table before resultsView
+    expect(parse({}).resultsView).toBe("table");
+    expect(parse({ resultsView: "compare" }).resultsView).toBe("compare");
+    expect(parse({ resultsView: "grid" }).resultsView).toBe("table");
+    expect(parse({ compareAxes: { rows: "attack", columns: "weapon" } }).compareAxes).toEqual({
+      rows: "attack",
+      columns: "weapon",
+    });
+    expect(parse({ compareAxes: { rows: "attack", columns: "attack" } }).compareAxes).toEqual(
+      defaultAppState.compareAxes,
+    );
+    expect(parse({ compareAxes: { rows: "grip", columns: "weapon" } }).compareAxes).toEqual(
+      defaultAppState.compareAxes,
+    );
   });
 
   it("converts an earlier version's critical damage rate to critical effects", () => {

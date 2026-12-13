@@ -144,6 +144,15 @@ describe("WebMCP tools", () => {
     expect(state().groupBy).toBe("weapon");
   });
 
+  it("switches the results to compare grids, taking only the views", async () => {
+    const { call, state } = setUp();
+    const { view } = await call("set_view", { view: { resultsView: "compare" } });
+    expect(view.resultsView).toBe("compare");
+    const { errors } = await call("set_view", { view: { resultsView: "grid" } });
+    expect(errors).toEqual(["resultsView should be one of table, compare"]);
+    expect(state().resultsView).toBe("compare");
+  });
+
   it("lists names set_scenario takes", async () => {
     const { call } = setUp();
     const { weapons } = await call("list_weapons", { type: "Katana", query: "moon" });

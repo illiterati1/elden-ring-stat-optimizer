@@ -18,6 +18,7 @@ import {
 import { defaultWeaponFilters, type WeaponFilters } from "./weaponFilters.ts";
 import { isPin, type Pin } from "./pins.ts";
 import { isGroupBy, type GroupBy } from "./rowGroups.ts";
+import { isCompareDim, isResultsView, type CompareDim, type ResultsView } from "./compareGrid.ts";
 import { ashAttack, fixedSkillsChoice, startingClasses } from "../engine/constants.ts";
 
 /** The least equip weight there can be with the Blue Dancer Charm on: the charm's own */
@@ -171,6 +172,10 @@ export interface AppState {
   readonly sortBy: SortBy;
   /** What the results table's rows are grouped by (a view setting, not part of share links) */
   readonly groupBy: GroupBy;
+  /** Whether the results show as the table or as compare grids (a view setting, like groupBy) */
+  readonly resultsView: ResultsView;
+  /** The choices the compare grids' rows and columns are, where the rows vary in them */
+  readonly compareAxes: { readonly rows: CompareDim; readonly columns: CompareDim };
   /**
    * Weapons (full names, including affinity) checked to be shown on the chart, and pinned rows (by
    * getPinChartKey)
@@ -330,6 +335,8 @@ export const defaultAppState: AppState = {
   weaponFilters: defaultWeaponFilters,
   sortBy: "total",
   groupBy: "none",
+  resultsView: "table",
+  compareAxes: { rows: "weapon", columns: "affinity" },
   chartWeapons: [],
   pins: [],
   chartRange: { min: null, max: null },
@@ -574,6 +581,15 @@ export function parseStoredAppState(json: string | null): AppState {
       // Sort columns can be removed between versions
       sortBy: isSortBy(stored.sortBy) ? stored.sortBy : defaultAppState.sortBy,
       groupBy: isGroupBy(stored.groupBy) ? stored.groupBy : defaultAppState.groupBy,
+      resultsView: isResultsView(stored.resultsView)
+        ? stored.resultsView
+        : defaultAppState.resultsView,
+      compareAxes:
+        isCompareDim(stored.compareAxes?.rows) &&
+        isCompareDim(stored.compareAxes?.columns) &&
+        stored.compareAxes.rows !== stored.compareAxes.columns
+          ? { rows: stored.compareAxes.rows, columns: stored.compareAxes.columns }
+          : defaultAppState.compareAxes,
     };
   } catch {
     return defaultAppState;
