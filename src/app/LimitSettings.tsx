@@ -10,7 +10,7 @@ import {
 } from "@mui/material";
 import NumberTextField from "./NumberTextField.tsx";
 import Section from "./Section.tsx";
-import DismissableNote from "./DismissableNote.tsx";
+import InfoButton from "./InfoButton.tsx";
 import type {
   AppState,
   LevelLimitMode,
@@ -28,8 +28,6 @@ interface Props {
   currentLevel: number;
   /** The planned stats' level, which leveling starts from */
   planLevel: number;
-  /** Alerts and notes the user closed */
-  closedAlerts: AppState["closedAlerts"];
   onChange: UpdateAppState;
 }
 
@@ -89,7 +87,6 @@ function LimitSettings({
   pointLabel,
   currentLevel,
   planLevel,
-  closedAlerts,
   onChange,
 }: Props) {
   const update = <K extends keyof LimitSettingsState>(
@@ -119,7 +116,23 @@ function LimitSettings({
   const levelMin = maxLevels.mode === "absolute" && planLevel > currentLevel ? planLevel : 0;
 
   return (
-    <Section id="limits" title="Stop leveling when">
+    <Section
+      id="limits"
+      title="Stop leveling when"
+      info={
+        <InfoButton label="About counting levels and potential">
+          <Typography variant="body2">
+            Additional levels are counted from your current or planned level, whichever is higher.
+            Runes are counted from your current level, including any needed to reach your planned
+            stats. Gains are averaged over stretches where a requirement takes several levels to
+            reach. Potential is 0% with each damage stat at the class&apos;s base, raised just
+            enough to meet the weapon&apos;s requirements (counting two handing and stat bonuses),
+            and 100% with 99 in each. Potential left per level is the potential still to gain
+            divided by the levels it takes to gain it.
+          </Typography>
+        </InfoButton>
+      }
+    >
       <Box
         display="grid"
         gridTemplateColumns="auto 1fr auto"
@@ -252,20 +265,6 @@ function LimitSettings({
           chart, and the minimum gain, target, and potential limits don&apos;t apply.
         </Typography>
       )}
-      <DismissableNote
-        id="levelingNote"
-        closedAlerts={closedAlerts}
-        onChange={onChange}
-        sx={{ mt: 1.5 }}
-      >
-        Additional levels are counted from your current or planned level, whichever is higher. Runes
-        are counted from your current level, including any needed to reach your planned stats. Gains
-        are averaged over stretches where a requirement takes several levels to reach. Potential is
-        0% with each damage stat at the class&apos;s base, raised just enough to meet the
-        weapon&apos;s requirements (counting two handing and stat bonuses), and 100% with 99 in
-        each. Potential left per level is the potential still to gain divided by the levels it takes
-        to gain it.
-      </DismissableNote>
     </Section>
   );
 }

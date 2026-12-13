@@ -10,7 +10,7 @@ import {
   Typography,
 } from "@mui/material";
 import Section from "./Section.tsx";
-import DismissableNote from "./DismissableNote.tsx";
+import InfoButton from "./InfoButton.tsx";
 import NumberTextField from "./NumberTextField.tsx";
 import {
   minEquipWeight,
@@ -45,8 +45,6 @@ interface Props {
   leftHandWeapon: string | null;
   /** Names of the weapons picked by name or type, for buffs only some weapons get */
   pickedWeapons: ReadonlySet<string>;
-  /** Alerts and notes the user closed */
-  closedAlerts: AppState["closedAlerts"];
   onChange: UpdateAppState;
 }
 
@@ -182,7 +180,6 @@ function BuffSettings({
   buffSetups,
   leftHandWeapon,
   pickedWeapons,
-  closedAlerts,
   onChange,
 }: Props) {
   const byKind = useMemo(() => groupBuffsByKind(buffs), [buffs]);
@@ -296,7 +293,22 @@ function BuffSettings({
   const selectedCatalyst = catalystOptions.find((weapon) => weapon.weaponName === catalyst) ?? null;
 
   return (
-    <Section id="buffs" title="Buffs">
+    <Section
+      id="buffs"
+      title="Buffs"
+      info={
+        <InfoButton label="About which attacks buffs apply to">
+          <Typography variant="body2">
+            Buffs that only apply to some attacks (e.g. the Axe Talisman&apos;s charged attacks)
+            only apply to the chosen attack&apos;s hits of that kind. Weapon buffs only apply to
+            buffable weapons, Ashes of War&apos;s to weapons that can take them, and unique
+            skills&apos; only to their own weapons. Status buildup from buffs adds to the
+            weapon&apos;s and scales the same way, e.g. poison, blood loss, and sleep with the
+            weapon&apos;s Arcane scaling.
+          </Typography>
+        </InfoButton>
+      }
+    >
       <Box display="grid" gap={1.5}>
         <BuffSetupPicker
           current={{
@@ -568,18 +580,6 @@ function BuffSettings({
           />
         )}
       </Box>
-      <DismissableNote
-        id="buffsNote"
-        closedAlerts={closedAlerts}
-        onChange={onChange}
-        sx={{ mt: 1 }}
-      >
-        Buffs that only apply to some attacks (e.g. the Axe Talisman&apos;s charged attacks) only
-        apply to the chosen attack&apos;s hits of that kind. Weapon buffs only apply to buffable
-        weapons, Ashes of War&apos;s to weapons that can take them, and unique skills&apos; only to
-        their own weapons. Status buildup from buffs adds to the weapon&apos;s and scales the same
-        way, e.g. poison, blood loss, and sleep with the weapon&apos;s Arcane scaling.
-      </DismissableNote>
     </Section>
   );
 }

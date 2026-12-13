@@ -4,7 +4,7 @@ import { allDamageTypes, allEnemyTypes, AttackPowerType, type EnemyType } from "
 import NumberTextField from "./NumberTextField.tsx";
 import EnemyPicker from "./EnemyPicker.tsx";
 import Section from "./Section.tsx";
-import DismissableNote from "./DismissableNote.tsx";
+import InfoButton from "./InfoButton.tsx";
 import {
   allPhysicalTypes,
   type AppState,
@@ -23,8 +23,6 @@ interface Props {
   enemyTypes: AppState["enemyTypes"];
   ngPlus: AppState["ngPlus"];
   radahnBeaten: AppState["radahnBeaten"];
-  /** Alerts and notes the user closed */
-  closedAlerts: AppState["closedAlerts"];
   onChange: UpdateAppState;
 }
 
@@ -62,7 +60,6 @@ function DefenseSettings({
   enemyTypes,
   ngPlus,
   radahnBeaten,
-  closedAlerts,
   onChange,
 }: Props) {
   // Editing defenses by hand means they no longer match the picked enemy. Every ancient dragon
@@ -79,7 +76,19 @@ function DefenseSettings({
     });
 
   return (
-    <Section id="enemy" title="Enemy">
+    <Section
+      id="enemy"
+      title="Enemy"
+      info={
+        <InfoButton label="About negation">
+          <Typography variant="body2">
+            Negative negation is a weakness. Each hit&apos;s physical damage type, from the attack
+            chosen in the Weapon panel, picks which physical negation applies. Doesn&apos;t apply to
+            spell scaling.
+          </Typography>
+        </InfoButton>
+      }
+    >
       <>
         <EnemyPicker
           enemyArea={enemyArea}
@@ -229,16 +238,6 @@ function DefenseSettings({
             ];
           })}
         </Box>
-        <DismissableNote
-          id="enemyNote"
-          closedAlerts={closedAlerts}
-          onChange={onChange}
-          sx={{ mt: 1.5 }}
-        >
-          Negative negation is a weakness. Each hit&apos;s physical damage type, from the attack
-          chosen in the Weapon panel, picks which physical negation applies. Doesn&apos;t apply to
-          spell scaling.
-        </DismissableNote>
       </>
     </Section>
   );

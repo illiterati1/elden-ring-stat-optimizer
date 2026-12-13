@@ -47,6 +47,7 @@ import useStableArray from "./useStableArray.ts";
 import useStableObject from "./useStableObject.ts";
 import CharacterSettings from "./CharacterSettings.tsx";
 import SaveImport from "./SaveImport.tsx";
+import InfoButton from "./InfoButton.tsx";
 import { toScenario } from "./scenario.ts";
 import { getScenarioLink, useScenarioLink } from "./scenarioLink.ts";
 import { useWebMcp } from "./webMcp.ts";
@@ -192,7 +193,6 @@ export default function App() {
     tooltipTimings,
     chainLimit,
     showRequirements,
-    closedAlerts,
     meetRequirements,
     onlyBuffable,
     weaponFilters,
@@ -242,7 +242,6 @@ export default function App() {
 
   const weapons = pageData?.weapons ?? noWeapons;
   const ammo = pageData?.ammo ?? noAmmo;
-  const closeAlert = (id: string) => updateAppState({ closedAlerts: [...closedAlerts, id] });
   const scadutreeBlessing = getScadutreeBlessing({
     enemyKey,
     enemyInRealmOfShadow,
@@ -1078,29 +1077,27 @@ export default function App() {
   const settings = (
     <Stack spacing={2}>
       {/* No save file to open on a phone or tablet */}
-      {!isMobile && (
-        <SaveImport
-          data={saveImportData}
-          selected={saveImportSelection}
+      {isMobile ? (
+        <CharacterSettings
+          startingClass={startingClass}
+          stats={stats}
+          plannedStats={plannedStats}
           onChange={updateAppState}
         />
+      ) : (
+        <SaveImport data={saveImportData} selected={saveImportSelection} onChange={updateAppState}>
+          {({ action, body }) => (
+            <CharacterSettings
+              startingClass={startingClass}
+              stats={stats}
+              plannedStats={plannedStats}
+              onChange={updateAppState}
+              saveAction={action}
+              saveStatus={body}
+            />
+          )}
+        </SaveImport>
       )}
-      <CharacterSettings
-        startingClass={startingClass}
-        stats={stats}
-        plannedStats={plannedStats}
-        onChange={updateAppState}
-      />
-      <LimitSettings
-        limits={limits}
-        fastMode={fastMode}
-        meetRequirements={meetRequirements}
-        pointLabel={pointLabel}
-        currentLevel={startLevel}
-        planLevel={planLevel}
-        closedAlerts={closedAlerts}
-        onChange={updateAppState}
-      />
       <BuildSettings
         upgradeLevels={upgradeLevels}
         grips={grips}
@@ -1141,13 +1138,16 @@ export default function App() {
         scadutreeBlessingFromEnemy={enemyKey != null && enemyInRealmOfShadow != null}
         onChange={updateAppState}
       />
-      <TimingSettings
-        showDps={savedShowDps}
-        spellScaling={spellScalingMode}
-        tooltipTimings={tooltipTimings}
-        chainLimit={chainLimit}
-        mounted={attacks.some((attackName) => mountedAttacks.has(attackName))}
-        closedAlerts={closedAlerts}
+      <DefenseSettings
+        defenses={defenses}
+        physicalNegation={physicalNegation}
+        enemyArea={enemyArea}
+        enemyKey={enemyKey}
+        enemyHp={enemyHp}
+        enemyStance={enemyStance}
+        enemyTypes={enemyTypes}
+        ngPlus={ngPlus}
+        radahnBeaten={radahnBeaten}
         onChange={updateAppState}
       />
       <BuffSettings
@@ -1166,31 +1166,25 @@ export default function App() {
             : null
         }
         pickedWeapons={pickedWeapons}
-        closedAlerts={closedAlerts}
         onChange={updateAppState}
       />
-      <DefenseSettings
-        defenses={defenses}
-        physicalNegation={physicalNegation}
-        enemyArea={enemyArea}
-        enemyKey={enemyKey}
-        enemyHp={enemyHp}
-        enemyStance={enemyStance}
-        enemyTypes={enemyTypes}
-        ngPlus={ngPlus}
-        radahnBeaten={radahnBeaten}
-        closedAlerts={closedAlerts}
+      <LimitSettings
+        limits={limits}
+        fastMode={fastMode}
+        meetRequirements={meetRequirements}
+        pointLabel={pointLabel}
+        currentLevel={startLevel}
+        planLevel={planLevel}
         onChange={updateAppState}
       />
-      {/* Brings back any alerts the user closed */}
-      <Button
-        size="small"
-        sx={{ alignSelf: "flex-start" }}
-        disabled={closedAlerts.length === 0}
-        onClick={() => updateAppState({ closedAlerts: [] })}
-      >
-        Show closed notes
-      </Button>
+      <TimingSettings
+        showDps={savedShowDps}
+        spellScaling={spellScalingMode}
+        tooltipTimings={tooltipTimings}
+        chainLimit={chainLimit}
+        mounted={attacks.some((attackName) => mountedAttacks.has(attackName))}
+        onChange={updateAppState}
+      />
     </Stack>
   );
 
@@ -1315,10 +1309,24 @@ export default function App() {
           onClose={() => setLinkCopied(false)}
           message="Link copied"
         />
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-          Enter your current stats and the weapons you're considering to see where your next levels
-          should go. Patch 1.17.2.
-        </Typography>
+        <Box display="flex" alignItems="center" sx={{ mb: 1.5 }}>
+          <Typography variant="body2" color="text.secondary">
+            Enter your current stats and the weapons you're considering to see where your next
+            levels should go. Patch 1.17.2.
+          </Typography>
+          <InfoButton label="About the levels and attack names">
+            <Typography variant="body2">
+              The best allocation at each level is found separately, so levels don&apos;t
+              necessarily build on each other: one more level can move points between stats rather
+              than just adding one. A level can also have several allocations with the same best
+              value, of which only one is shown.
+            </Typography>
+            <Typography variant="body2" sx={{ mt: 1 }}>
+              For mouse &amp; keyboard players: R1 is light attack, R2 is heavy attack, L1 is left
+              hand or powerstance attack, and L2 is weapon skill.
+            </Typography>
+          </InfoButton>
+        </Box>
         {link.errors.length > 0 && (
           <Alert severity="warning" onClose={link.dismissErrors} sx={{ mb: 3 }}>
             Some of the link&apos;s settings couldn&apos;t be read, so they were left out or kept at
@@ -1330,18 +1338,6 @@ export default function App() {
             </ul>
           </Alert>
         )}
-        {!closedAlerts.includes("levels") && (
-          <Alert severity="warning" onClose={() => closeAlert("levels")} sx={{ mb: 3 }}>
-            The best allocation at each level is found separately, so levels don&apos;t necessarily
-            build on each other: one more level can move points between stats rather than just
-            adding one. A level can also have several allocations with the same best value, of which
-            only one is shown.
-            <Box sx={{ mt: 1 }}>
-              For mouse &amp; keyboard players: R1 is light attack, R2 is heavy attack, L1 is left
-              hand or powerstance attack, and L2 is weapon skill.
-            </Box>
-          </Alert>
-        )}
 
         <Box
           sx={{
@@ -1351,7 +1347,23 @@ export default function App() {
             alignItems: "start",
           }}
         >
-          {!touch && settings}
+          {!touch && (
+            // Scrolls on its own beside the results when they're side by side
+            <Box
+              sx={{
+                minWidth: 0,
+                position: { lg: "sticky" },
+                top: { lg: 0 },
+                maxHeight: { lg: "100vh" },
+                overflowY: { lg: "auto" },
+                // Room for the panels' borders and the scrollbar
+                p: { lg: "2px" },
+                mx: { lg: "-2px" },
+              }}
+            >
+              {settings}
+            </Box>
+          )}
 
           <Stack spacing={2} sx={{ minWidth: 0 }}>
             {error ? (
