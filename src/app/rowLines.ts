@@ -97,3 +97,9 @@ export function useChartToggle(chartWeapons: AppState["chartWeapons"], onChange:
   );
   return { onToggleChart, chartFull: chartWeapons.length >= maxSeries };
 }
+
+/** The state both views of the results share, so it stays when the screen crosses the breakpoint */
+export interface ResultsViewState {
+  rows: ReturnType<typeof useRowLines>;
+  expanded: ReturnType<typeof useToggleSet>;
+}

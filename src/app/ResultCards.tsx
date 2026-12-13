@@ -21,7 +21,7 @@ import { getPinChartKey, type FrozenPin, type Pin } from "./pins.ts";
 import { colors } from "./theme.ts";
 import { countRender } from "./perfProbe.ts";
 import type { RowParts } from "./rowColumns.ts";
-import { useChartToggle, useRowLines, useToggleSet } from "./rowLines.ts";
+import { useChartToggle } from "./rowLines.ts";
 import {
   AssumeIcon,
   AttackHits,
@@ -31,6 +31,8 @@ import {
   ResultValue,
   RowLimitBar,
   RowPinCell,
+  SnowflakeIcon,
+  frozenTooltip,
   levelingDetailId,
   oneOffNote,
   pinHoverSx,
@@ -92,8 +94,6 @@ interface CardProps extends RowAttack {
   assumeResult?: BuildResult;
   assumePlanStats?: Stats;
   options: CardOptions;
-  /** The leveling path shown when the card is open, if it has one */
-  detail?: React.ReactNode;
 }
 
 const assumedSx: SxProps<Theme> = {
@@ -130,7 +130,6 @@ const ResultCard = memo(function ResultCard({
   assumeResult,
   assumePlanStats,
   options,
-  detail,
 }: CardProps) {
   countRender("ResultCard");
   const { groupBy, fields: fieldOptions } = options;
@@ -185,6 +184,18 @@ const ResultCard = memo(function ResultCard({
       >
         <Box sx={{ flex: 1, minWidth: 0, py: 1 }}>
           <Box sx={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", columnGap: 1.5 }}>
+            {frozen && (
+              <LazyTooltip
+                title={pinned.settingLines ? frozenTooltip(pinned.settingLines) : "Frozen pin"}
+              >
+                <SnowflakeIcon
+                  role="img"
+                  aria-label="Frozen: keeps the values it was pinned with"
+                  color="info"
+                  sx={{ fontSize: 16, alignSelf: "center" }}
+                />
+              </LazyTooltip>
+            )}
             <Typography component="span" sx={{ fontWeight: 600, ...weaponSx }}>
               {result.url ? (
                 <Link href={result.url} target="_blank" rel="noopener noreferrer" color="inherit">
@@ -383,7 +394,15 @@ const ResultCard = memo(function ResultCard({
               />
             )}
           </Box>
-          {detail}
+          <LevelingDetail
+            id={levelingDetailId(assumeKey)}
+            result={result}
+            block
+            startAttributes={startAttributes}
+            showDps={showDps}
+            fastMode={frozen ? !!frozen.settings.fastMode : options.chartDisabled}
+            valueLabel={options.valueLabel.replace(/ \(.*/, "")}
+          />
         </>
       )}
     </Box>
@@ -464,19 +483,16 @@ function ResultCards({
   groupBy,
   onAssumeStats,
   onChange,
+  viewState,
 }: ResultsTableProps) {
   countRender("ResultCards");
-  const { lines, rowCount, shownRowCount, rowLimit, showRows, onToggleGroup } = useRowLines(
-    sorted,
-    groupBy,
-    rowParts,
-  );
+  const { lines, rowCount, shownRowCount, rowLimit, showRows, onToggleGroup } = viewState.rows;
   const { showLevel, showStoppedBy } = useMemo(() => {
     const shared = sharedOutcome([...pinnedRows.map((row) => row.result), ...sorted]);
     return { showLevel: shared.finalLevel == null, showStoppedBy: shared.reason == null };
   }, [pinnedRows, sorted]);
   const { onToggleChart, chartFull } = useChartToggle(chartWeapons, onChange);
-  const [expandedKeys, onToggleExpand] = useToggleSet();
+  const [expandedKeys, onToggleExpand] = viewState.expanded;
   // The column header leaves out the attack, e.g. "Total damage" rather than "Total damage (R1)"
   const headerLabel = valueLabel.replace(/ \(.*/, "");
   const fieldOptions = useMemo<CardFieldOptions>(
@@ -578,21 +594,6 @@ function ResultCards({
   );
   const sortOption = sortOptions.find((option) => option.value === sortBy);
   const flipped = (sortOption?.defaultDirection === "asc") !== reverse;
-  /** @param frozen a frozen pin's settings, which its result was worked out with */
-  const detail = (result: BuildResult, key: string, start: Attributes, frozen?: FrozenPin) =>
-    expandedKeys.has(key) &&
-    result.applicable && (
-      <LevelingDetail
-        id={levelingDetailId(key)}
-        result={result}
-        block
-        startAttributes={start}
-        showDps={showDps}
-        fastMode={frozen ? !!frozen.settings.fastMode : chartDisabled}
-        valueLabel={headerLabel}
-      />
-    );
-
   return (
     <Paper>
       <Box
@@ -653,7 +654,7 @@ function ResultCards({
           </Button>
         )}
       </Box>
-      <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
+      <Box component="ul" role="list" aria-label="Results" sx={{ listStyle: "none", m: 0, p: 0 }}>
         {pinnedRows.flatMap((pinned, i) => {
           const key = `pin:${pinned.pin.id}`;
           return [
@@ -679,7 +680,6 @@ function ResultCards({
               assumeResult={pinned.assumeResult}
               assumePlanStats={pinned.assumePlanStats}
               options={options}
-              detail={detail(pinned.result, key, pinned.startAttributes, pinned.pin.frozen)}
             />,
           ];
         })}
@@ -733,7 +733,6 @@ function ResultCards({
               assumeResult={assumeSources?.get(key)}
               assumePlanStats={assumeSources && assumePlanStats}
               options={options}
-              detail={detail(result, key, startAttributes)}
             />
           );
         })}
@@ -742,6 +741,7 @@ function ResultCards({
         shownRowCount={shownRowCount}
         rowCount={rowCount}
         rowLimit={rowLimit}
+        buttonSx={{ minHeight: touchSize }}
         onShow={showRows}
         showAll={() => showRows(sorted.length)}
       />

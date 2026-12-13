@@ -56,7 +56,7 @@ import { formatHit, formatSeconds, formatValue } from "./hitsText.ts";
 import { getAttackSteps } from "./workerPool.ts";
 import LevelingDetail from "./LevelingDetail.tsx";
 import type { GroupBy } from "./rowGroups.ts";
-import { useChartToggle, useRowLines, useToggleSet, rowLimitStep } from "./rowLines.ts";
+import { useChartToggle, rowLimitStep, type ResultsViewState } from "./rowLines.ts";
 import {
   formatAttacksToBreak,
   formatDamagePerStamina,
@@ -178,7 +178,7 @@ export const levelingDetailId = (key: string) => `leveling-path-${encodeURICompo
 const expandButtonSx = { p: 0.25, mr: 0.25 };
 
 /** A frozen pin's settings, the ones different now highlighted */
-function frozenTooltip(lines: PinSettingLine[]) {
+export function frozenTooltip(lines: PinSettingLine[]) {
   return (
     <Box>
       <Box sx={{ mb: 0.5 }}>Frozen with these settings (highlighted: different now)</Box>
@@ -193,6 +193,8 @@ function frozenTooltip(lines: PinSettingLine[]) {
 }
 
 export interface ResultsTableProps {
+  /** The state shared with the card view (see ResultsView) */
+  viewState: ResultsViewState;
   /** Results, already sorted */
   results: BuildResult[];
   /** Pinned rows, already sorted, shown first */
@@ -1647,7 +1649,10 @@ export function RowLimitBar({
   rowLimit,
   onShow,
   showAll,
+  buttonSx,
 }: {
+  /** For larger touch targets */
+  buttonSx?: SxProps<Theme>;
   shownRowCount: number;
   rowCount: number;
   rowLimit: number;
@@ -1671,11 +1676,11 @@ export function RowLimitBar({
       <Typography variant="body2" color="text.secondary" sx={{ mr: "auto" }}>
         Showing the first {shownRowCount.toLocaleString()} of {rowCount.toLocaleString()} rows
       </Typography>
-      <Button size="small" onClick={() => onShow(rowLimit + rowLimitStep)}>
+      <Button size="small" sx={buttonSx} onClick={() => onShow(rowLimit + rowLimitStep)}>
         Show {Math.min(rowLimitStep, rowCount - rowLimit).toLocaleString()} more
       </Button>
       <Tooltip describeChild title="Many rows can make the page slow or run out of memory">
-        <Button size="small" color="inherit" onClick={() => showAll()}>
+        <Button size="small" color="inherit" sx={buttonSx} onClick={() => showAll()}>
           Show all
         </Button>
       </Tooltip>
@@ -1722,14 +1727,11 @@ function ResultsTable({
   groupBy,
   onAssumeStats,
   onChange,
+  viewState,
 }: ResultsTableProps) {
   countRender("ResultsTable");
   const stickyHead = useStickyHead();
-  const { lines, rowCount, shownRowCount, rowLimit, showRows, onToggleGroup } = useRowLines(
-    sorted,
-    groupBy,
-    rowParts,
-  );
+  const { lines, rowCount, shownRowCount, rowLimit, showRows, onToggleGroup } = viewState.rows;
   // Level and the reason for stopping only get columns when rows differ in them (otherwise the
   // page above the table can say it once). All results count, not just the first rowLimit shown,
   // so "Show more" never brings a column back, and the page above the table can make the same check
@@ -1774,7 +1776,7 @@ function ResultsTable({
 
   const { onToggleChart, chartFull } = useChartToggle(chartWeapons, onChange);
   // Rows whose leveling path is open, by their assume key (not saved)
-  const [expandedKeys, onToggleExpand] = useToggleSet();
+  const [expandedKeys, onToggleExpand] = viewState.expanded;
   // The same for every row, so a row only renders again when its own props change
   const rowOptions = useMemo<RowTableOptions>(
     () => ({
@@ -1908,7 +1910,12 @@ function ResultsTable({
         <TableCell rowSpan={headerRows} padding="none">
           {pinnedRows.length > 0 ? (
             <Tooltip title="Unpin all">
-              <IconButton size="small" sx={pinButtonSx} onClick={pinActions.unpinAll}>
+              <IconButton
+                size="small"
+                sx={pinButtonSx}
+                aria-label="Unpin all"
+                onClick={pinActions.unpinAll}
+              >
                 <PinIcon fontSize="small" />
               </IconButton>
             </Tooltip>
