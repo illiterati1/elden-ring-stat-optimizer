@@ -65,7 +65,7 @@ import GroupByControl from "./GroupByControl.tsx";
 import type { GroupBy } from "./rowGroups.ts";
 import CompareView from "./CompareView.tsx";
 import ResultsViewControl from "./ResultsViewControl.tsx";
-import { attackLabels, getVaryingDims } from "./compareGrid.ts";
+import { attackLabels, getCompareDims } from "./compareGrid.ts";
 import RunProgressBar from "./RunProgressBar.tsx";
 import {
   describePinSettings,
@@ -1356,7 +1356,7 @@ export default function App() {
     }));
   }, [sortedResults, rowParts, attackKeys, showDps]);
   const compareDims = useMemo(() => {
-    const dims = getVaryingDims(compareItems);
+    const dims = getCompareDims(compareItems);
     return dims.length >= 2 ? dims : [];
   }, [compareItems]);
   const compareShown = savedResultsView === "compare" && compareDims.length > 0;

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   attackLabels,
   getCompareAxes,
+  getCompareDims,
   getVaryingDims,
+  isDetermined,
   isResultsView,
   pivotCompare,
   shadeAlpha,
@@ -222,5 +224,37 @@ describe("attackLabels", () => {
         ["Unsheathe|2H", "2H\u00a0Unsheathe"],
       ]),
     );
+  });
+});
+
+describe("getCompareDims", () => {
+  // Rivers of Blood is somber (+10) and Unique: its upgrade and affinity go with the weapon
+  const items = ["R1", "R2"].flatMap((attack) => [
+    ...["Uchi", "Long"].flatMap((weapon) =>
+      ["Keen", "Heavy"].map((affinity) => item(weapon, affinity, attack, 1)),
+    ),
+    item("Rivers", "Unique", attack, 1, "+10"),
+  ]);
+
+  it("checks whether one choice determines another", () => {
+    expect(isDetermined(items, "upgrade", "weapon")).toBe(true);
+    expect(isDetermined(items, "affinity", "weapon")).toBe(false);
+    expect(isDetermined(items, "weapon", "upgrade")).toBe(false);
+    expect(isDetermined(items, "attack", "affinity")).toBe(false);
+  });
+
+  it("leaves out a choice another determines", () => {
+    expect(getVaryingDims(items)).toEqual(["weapon", "affinity", "upgrade", "attack"]);
+    expect(getCompareDims(items)).toEqual(["weapon", "affinity", "attack"]);
+  });
+
+  it("keeps an upgrade that varies within a weapon", () => {
+    const levels = [item("Uchi", "Keen", "R1", 1, "+24"), ...items];
+    expect(getCompareDims(levels)).toEqual(["weapon", "affinity", "upgrade", "attack"]);
+  });
+
+  it("of two choices that determine each other, keeps the preferred", () => {
+    const pair = [item("Uchi", "Keen", "R1", 1), item("Rivers", "Unique", "R1", 1, "+10")];
+    expect(getCompareDims(pair)).toEqual(["weapon"]);
   });
 });

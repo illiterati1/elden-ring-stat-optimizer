@@ -212,3 +212,36 @@ export function attackLabels(attackKeys: readonly string[]) {
     }),
   );
 }
+
+/**
+ * @returns whether each value of one choice goes with only one value of another (e.g. each weapon
+ * has one upgrade level when only a somber weapon's differs)
+ */
+export function isDetermined(
+  items: readonly Pick<CompareItem<unknown>, "parts">[],
+  dim: CompareDim,
+  by: CompareDim,
+) {
+  const seen = new Map<string, string>();
+  for (const { parts } of items) {
+    const value = seen.get(parts[by]);
+    if (value === undefined) seen.set(parts[by], parts[dim]);
+    else if (value !== parts[dim]) return false;
+  }
+  return true;
+}
+
+/**
+ * The choices the grids can lay out: the ones the items differ in, less any that another of them
+ * determines (it would only split the grid into panels that each hold some of its rows). The least
+ * preferred go first, so of two choices that determine each other the other stays.
+ */
+export function getCompareDims(items: readonly Pick<CompareItem<unknown>, "parts">[]) {
+  const dims = getVaryingDims(items);
+  for (const dim of [...rowPreference].reverse()) {
+    if (dims.includes(dim) && dims.some((by) => by !== dim && isDetermined(items, dim, by))) {
+      dims.splice(dims.indexOf(dim), 1);
+    }
+  }
+  return dims;
+}
