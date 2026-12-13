@@ -67,12 +67,20 @@ export function CloseIcon() {
   );
 }
 
-/** A dotted underline marking values with more details */
-export const tooltipCueSx = {
+/** The dotted underline marking values with more details, drawn where the pointer or focus is */
+export const tooltipCueUnderline = {
   textDecoration: "underline dotted",
   textDecorationColor: colors.textSecondary,
   textUnderlineOffset: "3px",
+};
+
+/**
+ * Marks values with more details: no underline at rest (a table full of them is noisy), a dotted
+ * one across a row under the pointer or when the value has focus
+ */
+export const tooltipCueSx = {
   cursor: "help",
+  "tr:hover > td &, &:focus-visible, tr:focus-within > td &": tooltipCueUnderline,
 };
 
 /** The background of tooltips and the details drawer, for anything drawn over their content */

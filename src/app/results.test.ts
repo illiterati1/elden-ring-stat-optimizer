@@ -171,6 +171,31 @@ describe("sortResults", () => {
     expect(names(sortResults(results, "name", true))[0]).toBe("Uchigatana +10");
   });
 
+  it("sorts names by the weapon without its affinity, from the game data when given", () => {
+    const results = [
+      result("Heavy Crossbow", { row: { id: "1", name: "Heavy Crossbow +25" } }),
+      result("Keen Claymore", { row: { id: "2", name: "Keen Claymore +25" } }),
+    ];
+    // (without the game data, "Heavy" reads as an affinity: Crossbow sorts after Claymore)
+    expect(names(sortResults(results, "name", false))).toEqual([
+      "Keen Claymore +25",
+      "Heavy Crossbow +25",
+    ]);
+    const base = new Map([
+      ["Heavy Crossbow", "Heavy Crossbow"],
+      ["Keen Claymore", "Claymore"],
+    ]);
+    expect(names(sortResults(results, "name", false, false, (name) => base.get(name)))).toEqual([
+      "Keen Claymore +25",
+      "Heavy Crossbow +25",
+    ]);
+    base.set("Keen Claymore", "Keen Claymore");
+    expect(names(sortResults(results, "name", false, false, (name) => base.get(name)))).toEqual([
+      "Heavy Crossbow +25",
+      "Keen Claymore +25",
+    ]);
+  });
+
   it("puts the lowest level, stamina, and requirement first, unknown stamina last", () => {
     const results = [
       result("a", { finalLevel: 80, attackStamina: 20, requirements: { str: 30 } }),

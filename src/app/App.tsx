@@ -55,8 +55,9 @@ import TimingSettings from "./TimingSettings.tsx";
 import LimitSettings from "./LimitSettings.tsx";
 import DefenseSettings from "./DefenseSettings.tsx";
 import WeaponPicker from "./WeaponPicker.tsx";
+import { splitRowName, withoutGrip, type RowParts } from "./rowColumns.ts";
 import Assumptions from "./Assumptions.tsx";
-import { getAssumptions, type RowAssumption } from "./assumptions.ts";
+import { getAssumptions, getChoiceColumns, type RowAssumption } from "./assumptions.ts";
 import { openSection, type SectionId } from "./Section.tsx";
 import ResultsTable, { type PinnedRow } from "./ResultsTable.tsx";
 import RunProgressBar from "./RunProgressBar.tsx";
@@ -95,6 +96,7 @@ import {
 } from "./results.ts";
 import { defaultWeaponFilters } from "./weaponFilters.ts";
 import {
+  affinityOptions,
   compareWeaponTypes,
   damageTypeLabels,
   objectiveOptions,
@@ -803,6 +805,7 @@ export default function App() {
         effectiveSortBy,
         effectiveReverse,
         !sortHidden && showDps,
+        (weaponName) => findPinWeapon(weaponName)?.weaponName,
       ).map((result) => byResult.get(result)!),
       ...shownRows.filter((row) => !row.result.curve),
     ];
@@ -1201,7 +1204,17 @@ export default function App() {
     () => new Map(requests.flatMap((request) => (request.row ? [[request.row.id, request]] : []))),
     [requests],
   );
-  const assumptions = useMemo(() => {
+  const rowPartsCache = useRef(new Map<string, RowParts>());
+  const { assumptions, rowParts, choiceColumns } = useMemo(() => {
+    const parts = new Map<BuildResult, RowParts>();
+    // (the same object for the same parts, so rows that didn't change don't render again)
+    const cachedParts = (rowPart: RowParts) => {
+      const key = JSON.stringify(rowPart);
+      const cached = rowPartsCache.current.get(key);
+      if (cached) return cached;
+      rowPartsCache.current.set(key, rowPart);
+      return rowPart;
+    };
     const weaponsByName = new Map<string, Weapon | undefined>();
     const shownLevel = (weaponName: string, regularLevel: number) => {
       if (!weaponsByName.has(weaponName)) weaponsByName.set(weaponName, findPinWeapon(weaponName));
@@ -1211,18 +1224,32 @@ export default function App() {
     };
     const describe = (
       result: BuildResult,
+      name: string,
       request: BuildRequest | undefined,
       settings: PinSettings,
       choice: { attack: string; ashOfWar: string } | undefined,
     ): RowAssumption => {
       const { applicable, finalLevel, levels, reason } = result;
+      if (!weaponsByName.has(result.weaponName)) {
+        weaponsByName.set(result.weaponName, findPinWeapon(result.weaponName));
+      }
+      const affinityId = weaponsByName.get(result.weaponName)?.affinityId;
+      const rowPart = splitRowName(
+        name,
+        affinityId != null ? affinityOptions.get(affinityId)?.text : undefined,
+        labelSeparator,
+      );
+      parts.set(result, cachedParts(rowPart));
       if (!applicable || !request || !choice) {
         return { applicable: false, finalLevel, levels, reason };
       }
       const attackActive = settings.objective !== "spellScaling";
       const label =
         choice.attack === ashAttack
-          ? result.skillVariant?.label ?? result.fixedSkill ?? ashLabels.get(choice.ashOfWar)
+          ? result.skillVariant?.label ??
+            result.fixedSkill ??
+            ashLabels.get(choice.ashOfWar) ??
+            "Skill"
           : choice.attack;
       const isChain = choice.attack !== ashAttack && chainAttacks.has(choice.attack);
       return {
@@ -1230,6 +1257,9 @@ export default function App() {
         finalLevel,
         levels,
         reason,
+        affinity: rowPart.affinity,
+        // (with the grip the row really has, not as its label says it)
+        attackColumn: `${withoutGrip(rowPart.attack)}|${request.twoHanding ? 2 : 1}H`,
         planLevel: request.startLevel,
         startLevel: request.currentLevel ?? request.startLevel,
         attack: attackActive && label ? label + (isChain ? " chain" : "") : undefined,
@@ -1251,19 +1281,31 @@ export default function App() {
         },
       };
     };
-    return getAssumptions([
-      ...pinnedRows.map(({ pin, result }) =>
-        describe(result, pinRequests.get(pin.id), pin.frozen?.settings ?? pinResultSettings, pin),
+    const rows = [
+      ...pinnedRows.map(({ pin, result, name }) =>
+        describe(
+          result,
+          name,
+          pinRequests.get(pin.id),
+          pin.frozen?.settings ?? pinResultSettings,
+          pin,
+        ),
       ),
       ...sortedResults.map((result) =>
         describe(
           result,
+          result.row?.name ?? result.weaponName,
           result.row ? liveRequestsByRowId.get(result.row.id) : undefined,
           currentPinSettings,
           result.row ? parseRowKey(result.row.id) : undefined,
         ),
       ),
-    ]);
+    ];
+    return {
+      assumptions: getAssumptions(rows),
+      rowParts: parts,
+      choiceColumns: getChoiceColumns(rows),
+    };
   }, [
     pinnedRows,
     sortedResults,
@@ -1440,6 +1482,8 @@ export default function App() {
                           attacks.every((attackName) => oneOffAttacks.has(attackName))
                         }
                         rowAttacks={rowAttacks}
+                        rowParts={rowParts}
+                        choiceColumns={choiceColumns}
                         showRequirements={showRequirements}
                         sortBy={sortBy}
                         reverse={reverse}

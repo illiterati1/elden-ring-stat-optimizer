@@ -43,6 +43,10 @@ export interface RowAssumption {
   planLevel?: number;
   /** The level of the character's current stats */
   startLevel?: number;
+  /** The affinity ("Keen"), "–" if the weapon has none */
+  affinity?: string;
+  /** The attack column's text: the attack with its grip if the name has it (empty if none) */
+  attackColumn?: string;
   /** The row's attack or skill, e.g. "R1 chain", if the objective has one */
   attack?: string;
   /** How a chain's steps are combined; null if the attack isn't a chain */
@@ -128,6 +132,10 @@ export function getAssumptions(allRows: readonly RowAssumption[]): Segment[][] {
   if (first.length) first.push({ text: "." });
 
   const items: Segment[][] = [];
+  const affinity = shared(rows, (row) => row.affinity);
+  // (Standard goes unsaid: it is what a weapon is without an affinity)
+  if (affinity != null && affinity !== "–" && affinity !== "Standard")
+    items.push([value(`${affinity} affinity`, "weapon")]);
   const attack = shared(rows, (row) => row.attack);
   if (attack != null) items.push([value(attack, "weapon")]);
   const chain = shared(rows, (row) => row.chain ?? undefined);
@@ -173,4 +181,19 @@ export function getAssumptions(allRows: readonly RowAssumption[]): Segment[][] {
       { ...start, text: start.text[0].toUpperCase() + start.text.slice(1) },
       ...rest,
     ]);
+}
+
+/**
+ * Which of the choice columns the rows need: one only appears if the applicable rows differ in it,
+ * the same rows and values the sentence tells when they don't
+ */
+export function getChoiceColumns(allRows: readonly RowAssumption[]) {
+  const rows = allRows.filter((row) => row.applicable);
+  const differ = (pick: (row: RowAssumption) => unknown) =>
+    new Set(rows.map((row) => JSON.stringify(pick(row)))).size > 1;
+  return {
+    affinity: differ((row) => row.affinity),
+    upgrade: differ((row) => row.upgradeLevel),
+    attack: differ((row) => row.attackColumn),
+  };
 }

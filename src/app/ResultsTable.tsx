@@ -51,8 +51,9 @@ import {
   sharedOutcome,
 } from "./results.ts";
 import { statusSortBy } from "./useAppState.ts";
+import type { RowParts } from "./rowColumns.ts";
 import BreakdownTable from "./BreakdownTable.tsx";
-import Details, { detailsBackground, tooltipCueSx } from "./Details.tsx";
+import Details, { detailsBackground, tooltipCueSx, tooltipCueUnderline } from "./Details.tsx";
 import type { AppState, SortBy, TooltipTimings, UpdateAppState } from "./useAppState.ts";
 import LazyTooltip from "./LazyTooltip.tsx";
 import { maxSeries } from "./ValueChart.tsx";
@@ -238,6 +239,10 @@ interface Props {
    * (oneOffAttacks): its values per second only count the attack itself, not setting it up again
    */
   oneOffAttack: boolean;
+  /** Each row's name split into its choices (by result) */
+  rowParts: ReadonlyMap<BuildResult, RowParts>;
+  /** Which of the choice columns to show: those the rows differ in */
+  choiceColumns: { affinity: boolean; upgrade: boolean; attack: boolean };
   /** Each result's attack */
   rowAttacks: ReadonlyMap<BuildResult, RowAttack>;
   sortBy: AppState["sortBy"];
@@ -794,6 +799,10 @@ interface RowTableOptions {
   showPotential: boolean;
   showNoRespec: boolean;
   showDps: boolean;
+  /** The choice columns shown: affinity, upgrade level, and attack or skill */
+  showAffinity: boolean;
+  showUpgrade: boolean;
+  showAttack: boolean;
   /** Show each row's final level (the rows differ in it) */
   showLevel: boolean;
   /** Show why each row stopped leveling (the rows differ in it) */
@@ -807,6 +816,8 @@ interface ResultRowProps extends RowAttack {
   result: BuildResult;
   /** The weapon's name, with its attack for a pinned row */
   name: string;
+  /** The name split into its choices */
+  parts?: RowParts;
   chartKey: string;
   /** Shown on the chart */
   charted: boolean;
@@ -1048,6 +1059,7 @@ const dimmedRowSx = { ...pinHoverSx, opacity: 0.55 };
 const ResultRow = memo(function ResultRow({
   result,
   name,
+  parts,
   chartKey,
   charted,
   chartFull,
@@ -1083,6 +1095,9 @@ const ResultRow = memo(function ResultRow({
     showPotential,
     showNoRespec,
     showDps,
+    showAffinity,
+    showUpgrade,
+    showAttack,
     showLevel,
     showStoppedBy,
   } = options;
@@ -1123,15 +1138,24 @@ const ResultRow = memo(function ResultRow({
           <RowPinCell result={result} pin={pin} pinActions={options.pinActions} />
         )}
       </TableCell>
-      <TableCell>
+      <TableCell sx={{ whiteSpace: "nowrap" }}>
         {result.url ? (
           <Link href={result.url} target="_blank" rel="noopener noreferrer" color="inherit">
-            <RowName name={name} />
+            {result.applicable && parts ? parts.weapon : <RowName name={name} />}
           </Link>
+        ) : result.applicable && parts ? (
+          parts.weapon
         ) : (
           <RowName name={name} />
         )}
       </TableCell>
+      {result.applicable && parts && (
+        <>
+          {showAffinity && <TableCell sx={{ whiteSpace: "nowrap" }}>{parts.affinity}</TableCell>}
+          {showUpgrade && <TableCell sx={{ whiteSpace: "nowrap" }}>{parts.upgrade}</TableCell>}
+          {showAttack && <TableCell sx={{ whiteSpace: "nowrap" }}>{parts.attack}</TableCell>}
+        </>
+      )}
       {result.applicable ? (
         <>
           <TableCell
@@ -1386,7 +1410,11 @@ const ResultRow = memo(function ResultRow({
                 // Mark values that count as something else, e.g. two handed Strength
                 sx={
                   effective !== leveled
-                    ? { textDecoration: "underline dotted", textUnderlineOffset: 3 }
+                    ? {
+                        cursor: "help",
+                        "tr:hover > td &, &:focus-visible, tr:focus-within > td &":
+                          tooltipCueUnderline,
+                      }
                     : undefined
                 }
               >
@@ -1459,6 +1487,9 @@ const ResultRow = memo(function ResultRow({
         <TableCell
           colSpan={
             2 +
+            +showAffinity +
+            +showUpgrade +
+            +showAttack +
             +showLevel +
             +showStoppedBy +
             statusColumns.length +
@@ -1521,6 +1552,8 @@ function ResultsTable({
   showDps,
   oneOffAttack,
   rowAttacks,
+  rowParts,
+  choiceColumns,
   sortBy,
   reverse,
   onAssumeStats,
@@ -1537,6 +1570,9 @@ function ResultsTable({
   // Level and the reason for stopping only get columns when rows differ in them (otherwise the
   // page above the table can say it once). All results count, not just the first rowLimit shown,
   // so "Show more" never brings a column back, and the page above the table can make the same check
+  const showAffinity = choiceColumns.affinity;
+  const showUpgrade = choiceColumns.upgrade;
+  const showAttack = choiceColumns.attack;
   const { showLevel, showStoppedBy } = useMemo(() => {
     const shared = sharedOutcome([...pinnedRows.map((row) => row.result), ...sorted]);
     return { showLevel: shared.finalLevel == null, showStoppedBy: shared.reason == null };
@@ -1609,6 +1645,9 @@ function ResultsTable({
       showPotential,
       showNoRespec,
       showDps,
+      showAffinity,
+      showUpgrade,
+      showAttack,
       showLevel,
       showStoppedBy,
       pinActions,
@@ -1632,6 +1671,9 @@ function ResultsTable({
       showPotential,
       showNoRespec,
       showDps,
+      showAffinity,
+      showUpgrade,
+      showAttack,
       showLevel,
       showStoppedBy,
       pinActions,
@@ -1708,6 +1750,9 @@ function ResultsTable({
           )}
         </TableCell>
         <TableCell rowSpan={headerRows}>{sortLabel("name", "Weapon", "asc")}</TableCell>
+        {showAffinity && <TableCell rowSpan={headerRows}>Affinity</TableCell>}
+        {showUpgrade && <TableCell rowSpan={headerRows}>Upgrade</TableCell>}
+        {showAttack && <TableCell rowSpan={headerRows}>Attack</TableCell>}
         <TableCell rowSpan={headerRows} align="right">
           {showDps ? (
             <Tooltip
@@ -1907,6 +1952,7 @@ function ResultsTable({
                 key={pinned.pin.id}
                 result={pinned.result}
                 name={pinned.name}
+                parts={rowParts.get(pinned.result)}
                 chartKey={pinned.chartKey}
                 charted={chartWeapons.includes(pinned.chartKey)}
                 chartFull={chartFull}
@@ -1936,6 +1982,7 @@ function ResultsTable({
                   key={key}
                   result={result}
                   name={result.row?.name ?? result.weaponName}
+                  parts={rowParts.get(result)}
                   chartKey={chartKey}
                   charted={chartWeapons.includes(chartKey)}
                   chartFull={chartFull}

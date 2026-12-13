@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getAssumptions, type RowAssumption } from "./assumptions.ts";
+import { getAssumptions, getChoiceColumns, type RowAssumption } from "./assumptions.ts";
 
 const row = (overrides: Partial<RowAssumption> = {}): RowAssumption => ({
   applicable: true,
@@ -12,6 +12,8 @@ const row = (overrides: Partial<RowAssumption> = {}): RowAssumption => ({
   chain: { sum: false, weight: 0.5 },
   twoHanding: false,
   upgradeLevel: 25,
+  affinity: "–",
+  attackColumn: "R1",
   buffs: [],
   enemy: { ngPlus: 0, customDefenses: false },
   ...overrides,
@@ -94,5 +96,31 @@ describe("getAssumptions", () => {
       ["the level limit", "limits"],
     ]);
     expect(second.some((s) => s.section === "enemy")).toBe(true);
+  });
+
+  it("has a column or a phrase for each choice, never neither", () => {
+    const rows = [
+      row({ affinity: "Keen" }),
+      row({ affinity: "Heavy", upgradeLevel: 10, attackColumn: "2H R1" }),
+    ];
+    expect(getChoiceColumns(rows)).toEqual({ affinity: true, upgrade: true, attack: true });
+    const phrases = text(rows);
+    expect(phrases).not.toContain("affinity");
+    expect(phrases).not.toContain("at +");
+
+    const same = [row({ affinity: "Keen" }), row({ affinity: "Keen" })];
+    expect(getChoiceColumns(same)).toEqual({ affinity: false, upgrade: false, attack: false });
+    expect(text(same)).toContain("Keen affinity, R1 chain");
+    // (Standard goes unsaid)
+    expect(text([row({ affinity: "Standard" }), row({ affinity: "Standard" })])).not.toContain(
+      "affinity",
+    );
+    // (a row without a result doesn't count)
+    expect(
+      getChoiceColumns([
+        row({ affinity: "Keen" }),
+        row({ applicable: false, affinity: "Heavy", upgradeLevel: 10 }),
+      ]),
+    ).toEqual({ affinity: false, upgrade: false, attack: false });
   });
 });

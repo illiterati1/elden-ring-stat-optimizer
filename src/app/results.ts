@@ -8,6 +8,8 @@ import type {
 import { getAllocation, getAllocationCount } from "../engine/allocations.ts";
 import type { BuildRequest } from "../engine/types.ts";
 import type { AppState, SortBy } from "./useAppState.ts";
+import { weaponSortName } from "./rowColumns.ts";
+import { affinityOptions } from "./uiUtils.ts";
 import type { TopN } from "./workerPool.ts";
 
 /**
@@ -178,22 +180,40 @@ function getSortKey(result: BuildResult, sortBy: SortBy, perSecond: boolean) {
   }
 }
 
+// (the label separator, which can't be read from the engine's constants before they've loaded)
+const affinityTexts = [...affinityOptions.values()].map(({ text }) => text);
+const weaponSortByFirstWord = (name: string) => weaponSortName(name, " · ", affinityTexts);
+
 /** One collator for every comparison: localeCompare with options builds one each time (26x slower) */
 const nameCollator = new Intl.Collator(undefined, { numeric: true });
 
-/** @param perSecond true to sort by per second values (damage, stance, stamina, and status) */
+/**
+ * @param perSecond true to sort by per second values (damage, stance, stamina, and status)
+ * @param baseWeaponName the weapon's name without its affinity, as the Weapon column shows it,
+ * from the game data; without it, the affinity is read from the name's first word, which sorts a
+ * weapon whose own name starts with an affinity's (the Heavy Crossbow) under its second word
+ */
 export function sortResults(
   results: BuildResult[],
   sortBy: SortBy,
   reverse: boolean,
   perSecond = false,
+  baseWeaponName?: (weaponName: string) => string | undefined,
 ) {
+  const weaponSort = (result: BuildResult, name: string) => {
+    const base = baseWeaponName?.(result.weaponName);
+    return base ?? weaponSortByFirstWord(name);
+  };
   return [...results].sort((a, b) => {
     if (a.applicable !== b.applicable) return +b.applicable - +a.applicable;
     // Alphabetically, A to Z first
     if (sortBy === "name") {
-      // (by the row's name, with its upgrade level: +9 before +10)
-      const order = nameCollator.compare(a.row?.name ?? a.weaponName, b.row?.name ?? b.weaponName);
+      // (by the weapon column, then the row's whole name with its upgrade level: +9 before +10)
+      const nameA = a.row?.name ?? a.weaponName;
+      const nameB = b.row?.name ?? b.weaponName;
+      const order =
+        nameCollator.compare(weaponSort(a, nameA), weaponSort(b, nameB)) ||
+        nameCollator.compare(nameA, nameB);
       if (order) return reverse ? -order : order;
       return b.finalValue - a.finalValue;
     }
