@@ -38,8 +38,8 @@ function CharacterSettings({
       id="character"
       title={`Character — Level ${getCharacterLevel(stats)}`}
       action={saveAction}
+      status={saveStatus}
     >
-      {saveStatus}
       <FormControl fullWidth size="small" sx={{ mb: 2 }}>
         <InputLabel id="startingClassLabel">Starting Class</InputLabel>
         <Select

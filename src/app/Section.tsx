@@ -18,6 +18,8 @@ interface Props {
   action?: ReactNode;
   /** A "?" button after the title, for a note about the panel */
   info?: ReactNode;
+  /** Shown under the title, even while the panel is collapsed */
+  status?: ReactNode;
   children?: ReactNode;
 }
 
@@ -44,7 +46,7 @@ function writeCollapsed(id: string, collapsed: boolean) {
 /**
  * A titled panel grouping related settings, which collapses to its title when the title is clicked
  */
-export default function Section({ id, title, action, info, children }: Props) {
+export default function Section({ id, title, action, info, status, children }: Props) {
   const [collapsed, setCollapsed] = useState(() => readCollapsed(id));
   const paper = useRef<HTMLDivElement>(null);
   const titleButton = useRef<HTMLButtonElement>(null);
@@ -99,6 +101,7 @@ export default function Section({ id, title, action, info, children }: Props) {
         </Box>
         {action}
       </Box>
+      {status && <Box mt={2}>{status}</Box>}
       {children && (
         <Collapse in={!collapsed} onEntered={() => scrollWhenOpen.current && scrollTo()}>
           <Box mt={2}>{children}</Box>

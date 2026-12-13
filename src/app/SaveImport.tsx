@@ -347,6 +347,7 @@ function SaveImport({ data, selected, onChange, children }: Props) {
         sx={{ whiteSpace: "nowrap" }}
         disabled={!data}
         aria-haspopup={window.showOpenFilePicker ? "menu" : undefined}
+        aria-expanded={window.showOpenFilePicker ? !!menuAnchor : undefined}
         onClick={(evt) =>
           window.showOpenFilePicker ? setMenuAnchor(evt.currentTarget) : inputRef.current?.click()
         }
@@ -370,7 +371,7 @@ function SaveImport({ data, selected, onChange, children }: Props) {
 
   const hasBody = !!error || (remembered && !save) || (save && character);
   const body = hasBody ? (
-    <Box display="grid" gridTemplateColumns="1fr" gap={1} mb={2}>
+    <Box display="grid" gridTemplateColumns="1fr" gap={1}>
       {remembered && !save && (
         <Box>
           <Button variant="contained" size="small" onClick={() => reopen(remembered, true)}>
