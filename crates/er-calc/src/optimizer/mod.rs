@@ -2486,7 +2486,24 @@ fn find_path(
         best
     };
 
-    let (points, point_values) = path::find_no_respec_path(&start, &end, &stops, &mut evaluate);
+    // The curve's last run of nested allocations (each the one before plus one point), back from
+    // the end
+    let mut run_points = vec![end.clone()];
+    let mut from = end_index;
+    while from > 0 {
+        let before = read(&allocations[from - 1]);
+        let after = &run_points[run_points.len() - 1];
+        let nested = before.iter().zip(after).all(|(b, a)| b <= a)
+            && before.iter().sum::<usize>() + 1 == after.iter().sum::<usize>();
+        if !nested {
+            break;
+        }
+        run_points.push(before);
+        from -= 1;
+    }
+    run_points.reverse();
+    let run = path::FinalRun { from, points: &run_points, values: &values[from..=end_index] };
+    let (points, point_values) = path::find_no_respec_path(&start, &end, &stops, Some(&run), &mut evaluate);
     if points.len() > values.len() {
         return Err(CalcError(format!(
             "A no-respec path of {} allocations is longer than its curve's {}",

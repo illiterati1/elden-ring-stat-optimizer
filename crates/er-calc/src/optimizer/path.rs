@@ -7,13 +7,23 @@ pub(crate) const PATH_LOOKAHEAD: usize = 4;
 /// Average gains within this of each other count as tied.
 const TIE_EPSILON: f64 = 1e-12;
 
+/// The last stretch of a curve whose optimal allocations are nested (each is the one before
+/// plus one point) through the end: once the walk is on it, following it is exactly optimal
+pub(crate) struct FinalRun<'a> {
+    /// The path index of `points[0]` (its points above the start)
+    pub from: usize,
+    pub points: &'a [Vec<usize>],
+    pub values: &'a [f64],
+}
+
 /// Walks from `start` to `end` one point per entry: `len = Σ(end[i] - start[i]) + 1`.
 ///
 /// Each step tries raising one dimension by 1..=`PATH_LOOKAHEAD`, raising one dimension to any of
 /// its `stops` beyond the lookahead, and raising every dimension to its next stop at once (when
 /// that covers two or more). The move with the best `(evaluate(next) - evaluate(current)) /
 /// points` wins; ties go to fewer points, then the lowest raised dimension. The winning block is
-/// applied one point at a time, lowest dimension first.
+/// applied one point at a time, lowest dimension first. Once the walk reaches a point of `run`,
+/// it takes the rest of the run as is, with the run's values.
 ///
 /// @returns the points and each one's value, taken from the search's evaluations: a block's inner
 /// points are only evaluated again if the step didn't score them
@@ -21,9 +31,12 @@ pub(crate) fn find_no_respec_path(
     start: &[usize],
     end: &[usize],
     stops: &[Vec<usize>],
+    run: Option<&FinalRun>,
     evaluate: &mut dyn FnMut(&[usize]) -> f64,
 ) -> (Vec<Vec<usize>>, Vec<f64>) {
     debug_assert_eq!(start.len(), end.len());
+    debug_assert!(run.is_none_or(|run| run.points.last().is_some_and(|last| last == end)
+        && run.points.len() == run.values.len()));
     debug_assert!(start.iter().zip(end).all(|(s, e)| s <= e));
     let dimensions = start.len();
     let total: usize = start.iter().zip(end).map(|(s, e)| e - s).sum();
@@ -42,6 +55,15 @@ pub(crate) fn find_no_respec_path(
     let mut lookahead_values = vec![f64::NAN; dimensions * (PATH_LOOKAHEAD + 1)];
 
     while current != end {
+        if let Some(run) = run {
+            let n = path.len() - 1;
+            if n >= run.from && run.points[n - run.from] == current {
+                let rest = n - run.from + 1;
+                path.extend(run.points[rest..].iter().cloned());
+                values.extend_from_slice(&run.values[rest..]);
+                break;
+            }
+        }
         // (points, lowest raised dimension, average gain, target's value) of the best move
         let mut best: Option<(usize, usize, f64, f64)> = None;
         let mut consider = |next: &[usize], first_dim: usize, target: &mut Vec<usize>| -> f64 {
@@ -148,7 +170,7 @@ mod tests {
         let start = [10, 10, 10];
         let end = [20, 15, 12];
         let stops = vec![vec![], vec![], vec![]];
-        let path = find_no_respec_path(&start, &end, &stops, &mut sqrt_sum(&w)).0;
+        let path = find_no_respec_path(&start, &end, &stops, None, &mut sqrt_sum(&w)).0;
         assert_eq!(path[0], start);
         assert_eq!(path.last().unwrap(), &end);
         assert_eq!(path.len(), 18);
@@ -167,7 +189,7 @@ mod tests {
         let end = [20, 20];
         let stops = vec![vec![], vec![]];
         let mut f = sqrt_sum(&w);
-        let path = find_no_respec_path(&start, &end, &stops, &mut f).0;
+        let path = find_no_respec_path(&start, &end, &stops, None, &mut f).0;
         assert_eq!(path.len(), 21);
         for (n, point) in path.iter().enumerate() {
             let mut best = f64::NEG_INFINITY;
@@ -186,7 +208,7 @@ mod tests {
     fn requirement_block_is_taken() {
         let stops = vec![vec![16], vec![]];
         let mut f = |x: &[usize]| if x[0] < 16 { 0.0 } else { 100.0 + x[1] as f64 };
-        let path = find_no_respec_path(&[10, 10], &[16, 30], &stops, &mut f).0;
+        let path = find_no_respec_path(&[10, 10], &[16, 30], &stops, None, &mut f).0;
         assert_eq!(path[6], vec![16, 10]);
         assert_eq!(path.last().unwrap(), &vec![16, 30]);
     }
@@ -196,7 +218,7 @@ mod tests {
         let stops = vec![vec![14], vec![14]];
         let mut f =
             |x: &[usize]| if x[0] >= 14 && x[1] >= 14 { 50.0 + x[0] as f64 } else { 0.0 };
-        let path = find_no_respec_path(&[10, 10], &[20, 20], &stops, &mut f).0;
+        let path = find_no_respec_path(&[10, 10], &[20, 20], &stops, None, &mut f).0;
         assert_eq!(path[8], vec![14, 14]);
         assert_eq!(path.last().unwrap(), &vec![20, 20]);
     }
@@ -211,7 +233,7 @@ mod tests {
             let base = 0.1 * x[2] as f64;
             if x[0] >= 14 && x[1] >= 14 { base + 50.0 + x[0] as f64 } else { base }
         };
-        let path = find_no_respec_path(&[10, 10, 10], &[20, 20, 20], &stops, &mut f).0;
+        let path = find_no_respec_path(&[10, 10, 10], &[20, 20, 20], &stops, None, &mut f).0;
         assert_eq!(path[8], vec![14, 14, 10]);
     }
 
@@ -221,7 +243,7 @@ mod tests {
     fn flat_value_walks_lowest_dimension_first() {
         let stops = vec![vec![], vec![]];
         let mut f = |_: &[usize]| 7.0;
-        let path = find_no_respec_path(&[10, 10], &[12, 12], &stops, &mut f).0;
+        let path = find_no_respec_path(&[10, 10], &[12, 12], &stops, None, &mut f).0;
         let expected: Vec<Vec<usize>> =
             vec![vec![10, 10], vec![11, 10], vec![12, 10], vec![12, 11], vec![12, 12]];
         assert_eq!(path, expected);
@@ -230,7 +252,7 @@ mod tests {
     #[test]
     fn no_dimensions() {
         let mut f = |_: &[usize]| 0.0;
-        assert_eq!(find_no_respec_path(&[], &[], &[], &mut f), (vec![Vec::<usize>::new()], vec![0.0]));
+        assert_eq!(find_no_respec_path(&[], &[], &[], None, &mut f), (vec![Vec::<usize>::new()], vec![0.0]));
     }
 
     /// The values are each point's, scored by the search itself: the start once, each step's
@@ -245,7 +267,7 @@ mod tests {
             calls += 1;
             f(x)
         };
-        let (path, values) = find_no_respec_path(&[10, 10], &[16, 30], &stops, &mut counted);
+        let (path, values) = find_no_respec_path(&[10, 10], &[16, 30], &stops, None, &mut counted);
         assert_eq!(path.len(), values.len());
         for (point, value) in path.iter().zip(&values) {
             assert_eq!(*value, f(point), "{point:?}");
@@ -253,5 +275,31 @@ mod tests {
         // start 1; first step 4 + 1 (jump) + 4 candidates, then [15, 10]; then dimension 1
         // from 10 to 30 one point a step: 4 candidates for 17 steps, then 3, 2, 1
         assert_eq!(calls, 1 + 9 + 1 + 4 * 17 + 3 + 2 + 1);
+    }
+
+    /// Once the walk reaches the run, the rest is the run's points and values, with no more
+    /// evaluations; a run it never reaches changes nothing
+    #[test]
+    fn final_run_is_followed_once_reached() {
+        let stops = vec![vec![], vec![]];
+        let mut calls = 0;
+        let mut f = |_: &[usize]| {
+            calls += 1;
+            7.0
+        };
+        let points = vec![vec![11, 10], vec![11, 11], vec![12, 11], vec![12, 12]];
+        let run = FinalRun { from: 1, points: &points, values: &[7.0, 8.0, 9.0, 10.0] };
+        let (path, values) = find_no_respec_path(&[10, 10], &[12, 12], &stops, Some(&run), &mut f);
+        assert_eq!(path, [vec![10, 10], vec![11, 10], vec![11, 11], vec![12, 11], vec![12, 12]]);
+        assert_eq!(values, [7.0, 7.0, 8.0, 9.0, 10.0]);
+        // the start, then the first step's 2 + 2 candidates
+        assert_eq!(calls, 5);
+
+        let mut f = |_: &[usize]| 7.0;
+        let points = vec![vec![10, 11], vec![10, 12], vec![11, 12], vec![12, 12]];
+        let missed = FinalRun { from: 1, points: &points, values: &[0.0; 4] };
+        let with = find_no_respec_path(&[10, 10], &[12, 12], &stops, Some(&missed), &mut f);
+        let without = find_no_respec_path(&[10, 10], &[12, 12], &stops, None, &mut f);
+        assert_eq!(with, without);
     }
 }
