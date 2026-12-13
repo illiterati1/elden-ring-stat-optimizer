@@ -7,6 +7,7 @@ import {
   FormControl,
   FormControlLabel,
   InputLabel,
+  Menu,
   MenuItem,
   Select,
   Typography,
@@ -22,7 +23,7 @@ import {
   type SaveItems,
 } from "./saveImport.ts";
 import { loadRememberedSave, storeRememberedSave, type RememberedSave } from "./rememberedSave.ts";
-import Section from "./Section.tsx";
+import InfoButton from "./InfoButton.tsx";
 import { desktopOs, type DesktopOs } from "./mobile.ts";
 import type { UpdateAppState } from "./useAppState.ts";
 import { maxNgPlus } from "../engine/constants.ts";
@@ -114,6 +115,8 @@ interface Props {
   /** The settings a live update adds the save's gear to */
   selected: GearSelection;
   onChange: UpdateAppState;
+  /** Renders the character panel, given the import button (for its header) and the status (for its top) */
+  children: (parts: { action: ReactNode; body: ReactNode }) => ReactNode;
 }
 
 interface OpenSave {
@@ -131,7 +134,8 @@ interface OpenSave {
  * grip. A save opened with live updates is remembered, and reopened on later visits (right away if
  * the browser still allows reading it, otherwise with a click).
  */
-function SaveImport({ data, selected, onChange }: Props) {
+function SaveImport({ data, selected, onChange, children }: Props) {
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [save, setSave] = useState<OpenSave | null>(null);
   const [slot, setSlot] = useState<number | null>(null);
   const [liveUpdates, setLiveUpdates] = useState(true);
@@ -301,65 +305,83 @@ function SaveImport({ data, selected, onChange }: Props) {
     // importGear only reads refs and its arguments
   }, [handle, lastModified, liveUpdates, slot]);
 
-  return (
-    <Section id="saveFile" title="Save File">
-      <Typography
-        variant="body2"
-        color="text.secondary"
-        gutterBottom
-        sx={{ overflowWrap: "anywhere" }}
-      >
-        Fill in a character's stats, weapons, talismans, and armor from your save:{" "}
-        {saveLocation[desktopOs]}. It's only read here in your browser, never uploaded.
-      </Typography>
-      <Box display="flex" flexWrap="wrap" gap={1} mb={1}>
-        <Button
-          variant="outlined"
-          size="small"
-          disabled={!data}
-          onClick={() => inputRef.current?.click()}
+  const importMenu = (
+    <>
+      <Menu anchorEl={menuAnchor} open={!!menuAnchor} onClose={() => setMenuAnchor(null)}>
+        <MenuItem
+          onClick={() => {
+            setMenuAnchor(null);
+            inputRef.current?.click();
+          }}
         >
           Open save file
-        </Button>
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setMenuAnchor(null);
+            openLive();
+          }}
+        >
+          Open with live updates
+        </MenuItem>
+      </Menu>
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".sl2,.bak"
+        hidden
+        onChange={(evt) => {
+          const file = evt.currentTarget.files?.[0];
+          evt.currentTarget.value = "";
+          if (file) open(file);
+        }}
+      />
+    </>
+  );
+
+  const action = (
+    <Box display="flex" alignItems="center" gap={0.5}>
+      <Button
+        variant="outlined"
+        size="small"
+        sx={{ whiteSpace: "nowrap" }}
+        disabled={!data}
+        aria-haspopup={window.showOpenFilePicker ? "menu" : undefined}
+        aria-expanded={window.showOpenFilePicker ? !!menuAnchor : undefined}
+        onClick={(evt) =>
+          window.showOpenFilePicker ? setMenuAnchor(evt.currentTarget) : inputRef.current?.click()
+        }
+      >
+        Import save{window.showOpenFilePicker ? " ▾" : ""}
+      </Button>
+      <InfoButton label="About importing a save">
+        <Typography variant="body2" sx={{ overflowWrap: "anywhere" }} gutterBottom>
+          Fill in a character's stats, weapons, talismans, and armor from your save:{" "}
+          {saveLocation[desktopOs]}. It's only read here in your browser, never uploaded.
+        </Typography>
         {window.showOpenFilePicker && (
-          <Button variant="outlined" size="small" disabled={!data} onClick={openLive}>
-            Open with live updates
-          </Button>
+          <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
+            {liveUpdatesHint[desktopOs]}
+          </Typography>
         )}
-        {remembered && !save && (
+      </InfoButton>
+      {importMenu}
+    </Box>
+  );
+
+  const hasBody = !!error || (remembered && !save) || (save && character);
+  const body = hasBody ? (
+    <Box display="grid" gridTemplateColumns="1fr" gap={1}>
+      {remembered && !save && (
+        <Box>
           <Button variant="contained" size="small" onClick={() => reopen(remembered, true)}>
             Reopen {remembered.handle.name}
           </Button>
-        )}
-        <input
-          ref={inputRef}
-          type="file"
-          accept=".sl2,.bak"
-          hidden
-          onChange={(evt) => {
-            const file = evt.currentTarget.files?.[0];
-            evt.currentTarget.value = "";
-            if (file) open(file);
-          }}
-        />
-      </Box>
-      {window.showOpenFilePicker && !save?.handle && (
-        <Typography
-          variant="body2"
-          color="text.secondary"
-          gutterBottom
-          sx={{ overflowWrap: "anywhere" }}
-        >
-          {liveUpdatesHint[desktopOs]}
-        </Typography>
+        </Box>
       )}
-      {error && (
-        <Alert severity="warning" sx={{ mb: 1 }}>
-          {error}
-        </Alert>
-      )}
+      {error && <Alert severity="warning">{error}</Alert>}
       {save && character && (
-        <Box display="grid" gridTemplateColumns="1fr" gap={1}>
+        <>
           <Typography variant="body2" color="text.secondary">
             {save.fileName}, saved {save.savedAt.toLocaleTimeString()}
             {save.handle ? "" : " (open it again to update)"}
@@ -411,10 +433,12 @@ function SaveImport({ data, selected, onChange }: Props) {
               }
             />
           )}
-        </Box>
+        </>
       )}
-    </Section>
-  );
+    </Box>
+  ) : null;
+
+  return children({ action, body });
 }
 
 export default memo(SaveImport);

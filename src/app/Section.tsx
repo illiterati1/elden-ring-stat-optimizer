@@ -1,14 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Box, ButtonBase, Collapse, Paper, Typography } from "@mui/material";
 
-export type SectionId =
-  | "saveFile"
-  | "character"
-  | "limits"
-  | "weapon"
-  | "timing"
-  | "buffs"
-  | "enemy";
+export type SectionId = "character" | "limits" | "weapon" | "timing" | "buffs" | "enemy";
 
 const openEvent = "open-section";
 
@@ -23,6 +16,10 @@ interface Props {
   title: ReactNode;
   /** Shown beside the title, even while the panel is collapsed */
   action?: ReactNode;
+  /** A "?" button after the title, for a note about the panel */
+  info?: ReactNode;
+  /** Shown under the title, even while the panel is collapsed */
+  status?: ReactNode;
   children?: ReactNode;
 }
 
@@ -49,7 +46,7 @@ function writeCollapsed(id: string, collapsed: boolean) {
 /**
  * A titled panel grouping related settings, which collapses to its title when the title is clicked
  */
-export default function Section({ id, title, action, children }: Props) {
+export default function Section({ id, title, action, info, status, children }: Props) {
   const [collapsed, setCollapsed] = useState(() => readCollapsed(id));
   const paper = useRef<HTMLDivElement>(null);
   const titleButton = useRef<HTMLButtonElement>(null);
@@ -85,22 +82,26 @@ export default function Section({ id, title, action, children }: Props) {
   };
   return (
     <Paper ref={paper} sx={{ p: 2, scrollMarginTop: 16 }}>
-      <Box display="flex" alignItems="center" justifyContent="space-between">
-        <ButtonBase
-          ref={titleButton}
-          onClick={toggle}
-          aria-expanded={!collapsed}
-          sx={{ borderRadius: 1, justifyContent: "flex-start", textAlign: "left" }}
-        >
-          <Typography component="h2" variant="h6" sx={{ fontSize: "1.0625rem" }}>
-            <Box component="span" aria-hidden sx={{ display: "inline-block", width: "1em" }}>
-              {collapsed ? "▸" : "▾"}
-            </Box>
-            {title}
-          </Typography>
-        </ButtonBase>
+      <Box display="flex" alignItems="center" justifyContent="space-between" columnGap={1}>
+        <Box display="flex" alignItems="center" sx={{ minWidth: 0 }}>
+          <ButtonBase
+            ref={titleButton}
+            onClick={toggle}
+            aria-expanded={!collapsed}
+            sx={{ borderRadius: 1, justifyContent: "flex-start", textAlign: "left" }}
+          >
+            <Typography component="h2" variant="h6" sx={{ fontSize: "1.0625rem" }}>
+              <Box component="span" aria-hidden sx={{ display: "inline-block", width: "1em" }}>
+                {collapsed ? "▸" : "▾"}
+              </Box>
+              {title}
+            </Typography>
+          </ButtonBase>
+          {info}
+        </Box>
         {action}
       </Box>
+      {status && <Box mt={2}>{status}</Box>}
       {children && (
         <Collapse in={!collapsed} onEntered={() => scrollWhenOpen.current && scrollTo()}>
           <Box mt={2}>{children}</Box>

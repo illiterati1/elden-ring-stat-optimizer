@@ -12,7 +12,7 @@ import {
 } from "@mui/material";
 import NumberTextField from "./NumberTextField.tsx";
 import Section from "./Section.tsx";
-import DismissableNote from "./DismissableNote.tsx";
+import InfoButton from "./InfoButton.tsx";
 import type { AppState, ChainLimitSetting, TooltipTimings, UpdateAppState } from "./useAppState.ts";
 
 interface Props {
@@ -23,7 +23,6 @@ interface Props {
   spellScaling: boolean;
   /** The chosen attack is on horseback, where there's no rolling (so no time to dodge) */
   mounted: boolean;
-  closedAlerts: AppState["closedAlerts"];
   onChange: UpdateAppState;
 }
 
@@ -53,13 +52,23 @@ function TimingSettings({
   chainLimit,
   spellScaling,
   mounted,
-  closedAlerts,
   onChange,
 }: Props) {
   return (
     <Section
       id="timing"
       title="Timing"
+      info={
+        showDps && !spellScaling ? (
+          <InfoButton label="About timing one-off attacks">
+            <Typography variant="body2">
+              Guard counter and critical attacks are timed from the attack press until anything can
+              follow it, and don&apos;t include the time to repeat it (blocking or getting a
+              critical hit again).
+            </Typography>
+          </InfoButton>
+        ) : undefined
+      }
       action={
         <FormControlLabel
           label="DPS"
@@ -78,14 +87,6 @@ function TimingSettings({
       }
     >
       <Box display="grid" gap={1}>
-        {/* One-off attacks' values per second (oneOffAttacks) */}
-        {showDps && !spellScaling && (
-          <DismissableNote id="oneOffTimingNote" closedAlerts={closedAlerts} onChange={onChange}>
-            Guard counter and critical attacks are timed from the attack press until anything can
-            follow it, and don&apos;t include the time to repeat it (blocking or getting a critical
-            hit again).
-          </DismissableNote>
-        )}
         <Typography variant="body2" color="text.secondary">
           In the hits tooltip, from the start of the chain
         </Typography>

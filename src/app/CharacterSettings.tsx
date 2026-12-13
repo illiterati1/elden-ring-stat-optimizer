@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import { Box, Button, FormControl, InputLabel, MenuItem, Select, Typography } from "@mui/material";
 import { allStats, type StartingClassName } from "../engine/types.ts";
 import { getStatLabel } from "./uiUtils.ts";
@@ -13,17 +13,33 @@ interface Props {
   stats: AppState["stats"];
   plannedStats: AppState["plannedStats"];
   onChange: UpdateAppState;
+  /** The save import button, beside the title (not on a phone or tablet) */
+  saveAction?: ReactNode;
+  /** The imported save's status, above the settings */
+  saveStatus?: ReactNode;
 }
 
 /**
  * Form controls for the starting class and current stats
  */
-function CharacterSettings({ startingClass, stats, plannedStats, onChange }: Props) {
+function CharacterSettings({
+  startingClass,
+  stats,
+  plannedStats,
+  onChange,
+  saveAction,
+  saveStatus,
+}: Props) {
   const baseStats = startingClasses[startingClass];
   const plan = getPlannedStats(stats, plannedStats, baseStats);
 
   return (
-    <Section id="character" title={`Character — Level ${getCharacterLevel(stats)}`}>
+    <Section
+      id="character"
+      title={`Character — Level ${getCharacterLevel(stats)}`}
+      action={saveAction}
+      status={saveStatus}
+    >
       <FormControl fullWidth size="small" sx={{ mb: 2 }}>
         <InputLabel id="startingClassLabel">Starting Class</InputLabel>
         <Select
