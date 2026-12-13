@@ -17,6 +17,7 @@ import {
 } from "../engine/types.ts";
 import { defaultWeaponFilters, type WeaponFilters } from "./weaponFilters.ts";
 import { isPin, type Pin } from "./pins.ts";
+import { isGroupBy, type GroupBy } from "./rowGroups.ts";
 import { ashAttack, fixedSkillsChoice, startingClasses } from "../engine/constants.ts";
 
 /** The least equip weight there can be with the Blue Dancer Charm on: the charm's own */
@@ -168,6 +169,8 @@ export interface AppState {
   /** The weapon settings' other filters: damage types, statuses, weight, and top N */
   readonly weaponFilters: WeaponFilters;
   readonly sortBy: SortBy;
+  /** What the results table's rows are grouped by (a view setting, not part of share links) */
+  readonly groupBy: GroupBy;
   /**
    * Weapons (full names, including affinity) checked to be shown on the chart, and pinned rows (by
    * getPinChartKey)
@@ -326,6 +329,7 @@ export const defaultAppState: AppState = {
   onlyBuffable: false,
   weaponFilters: defaultWeaponFilters,
   sortBy: "total",
+  groupBy: "none",
   chartWeapons: [],
   pins: [],
   chartRange: { min: null, max: null },
@@ -569,6 +573,7 @@ export function parseStoredAppState(json: string | null): AppState {
           : defaultAppState.grips,
       // Sort columns can be removed between versions
       sortBy: isSortBy(stored.sortBy) ? stored.sortBy : defaultAppState.sortBy,
+      groupBy: isGroupBy(stored.groupBy) ? stored.groupBy : defaultAppState.groupBy,
     };
   } catch {
     return defaultAppState;

@@ -28,6 +28,10 @@ describe("saved settings", () => {
     expect(defaultAppState.showNoRespec).toBe(true);
     expect(parse({ showPotential: true }).showNoRespec).toBe(true);
     expect(parse({ showNoRespec: false }).showNoRespec).toBe(false);
+    // Rows were never grouped before groupBy, and a grouping that's gone is none
+    expect(parse({}).groupBy).toBe("none");
+    expect(parse({ groupBy: "attack" }).groupBy).toBe("attack");
+    expect(parse({ groupBy: "grip" }).groupBy).toBe("none");
   });
 
   it("converts an earlier version's critical damage rate to critical effects", () => {

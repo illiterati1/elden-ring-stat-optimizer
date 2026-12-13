@@ -63,6 +63,8 @@ import RowName from "./RowName.tsx";
 import { formatHit, formatSeconds, formatValue } from "./hitsText.ts";
 import { getAttackSteps } from "./workerPool.ts";
 import LevelingDetail from "./LevelingDetail.tsx";
+import { getGroupedLines, groupRows, type GroupBy, type GroupedLine } from "./rowGroups.ts";
+import { colors } from "./theme.ts";
 
 /** A pinned row, shown above the rest with its own attack's values */
 export interface PinnedRow {
@@ -258,6 +260,8 @@ interface Props {
   rowAttacks: ReadonlyMap<BuildResult, RowAttack>;
   sortBy: AppState["sortBy"];
   reverse: AppState["reverse"];
+  /** What the rows are grouped by (pinned rows aren't) */
+  groupBy: GroupBy;
   /**
    * Assumes a row's final stats for every other row, or stops assuming them if they're the row's
    * already (key: a table row's result key, or "pin:" and a pinned row's pin ID)
@@ -690,7 +694,12 @@ function formatMixedScaling(sources: readonly ScalingSource[]) {
 }
 
 // Match the row borders to the column group borders
-const tableSx = { "& .MuiTableCell-root": { borderBottomColor: "divider" } };
+const tableSx = {
+  "& .MuiTableCell-root": { borderBottomColor: "divider" },
+  // A group's first row has a slightly stronger line above it (the row before's bottom border,
+  // which wins over the row's own top border in a collapsed table)
+  "& tr:has(+ tr.group-start) > td": { borderBottomColor: alpha(colors.gold, 0.4) },
+};
 
 /**
  * Keeps a copy of a table's header stuck to the top of the page: copies the table's column widths
@@ -823,6 +832,8 @@ interface RowTableOptions {
   onToggleChart: (chartKey: string, checked: boolean) => void;
   /** Opens or closes a row's leveling path (by its expand key) */
   onToggleExpand: (expandKey: string) => void;
+  /** What the rows are grouped by: a group's rows after its first dim the grouped choice */
+  groupBy: GroupBy;
 }
 
 /**
@@ -874,6 +885,11 @@ interface ResultRowProps extends RowAttack {
   assumeKey: string;
   /** Its leveling path is open below it */
   expanded: boolean;
+  /**
+   * With rows grouped, its place in its group: the first row of the first group, the first row of
+   * a later one (with a line above it), or one after the first (its grouped choice dimmed)
+   */
+  groupPlace?: "first" | "start" | "rest";
   /** Its final stats are the ones assumed for every other row */
   assumed: boolean;
   startAttributes: Attributes;
@@ -1112,6 +1128,7 @@ const ResultRow = memo(function ResultRow({
   assumeKey,
   assumed,
   expanded,
+  groupPlace,
   skill,
   oneOffAttack,
   hitsNote,
@@ -1144,7 +1161,11 @@ const ResultRow = memo(function ResultRow({
     showAttack,
     showLevel,
     showStoppedBy,
+    groupBy,
   } = options;
+  // A group's rows after its first dim its choice, which the first row shows
+  const groupedSx = (column: GroupBy) =>
+    groupPlace === "rest" && groupBy === column ? { color: "text.secondary" } : undefined;
   // A frozen pin's enemy is the one it was frozen with (pins frozen before stance was a setting
   // don't have it)
   const frozen = pinned?.pin.frozen;
@@ -1161,7 +1182,7 @@ const ResultRow = memo(function ResultRow({
     .filter((note): note is string => !!note)
     .map((note) => (note.endsWith(".") ? note : `${note}.`));
   return (
-    <TableRow sx={rowSx}>
+    <TableRow sx={rowSx} className={groupPlace === "start" ? "group-start" : undefined}>
       <TableCell padding="checkbox">
         {result.applicable && (
           <ChartCheckbox
@@ -1181,7 +1202,7 @@ const ResultRow = memo(function ResultRow({
           <RowPinCell result={result} pin={pin} pinActions={options.pinActions} />
         )}
       </TableCell>
-      <TableCell sx={{ whiteSpace: "nowrap", pl: 0.5 }}>
+      <TableCell sx={{ whiteSpace: "nowrap", pl: 0.5, ...groupedSx("weapon") }}>
         {result.applicable && (
           <IconButton
             size="small"
@@ -1212,9 +1233,17 @@ const ResultRow = memo(function ResultRow({
       </TableCell>
       {result.applicable && parts && (
         <>
-          {showAffinity && <TableCell sx={{ whiteSpace: "nowrap" }}>{parts.affinity}</TableCell>}
+          {showAffinity && (
+            <TableCell sx={{ whiteSpace: "nowrap", ...groupedSx("affinity") }}>
+              {parts.affinity}
+            </TableCell>
+          )}
           {showUpgrade && <TableCell sx={{ whiteSpace: "nowrap" }}>{parts.upgrade}</TableCell>}
-          {showAttack && <TableCell sx={{ whiteSpace: "nowrap" }}>{parts.attack}</TableCell>}
+          {showAttack && (
+            <TableCell sx={{ whiteSpace: "nowrap", ...groupedSx("attack") }}>
+              {parts.attack}
+            </TableCell>
+          )}
         </>
       )}
       {result.applicable ? (
@@ -1556,6 +1585,47 @@ const ResultRow = memo(function ResultRow({
 });
 
 /**
+ * A group's button under its rows, to show the rest of them or fewer again. Memoized, so opening
+ * one group doesn't render the others' again.
+ */
+const GroupMoreRow = memo(function GroupMoreRow({
+  groupKey,
+  label,
+  hidden,
+  open,
+  colSpan,
+  onToggle,
+}: {
+  /** The group's key in the open groups */
+  groupKey: string;
+  /** The group's value, e.g. "Uchigatana" */
+  label: string;
+  /** How many of its rows a closed group doesn't show */
+  hidden: number;
+  open: boolean;
+  colSpan: number;
+  onToggle: (groupKey: string) => void;
+}) {
+  return (
+    <TableRow>
+      <TableCell colSpan={colSpan} sx={{ py: 0.25 }}>
+        <Box sx={{ position: "sticky", left: 16, display: "inline-block" }}>
+          <Button
+            size="small"
+            color="inherit"
+            aria-expanded={open}
+            onClick={() => onToggle(groupKey)}
+            sx={{ color: "text.secondary", textTransform: "none", py: 0 }}
+          >
+            {open ? `Show fewer ${label}` : `Show ${hidden} more ${label}`}
+          </Button>
+        </Box>
+      </TableCell>
+    </TableRow>
+  );
+});
+
+/**
  * How many of the results are shown at first, and how many more each time more are asked for. A
  * row takes a few milliseconds to render, so thousands of them would hold up the page for many
  * seconds (long enough for the browser to call it unresponsive) and use gigabytes of memory.
@@ -1598,6 +1668,7 @@ function ResultsTable({
   choiceColumns,
   sortBy,
   reverse,
+  groupBy,
   onAssumeStats,
   onChange,
 }: Props) {
@@ -1620,7 +1691,52 @@ function ResultsTable({
     return { showLevel: shared.finalLevel == null, showStoppedBy: shared.reason == null };
   }, [pinnedRows, sorted]);
   const showRows = (limit: number) => setShownMore({ count: sorted.length, limit });
-  const shownResults = sorted.length > rowLimit ? sorted.slice(0, rowLimit) : sorted;
+  // Groups opened to show all their rows, by what the rows are grouped by and the group's value
+  // (not saved)
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set());
+  const onToggleGroup = useCallback(
+    (groupKey: string) =>
+      setOpenGroups((keys) => {
+        const next = new Set(keys);
+        if (!next.delete(groupKey)) next.add(groupKey);
+        return next;
+      }),
+    [],
+  );
+  // (rows without a result have no choices to group by, so they go last, together, as they sort)
+  const rowGroups = useMemo(() => {
+    if (groupBy === "none") return null;
+    const grouped = sorted.filter((result) => result.applicable && rowParts.has(result));
+    const rest = sorted.filter((result) => !(result.applicable && rowParts.has(result)));
+    const groups = groupRows(grouped, (result) => rowParts.get(result)![groupBy]);
+    return rest.length ? [...groups, { key: "", rows: rest, flat: true }] : groups;
+  }, [sorted, groupBy, rowParts]);
+  // The lines shown: the rows (the groups' rows shown, with grouping), up to the row limit, which
+  // counts only the rows the groups show; and how many rows there are to show without the limit
+  const { lines, total: rowCount } = useMemo(() => {
+    if (!rowGroups) {
+      const shown = sorted.length > rowLimit ? sorted.slice(0, rowLimit) : sorted;
+      return {
+        lines: shown.map(
+          (row): GroupedLine<BuildResult> => ({
+            kind: "row",
+            row,
+            groupStart: false,
+            first: false,
+          }),
+        ),
+        total: sorted.length,
+      };
+    }
+    const prefix = `${groupBy}:`;
+    const open = new Set(
+      [...openGroups]
+        .filter((key) => key.startsWith(prefix))
+        .map((key) => key.slice(prefix.length)),
+    );
+    return getGroupedLines(rowGroups, open, rowLimit);
+  }, [rowGroups, groupBy, openGroups, sorted, rowLimit]);
+  const shownRowCount = lines.filter((line) => line.kind === "row").length;
   /**
    * @param compact for narrow columns: the arrow sits in the cell's left padding instead of
    * widening the column
@@ -1707,6 +1823,7 @@ function ResultsTable({
       onAssumeStats,
       onToggleChart,
       onToggleExpand,
+      groupBy,
     }),
     [
       chartDisabled,
@@ -1734,6 +1851,7 @@ function ResultsTable({
       onAssumeStats,
       onToggleChart,
       onToggleExpand,
+      groupBy,
     ],
   );
   const columnCount = getColumnCount(rowOptions);
@@ -2059,7 +2177,21 @@ function ResultsTable({
                 pinned.pin.frozen,
               ),
             ])}
-            {shownResults.flatMap((result) => {
+            {lines.flatMap((line) => {
+              if (line.kind === "more") {
+                return (
+                  <GroupMoreRow
+                    key={`group:${line.group}`}
+                    groupKey={`${groupBy}:${line.group}`}
+                    label={line.group}
+                    hidden={line.hidden}
+                    open={line.open}
+                    colSpan={columnCount}
+                    onToggle={onToggleGroup}
+                  />
+                );
+              }
+              const { row: result } = line;
               const pin = rowPins.get(result);
               const key = result.row?.id ?? result.weaponName;
               // A live pin's row is the pin's line, so it's checked with the pin
@@ -2078,6 +2210,9 @@ function ResultsTable({
                   assumeKey={key}
                   assumed={assumedKey === key}
                   expanded={expandedKeys.has(key)}
+                  groupPlace={
+                    groupBy === "none" ? undefined : line.first ? "first" : line.groupStart ? "start" : "rest"
+                  }
                   skill={skill}
                   oneOffAttack={oneOffAttack}
                   hitsNote={hitsNote}
@@ -2094,7 +2229,7 @@ function ResultsTable({
           </TableBody>
         </Table>
       </TableContainer>
-      {shownResults.length < sorted.length && (
+      {shownRowCount < rowCount && (
         <Box
           sx={{
             display: "flex",
@@ -2108,11 +2243,10 @@ function ResultsTable({
           }}
         >
           <Typography variant="body2" color="text.secondary" sx={{ mr: "auto" }}>
-            Showing the first {shownResults.length.toLocaleString()} of{" "}
-            {sorted.length.toLocaleString()} rows
+            Showing the first {shownRowCount.toLocaleString()} of {rowCount.toLocaleString()} rows
           </Typography>
           <Button size="small" onClick={() => showRows(rowLimit + rowLimitStep)}>
-            Show {Math.min(rowLimitStep, sorted.length - rowLimit).toLocaleString()} more
+            Show {Math.min(rowLimitStep, rowCount - rowLimit).toLocaleString()} more
           </Button>
           <Tooltip describeChild title="Many rows can make the page slow or run out of memory">
             <Button size="small" color="inherit" onClick={() => showRows(sorted.length)}>

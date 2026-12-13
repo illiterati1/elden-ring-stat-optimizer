@@ -136,6 +136,14 @@ describe("WebMCP tools", () => {
     expect(view.pins).toEqual([expect.objectContaining({ id: "b", frozen: false })]);
   });
 
+  it("groups the table's rows, taking only the grouping options", async () => {
+    const { call, state } = setUp();
+    expect((await call("set_view", { view: { groupBy: "weapon" } })).view.groupBy).toBe("weapon");
+    const { errors } = await call("set_view", { view: { groupBy: "upgrade" } });
+    expect(errors).toEqual(["groupBy should be one of none, weapon, affinity, attack"]);
+    expect(state().groupBy).toBe("weapon");
+  });
+
   it("lists names set_scenario takes", async () => {
     const { call } = setUp();
     const { weapons } = await call("list_weapons", { type: "Katana", query: "moon" });

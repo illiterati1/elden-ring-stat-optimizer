@@ -61,6 +61,8 @@ import Assumptions from "./Assumptions.tsx";
 import { getAssumptions, getChoiceColumns, type RowAssumption } from "./assumptions.ts";
 import { openSection, type SectionId } from "./Section.tsx";
 import ResultsTable, { type PinnedRow } from "./ResultsTable.tsx";
+import GroupByControl from "./GroupByControl.tsx";
+import type { GroupBy } from "./rowGroups.ts";
 import RunProgressBar from "./RunProgressBar.tsx";
 import {
   describePinSettings,
@@ -199,6 +201,7 @@ export default function App() {
     onlyBuffable,
     weaponFilters,
     sortBy,
+    groupBy: savedGroupBy,
     reverse,
     chartWeapons,
     pins,
@@ -1311,6 +1314,23 @@ export default function App() {
     ashLabels,
     buffsByKey,
   ]);
+  // Rows can be grouped by a choice they differ in: the weapon, or a choice with its own column
+  const groupByOptions = useMemo(() => {
+    const weapons = new Set(
+      sortedResults.flatMap((result) => {
+        const parts = rowParts.get(result);
+        return result.applicable && parts ? [parts.weapon] : [];
+      }),
+    );
+    const options: GroupBy[] = [
+      ...(weapons.size > 1 ? (["weapon"] as const) : []),
+      ...(choiceColumns.affinity ? (["affinity"] as const) : []),
+      ...(choiceColumns.attack ? (["attack"] as const) : []),
+    ];
+    return options.length > 0 ? (["none", ...options] as GroupBy[]) : [];
+  }, [sortedResults, rowParts, choiceColumns]);
+  // A saved grouping the rows don't differ in is none, until they differ in it again
+  const groupBy = groupByOptions.includes(savedGroupBy) ? savedGroupBy : "none";
 
   // On touch devices the panel is in the drawer: it's opened first, and the panel once the drawer
   // has slid in (it's kept mounted, so the panel is there to expand while it does)
@@ -1458,8 +1478,30 @@ export default function App() {
                           Using assumed stats
                         </Alert>
                       )}
-                      {assumptions.length > 0 && (
-                        <Assumptions sentences={assumptions} onOpen={openSettings} />
+                      {(assumptions.length > 0 || groupByOptions.length > 0) && (
+                        <Box
+                          display="flex"
+                          flexWrap="wrap"
+                          alignItems="center"
+                          justifyContent="space-between"
+                          columnGap={2}
+                          rowGap={1}
+                        >
+                          <Box flex="1 1 320px" minWidth={0}>
+                            {assumptions.length > 0 && (
+                              <Assumptions sentences={assumptions} onOpen={openSettings} />
+                            )}
+                          </Box>
+                          {groupByOptions.length > 0 && (
+                            <Box px={{ xs: 2, sm: 0 }} pr={{ sm: 1 }}>
+                              <GroupByControl
+                                value={groupBy}
+                                options={groupByOptions}
+                                onChange={updateAppState}
+                              />
+                            </Box>
+                          )}
+                        </Box>
                       )}
                       <ResultsTable
                         results={sortedResults}
@@ -1499,6 +1541,7 @@ export default function App() {
                         showRequirements={showRequirements}
                         sortBy={sortBy}
                         reverse={reverse}
+                        groupBy={groupBy}
                         onAssumeStats={toggleAssumed}
                         onChange={updateAppState}
                       />

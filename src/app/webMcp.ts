@@ -38,6 +38,7 @@ import {
   weaponTypeLabels,
 } from "./uiUtils.ts";
 import { withAssumedStats } from "./assumedStats.ts";
+import { groupByOptions, isGroupBy } from "./rowGroups.ts";
 import { createSerialEvaluator } from "./workerPool.ts";
 
 /** A tool as WebMCP registers it */
@@ -75,11 +76,15 @@ const viewSettings = [
   "showPotential",
   "showNoRespec",
   "showRequirements",
+  "groupBy",
   "tooltipTimings",
   "chartWeapons",
 ] as const;
 
-/** Display preferences: the columns shown, the hits tooltip's timings, the chart, and the pins */
+/**
+ * Display preferences: the columns shown, how rows are grouped, the hits tooltip's timings, the
+ * chart, and the pins
+ */
 export interface View extends Pick<AppState, typeof viewSettings[number] | "chartRange"> {
   /** Rows kept at the top of the table */
   pins: {
@@ -124,8 +129,13 @@ export function fromView(input: unknown, state: AppState) {
   const errors: string[] = [];
   const { chartRange, pins, ...rest } = isObject(input) ? input : {};
   const valid = (pickValid(viewSchema, rest, "", errors) ?? {}) as Partial<typeof viewSchema>;
+  const { groupBy, ...checked } = valid;
+  if (groupBy !== undefined && !isGroupBy(groupBy)) {
+    errors.push(`groupBy should be one of ${groupByOptions.join(", ")}`);
+  }
   const settings: { -readonly [K in keyof AppState]?: AppState[K] } = {
-    ...valid,
+    ...checked,
+    ...(isGroupBy(groupBy) && { groupBy }),
     ...(valid.tooltipTimings && {
       tooltipTimings: { ...state.tooltipTimings, ...valid.tooltipTimings },
     }),
@@ -353,7 +363,8 @@ const setViewTool = (host: WebMcpHost): ModelContextTool => ({
   name: "set_view",
   title: "Change display",
   description:
-    "Changes what the page shows without changing the results: columns (show*), the hits " +
+    "Changes what the page shows without changing the results: columns (show*), how the table's " +
+    "rows are grouped (groupBy: none, weapon, affinity or attack), the hits " +
     "tooltip's timings, the weapons charted (chartWeapons: result keys from optimize), the " +
     "chart's level range (null for automatic), and the pins (their IDs, to keep and reorder).",
   inputSchema: {
@@ -367,6 +378,8 @@ const setViewTool = (host: WebMcpHost): ModelContextTool => ({
               key,
               key === "chartWeapons"
                 ? { type: "array", items: { type: "string" } }
+                : key === "groupBy"
+                ? { type: "string", enum: groupByOptions }
                 : key === "tooltipTimings"
                 ? {
                     type: "object",
