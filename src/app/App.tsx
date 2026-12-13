@@ -60,7 +60,7 @@ import { splitRowName, withoutGrip, type RowParts } from "./rowColumns.ts";
 import Assumptions from "./Assumptions.tsx";
 import { getAssumptions, getChoiceColumns, type RowAssumption } from "./assumptions.ts";
 import { openSection, type SectionId } from "./Section.tsx";
-import ResultsTable, { type PinnedRow } from "./ResultsTable.tsx";
+import ResultsTable, { type PinnedRow } from "./ResultsView.tsx";
 import GroupByControl from "./GroupByControl.tsx";
 import type { GroupBy } from "./rowGroups.ts";
 import CompareView from "./CompareView.tsx";

@@ -1,12 +1,4 @@
-import {
-  memo,
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import {
   Box,
   Button,
@@ -63,7 +55,17 @@ import RowName from "./RowName.tsx";
 import { formatHit, formatSeconds, formatValue } from "./hitsText.ts";
 import { getAttackSteps } from "./workerPool.ts";
 import LevelingDetail from "./LevelingDetail.tsx";
-import { getGroupedLines, groupRows, type GroupBy, type GroupedLine } from "./rowGroups.ts";
+import type { GroupBy } from "./rowGroups.ts";
+import { useChartToggle, rowLimitStep, type ResultsViewState } from "./rowLines.ts";
+import {
+  formatAttacksToBreak,
+  formatDamagePerStamina,
+  formatPercent,
+  formatStamina,
+  formatStance,
+  formatStancePerStamina,
+  perStaminaCell,
+} from "./resultFormat.ts";
 import { colors } from "./theme.ts";
 
 /** A pinned row, shown above the rest with its own attack's values */
@@ -121,13 +123,13 @@ export interface PinActions {
   restore: (id: string) => void;
 }
 
-const ChartIcon = (props: SvgIconProps) => (
+export const ChartIcon = (props: SvgIconProps) => (
   <SvgIcon {...props}>
     <path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z" />
   </SvgIcon>
 );
 
-const PinIcon = ({ outlined, ...props }: SvgIconProps & { outlined?: boolean }) => (
+export const PinIcon = ({ outlined, ...props }: SvgIconProps & { outlined?: boolean }) => (
   <SvgIcon {...props}>
     <path
       d={
@@ -139,44 +141,44 @@ const PinIcon = ({ outlined, ...props }: SvgIconProps & { outlined?: boolean }) 
   </SvgIcon>
 );
 
-const SnowflakeIcon = (props: SvgIconProps) => (
+export const SnowflakeIcon = (props: SvgIconProps) => (
   <SvgIcon {...props}>
     <path d="M22 11h-4.17l3.24-3.24-1.41-1.42L15 11h-2V9l4.66-4.66-1.42-1.41L13 6.17V2h-2v4.17L7.76 2.93 6.34 4.34 11 9v2H9L4.34 6.34 2.93 7.76 6.17 11H2v2h4.17l-3.24 3.24 1.41 1.42L9 13h2v2l-4.66 4.66 1.42 1.41L11 17.83V22h2v-4.17l3.24 3.24 1.42-1.41L13 15v-2h2l4.66 4.66 1.41-1.42L17.83 13H22z" />
   </SvgIcon>
 );
 
-const RestoreIcon = (props: SvgIconProps) => (
+export const RestoreIcon = (props: SvgIconProps) => (
   <SvgIcon {...props}>
     <path d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z" />
   </SvgIcon>
 );
 
-const ChevronIcon = (props: SvgIconProps) => (
+export const ChevronIcon = (props: SvgIconProps) => (
   <SvgIcon {...props}>
     <path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" />
   </SvgIcon>
 );
 
-const AssumeIcon = (props: SvgIconProps) => (
+export const AssumeIcon = (props: SvgIconProps) => (
   <SvgIcon {...props}>
     <path d="M21 3.01H3c-1.1 0-2 .9-2 2V9h2V4.99h18v14.03H3V15H1v4.01c0 1.1.9 1.98 2 1.98h18c1.1 0 2-.88 2-1.98v-14c0-1.11-.9-2-2-2zM11 16l4-4-4-4v3H1v2h10v3z" />
   </SvgIcon>
 );
 
 /** A row's pin button is faint until the row is hovered (always shown on touch devices) */
-const pinHoverSx = {
+export const pinHoverSx = {
   "& .pin-hover": { opacity: 0.3 },
   "&:hover .pin-hover, & .pin-hover:focus-visible": { opacity: 1 },
   "@media (hover: none)": { "& .pin-hover": { opacity: 1 } },
 };
-const pinButtonSx = { p: 0.5 };
+export const pinButtonSx = { p: 0.5 };
 /** The id of a row's leveling path, by its key, for its toggle's aria-controls */
-const levelingDetailId = (key: string) => `leveling-path-${encodeURIComponent(key)}`;
+export const levelingDetailId = (key: string) => `leveling-path-${encodeURIComponent(key)}`;
 /** A row's leveling path toggle, before the weapon's name */
 const expandButtonSx = { p: 0.25, mr: 0.25 };
 
 /** A frozen pin's settings, the ones different now highlighted */
-function frozenTooltip(lines: PinSettingLine[]) {
+export function frozenTooltip(lines: PinSettingLine[]) {
   return (
     <Box>
       <Box sx={{ mb: 0.5 }}>Frozen with these settings (highlighted: different now)</Box>
@@ -190,7 +192,9 @@ function frozenTooltip(lines: PinSettingLine[]) {
   );
 }
 
-interface Props {
+export interface ResultsTableProps {
+  /** The state shared with the card view (see ResultsView) */
+  viewState: ResultsViewState;
   /** Results, already sorted */
   results: BuildResult[];
   /** Pinned rows, already sorted, shown first */
@@ -270,47 +274,12 @@ interface Props {
   onChange: UpdateAppState;
 }
 
-/** Stance damage is small, so it keeps one decimal place */
-function formatStance(value: number) {
-  return (Math.round(value * 10) / 10).toFixed(1);
-}
-
-/** Damage per point of stamina keeps one decimal place */
-function formatDamagePerStamina(value: number) {
-  return (Math.round(value * 10) / 10).toFixed(1);
-}
-
-/** Stance damage per point of stamina is mostly below a few points, so it keeps two */
-function formatStancePerStamina(value: number) {
-  return (Math.round(value * 100) / 100).toFixed(2);
-}
-
-/** Blank if unknown, "–" if the attack never breaks it */
-function formatAttacksToBreak(attacks: number | undefined) {
-  return attacks == null ? "" : Number.isFinite(attacks) ? String(attacks) : "–";
-}
-
-/** A fraction as a whole percentage */
-function formatPercent(fraction: number) {
-  return `${Math.round(fraction * 100)}%`;
-}
-
-/** A value per point of stamina, blank if the attack's stamina cost isn't known */
-function perStaminaCell(value: number | undefined, format: (value: number) => string) {
-  return value != null ? format(value) : "";
-}
-
-/** Stamina costs are mostly whole numbers, but a chain's weighted average keeps one decimal place */
-function formatStamina(value: number) {
-  return (Math.round(value * 10) / 10).toString();
-}
-
 /** Borders around the final stats and scaling column groups */
 const leftBorderSx = { borderLeft: 1, borderLeftColor: "divider" };
 const bothBordersSx = { ...leftBorderSx, borderRight: 1, borderRightColor: "divider" };
 
 /** A hit's status buildup: per tick for a tick, e.g. "120/0.7s (×5)" for a lingering cloud */
-function formatStatus(hit: AttackResultHit, buildup: number) {
+export function formatStatus(hit: AttackResultHit, buildup: number) {
   if (!hit.tick || !hit.tickInterval) return formatValue(buildup);
   return (
     `${formatValue(buildup)}/${formatSeconds(hit.tickInterval)}` +
@@ -335,19 +304,22 @@ interface AttackHitsTableProps {
  * Each step of an attack's damage, e.g. "312 | 315 | 150 + 160" (BuildResult attackStepsText),
  * with a tooltip of each hit's damage, stance damage, and status buildup
  */
-function AttackHits({
+export function AttackHits({
   text,
   title,
+  wrap = false,
   ...props
 }: AttackHitsTableProps & {
   text: string;
+  /** The text may wrap (a narrow card), rather than staying on one line */
+  wrap?: boolean;
   /** The heading of the details drawer on touch devices */
   title: string;
 }) {
   return (
     <Details
       title={title}
-      triggerSx={{ whiteSpace: "nowrap" }}
+      triggerSx={wrap ? undefined : { whiteSpace: "nowrap" }}
       content={<AttackHitsTable {...props} />}
     >
       {text}
@@ -661,11 +633,11 @@ function AttackHitsTable({
 }
 
 /** Status columns are narrow, so they're packed closer together than other columns */
-const statusCellSx = { px: 0.75 };
+export const statusCellSx = { px: 0.75 };
 /** A status tooltip's table of the status at each Arcane */
 const tooltipCellSx = { color: "inherit", px: 0.75, py: 0.25 };
 
-function formatScaling(scaling: number | undefined) {
+export function formatScaling(scaling: number | undefined) {
   return scaling ? Math.round(scaling * 100).toString() : "–";
 }
 
@@ -828,7 +800,7 @@ interface RowTableOptions {
   /** Show why each row stopped leveling (the rows differ in it) */
   showStoppedBy: boolean;
   pinActions: PinActions;
-  onAssumeStats: Props["onAssumeStats"];
+  onAssumeStats: ResultsTableProps["onAssumeStats"];
   onToggleChart: (chartKey: string, checked: boolean) => void;
   /** Opens or closes a row's leveling path (by its expand key) */
   onToggleExpand: (expandKey: string) => void;
@@ -905,7 +877,7 @@ interface ResultRowProps extends RowAttack {
 }
 
 /** Values per second of a one-off attack, noted briefly in the hits' timings */
-const oneOffNote = "Per second without the time to repeat it";
+export const oneOffNote = "Per second without the time to repeat it";
 
 /** A one-off attack's DPS, noted on the value (marked with an asterisk) */
 const oneOffDpsNote =
@@ -928,14 +900,17 @@ function getLastGroup(showScaling: boolean, showRequirements: boolean) {
   return showRequirements ? "requirements" : showScaling ? "scaling" : "stats";
 }
 
-const ChartCheckbox = memo(function ChartCheckbox({
+export const ChartCheckbox = memo(function ChartCheckbox({
   chartKey,
   weaponName,
   checked,
   full: chartFull,
   disabled,
   onToggle,
+  sx,
 }: {
+  /** For a larger touch target */
+  sx?: SxProps<Theme>;
   chartKey: string;
   weaponName: string;
   checked: boolean;
@@ -958,6 +933,7 @@ const ChartCheckbox = memo(function ChartCheckbox({
       <span>
         <Checkbox
           size="small"
+          sx={sx}
           checked={checked && !disabled}
           disabled={full || disabled}
           inputProps={{ "aria-label": `Show ${weaponName} on chart` }}
@@ -969,20 +945,22 @@ const ChartCheckbox = memo(function ChartCheckbox({
 });
 
 /** A table row's pin button: pins it with the chosen attack, or unpins it if it's pinned */
-function RowPinCell({
+export function RowPinCell({
   result,
   pin,
   pinActions,
+  buttonSx = pinButtonSx,
 }: {
   result: BuildResult;
   pin: Pin | undefined;
   pinActions: PinActions;
+  buttonSx?: SxProps<Theme>;
 }) {
   return pin ? (
     <LazyTooltip title="Unpin">
       <IconButton
         size="small"
-        sx={pinButtonSx}
+        sx={buttonSx}
         aria-label={`Unpin ${result.weaponName}`}
         onClick={() => pinActions.unpin(pin.id)}
       >
@@ -994,7 +972,7 @@ function RowPinCell({
       <IconButton
         size="small"
         className="pin-hover"
-        sx={pinButtonSx}
+        sx={buttonSx}
         aria-label={`Pin ${result.weaponName}`}
         onClick={() => pinActions.pin(result)}
       >
@@ -1008,58 +986,69 @@ function RowPinCell({
  * A pinned row's buttons: unpin, freeze or unfreeze, and restore a frozen one's settings if they
  * differ from the current ones
  */
-function PinnedCell({
+export function PinnedCell({
   pinned: { pin, name, freezeBlocked, settingLines, restorable },
   pinActions,
+  buttonSx = pinButtonSx,
+  buttons = "all",
 }: {
   pinned: PinnedRow;
   pinActions: PinActions;
+  buttonSx?: SxProps<Theme>;
+  /** Which buttons to show: all, only the unpin button, or only the freeze and restore buttons */
+  buttons?: "all" | "unpin" | "freeze";
 }) {
   return (
     <>
-      <LazyTooltip title="Unpin">
-        <IconButton
-          size="small"
-          sx={pinButtonSx}
-          aria-label={`Unpin ${name}`}
-          onClick={() => pinActions.unpin(pin.id)}
-        >
-          <PinIcon fontSize="small" />
-        </IconButton>
-      </LazyTooltip>
-      <LazyTooltip
-        title={
-          settingLines
-            ? frozenTooltip(settingLines)
-            : freezeBlocked ?? "Freeze: keep these values when the settings change"
-        }
-      >
-        <span>
+      {buttons !== "freeze" && (
+        <LazyTooltip title="Unpin">
           <IconButton
             size="small"
-            className={pin.frozen ? undefined : "pin-hover"}
-            sx={pinButtonSx}
-            color={pin.frozen ? "info" : "default"}
-            disabled={!pin.frozen && !!freezeBlocked}
-            aria-label={`${pin.frozen ? "Unfreeze" : "Freeze"} ${name}`}
-            aria-pressed={!!pin.frozen}
-            onClick={() => pinActions.toggleFreeze(pin.id)}
+            sx={buttonSx}
+            aria-label={`Unpin ${name}`}
+            onClick={() => pinActions.unpin(pin.id)}
           >
-            <SnowflakeIcon fontSize="small" />
-          </IconButton>
-        </span>
-      </LazyTooltip>
-      {pin.frozen && restorable && (
-        <LazyTooltip title="Restore the settings it was frozen with">
-          <IconButton
-            size="small"
-            sx={pinButtonSx}
-            aria-label={`Restore the settings ${name} was frozen with`}
-            onClick={() => pinActions.restore(pin.id)}
-          >
-            <RestoreIcon fontSize="small" />
+            <PinIcon fontSize="small" />
           </IconButton>
         </LazyTooltip>
+      )}
+      {buttons !== "unpin" && (
+        <>
+          <LazyTooltip
+            title={
+              settingLines
+                ? frozenTooltip(settingLines)
+                : freezeBlocked ?? "Freeze: keep these values when the settings change"
+            }
+          >
+            <span>
+              <IconButton
+                size="small"
+                className={pin.frozen ? undefined : "pin-hover"}
+                sx={buttonSx}
+                color={pin.frozen ? "info" : "default"}
+                disabled={!pin.frozen && !!freezeBlocked}
+                aria-label={`${pin.frozen ? "Unfreeze" : "Freeze"} ${name}`}
+                aria-pressed={!!pin.frozen}
+                onClick={() => pinActions.toggleFreeze(pin.id)}
+              >
+                <SnowflakeIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </LazyTooltip>
+          {pin.frozen && restorable && (
+            <LazyTooltip title="Restore the settings it was frozen with">
+              <IconButton
+                size="small"
+                sx={buttonSx}
+                aria-label={`Restore the settings ${name} was frozen with`}
+                onClick={() => pinActions.restore(pin.id)}
+              >
+                <RestoreIcon fontSize="small" />
+              </IconButton>
+            </LazyTooltip>
+          )}
+        </>
       )}
     </>
   );
@@ -1069,7 +1058,7 @@ function PinnedCell({
  * Assumes a row's final stats for every other row, or stops assuming them on the row that's
  * assumed
  */
-function AssumeStatsButton({
+export function AssumeStatsButton({
   name,
   assumed,
   onAssume,
@@ -1110,6 +1099,101 @@ const pinnedRowSx = (pin: Pin, last: boolean): SxProps<Theme> => ({
 });
 // A live pin is the same row, so it's dimmed in the table
 const dimmedRowSx = { ...pinHoverSx, opacity: 0.55 };
+
+/** A row's objective value, with its breakdown and notes in its details */
+export function ResultValue({
+  result,
+  name,
+  valueLabel,
+  pointLabel,
+  showDps,
+  oneOffAttack,
+}: {
+  result: BuildResult;
+  name: string;
+  valueLabel: string;
+  pointLabel: string;
+  showDps: boolean;
+  oneOffAttack: boolean;
+}) {
+  // Notes on the value, shown above its breakdown
+  const valueNotes = [result.attackNote, result.buffNote, showDps && oneOffAttack && oneOffDpsNote]
+    .filter((note): note is string => !!note)
+    .map((note) => (note.endsWith(".") ? note : `${note}.`));
+  return (
+    <>
+      {result.skillRequirementsUnmet ? (
+        // A skill can't be used without the weapon's requirements
+        "Skill requirements not met"
+      ) : (
+        <>
+          {!result.exact && (
+            <LazyTooltip title="This weapon scales with many stats, so a faster approximate search was used. The result may be slightly below optimal.">
+              <span>≈</span>
+            </LazyTooltip>
+          )}
+          <Details
+            title={`${name}: ${valueLabel}`}
+            content={
+              (result.breakdown.length > 0 || valueNotes.length > 0 || !!result.activeBuffs) && (
+                <>
+                  {valueNotes.map((note) => (
+                    <Box key={note} sx={{ maxWidth: 360, px: 1, mb: 1 }}>
+                      {note}
+                    </Box>
+                  ))}
+                  {result.hpDamage && (
+                    <Box sx={{ maxWidth: 360, px: 1, mb: 1 }}>
+                      Includes {formatValue(result.hpDamage.damage)}{" "}
+                      {result.hpDamage.label.toLowerCase()} damage, a percentage of the enemy&apos;s
+                      max HP, which stats don&apos;t change.
+                    </Box>
+                  )}
+                  {result.uncountedHpDamage && (
+                    <Box sx={{ maxWidth: 360, px: 1, mb: 1 }}>
+                      {result.uncountedHpDamage.label} isn&apos;t counted: it does{" "}
+                      {result.uncountedHpDamage.rate * 100}% of the enemy&apos;s max HP
+                      {result.uncountedHpDamage.flat
+                        ? ` plus ${result.uncountedHpDamage.flat}`
+                        : ""}{" "}
+                      {result.uncountedHpDamage.ticks} times after each hit. Enter the enemy&apos;s
+                      HP in the enemy defenses, or pick an enemy, to include it.
+                    </Box>
+                  )}
+                  {result.breakdown.length > 0 && (
+                    <BreakdownTable rows={result.breakdown} pointLabel={pointLabel} />
+                  )}
+                  {result.activeBuffs && (
+                    <Box sx={{ maxWidth: 360, px: 1, mt: 1 }}>
+                      Buffs: {result.activeBuffs.join("; ")}
+                    </Box>
+                  )}
+                  {result.menuAttackPower && (
+                    <Box sx={{ maxWidth: 360, px: 1, mt: 1 }}>
+                      This is the attack power the game&apos;s menu shows, which uses the
+                      catalyst&apos;s own scaling, but its melee attacks scale like regular weapons
+                      (Strength and Dexterity), so it&apos;s misleading. Choose the R1 chain attack
+                      to see its actual melee damage.
+                    </Box>
+                  )}
+                </>
+              )
+            }
+          >
+            {showDps
+              ? result.attackDps != null
+                ? formatValue(result.attackDps)
+                : "–"
+              : formatValue(result.finalValue)}
+            {/* Marks a value with notes, which are in its details (the value is
+              easier to tap than a lone asterisk) */}
+            {(valueNotes.length > 0 || result.uncountedHpDamage) && "*"}
+          </Details>
+        </>
+      )}
+    </>
+  );
+}
 
 /**
  * A row of the table: a weapon's, or a pinned row's with its own attack. Memoized, so a row whose
@@ -1177,10 +1261,6 @@ const ResultRow = memo(function ResultRow({
     ? dimmedRowSx
     : pinHoverSx;
   const rowSx = assumed ? [baseRowSx, assumedRowSx].flat() : baseRowSx;
-  // Notes on the value, shown above its breakdown
-  const valueNotes = [result.attackNote, result.buffNote, showDps && oneOffAttack && oneOffDpsNote]
-    .filter((note): note is string => !!note)
-    .map((note) => (note.endsWith(".") ? note : `${note}.`));
   return (
     <TableRow sx={rowSx} className={groupPlace === "start" ? "group-start" : undefined}>
       <TableCell padding="checkbox">
@@ -1252,77 +1332,14 @@ const ResultRow = memo(function ResultRow({
             align="right"
             sx={result.ineffectiveAttributes.length > 0 ? { color: "error.main" } : undefined}
           >
-            {result.skillRequirementsUnmet ? (
-              // A skill can't be used without the weapon's requirements
-              "Skill requirements not met"
-            ) : (
-              <>
-                {!result.exact && (
-                  <LazyTooltip title="This weapon scales with many stats, so a faster approximate search was used. The result may be slightly below optimal.">
-                    <span>≈</span>
-                  </LazyTooltip>
-                )}
-                <Details
-                  title={`${name}: ${valueLabel}`}
-                  content={
-                    (result.breakdown.length > 0 ||
-                      valueNotes.length > 0 ||
-                      !!result.activeBuffs) && (
-                      <>
-                        {valueNotes.map((note) => (
-                          <Box key={note} sx={{ maxWidth: 360, px: 1, mb: 1 }}>
-                            {note}
-                          </Box>
-                        ))}
-                        {result.hpDamage && (
-                          <Box sx={{ maxWidth: 360, px: 1, mb: 1 }}>
-                            Includes {formatValue(result.hpDamage.damage)}{" "}
-                            {result.hpDamage.label.toLowerCase()} damage, a percentage of the
-                            enemy&apos;s max HP, which stats don&apos;t change.
-                          </Box>
-                        )}
-                        {result.uncountedHpDamage && (
-                          <Box sx={{ maxWidth: 360, px: 1, mb: 1 }}>
-                            {result.uncountedHpDamage.label} isn&apos;t counted: it does{" "}
-                            {result.uncountedHpDamage.rate * 100}% of the enemy&apos;s max HP
-                            {result.uncountedHpDamage.flat
-                              ? ` plus ${result.uncountedHpDamage.flat}`
-                              : ""}{" "}
-                            {result.uncountedHpDamage.ticks} times after each hit. Enter the
-                            enemy&apos;s HP in the enemy defenses, or pick an enemy, to include it.
-                          </Box>
-                        )}
-                        {result.breakdown.length > 0 && (
-                          <BreakdownTable rows={result.breakdown} pointLabel={pointLabel} />
-                        )}
-                        {result.activeBuffs && (
-                          <Box sx={{ maxWidth: 360, px: 1, mt: 1 }}>
-                            Buffs: {result.activeBuffs.join("; ")}
-                          </Box>
-                        )}
-                        {result.menuAttackPower && (
-                          <Box sx={{ maxWidth: 360, px: 1, mt: 1 }}>
-                            This is the attack power the game&apos;s menu shows, which uses the
-                            catalyst&apos;s own scaling, but its melee attacks scale like regular
-                            weapons (Strength and Dexterity), so it&apos;s misleading. Choose the R1
-                            chain attack to see its actual melee damage.
-                          </Box>
-                        )}
-                      </>
-                    )
-                  }
-                >
-                  {showDps
-                    ? result.attackDps != null
-                      ? formatValue(result.attackDps)
-                      : "–"
-                    : formatValue(result.finalValue)}
-                  {/* Marks a value with notes, which are in its details (the value is
-                    easier to tap than a lone asterisk) */}
-                  {(valueNotes.length > 0 || result.uncountedHpDamage) && "*"}
-                </Details>
-              </>
-            )}
+            <ResultValue
+              result={result}
+              name={name}
+              valueLabel={valueLabel}
+              pointLabel={pointLabel}
+              showDps={showDps}
+              oneOffAttack={oneOffAttack}
+            />
           </TableCell>
           {showNoRespec && (
             <TableCell align="right">
@@ -1625,12 +1642,51 @@ const GroupMoreRow = memo(function GroupMoreRow({
   );
 });
 
-/**
- * How many of the results are shown at first, and how many more each time more are asked for. A
- * row takes a few milliseconds to render, so thousands of them would hold up the page for many
- * seconds (long enough for the browser to call it unresponsive) and use gigabytes of memory.
- */
-const rowLimitStep = 200;
+/** Under the rows when only the first ones are shown: how many, and buttons for more */
+export function RowLimitBar({
+  shownRowCount,
+  rowCount,
+  rowLimit,
+  onShow,
+  showAll,
+  buttonSx,
+}: {
+  /** For larger touch targets */
+  buttonSx?: SxProps<Theme>;
+  shownRowCount: number;
+  rowCount: number;
+  rowLimit: number;
+  onShow: (limit: number) => void;
+  showAll: () => void;
+}) {
+  if (shownRowCount >= rowCount) return null;
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        gap: 1,
+        px: 2,
+        py: 1,
+        borderTop: 1,
+        borderColor: "divider",
+      }}
+    >
+      <Typography variant="body2" color="text.secondary" sx={{ mr: "auto" }}>
+        Showing the first {shownRowCount.toLocaleString()} of {rowCount.toLocaleString()} rows
+      </Typography>
+      <Button size="small" sx={buttonSx} onClick={() => onShow(rowLimit + rowLimitStep)}>
+        Show {Math.min(rowLimitStep, rowCount - rowLimit).toLocaleString()} more
+      </Button>
+      <Tooltip describeChild title="Many rows can make the page slow or run out of memory">
+        <Button size="small" color="inherit" sx={buttonSx} onClick={() => showAll()}>
+          Show all
+        </Button>
+      </Tooltip>
+    </Box>
+  );
+}
 
 /**
  * Compares the optimized build for each selected weapon
@@ -1671,15 +1727,11 @@ function ResultsTable({
   groupBy,
   onAssumeStats,
   onChange,
-}: Props) {
+  viewState,
+}: ResultsTableProps) {
   countRender("ResultsTable");
   const stickyHead = useStickyHead();
-  // Only the first results by the sort column are shown until more are asked for, going back to
-  // the first ones when the number of results changes (e.g. other weapons are picked), but not
-  // when they're only sorted again or recalculated
-  // (kept with the number of results it was asked for with, so it doesn't take another render)
-  const [shownMore, setShownMore] = useState({ count: 0, limit: rowLimitStep });
-  const rowLimit = shownMore.count === sorted.length ? shownMore.limit : rowLimitStep;
+  const { lines, rowCount, shownRowCount, rowLimit, showRows, onToggleGroup } = viewState.rows;
   // Level and the reason for stopping only get columns when rows differ in them (otherwise the
   // page above the table can say it once). All results count, not just the first rowLimit shown,
   // so "Show more" never brings a column back, and the page above the table can make the same check
@@ -1690,53 +1742,6 @@ function ResultsTable({
     const shared = sharedOutcome([...pinnedRows.map((row) => row.result), ...sorted]);
     return { showLevel: shared.finalLevel == null, showStoppedBy: shared.reason == null };
   }, [pinnedRows, sorted]);
-  const showRows = (limit: number) => setShownMore({ count: sorted.length, limit });
-  // Groups opened to show all their rows, by what the rows are grouped by and the group's value
-  // (not saved)
-  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set());
-  const onToggleGroup = useCallback(
-    (groupKey: string) =>
-      setOpenGroups((keys) => {
-        const next = new Set(keys);
-        if (!next.delete(groupKey)) next.add(groupKey);
-        return next;
-      }),
-    [],
-  );
-  // (rows without a result have no choices to group by, so they go last, together, as they sort)
-  const rowGroups = useMemo(() => {
-    if (groupBy === "none") return null;
-    const grouped = sorted.filter((result) => result.applicable && rowParts.has(result));
-    const rest = sorted.filter((result) => !(result.applicable && rowParts.has(result)));
-    const groups = groupRows(grouped, (result) => rowParts.get(result)![groupBy]);
-    return rest.length ? [...groups, { key: "", rows: rest, flat: true }] : groups;
-  }, [sorted, groupBy, rowParts]);
-  // The lines shown: the rows (the groups' rows shown, with grouping), up to the row limit, which
-  // counts only the rows the groups show; and how many rows there are to show without the limit
-  const { lines, total: rowCount } = useMemo(() => {
-    if (!rowGroups) {
-      const shown = sorted.length > rowLimit ? sorted.slice(0, rowLimit) : sorted;
-      return {
-        lines: shown.map(
-          (row): GroupedLine<BuildResult> => ({
-            kind: "row",
-            row,
-            groupStart: false,
-            first: false,
-          }),
-        ),
-        total: sorted.length,
-      };
-    }
-    const prefix = `${groupBy}:`;
-    const open = new Set(
-      [...openGroups]
-        .filter((key) => key.startsWith(prefix))
-        .map((key) => key.slice(prefix.length)),
-    );
-    return getGroupedLines(rowGroups, open, rowLimit);
-  }, [rowGroups, groupBy, openGroups, sorted, rowLimit]);
-  const shownRowCount = lines.filter((line) => line.kind === "row").length;
   /**
    * @param compact for narrow columns: the arrow sits in the cell's left padding instead of
    * widening the column
@@ -1769,32 +1774,9 @@ function ResultsTable({
     );
   };
 
-  // Toggling a row on the chart reads the latest chart weapons, so every row gets the same function
-  const chartWeaponsRef = useRef(chartWeapons);
-  chartWeaponsRef.current = chartWeapons;
-  const onToggleChart = useCallback(
-    (chartKey: string, checked: boolean) => {
-      const current = chartWeaponsRef.current;
-      onChange({
-        chartWeapons: checked
-          ? [...current, chartKey]
-          : current.filter((name) => name !== chartKey),
-      });
-    },
-    [onChange],
-  );
-  const chartFull = chartWeapons.length >= maxSeries;
+  const { onToggleChart, chartFull } = useChartToggle(chartWeapons, onChange);
   // Rows whose leveling path is open, by their assume key (not saved)
-  const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(() => new Set());
-  const onToggleExpand = useCallback(
-    (expandKey: string) =>
-      setExpandedKeys((keys) => {
-        const next = new Set(keys);
-        if (!next.delete(expandKey)) next.add(expandKey);
-        return next;
-      }),
-    [],
-  );
+  const [expandedKeys, onToggleExpand] = viewState.expanded;
   // The same for every row, so a row only renders again when its own props change
   const rowOptions = useMemo<RowTableOptions>(
     () => ({
@@ -1928,7 +1910,12 @@ function ResultsTable({
         <TableCell rowSpan={headerRows} padding="none">
           {pinnedRows.length > 0 ? (
             <Tooltip title="Unpin all">
-              <IconButton size="small" sx={pinButtonSx} onClick={pinActions.unpinAll}>
+              <IconButton
+                size="small"
+                sx={pinButtonSx}
+                aria-label="Unpin all"
+                onClick={pinActions.unpinAll}
+              >
                 <PinIcon fontSize="small" />
               </IconButton>
             </Tooltip>
@@ -2211,7 +2198,13 @@ function ResultsTable({
                   assumed={assumedKey === key}
                   expanded={expandedKeys.has(key)}
                   groupPlace={
-                    groupBy === "none" ? undefined : line.first ? "first" : line.groupStart ? "start" : "rest"
+                    groupBy === "none"
+                      ? undefined
+                      : line.first
+                      ? "first"
+                      : line.groupStart
+                      ? "start"
+                      : "rest"
                   }
                   skill={skill}
                   oneOffAttack={oneOffAttack}
@@ -2229,32 +2222,13 @@ function ResultsTable({
           </TableBody>
         </Table>
       </TableContainer>
-      {shownRowCount < rowCount && (
-        <Box
-          sx={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: 1,
-            px: 2,
-            py: 1,
-            borderTop: 1,
-            borderColor: "divider",
-          }}
-        >
-          <Typography variant="body2" color="text.secondary" sx={{ mr: "auto" }}>
-            Showing the first {shownRowCount.toLocaleString()} of {rowCount.toLocaleString()} rows
-          </Typography>
-          <Button size="small" onClick={() => showRows(rowLimit + rowLimitStep)}>
-            Show {Math.min(rowLimitStep, rowCount - rowLimit).toLocaleString()} more
-          </Button>
-          <Tooltip describeChild title="Many rows can make the page slow or run out of memory">
-            <Button size="small" color="inherit" onClick={() => showRows(sorted.length)}>
-              Show all
-            </Button>
-          </Tooltip>
-        </Box>
-      )}
+      <RowLimitBar
+        shownRowCount={shownRowCount}
+        rowCount={rowCount}
+        rowLimit={rowLimit}
+        onShow={showRows}
+        showAll={() => showRows(sorted.length)}
+      />
     </Paper>
   );
 }

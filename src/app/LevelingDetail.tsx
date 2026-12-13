@@ -103,6 +103,7 @@ function GainBars({
 const LevelingDetail = memo(function LevelingDetail({
   result,
   colSpan,
+  block = false,
   startAttributes,
   id,
   showDps,
@@ -110,7 +111,10 @@ const LevelingDetail = memo(function LevelingDetail({
   valueLabel,
 }: {
   result: BuildResult;
-  colSpan: number;
+  /** The columns of the table row it fills (not used as a block) */
+  colSpan?: number;
+  /** A block in a list of cards, not a table row */
+  block?: boolean;
   /** The row's toggle controls this */
   id: string;
   /** The stats before leveling */
@@ -172,46 +176,60 @@ const LevelingDetail = memo(function LevelingDetail({
       bestPerLevel: true,
     };
   }, [result, startAttributes, showDps, fastMode, valueLabel]);
+  const content = (
+    <Box
+      sx={
+        block
+          ? { display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 2 }
+          : {
+              // Stays in view when the table scrolls sideways
+              position: "sticky",
+              left: 16,
+              // The table's visible width (it's a size container), less the cell's padding
+              width: "min(1100px, calc(100cqw - 32px))",
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "flex-start",
+              gap: 3,
+            }
+      }
+    >
+      <Box sx={{ flex: "1 1 280px", maxWidth: 520 }}>
+        <Typography variant="body2" sx={{ whiteSpace: "normal" }}>
+          {detail.text}
+        </Typography>
+        {detail.notes.map((note) => (
+          <Typography
+            key={note}
+            variant="body2"
+            color="text.secondary"
+            sx={{ mt: 0.5, whiteSpace: "normal" }}
+          >
+            {note}
+          </Typography>
+        ))}
+      </Box>
+      {detail.gains.length > 0 && (
+        <GainBars
+          gains={detail.gains}
+          steps={detail.steps}
+          label={detail.gainsOf}
+          bestPerLevel={detail.bestPerLevel}
+        />
+      )}
+    </Box>
+  );
+  if (block) {
+    return (
+      <Box id={id} sx={{ backgroundColor: colors.surfaceRaised, px: 2, py: 1.5 }}>
+        {content}
+      </Box>
+    );
+  }
   return (
     <TableRow id={id} sx={{ backgroundColor: colors.surfaceRaised }}>
       <TableCell colSpan={colSpan} sx={{ py: 1.5 }}>
-        {/* Stays in view when the table scrolls sideways */}
-        <Box
-          sx={{
-            position: "sticky",
-            left: 16,
-            // The table's visible width (it's a size container), less the cell's padding
-            width: "min(1100px, calc(100cqw - 32px))",
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "flex-start",
-            gap: 3,
-          }}
-        >
-          <Box sx={{ flex: "1 1 280px", maxWidth: 520 }}>
-            <Typography variant="body2" sx={{ whiteSpace: "normal" }}>
-              {detail.text}
-            </Typography>
-            {detail.notes.map((note) => (
-              <Typography
-                key={note}
-                variant="body2"
-                color="text.secondary"
-                sx={{ mt: 0.5, whiteSpace: "normal" }}
-              >
-                {note}
-              </Typography>
-            ))}
-          </Box>
-          {detail.gains.length > 0 && (
-            <GainBars
-              gains={detail.gains}
-              steps={detail.steps}
-              label={detail.gainsOf}
-              bestPerLevel={detail.bestPerLevel}
-            />
-          )}
-        </Box>
+        {content}
       </TableCell>
     </TableRow>
   );
