@@ -254,3 +254,37 @@ export function getTableResults(
     ? sorted.filter((result) => result.applicable).slice(0, Math.max(topN.value, 1))
     : sorted;
 }
+
+/** What the rows have in common about how far they level: each field is undefined if they differ */
+export interface SharedOutcome {
+  finalLevel?: number;
+  levels?: number;
+  reason?: BuildResult["reason"];
+}
+
+/**
+ * The final level, levels gained, and reason for stopping that every applicable row shares (rows
+ * without a result don't count). A field is undefined where the rows differ, or if there are no
+ * applicable rows.
+ */
+export function sharedOutcome(
+  rows: readonly Pick<BuildResult, "applicable" | "finalLevel" | "levels" | "reason">[],
+): SharedOutcome {
+  let first: typeof rows[number] | undefined;
+  let sameLevel = true;
+  let sameReason = true;
+  for (const row of rows) {
+    if (!row.applicable) continue;
+    if (!first) {
+      first = row;
+      continue;
+    }
+    if (row.finalLevel !== first.finalLevel || row.levels !== first.levels) sameLevel = false;
+    if (row.reason !== first.reason) sameReason = false;
+  }
+  if (!first) return {};
+  return {
+    ...(sameLevel && { finalLevel: first.finalLevel, levels: first.levels }),
+    ...(sameReason && { reason: first.reason }),
+  };
+}

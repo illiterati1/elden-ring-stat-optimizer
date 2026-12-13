@@ -10,6 +10,7 @@ import {
   getResultStatus,
   getStancePerStamina,
   getValueAtLevel,
+  sharedOutcome,
   sortResults,
 } from "./results.ts";
 
@@ -214,5 +215,31 @@ describe("getAttacksToBreak", () => {
     expect(getAttacksToBreak(50, 0)).toBe(Infinity);
     expect(getAttacksToBreak(0, 12)).toBeUndefined();
     expect(getAttacksToBreak(50, undefined)).toBeUndefined();
+  });
+});
+
+describe("sharedOutcome", () => {
+  const row = (finalLevel: number, levels: number, reason: string, applicable = true) =>
+    ({ applicable, finalLevel, levels, reason } as unknown as BuildResult);
+
+  it("returns what every applicable row shares", () => {
+    expect(
+      sharedOutcome([row(59, 50, "limit"), row(59, 50, "limit"), row(0, 0, "none", false)]),
+    ).toEqual({ finalLevel: 59, levels: 50, reason: "limit" });
+  });
+
+  it("leaves out fields where rows differ", () => {
+    expect(sharedOutcome([row(59, 50, "limit"), row(40, 31, "limit")])).toEqual({
+      reason: "limit",
+    });
+    expect(sharedOutcome([row(59, 50, "limit"), row(59, 50, "runes")])).toEqual({
+      finalLevel: 59,
+      levels: 50,
+    });
+  });
+
+  it("returns nothing without applicable rows", () => {
+    expect(sharedOutcome([])).toEqual({});
+    expect(sharedOutcome([row(1, 0, "limit", false)])).toEqual({});
   });
 });

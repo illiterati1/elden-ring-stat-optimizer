@@ -48,6 +48,7 @@ import {
   getAttacksToBreak,
   getStancePerStamina,
   getResultStatus,
+  sharedOutcome,
 } from "./results.ts";
 import { statusSortBy } from "./useAppState.ts";
 import BreakdownTable from "./BreakdownTable.tsx";
@@ -793,6 +794,10 @@ interface RowTableOptions {
   showPotential: boolean;
   showNoRespec: boolean;
   showDps: boolean;
+  /** Show each row's final level (the rows differ in it) */
+  showLevel: boolean;
+  /** Show why each row stopped leveling (the rows differ in it) */
+  showStoppedBy: boolean;
   pinActions: PinActions;
   onAssumeStats: Props["onAssumeStats"];
   onToggleChart: (chartKey: string, checked: boolean) => void;
@@ -1078,6 +1083,8 @@ const ResultRow = memo(function ResultRow({
     showPotential,
     showNoRespec,
     showDps,
+    showLevel,
+    showStoppedBy,
   } = options;
   // A frozen pin's enemy is the one it was frozen with (pins frozen before stance was a setting
   // don't have it)
@@ -1338,13 +1345,15 @@ const ResultRow = memo(function ResultRow({
               </TableCell>
             );
           })}
-          <TableCell align="right">
-            <LazyTooltip title={`${result.runes.toLocaleString()} runes`}>
-              <Box component="span" sx={tooltipCueSx}>
-                {result.finalLevel} (+{result.levels})
-              </Box>
-            </LazyTooltip>
-          </TableCell>
+          {showLevel && (
+            <TableCell align="right">
+              <LazyTooltip title={`${result.runes.toLocaleString()} runes`}>
+                <Box component="span" sx={tooltipCueSx}>
+                  {result.finalLevel} (+{result.levels})
+                </Box>
+              </LazyTooltip>
+            </TableCell>
+          )}
           <TableCell padding="none" sx={leftBorderSx}>
             <AssumeStatsButton
               name={name}
@@ -1369,12 +1378,11 @@ const ResultRow = memo(function ResultRow({
                 `Counts as ${effective} (bonus stats${
                   attribute === "str" ? " and two handing" : ""
                 } included)`,
-              added > 0 && `+${added} levels`,
             ].filter(Boolean);
             const value = (
               <Box
                 component="span"
-                color={ineffective ? "error.main" : added > 0 ? "primary.main" : "text.secondary"}
+                color={ineffective ? "error.main" : added !== 0 ? "text.primary" : "text.secondary"}
                 // Mark values that count as something else, e.g. two handed Strength
                 sx={
                   effective !== leveled
@@ -1389,13 +1397,31 @@ const ResultRow = memo(function ResultRow({
               <TableCell
                 key={attribute}
                 align="right"
-                sx={groupBorderSx(i, lastGroup === "stats", true)}
+                sx={{
+                  ...groupBorderSx(i, lastGroup === "stats", true),
+                  whiteSpace: "nowrap",
+                  fontVariantNumeric: "tabular-nums",
+                }}
               >
                 {details.length > 0 ? (
                   <LazyTooltip title={details.join(" · ")}>{value}</LazyTooltip>
                 ) : (
                   value
                 )}
+                {/* A slot the width of "+99", always there, so values line up across rows */}
+                <Box
+                  component="span"
+                  color="primary.main"
+                  sx={{
+                    display: "inline-block",
+                    width: "2.4em",
+                    textAlign: "left",
+                    fontSize: "0.75em",
+                    ml: "0.25em",
+                  }}
+                >
+                  {added === 0 ? "" : added > 0 ? `+${added}` : `\u2212${-added}`}
+                </Box>
               </TableCell>
             );
           })}
@@ -1427,12 +1453,14 @@ const ResultRow = memo(function ResultRow({
                 {result.requirements[attribute] ?? "–"}
               </TableCell>
             ))}
-          <TableCell>{limitReasonLabels[result.reason]}</TableCell>
+          {showStoppedBy && <TableCell>{limitReasonLabels[result.reason]}</TableCell>}
         </>
       ) : (
         <TableCell
           colSpan={
-            4 +
+            2 +
+            +showLevel +
+            +showStoppedBy +
             statusColumns.length +
             +showHits +
             +showStance +
@@ -1506,6 +1534,13 @@ function ResultsTable({
   // (kept with the number of results it was asked for with, so it doesn't take another render)
   const [shownMore, setShownMore] = useState({ count: 0, limit: rowLimitStep });
   const rowLimit = shownMore.count === sorted.length ? shownMore.limit : rowLimitStep;
+  // Level and the reason for stopping only get columns when rows differ in them (otherwise the
+  // page above the table can say it once). All results count, not just the first rowLimit shown,
+  // so "Show more" never brings a column back, and the page above the table can make the same check
+  const { showLevel, showStoppedBy } = useMemo(() => {
+    const shared = sharedOutcome([...pinnedRows.map((row) => row.result), ...sorted]);
+    return { showLevel: shared.finalLevel == null, showStoppedBy: shared.reason == null };
+  }, [pinnedRows, sorted]);
   const showRows = (limit: number) => setShownMore({ count: sorted.length, limit });
   const shownResults = sorted.length > rowLimit ? sorted.slice(0, rowLimit) : sorted;
   /**
@@ -1574,6 +1609,8 @@ function ResultsTable({
       showPotential,
       showNoRespec,
       showDps,
+      showLevel,
+      showStoppedBy,
       pinActions,
       onAssumeStats,
       onToggleChart,
@@ -1595,6 +1632,8 @@ function ResultsTable({
       showPotential,
       showNoRespec,
       showDps,
+      showLevel,
+      showStoppedBy,
       pinActions,
       onAssumeStats,
       onToggleChart,
@@ -1802,9 +1841,11 @@ function ResultsTable({
             </TableCell>
           );
         })}
-        <TableCell rowSpan={headerRows} align="right">
-          {sortLabel("level", "Level", "asc")}
-        </TableCell>
+        {showLevel && (
+          <TableCell rowSpan={headerRows} align="right">
+            {sortLabel("level", "Level", "asc")}
+          </TableCell>
+        )}
         {headerRows > 1
           ? groups.map(([group, label]) => (
               <TableCell
@@ -1817,7 +1858,7 @@ function ResultsTable({
               </TableCell>
             ))
           : attributeHeaders("stats", true)}
-        <TableCell rowSpan={headerRows}>Stopped by</TableCell>
+        {showStoppedBy && <TableCell rowSpan={headerRows}>Stopped by</TableCell>}
       </TableRow>
       {headerRows > 1 && (
         <TableRow>{groups.map(([group]) => attributeHeaders(group, group === lastGroup))}</TableRow>
