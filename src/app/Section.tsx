@@ -1,9 +1,25 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Box, ButtonBase, Collapse, Paper, Typography } from "@mui/material";
+
+export type SectionId =
+  | "saveFile"
+  | "character"
+  | "limits"
+  | "weapon"
+  | "timing"
+  | "buffs"
+  | "enemy";
+
+const openEvent = "open-section";
+
+/** Expands a panel, scrolls it into view, and focuses its title */
+export function openSection(id: SectionId) {
+  window.dispatchEvent(new CustomEvent(openEvent, { detail: id }));
+}
 
 interface Props {
   /** Identifies the panel, to remember whether it's collapsed */
-  id: string;
+  id: SectionId;
   title: ReactNode;
   /** Shown beside the title, even while the panel is collapsed */
   action?: ReactNode;
@@ -35,14 +51,43 @@ function writeCollapsed(id: string, collapsed: boolean) {
  */
 export default function Section({ id, title, action, children }: Props) {
   const [collapsed, setCollapsed] = useState(() => readCollapsed(id));
+  const paper = useRef<HTMLDivElement>(null);
+  const titleButton = useRef<HTMLButtonElement>(null);
+  const collapsedNow = useRef(collapsed);
+  collapsedNow.current = collapsed;
+  // Set while it expands because it was asked to open: it's scrolled to once it has
+  const scrollWhenOpen = useRef(false);
+  const scrollTo = () => {
+    scrollWhenOpen.current = false;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    paper.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    titleButton.current?.focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    const onOpen = (evt: Event) => {
+      if ((evt as CustomEvent<SectionId>).detail !== id) return;
+      if (collapsedNow.current) {
+        scrollWhenOpen.current = true;
+        setCollapsed(false);
+        writeCollapsed(id, false);
+      } else {
+        scrollTo();
+      }
+    };
+    window.addEventListener(openEvent, onOpen);
+    return () => window.removeEventListener(openEvent, onOpen);
+    // (scrollTo only reads refs)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
   const toggle = () => {
     setCollapsed(!collapsed);
     writeCollapsed(id, !collapsed);
   };
   return (
-    <Paper sx={{ p: 2 }}>
+    <Paper ref={paper} sx={{ p: 2, scrollMarginTop: 16 }}>
       <Box display="flex" alignItems="center" justifyContent="space-between">
         <ButtonBase
+          ref={titleButton}
           onClick={toggle}
           aria-expanded={!collapsed}
           sx={{ borderRadius: 1, justifyContent: "flex-start", textAlign: "left" }}
@@ -57,7 +102,7 @@ export default function Section({ id, title, action, children }: Props) {
         {action}
       </Box>
       {children && (
-        <Collapse in={!collapsed}>
+        <Collapse in={!collapsed} onEntered={() => scrollWhenOpen.current && scrollTo()}>
           <Box mt={2}>{children}</Box>
         </Collapse>
       )}

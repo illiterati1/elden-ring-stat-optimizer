@@ -55,6 +55,9 @@ import TimingSettings from "./TimingSettings.tsx";
 import LimitSettings from "./LimitSettings.tsx";
 import DefenseSettings from "./DefenseSettings.tsx";
 import WeaponPicker from "./WeaponPicker.tsx";
+import Assumptions from "./Assumptions.tsx";
+import { getAssumptions, type RowAssumption } from "./assumptions.ts";
+import { openSection, type SectionId } from "./Section.tsx";
 import ResultsTable, { type PinnedRow } from "./ResultsTable.tsx";
 import RunProgressBar from "./RunProgressBar.tsx";
 import {
@@ -65,6 +68,7 @@ import {
   parseRowKey,
   pinSettingKeys,
   restoreRequest,
+  stableStringify,
   type Pin,
   type PinSettings,
 } from "./pins.ts";
@@ -86,6 +90,7 @@ import {
   getTableResults,
   getTableSort,
   isSortHidden,
+  sharedOutcome,
   sortResults,
 } from "./results.ts";
 import { defaultWeaponFilters } from "./weaponFilters.ts";
@@ -110,7 +115,10 @@ import {
 import {
   ashAttack,
   attackTimingNotes,
+  chainAttacks,
+  fixedSkillsChoice,
   labelSeparator,
+  maxSpecialUpgradeLevel,
   mountedAttacks,
   oneOffAttacks,
   startingClasses,
@@ -122,6 +130,7 @@ import {
   getOffhandBuffChoices,
   getPlannedStats,
   getUsableAshChoices,
+  toSpecialUpgradeLevel,
   withGrip,
   withUpgradeLevel,
 } from "../engine/engine.ts";
@@ -1185,6 +1194,104 @@ export default function App() {
     </Stack>
   );
 
+  // The settings every row shares that the table doesn't show; its columns for the level and the
+  // reason for stopping are hidden by the same check, so each is in the table or here. Each row
+  // is described with its own settings: a frozen pin's, or the current ones.
+  const liveRequestsByRowId = useMemo(
+    () => new Map(requests.flatMap((request) => (request.row ? [[request.row.id, request]] : []))),
+    [requests],
+  );
+  const assumptions = useMemo(() => {
+    const weaponsByName = new Map<string, Weapon | undefined>();
+    const shownLevel = (weaponName: string, regularLevel: number) => {
+      if (!weaponsByName.has(weaponName)) weaponsByName.set(weaponName, findPinWeapon(weaponName));
+      return weaponsByName.get(weaponName)?.maxUpgradeLevel === maxSpecialUpgradeLevel
+        ? toSpecialUpgradeLevel(regularLevel)
+        : regularLevel;
+    };
+    const describe = (
+      result: BuildResult,
+      request: BuildRequest | undefined,
+      settings: PinSettings,
+      choice: { attack: string; ashOfWar: string } | undefined,
+    ): RowAssumption => {
+      const { applicable, finalLevel, levels, reason } = result;
+      if (!applicable || !request || !choice) {
+        return { applicable: false, finalLevel, levels, reason };
+      }
+      const attackActive = settings.objective !== "spellScaling";
+      const label =
+        choice.attack === ashAttack
+          ? result.skillVariant?.label ?? result.fixedSkill ?? ashLabels.get(choice.ashOfWar)
+          : choice.attack;
+      const isChain = choice.attack !== ashAttack && chainAttacks.has(choice.attack);
+      return {
+        applicable,
+        finalLevel,
+        levels,
+        reason,
+        planLevel: request.startLevel,
+        startLevel: request.currentLevel ?? request.startLevel,
+        attack: attackActive && label ? label + (isChain ? " chain" : "") : undefined,
+        chain: attackActive
+          ? isChain
+            ? { sum: settings.sumChains, weight: settings.chainWeight }
+            : null
+          : undefined,
+        twoHanding: attackActive ? request.twoHanding : undefined,
+        upgradeLevel: shownLevel(result.weaponName, request.regularUpgradeLevel),
+        buffs: settings.buffs.flatMap((key) => buffsByKey.get(key)?.name ?? []),
+        enemy: {
+          name: settings.enemyKey?.split("|")[0].replace(" [Boss]", ""),
+          ngPlus: settings.ngPlus,
+          customDefenses:
+            stableStringify(settings.defenses) !== stableStringify(defaultAppState.defenses) ||
+            stableStringify(settings.physicalNegation) !==
+              stableStringify(defaultAppState.physicalNegation),
+        },
+      };
+    };
+    return getAssumptions([
+      ...pinnedRows.map(({ pin, result }) =>
+        describe(result, pinRequests.get(pin.id), pin.frozen?.settings ?? pinResultSettings, pin),
+      ),
+      ...sortedResults.map((result) =>
+        describe(
+          result,
+          result.row ? liveRequestsByRowId.get(result.row.id) : undefined,
+          currentPinSettings,
+          result.row ? parseRowKey(result.row.id) : undefined,
+        ),
+      ),
+    ]);
+  }, [
+    pinnedRows,
+    sortedResults,
+    pinRequests,
+    pinResultSettings,
+    currentPinSettings,
+    liveRequestsByRowId,
+    findPinWeapon,
+    ashLabels,
+    buffsByKey,
+  ]);
+
+  // On touch devices the panel is in the drawer: it's opened first, and the panel once the drawer
+  // has slid in (it's kept mounted, so the panel is there to expand while it does)
+  const showSettings = settingsDrawer.show;
+  const sectionAfterDrawer = useRef<SectionId>();
+  const openSettings = useCallback(
+    (section: SectionId) => {
+      if (touch) {
+        sectionAfterDrawer.current = section;
+        showSettings();
+      } else {
+        openSection(section);
+      }
+    },
+    [touch, showSettings],
+  );
+
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
@@ -1297,6 +1404,9 @@ export default function App() {
                           Using assumed stats
                         </Alert>
                       )}
+                      {assumptions.length > 0 && (
+                        <Assumptions sentences={assumptions} onOpen={openSettings} />
+                      )}
                       <ResultsTable
                         results={sortedResults}
                         pinnedRows={pinnedRows}
@@ -1385,6 +1495,12 @@ export default function App() {
               onClose={settingsDrawer.hide}
               // Kept mounted, so the settings keep any state of their own while it's closed
               ModalProps={{ keepMounted: true }}
+              SlideProps={{
+                onEntered: () => {
+                  if (sectionAfterDrawer.current) openSection(sectionAfterDrawer.current);
+                  sectionAfterDrawer.current = undefined;
+                },
+              }}
               PaperProps={{ sx: { width: "min(400px, 90vw)", p: 2, pt: 1 } }}
             >
               <Box display="flex" alignItems="center" mb={1}>
