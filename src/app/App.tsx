@@ -1237,11 +1237,13 @@ export default function App() {
       if (!weaponsByName.has(result.weaponName)) {
         weaponsByName.set(result.weaponName, findPinWeapon(result.weaponName));
       }
-      const affinityId = weaponsByName.get(result.weaponName)?.affinityId;
+      const weapon = weaponsByName.get(result.weaponName);
+      const affinityId = weapon?.affinityId;
       const rowPart = splitRowName(
         name,
         affinityId != null ? affinityOptions.get(affinityId)?.text : undefined,
         labelSeparator,
+        weapon?.weaponName,
       );
       parts.set(result, cachedParts(rowPart));
       if (!applicable || !request || !choice) {

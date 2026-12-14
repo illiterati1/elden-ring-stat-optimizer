@@ -20,6 +20,16 @@ describe("splitRowName", () => {
       attack: "",
     });
   });
+
+  it("takes the weapon's own name from the game data, wherever its affinity is in the name", () => {
+    const name = "Bandit's Heavy Curved Sword +25 · R1";
+    expect(splitRowName(name, "Heavy", " · ", "Bandit's Curved Sword").weapon).toBe(
+      "Bandit's Curved Sword",
+    );
+    expect(splitRowName("Heavy Heavy Crossbow +25", "Heavy", " · ", "Heavy Crossbow").weapon).toBe(
+      "Heavy Crossbow",
+    );
+  });
 });
 
 describe("withoutGrip", () => {

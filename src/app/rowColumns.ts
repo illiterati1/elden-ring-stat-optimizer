@@ -12,12 +12,16 @@ export interface RowParts {
 
 /**
  * @param name a row's name: the weapon with its upgrade level, then after the separator its attack
- * @param affinity the weapon's affinity, if it has one, which the name starts with unless Standard
+ * @param affinity the weapon's affinity, if it has one
+ * @param baseWeaponName the weapon's name without its affinity, from the game data (the affinity
+ * isn't always the name's first word: "Bandit's Heavy Curved Sword"); without it, an affinity the
+ * name starts with is taken off
  */
 export function splitRowName(
   name: string,
   affinity: string | undefined,
   separator: string,
+  baseWeaponName?: string,
 ): RowParts {
   const [first, ...attack] = name.split(separator);
   // (the level is kept together with the name by a no-break space)
@@ -25,7 +29,8 @@ export function splitRowName(
   const base = level ? level[1] : first;
   const prefix = affinity && affinity !== "Standard" ? `${affinity} ` : "";
   return {
-    weapon: prefix && base.startsWith(prefix) ? base.slice(prefix.length) : base,
+    weapon:
+      baseWeaponName ?? (prefix && base.startsWith(prefix) ? base.slice(prefix.length) : base),
     affinity: affinity ?? "–",
     upgrade: level ? `+${level[2]}` : "",
     attack: attack.join(separator),
