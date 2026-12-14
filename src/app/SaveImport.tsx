@@ -128,6 +128,12 @@ interface OpenSave {
   lastModified: number;
 }
 
+/** @returns the save's time, or its date if it's more than a day old */
+const savedAtText = (savedAt: Date): string =>
+  Date.now() - savedAt.getTime() > 24 * 60 * 60 * 1000
+    ? savedAt.toLocaleDateString()
+    : savedAt.toLocaleTimeString();
+
 /**
  * Fills in the stats and gear from a character in an Elden Ring save file, and with live updates,
  * again whenever the game saves. Live updates only change what changed in the save, and keep the
@@ -383,7 +389,7 @@ function SaveImport({ data, selected, onChange, children }: Props) {
       {save && character && (
         <>
           <Typography variant="body2" color="text.secondary">
-            {save.fileName}, saved {save.savedAt.toLocaleTimeString()}
+            {save.fileName}, saved {savedAtText(save.savedAt)}
             {save.handle ? "" : " (open it again to update)"}
           </Typography>
           <FormControl fullWidth size="small">
