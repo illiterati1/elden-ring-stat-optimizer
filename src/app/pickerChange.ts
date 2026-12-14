@@ -1,19 +1,31 @@
 /**
- * Whether the latest settings change was picking an option from a picker (an autocomplete or select
- * list), so its calculation can start as soon as the picker has closed, rather than waiting as long
- * as after typing, spinning or ticking a box, which may be repeated
+ * Where the latest settings change came from:
+ * - picker: picking an option from a picker (an autocomplete or select list), so its calculation
+ *   can start as soon as the picker has closed
+ * - quickSpin: pressing a spin button in a part of the page marked data-quick-spin (settings that
+ *   don't change the curves, so calculating is quick), so its calculation can start straight away
+ *   (holding the button spins on from a timer, with no event, so those changes wait as usual)
+ * - other: typing, spinning or ticking a box, which may be repeated, so its calculation waits a
+ *   while
  */
-let latestChangeFromPicker = false;
+export type SettingsChangeSource = "picker" | "quickSpin" | "other";
+
+let latestChangeSource: SettingsChangeSource = "other";
 
 /** Notes where a settings change came from: call it from the event handler that makes it */
 export function noteSettingsChange() {
   const target = typeof window === "undefined" ? undefined : window.event?.target;
-  latestChangeFromPicker =
-    target instanceof Element && target.closest('[role="option"], [role="combobox"]') != null;
+  latestChangeSource = !(target instanceof Element)
+    ? "other"
+    : target.closest('[role="option"], [role="combobox"]') != null
+    ? "picker"
+    : target.closest("[data-spin-button]") != null && target.closest("[data-quick-spin]") != null
+    ? "quickSpin"
+    : "other";
 }
 
-export function isLatestChangeFromPicker() {
-  return latestChangeFromPicker;
+export function getLatestChangeSource() {
+  return latestChangeSource;
 }
 
 /**

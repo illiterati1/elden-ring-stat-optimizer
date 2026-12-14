@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { BuildResult } from "../engine/types.ts";
 import type { BuildRequest } from "../engine/types.ts";
-import { afterPickersClose, isLatestChangeFromPicker } from "./pickerChange.ts";
+import { afterPickersClose, getLatestChangeSource } from "./pickerChange.ts";
 import WorkerPool, { getDefaultPoolSize, type RunProgress, type TopN } from "./workerPool.ts";
 
 /**
- * Wait for the user to stop typing, spinning or ticking boxes before starting a calculation (after
- * picking from a picker, only until it's closed)
+ * Wait for typing, spinning or ticking boxes to stop before starting a calculation (after
+ * picking from a picker, only until it's closed, and after a quick spin, not at all)
  */
 const debounceMs = 300;
 /**
@@ -165,7 +165,12 @@ export default function useBuildResults<Context = undefined>(
         });
       });
     };
-    if (isLatestChangeFromPicker()) return afterPickersClose(start, pickerTimeoutMs);
+    const source = getLatestChangeSource();
+    if (source === "picker") return afterPickersClose(start, pickerTimeoutMs);
+    if (source === "quickSpin") {
+      start();
+      return;
+    }
     const timeout = setTimeout(start, debounceMs);
     return () => clearTimeout(timeout);
   }, [requests, topN, poolSize, progress]);

@@ -134,6 +134,9 @@ function LimitSettings({
       }
     >
       <Box
+        // Limits don't change the curves, so spinning one calculates straight away (except in fast
+        // mode, whose curves only go to the level limit)
+        data-quick-spin={fastMode ? undefined : true}
         display="grid"
         gridTemplateColumns="auto 1fr auto"
         alignItems="center"

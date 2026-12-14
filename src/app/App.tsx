@@ -44,6 +44,7 @@ import BuffSettings from "./BuffSettings.tsx";
 import ReportIssueDialog from "./ReportIssueDialog.tsx";
 import useBuildResults, { useDpsCurves } from "./useBuildResults.ts";
 import useStableArray from "./useStableArray.ts";
+import useStableMap from "./useStableMap.ts";
 import useStableObject from "./useStableObject.ts";
 import CharacterSettings from "./CharacterSettings.tsx";
 import SaveImport from "./SaveImport.tsx";
@@ -1205,7 +1206,12 @@ export default function App() {
     [requests],
   );
   const rowPartsCache = useRef(new Map<string, RowParts>());
-  const { assumptions, rowParts, choiceColumns, attackKeys } = useMemo(() => {
+  const {
+    assumptions,
+    rowParts: unstableRowParts,
+    choiceColumns: unstableChoiceColumns,
+    attackKeys,
+  } = useMemo(() => {
     const parts = new Map<BuildResult, RowParts>();
     // The live rows' attacks as the Attack column is decided by, for the compare grids
     const attackKeys = new Map<BuildResult, string>();
@@ -1324,6 +1330,10 @@ export default function App() {
     ashLabels,
     buffsByKey,
   ]);
+  // (worked out again whenever the requests change, e.g. a limit, which gives the same rows the
+  // same parts: kept the same so the table doesn't render again until the results come)
+  const rowParts = useStableMap(unstableRowParts);
+  const choiceColumns = useStableObject(unstableChoiceColumns);
   // Rows can be grouped by a choice they differ in: the weapon, or a choice with its own column
   const groupByOptions = useMemo(() => {
     const weapons = new Set(

@@ -266,6 +266,7 @@ export default function NumberTextField({
                   <Box display="flex" flexDirection="column">
                     <IconButton
                       aria-label="Increase"
+                      data-spin-button
                       tabIndex={-1}
                       sx={spinButtonSx}
                       disabled={props.disabled || value >= max}
@@ -278,6 +279,7 @@ export default function NumberTextField({
                     </IconButton>
                     <IconButton
                       aria-label="Decrease"
+                      data-spin-button
                       tabIndex={-1}
                       sx={spinButtonSx}
                       disabled={props.disabled || value <= min}
