@@ -73,8 +73,6 @@ export default function Section({ id, title, action, info, status, children }: P
     };
     window.addEventListener(openEvent, onOpen);
     return () => window.removeEventListener(openEvent, onOpen);
-    // (scrollTo only reads refs)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
   const toggle = () => {
     setCollapsed(!collapsed);

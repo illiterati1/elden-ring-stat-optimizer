@@ -7,6 +7,7 @@
 //!   (ByType/ByAttribute, stored sparse) → "<field>{}"; IndexMaps (entries + hash table, estimated)
 //!   → "<field>{}"; strings longer than 8 bytes → "<field> (text)".
 //! - Shared weapon parts (Arc) count once per distinct value.
+//!
 //! Totals are checked against the real files in /tmp/rkyv-spike (written by the rkyv_sizes example).
 //!
 //! cargo run --release -p er-calc --example stored_size
@@ -717,7 +718,7 @@ fn main() {
     if !missing.is_empty() {
         println!("Types without a size (counted as 0): {missing:?}\n");
     }
-    all.sort_by(|a, b| b.2.cmp(&a.2));
+    all.sort_by_key(|entry| std::cmp::Reverse(entry.2));
     println!("| # | row | items | bytes | % of total | cumulative |\n|---|---|---|---|---|---|");
     let mut cumulative = 0;
     for (i, (row, items, bytes)) in all.iter().enumerate() {

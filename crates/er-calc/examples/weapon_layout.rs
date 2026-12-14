@@ -18,7 +18,7 @@ fn main() {
     let data = GameData::from_json(&files).unwrap();
     let bytes = rkyv::to_bytes::<rkyv::rancor::Error>(&data.weapons[0]).unwrap();
     let w = rkyv::access::<rkyv::Archived<Arc<Weapon>>, rkyv::rancor::Error>(&bytes).unwrap();
-    let w: &ArchivedWeapon = &**w;
+    let w: &ArchivedWeapon = w;
     let mut rows = Vec::new();
     macro_rules! fields { ($($f:ident),*) => { $(rows.push((offset_of!(ArchivedWeapon, $f), size_of_val(&w.$f), align_of_val(&w.$f), stringify!($f)));)* } }
     fields!(

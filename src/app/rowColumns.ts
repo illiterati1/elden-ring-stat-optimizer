@@ -25,7 +25,7 @@ export function splitRowName(
 ): RowParts {
   const [first, ...attack] = name.split(separator);
   // (the level is kept together with the name by a no-break space)
-  const level = /^(.*) \+(\d+)$/.exec(first);
+  const level = /^(.*)\u00a0\+(\d+)$/.exec(first);
   const base = level ? level[1] : first;
   const prefix = affinity && affinity !== "Standard" ? `${affinity} ` : "";
   return {

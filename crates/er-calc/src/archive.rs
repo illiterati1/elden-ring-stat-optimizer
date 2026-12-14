@@ -42,7 +42,7 @@ fn thousandths(value: f64, max: u16) -> Option<u16> {
 /// Whole ten-thousandths in 0..=0xFFFF, if `value` is exactly one (not -0.0)
 fn ten_thousandths(value: f64) -> Option<u16> {
     let k = (value * 10000.0).round();
-    (k >= 0.0 && k <= 65535.0 && k / 10000.0 == value && value.is_sign_positive()).then_some(k as u16)
+    ((0.0..=65535.0).contains(&k) && k / 10000.0 == value && value.is_sign_positive()).then_some(k as u16)
 }
 
 /// A whole number 0 to max (not -0.0, which would come back as +0.0)
@@ -949,7 +949,7 @@ impl ReinforceFixed {
     /// rates, and rates that aren't whole ten-thousandths 0 to 6.5535
     fn encode(reinforce: &crate::weapon::WeaponReinforce) -> Result<Self, ReinforceRefused> {
         let fixed = |v: f64| ten_thousandths(v).ok_or(NotExact("ten-thousandths", v));
-        if reinforce.attack_rates.len() % ATTACK_TYPES != 0 {
+        if !reinforce.attack_rates.len().is_multiple_of(ATTACK_TYPES) {
             return Err(ReinforceRefused::PartialAttackRates(reinforce.attack_rates.len()));
         }
         let attack_rates = reinforce

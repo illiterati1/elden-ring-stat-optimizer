@@ -17,7 +17,7 @@ import { sharedOutcome } from "./results.ts";
 import LevelingDetail from "./LevelingDetail.tsx";
 import RowName from "./RowName.tsx";
 import LazyTooltip from "./LazyTooltip.tsx";
-import { getPinChartKey, type FrozenPin, type Pin } from "./pins.ts";
+import { getPinChartKey, type Pin } from "./pins.ts";
 import { colors } from "./theme.ts";
 import { countRender } from "./perfProbe.ts";
 import type { RowParts } from "./rowColumns.ts";

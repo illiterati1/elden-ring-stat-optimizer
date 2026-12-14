@@ -3153,7 +3153,7 @@ impl EnemiesReader {
             }
         };
         let stance = match json.stance {
-            v if v == -1.0 => None,
+            -1.0 => None,
             v => Some(
                 whole16(v, 0xFFFE).ok_or_else(|| format!("stance: {v} (a whole number 0 to 65534, or -1 for none)"))?,
             ),

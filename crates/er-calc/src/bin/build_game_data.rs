@@ -45,12 +45,12 @@ fn run() -> Result<(), String> {
     let bytes = build(Path::new(dir))?;
     let path = Path::new(out);
     if check {
-        let committed = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let committed = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
         if committed != bytes {
             return Err(format!("{} is out of date: run npm run data:rkyv", path.display()));
         }
     } else {
-        std::fs::write(&path, &bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+        std::fs::write(path, &bytes).map_err(|e| format!("{}: {e}", path.display()))?;
         println!("{}: {} bytes", path.display(), bytes.len());
     }
     Ok(())

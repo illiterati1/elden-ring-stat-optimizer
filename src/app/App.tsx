@@ -97,7 +97,6 @@ import {
   getTableResults,
   getTableSort,
   isSortHidden,
-  sharedOutcome,
   sortResults,
 } from "./results.ts";
 import { defaultWeaponFilters } from "./weaponFilters.ts";
@@ -124,7 +123,6 @@ import {
   ashAttack,
   attackTimingNotes,
   chainAttacks,
-  fixedSkillsChoice,
   labelSeparator,
   maxSpecialUpgradeLevel,
   mountedAttacks,
