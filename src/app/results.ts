@@ -315,6 +315,23 @@ export function getStatColumns(
 }
 
 /**
+ * The scaling or requirement columns: the stats in which some applicable row has a value (not
+ * zero). None if no row has any, so the group gets no columns.
+ */
+export function getValueColumns(
+  results: readonly BuildResult[],
+  values: (result: BuildResult) => Partial<Record<Attribute, number>>,
+): readonly Attribute[] {
+  const used = new Set<Attribute>();
+  for (const result of results) {
+    if (!result.applicable) continue;
+    const row = values(result);
+    for (const attribute of allAttributes) if (row[attribute]) used.add(attribute);
+  }
+  return allAttributes.filter((attribute) => used.has(attribute));
+}
+
+/**
  * The final level, levels gained, and reason for stopping that every applicable row shares (rows
  * without a result don't count). A field is undefined where the rows differ, or if there are no
  * applicable rows.

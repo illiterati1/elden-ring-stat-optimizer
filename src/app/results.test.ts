@@ -10,6 +10,7 @@ import {
   getResultStatus,
   getStancePerStamina,
   getStatColumns,
+  getValueColumns,
   getValueAtLevel,
   sharedOutcome,
   sortResults,
@@ -310,5 +311,24 @@ describe("getStatColumns", () => {
 
   it("is every stat if no row changes any", () => {
     expect(getStatColumns([], [result({})], start)).toEqual(["str", "dex", "int", "fai", "arc"]);
+  });
+});
+
+describe("getValueColumns", () => {
+  const result = (scaling: Record<string, number>, applicable = true) =>
+    ({ applicable, scaling } as unknown as BuildResult);
+  const scaling = (row: BuildResult) => row.scaling;
+
+  it("is the stats some applicable row has a nonzero value in", () => {
+    expect(
+      getValueColumns(
+        [result({ dex: 1.4, str: 0.1 }), result({ arc: 0, fai: 0.5 }), result({ int: 1 }, false)],
+        scaling,
+      ),
+    ).toEqual(["str", "dex", "fai"]);
+  });
+
+  it("is none if no row has a value", () => {
+    expect(getValueColumns([result({ str: 0 })], scaling)).toEqual([]);
   });
 });

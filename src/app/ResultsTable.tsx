@@ -44,6 +44,7 @@ import {
   getStancePerStamina,
   getResultStatus,
   getStatColumns,
+  getValueColumns,
   sharedOutcome,
 } from "./results.ts";
 import { statusSortBy } from "./useAppState.ts";
@@ -800,6 +801,9 @@ interface RowTableOptions {
   showDps: boolean;
   /** The final stats' columns: the stats some row changes (see getStatColumns) */
   statAttributes: readonly Attribute[];
+  /** The scaling and requirement columns: the stats some row has a value in (see getValueColumns) */
+  scalingAttributes: readonly Attribute[];
+  requirementAttributes: readonly Attribute[];
   /** The choice columns shown: affinity, upgrade level, and attack or skill */
   showAffinity: boolean;
   showUpgrade: boolean;
@@ -821,7 +825,6 @@ interface RowTableOptions {
  * How many columns follow the Weapon column (the cell of a row that's not applicable spans them)
  */
 function getColumnsAfterWeapon(options: RowTableOptions) {
-  const groupCount = 1 + +options.showScaling + +options.showRequirements;
   return (
     2 +
     +options.showAffinity +
@@ -839,7 +842,8 @@ function getColumnsAfterWeapon(options: RowTableOptions) {
     +options.showPotential +
     +options.showNoRespec +
     options.statAttributes.length +
-    allAttributes.length * (groupCount - 1)
+    (options.showScaling ? options.scalingAttributes.length : 0) +
+    (options.showRequirements ? options.requirementAttributes.length : 0)
   );
 }
 
@@ -1256,6 +1260,8 @@ const ResultRow = memo(function ResultRow({
     showNoRespec,
     showDps,
     statAttributes,
+    scalingAttributes,
+    requirementAttributes,
     showAffinity,
     showUpgrade,
     showAttack,
@@ -1577,11 +1583,11 @@ const ResultRow = memo(function ResultRow({
             );
           })}
           {showScaling &&
-            allAttributes.map((attribute, i) => (
+            scalingAttributes.map((attribute, i) => (
               <TableCell
                 key={`${attribute}-scaling`}
                 align="right"
-                sx={groupBorderSx(i, lastGroup === "scaling")}
+                sx={groupBorderSx(i, lastGroup === "scaling", false, scalingAttributes.length)}
               >
                 {result.mixedScaling?.[attribute] ? (
                   <LazyTooltip title={formatMixedScaling(result.mixedScaling[attribute]!)}>
@@ -1595,11 +1601,16 @@ const ResultRow = memo(function ResultRow({
               </TableCell>
             ))}
           {showRequirements &&
-            allAttributes.map((attribute, i) => (
+            requirementAttributes.map((attribute, i) => (
               <TableCell
                 key={`${attribute}-requirement`}
                 align="right"
-                sx={groupBorderSx(i, lastGroup === "requirements")}
+                sx={groupBorderSx(
+                  i,
+                  lastGroup === "requirements",
+                  false,
+                  requirementAttributes.length,
+                )}
               >
                 {result.requirements[attribute] ?? "–"}
               </TableCell>
@@ -1747,6 +1758,17 @@ function ResultsTable({
   viewState,
 }: ResultsTableProps) {
   countRender("ResultsTable");
+  // Scaling and requirement columns only for stats some row has a value in (a group with none is
+  // off), like the final stats counting every result, so "Show more" never brings a column back
+  const { scalingAttributes, requirementAttributes } = useMemo(() => {
+    const results = [...pinnedRows.map((row) => row.result), ...sorted];
+    return {
+      scalingAttributes: getValueColumns(results, (result) => result.scaling),
+      requirementAttributes: getValueColumns(results, (result) => result.requirements),
+    };
+  }, [pinnedRows, sorted]);
+  const hasScaling = scalingOn && scalingAttributes.length > 0;
+  const hasRequirements = requirementsOn && requirementAttributes.length > 0;
   // The optional columns the settings turn on, of which the tab picked shows its own
   const tabColumns = useMemo(
     () =>
@@ -1761,8 +1783,8 @@ function ResultsTable({
           showStamina: staminaOn,
           showDamagePerStamina: damagePerStaminaOn,
           statusColumns: statusOn,
-          showScaling: scalingOn,
-          showRequirements: requirementsOn,
+          showScaling: hasScaling,
+          showRequirements: hasRequirements,
         },
         tableTab,
         sortBy,
@@ -1777,8 +1799,8 @@ function ResultsTable({
       staminaOn,
       damagePerStaminaOn,
       statusOn,
-      scalingOn,
-      requirementsOn,
+      hasScaling,
+      hasRequirements,
       tableTab,
       sortBy,
     ],
@@ -1867,6 +1889,8 @@ function ResultsTable({
       showNoRespec,
       showDps,
       statAttributes,
+      scalingAttributes,
+      requirementAttributes,
       showAffinity,
       showUpgrade,
       showAttack,
@@ -1896,6 +1920,8 @@ function ResultsTable({
       showNoRespec,
       showDps,
       statAttributes,
+      scalingAttributes,
+      requirementAttributes,
       showAffinity,
       showUpgrade,
       showAttack,
@@ -1941,7 +1967,12 @@ function ResultsTable({
 
   // Scaling (highest first) and requirement (lowest first) columns can be sorted by
   const attributeHeaders = (group: typeof groups[number][0], lastGroup = false) => {
-    const attributes = group === "stats" ? statAttributes : allAttributes;
+    const attributes =
+      group === "stats"
+        ? statAttributes
+        : group === "scaling"
+        ? scalingAttributes
+        : requirementAttributes;
     return [
       group === "stats" && <TableCell key="stats-plan" padding="none" sx={leftBorderSx} />,
       ...attributes.map((attribute, i) => {
@@ -2151,7 +2182,13 @@ function ResultsTable({
           ? groups.map(([group, label]) => (
               <TableCell
                 key={group}
-                colSpan={group === "stats" ? statAttributes.length + 1 : allAttributes.length}
+                colSpan={
+                  group === "stats"
+                    ? statAttributes.length + 1
+                    : group === "scaling"
+                    ? scalingAttributes.length
+                    : requirementAttributes.length
+                }
                 align="center"
                 sx={group === lastGroup ? bothBordersSx : leftBorderSx}
               >
