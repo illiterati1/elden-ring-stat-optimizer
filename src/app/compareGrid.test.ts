@@ -95,13 +95,16 @@ describe("pivotCompare", () => {
       { ...item("Long", "Keen", "R1", 200), rank: { attack: 1 } },
     ];
     const grids = pivotCompare(ranked, { rows: "weapon", columns: "attack", panels: null });
-    expect(grids.columns).toEqual(["R2", "R1", "Skill A", "Skill B"]);
+    expect(grids.panels[0].columns).toEqual(["R2", "R1", "Skill A", "Skill B"]);
     expect(grids.panels[0].rows.map((row) => row.key)).toEqual(["Uchi", "Long"]);
   });
 
   it("lays out rows and columns in the table's order, a panel per value", () => {
     const grids = pivotCompare(items, { rows: "weapon", columns: "affinity", panels: "attack" });
-    expect(grids.columns).toEqual(["Keen", "Heavy"]);
+    expect(grids.panels.map((panel) => panel.columns)).toEqual([
+      ["Keen", "Heavy"],
+      ["Keen", "Heavy"],
+    ]);
     expect(grids.merged).toEqual({ over: [], other: false });
     expect(grids.min).toBe(200);
     expect(grids.max).toBe(400);
@@ -165,18 +168,35 @@ describe("pivotCompare", () => {
       ],
       { rows: "weapon", columns: "affinity", panels: "attack" },
     );
-    expect(grids.columns).toEqual(["Keen"]);
     expect(grids.panels).toEqual([
       {
         key: "R1",
+        columns: ["Keen"],
         rows: [{ key: "Uchi", cells: [{ value: 300, row: "Keen Uchi +25 R1", best: true }] }],
       },
     ]);
   });
 
+  it("leaves out a column empty in one panel but not another", () => {
+    const grids = pivotCompare(
+      [
+        item("Uchi", "Keen", "R1", 300),
+        item("Uchi", "Heavy", "R1", undefined),
+        item("Uchi", "Keen", "R2", 400),
+        item("Uchi", "Heavy", "R2", 380),
+      ],
+      { rows: "weapon", columns: "affinity", panels: "attack" },
+    );
+    expect(grids.panels.map((panel) => [panel.key, panel.columns])).toEqual([
+      ["R1", ["Keen"]],
+      ["R2", ["Keen", "Heavy"]],
+    ]);
+    expect(grids.panels[0].rows[0].cells).toHaveLength(1);
+  });
+
   it("has no scale without values", () => {
     const grids = pivotCompare([], { rows: "weapon", columns: "affinity", panels: null });
-    expect(grids).toEqual({ columns: [], merged: { over: [], other: false }, panels: [] });
+    expect(grids).toEqual({ merged: { over: [], other: false }, panels: [] });
   });
 });
 

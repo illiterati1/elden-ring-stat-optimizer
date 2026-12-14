@@ -90,12 +90,12 @@ export interface CompareGridRow<T> {
 export interface ComparePanel<T> {
   /** The panel's value of the panel choice, null without panels */
   key: string | null;
+  /** The columns' values that have a result in this panel */
+  columns: string[];
   rows: CompareGridRow<T>[];
 }
 
 export interface CompareGrids<T> {
-  /** The columns' values, the same in every panel */
-  columns: string[];
   panels: ComparePanel<T>[];
   /**
    * How cells took the best of several results: over choices left over (the collapsed axes they
@@ -165,32 +165,32 @@ export function pivotCompare<T>(
     max = max === undefined ? item.value : Math.max(max, item.value);
   }
   const panels = panelKeys.flatMap((panel): ComparePanel<T>[] => {
-    const rows = rowKeys.flatMap((row): CompareGridRow<T>[] => {
-      const found = columns.map((column) => cells.get(cellKey(panel, row, column)));
-      if (found.every((cell) => !cell)) return [];
-      const best = Math.max(...found.map((cell) => cell?.value ?? -Infinity));
+    const found = rowKeys.map((row) => ({
+      row,
+      cells: columns.map((column) => cells.get(cellKey(panel, row, column))),
+    }));
+    // Rows and columns with no result in this panel are left out
+    const filled = columns.map((_, i) => found.some(({ cells }) => cells[i]));
+    const rows = found.flatMap(({ row, cells: all }): CompareGridRow<T>[] => {
+      const kept = all.filter((_, i) => filled[i]);
+      if (kept.every((cell) => !cell)) return [];
+      const best = Math.max(...kept.map((cell) => cell?.value ?? -Infinity));
       return [
         {
           key: row,
-          cells: found.map(
+          cells: kept.map(
             (cell) => cell && { value: cell.value, row: cell.row, best: cell.value === best },
           ),
         },
       ];
     });
-    return rows.length ? [{ key: panel, rows }] : [];
+    return rows.length
+      ? [{ key: panel, columns: columns.filter((_, i) => filled[i]), rows }]
+      : [];
   });
-  // Columns whose results all lack a value are left out
-  const filled = columns.map((_, i) =>
-    panels.some((panel) => panel.rows.some((row) => row.cells[i])),
-  );
   return {
-    columns: columns.filter((_, i) => filled[i]),
+    panels,
     merged: { over: collapsed.filter((dim) => over.has(dim)), other },
-    panels: panels.map((panel) => ({
-      ...panel,
-      rows: panel.rows.map((row) => ({ ...row, cells: row.cells.filter((_, i) => filled[i]) })),
-    })),
     ...(min !== undefined && { min, max }),
   };
 }

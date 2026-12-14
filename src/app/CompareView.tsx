@@ -303,7 +303,7 @@ function CompareView({
                     <TableCell scope="col" sx={{ ...stickySx, color: "text.secondary" }}>
                       {compareDimLabels[axes.rows]}
                     </TableCell>
-                    {grids.columns.map((column) => (
+                    {panel.columns.map((column) => (
                       <TableCell key={column} scope="col" align="right" sx={cellSx}>
                         {compareValueLabel(column)}
                       </TableCell>
@@ -318,7 +318,7 @@ function CompareView({
                       </TableCell>
                       {row.cells.map((cell, i) => (
                         <Cell
-                          key={grids.columns[i]}
+                          key={panel.columns[i]}
                           cell={cell}
                           min={grids.min!}
                           max={grids.max!}
