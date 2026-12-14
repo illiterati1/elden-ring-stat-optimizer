@@ -40,4 +40,4 @@ examples.md
 # Rust build output. (The WASM package, crates/er-calc-wasm/pkg from `npm run wasm`, is committed:
 # the deploy's build image has no Rust.)
 /target
-/docs/superpowers/
+/docs/
