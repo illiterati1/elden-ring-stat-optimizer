@@ -1,6 +1,6 @@
 ---
 name: in-game-test
-description: Record or investigate an in-game test result for the stat calculator — timing (frames from the press), stamina, damage, roll-outs, enemy stats — or pick the next test to run. Use when the user reports numbers seen in game ("X timing: l2 859, hit 996…", "X does 1234 on the dummy"), asks what to test next, or asks why a calculated value disagrees with the game.
+description: 'Record or investigate an in-game test result for the stat calculator — timing (frames from the press), stamina, damage, roll-outs, enemy stats — or pick the next test to run. Use when the user reports numbers seen in game ("X timing: l2 859, hit 996…", "X does 1234 on the dummy"), asks what to test next, or asks why a calculated value disagrees with the game.'
 ---
 
 # In-game tests

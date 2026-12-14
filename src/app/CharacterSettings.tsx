@@ -36,7 +36,7 @@ function CharacterSettings({
   return (
     <Section
       id="character"
-      title={`Character — Level ${getCharacterLevel(stats)}`}
+      title={`Character — Level\u00a0${getCharacterLevel(stats)}`}
       action={saveAction}
       status={saveStatus}
     >
