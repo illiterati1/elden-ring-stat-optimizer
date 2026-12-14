@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitRowName } from "./rowColumns.ts";
+import { attackKey, groupValue, splitRowName, withoutGrip } from "./rowColumns.ts";
 
 describe("splitRowName", () => {
   it("splits a name into its choices", () => {
@@ -19,5 +19,35 @@ describe("splitRowName", () => {
       upgrade: "+10",
       attack: "",
     });
+  });
+});
+
+describe("withoutGrip", () => {
+  it("drops one grip or both", () => {
+    expect(withoutGrip("2H\u00a0R1")).toBe("R1");
+    expect(withoutGrip("1H/2H\u00a0R2")).toBe("R2");
+    expect(withoutGrip("R2")).toBe("R2");
+  });
+});
+
+describe("attackKey", () => {
+  it("has the grip the row really has, or both for a row the same either way", () => {
+    expect(attackKey("2H\u00a0R1", true)).toBe("R1|2H");
+    expect(attackKey("R1", true)).toBe("R1|2H");
+    expect(attackKey("1H/2H\u00a0R2", false)).toBe("R2|1H/2H");
+  });
+});
+
+describe("groupValue", () => {
+  const parts = { weapon: "Falx", affinity: "Unique", upgrade: "+10", attack: "1H/2H\u00a0Charged R2" };
+
+  it("groups attacks without their grips", () => {
+    expect(groupValue(parts, "attack")).toBe("Charged R2");
+    expect(groupValue({ ...parts, attack: "2H\u00a0Charged R2" }, "attack")).toBe("Charged R2");
+  });
+
+  it("groups by the other choices as they are", () => {
+    expect(groupValue(parts, "weapon")).toBe("Falx");
+    expect(groupValue(parts, "affinity")).toBe("Unique");
   });
 });

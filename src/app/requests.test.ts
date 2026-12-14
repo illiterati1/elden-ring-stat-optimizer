@@ -68,9 +68,9 @@ describe("getTableRequests", () => {
     ]);
   });
 
-  it("gives critical hits one row with both grips", () => {
+  it("gives critical hits one row with both grips, labeled with both by the weapon's 1H and 2H rows", () => {
     expect(rows({ attacks: ["Backstab", "R1"], grips: ["1h", "2h"], affinityIds: [0] })).toEqual([
-      "Uchigatana +25 · Backstab",
+      "Uchigatana +25 · 1H/2H Backstab",
       "Uchigatana +25 · 1H R1",
       "Uchigatana +25 · 2H R1",
     ]);

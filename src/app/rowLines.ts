@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { BuildResult } from "../engine/types.ts";
 import type { AppState, UpdateAppState } from "./useAppState.ts";
-import type { RowParts } from "./rowColumns.ts";
+import { groupValue, type RowParts } from "./rowColumns.ts";
 import { maxSeries } from "./ValueChart.tsx";
 import { getGroupedLines, groupRows, type GroupBy, type GroupedLine } from "./rowGroups.ts";
 
@@ -49,7 +49,7 @@ export function useRowLines(
     if (groupBy === "none") return null;
     const grouped = sorted.filter((result) => result.applicable && rowParts.has(result));
     const rest = sorted.filter((result) => !(result.applicable && rowParts.has(result)));
-    const groups = groupRows(grouped, (result) => rowParts.get(result)![groupBy]);
+    const groups = groupRows(grouped, (result) => groupValue(rowParts.get(result)!, groupBy));
     return rest.length ? [...groups, { key: "", rows: rest, flat: true }] : groups;
   }, [sorted, groupBy, rowParts]);
   // (and how many rows there are to show without the limit)

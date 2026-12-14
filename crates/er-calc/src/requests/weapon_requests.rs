@@ -114,22 +114,46 @@ fn grip_label(two_handing: bool) -> &'static str {
 
 /// An attack's label with its grip before it, e.g. "2H R1" (kept together) (TS `withGrip`)
 pub fn with_grip(label: &str, two_handing: bool) -> String {
-    [grip_label(two_handing), label]
+    with_grip_text(grip_label(two_handing), label)
+}
+
+/// A label with a grip's text before it, kept together
+fn with_grip_text(grip: &str, label: &str) -> String {
+    [grip, label]
         .into_iter()
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
         .join("\u{a0}")
 }
 
+/// Whether a row's name has its grip, with both grips picked
+#[derive(Clone, Copy)]
+enum GripMark {
+    /// Its attack isn't made with the other grip
+    None,
+    /// It has a row with the other grip, so it's labeled with its own
+    Labeled,
+    /// It's the same with either grip: one row, labeled with both if other rows have theirs
+    Either,
+}
+
+/// The grip label of a row that's the same with either grip, when both are picked
+const BOTH_GRIPS_LABEL: &str = "1H/2H";
+
 /// A request with its grip in its row's name, before its attack (TS `withGripLabel`; the shown
 /// reason flag goes with it)
-fn with_grip_label(mut working: WorkingRequest) -> WorkingRequest {
-    let two_handing = working.request.two_handing;
+fn with_grip_label(working: WorkingRequest) -> WorkingRequest {
+    let grip = grip_label(working.request.two_handing);
+    with_label_before_attack(working, grip)
+}
+
+/// A request with a grip label in its row's name, before its attack
+fn with_label_before_attack(mut working: WorkingRequest, grip: &str) -> WorkingRequest {
     if let Some(row) = &mut working.request.row {
         let mut parts = row.name.split(LABEL_SEPARATOR);
         let name = parts.next().unwrap_or_default();
         let label = parts.collect::<Vec<_>>().join(LABEL_SEPARATOR);
-        row.name = [name, &with_grip(&label, two_handing)].join(LABEL_SEPARATOR);
+        row.name = [name, &with_grip_text(grip, &label)].join(LABEL_SEPARATOR);
     }
     working
 }
@@ -400,6 +424,9 @@ pub struct WorkingRequest {
     /// For an attack a weapon has but that can't be used here (e.g. too slow to roll in time, or a
     /// skill that does no damage), shown in its row with the reason rather than left out
     pub shown_reason: bool,
+    /// With both grips picked, the one row of an attack that's the same either way, labeled with
+    /// both grips if other rows have theirs
+    pub either_grip: bool,
 }
 
 /// A weapon to build requests for: one of the game data's, or one made during request building
@@ -860,6 +887,7 @@ impl WeaponRequestContext<'_> {
                 weapon: input.weapon.clone(),
                 derived: input.derived,
                 shown_reason,
+                either_grip: false,
             });
         }
         Ok(requests)
@@ -1075,6 +1103,8 @@ pub fn get_table_requests(
 
     let mut movesets_missing = false;
     let mut requests: Vec<WorkingRequest> = Vec::new();
+    // (whether any row's name has its grip)
+    let mut grips_labeled = false;
     for (weapon_input, unavailable_reason) in weapons_with_ammo
         .iter()
         .chain(&no_affinity_weapons)
@@ -1113,7 +1143,8 @@ pub fn get_table_requests(
                     (with_grip(true)?, None)
                 };
                 // With both grips, a row for each, unless it's the same either way, when it's the
-                // one handed row unlabeled
+                // one handed row, marked to be labeled with both grips if other rows have their
+                // grips
                 let short = |working: &WorkingRequest| {
                     working
                         .request
@@ -1124,8 +1155,8 @@ pub fn get_table_requests(
                 let partner = |working: &WorkingRequest, others: &[WorkingRequest]| {
                     others.iter().position(|candidate| short(candidate) == short(working))
                 };
-                let grip_requests: Vec<WorkingRequest> = match second {
-                    None => first,
+                let grip_requests: Vec<(WorkingRequest, GripMark)> = match second {
+                    None => first.into_iter().map(|working| (working, GripMark::None)).collect(),
                     Some(second) => {
                         // (the two handed requests of the pairs that are the same, each pair
                         // compared once)
@@ -1139,11 +1170,12 @@ pub fn get_table_requests(
                             .collect();
                         let mut out = Vec::with_capacity(first.len() + second.len());
                         for working in &first {
-                            let labeled = partner(working, &second).is_some_and(|other| !same[other]);
-                            out.push(if labeled {
-                                with_grip_label(working.clone())
-                            } else {
-                                working.clone()
+                            out.push(match partner(working, &second) {
+                                Some(other) if same[other] => {
+                                    (WorkingRequest { either_grip: true, ..working.clone() }, GripMark::Either)
+                                }
+                                Some(_) => (with_grip_label(working.clone()), GripMark::Labeled),
+                                None => (working.clone(), GripMark::None),
                             });
                         }
                         for (i, working) in second.iter().enumerate() {
@@ -1151,16 +1183,16 @@ pub fn get_table_requests(
                                 continue;
                             }
                             out.push(if partner(working, &first).is_some() {
-                                with_grip_label(working.clone())
+                                (with_grip_label(working.clone()), GripMark::Labeled)
                             } else {
-                                working.clone()
+                                (working.clone(), GripMark::None)
                             });
                         }
                         out
                     }
                 };
                 let weapon_upgrade_level = get_weapon_upgrade_level(weapon, upgrade_level);
-                for working in grip_requests {
+                for (working, mark) in grip_requests {
                     let key = (
                         weapon_upgrade_level,
                         attack.as_str(),
@@ -1172,10 +1204,12 @@ pub fn get_table_requests(
                         continue;
                     }
                     seen.push(key);
+                    grips_labeled |= matches!(mark, GripMark::Labeled);
                     weapon_requests.push(working);
                 }
             }
         }
+
         // A weapon left out for itself (e.g. no ammunition) is shown with the reason, but only
         // the attacks and skills a weapon has are, unless it has them but they can't be used here
         if unavailable_reason.is_some_and(|reason| !reason.is_empty()) {
@@ -1197,6 +1231,20 @@ pub fn get_table_requests(
         }
     }
     let movesets_missing = movesets_missing && requests.is_empty();
+    // Rows the same with either grip say so when other rows say their grips, so they don't read as
+    // grip unknown next to them
+    if grips_labeled {
+        requests = requests
+            .into_iter()
+            .map(|working| {
+                if working.either_grip {
+                    with_label_before_attack(working, BOTH_GRIPS_LABEL)
+                } else {
+                    working
+                }
+            })
+            .collect();
+    }
     Ok(TableRequests {
         unfiltered_requests: requests,
         movesets_missing,

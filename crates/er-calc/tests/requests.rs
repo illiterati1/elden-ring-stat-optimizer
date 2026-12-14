@@ -9,6 +9,7 @@ use common::outputs::{input_state, RequestOutputs};
 use common::{assert_no_differences, encode, game_data, game_data_files, request_fixtures, strict_differences};
 use er_calc::optimizer::build::{BuildRequest, WeaponRef};
 use er_calc::requests::ashes::{get_ash_choices, parse_ash_choice, FIXED_SKILLS_CHOICE};
+use er_calc::requests::weapon_requests::LABEL_SEPARATOR;
 use er_calc::requests::{RequestBuilder, RequestState};
 use er_calc::Weapon;
 use serde_json::Value;
@@ -441,4 +442,40 @@ fn page_data_matches() {
     assert!(count_call("getOffhandBuffChoices") > 500);
     assert!(count_call("getBuffStats") > 100);
     assert!(count_call("getEnemySettings") >= 8);
+}
+
+/// With both grips, an attack that's the same either way is one row labeled with both grips, so it
+/// doesn't read as grip unknown next to 1H and 2H rows, even another weapon's (a paired weapon's R2 falls
+/// back to the one handed attack; its R1 doesn't)
+#[test]
+fn attack_the_same_either_grip_is_labeled_with_both() {
+    let mut state = records("appRequests")
+        .next()
+        .expect("an appRequests record")["input"]["state"]
+        .clone();
+    state["selectedWeapons"] = serde_json::json!(["Starscourge Greatsword", "Grafted Dragon"]);
+    state["weaponTypes"] = serde_json::json!([]);
+    state["grips"] = serde_json::json!(["1h", "2h"]);
+    state["attacks"] = serde_json::json!(["R1", "R2"]);
+    state["ashesOfWar"] = serde_json::json!([]);
+    let builder = RequestBuilder::new(game_data(), &serde_json::from_value(state).expect("state")).expect("builder");
+    let mut names: Vec<String> = builder
+        .app_requests()
+        .expect("requests")
+        .requests
+        .iter()
+        .map(|request| request.row.as_ref().expect("row").name.replace(LABEL_SEPARATOR, "|").replace('\u{a0}', " "))
+        .collect();
+    names.sort();
+    assert_eq!(
+        names,
+        [
+            // (the same either way for all its attacks, so labeled by the other weapon's rows)
+            "Grafted Dragon +10|1H/2H R1",
+            "Grafted Dragon +10|1H/2H R2",
+            "Starscourge Greatsword +10|1H R1",
+            "Starscourge Greatsword +10|1H/2H R2",
+            "Starscourge Greatsword +10|2H R1",
+        ]
+    );
 }

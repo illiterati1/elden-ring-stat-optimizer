@@ -56,7 +56,7 @@ import TimingSettings from "./TimingSettings.tsx";
 import LimitSettings from "./LimitSettings.tsx";
 import DefenseSettings from "./DefenseSettings.tsx";
 import WeaponPicker from "./WeaponPicker.tsx";
-import { splitRowName, withoutGrip, type RowParts } from "./rowColumns.ts";
+import { attackKey, splitRowName, type RowParts } from "./rowColumns.ts";
 import Assumptions from "./Assumptions.tsx";
 import { getAssumptions, getChoiceColumns, type RowAssumption } from "./assumptions.ts";
 import { openSection, type SectionId } from "./Section.tsx";
@@ -1263,7 +1263,7 @@ export default function App() {
         reason,
         affinity: rowPart.affinity,
         // (with the grip the row really has, not as its label says it)
-        attackColumn: `${withoutGrip(rowPart.attack)}|${request.twoHanding ? 2 : 1}H`,
+        attackColumn: attackKey(rowPart.attack, request.twoHanding),
         planLevel: request.startLevel,
         startLevel: request.currentLevel ?? request.startLevel,
         attack: attackActive && label ? label + (isChain ? " chain" : "") : undefined,

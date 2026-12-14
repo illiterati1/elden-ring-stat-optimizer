@@ -43,5 +43,23 @@ export function weaponSortName(name: string, separator: string, affinities: read
   return affinity ? first.slice(affinity.length + 1) : first;
 }
 
+import type { GroupBy } from "./rowGroups.ts";
+
+/** A row's grip label before its attack: 1H, 2H, or both for a row the same either way */
+const gripPrefix = /^(1H\/2H|[12]H)\u00a0/;
+
 /** A row's attack without its grip ("2H R1" is "R1"), which the grip says instead */
-export const withoutGrip = (attack: string) => attack.replace(/^[12]H\u00a0/, "");
+export const withoutGrip = (attack: string) => attack.replace(gripPrefix, "");
+
+/**
+ * What the table's Attack column is decided by: the attack without its grip, then "|" and the grip
+ * the row really has, or both for a row the same either way (e.g. "R1|2H", "R2|1H/2H")
+ */
+export function attackKey(attack: string, twoHanding: boolean) {
+  const grip = gripPrefix.exec(attack)?.[1];
+  return `${withoutGrip(attack)}|${grip === "1H/2H" ? grip : twoHanding ? "2H" : "1H"}`;
+}
+
+/** The value of a row's choice that it's grouped by: attacks without their grips */
+export const groupValue = (parts: RowParts, groupBy: Exclude<GroupBy, "none">) =>
+  groupBy === "attack" ? withoutGrip(parts.attack) : parts[groupBy];
