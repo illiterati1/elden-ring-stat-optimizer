@@ -1,0 +1,75 @@
+import type { AttackPowerType } from "../engine/types.ts";
+import type { SortBy } from "./useAppState.ts";
+
+/**
+ * The table's optional columns, split into tabs so turning many on doesn't make the table too wide
+ * to read. Weapon, the choice columns, the value, level and final stats are on every tab.
+ */
+export const tableTabs = [
+  { id: "damage", label: "Damage" },
+  { id: "stance", label: "Stance & stamina" },
+  { id: "status", label: "Status" },
+  { id: "build", label: "Build" },
+] as const;
+
+export type TableTab = typeof tableTabs[number]["id"];
+
+export const isTableTab = (value: unknown): value is TableTab =>
+  tableTabs.some((tab) => tab.id === value);
+
+/** The optional columns the settings turn on */
+export interface TabColumns {
+  showHits: boolean;
+  showNoRespec: boolean;
+  showPotential: boolean;
+  showStance: boolean;
+  showStancePerStamina: boolean;
+  /** The To break column (the enemy's stance) is on */
+  showStanceBreak: boolean;
+  showStamina: boolean;
+  showDamagePerStamina: boolean;
+  statusColumns: readonly AttackPowerType[];
+  showScaling: boolean;
+  showRequirements: boolean;
+}
+
+/** Each optional column's tab, and the sort it's the column of, if any */
+const columnTabs: {
+  [K in Exclude<keyof TabColumns, "statusColumns">]: [TableTab, (sortBy: SortBy) => boolean];
+} = {
+  showHits: ["damage", (sortBy) => sortBy === "repeatTime"],
+  showNoRespec: ["damage", () => false],
+  showPotential: ["damage", (sortBy) => sortBy === "potential"],
+  showStance: ["stance", (sortBy) => sortBy === "stance"],
+  showStancePerStamina: ["stance", (sortBy) => sortBy === "stancePerStamina"],
+  showStanceBreak: ["stance", () => false],
+  showStamina: ["stance", (sortBy) => sortBy === "stamina"],
+  showDamagePerStamina: ["stance", (sortBy) => sortBy === "damagePerStamina"],
+  showScaling: ["build", (sortBy) => sortBy.startsWith("scaling:")],
+  showRequirements: ["build", (sortBy) => sortBy.startsWith("requirement:")],
+};
+
+/**
+ * @param tab the tab picked; if it has no columns on, the first tab that does
+ * @returns the tabs with columns on (none if fewer than two: everything shows, without tabs), the
+ * tab shown, and the columns shown: the tab's, and the sort's column wherever it is, so switching
+ * tabs never sorts the rows again
+ */
+export function getTabColumns(columns: TabColumns, tab: TableTab, sortBy: SortBy) {
+  const has = new Set<TableTab>();
+  for (const [key, [columnTab]] of Object.entries(columnTabs)) {
+    if (columns[key as keyof typeof columnTabs]) has.add(columnTab);
+  }
+  if (columns.statusColumns.length > 0) has.add("status");
+  const tabs = tableTabs.filter(({ id }) => has.has(id)).map(({ id }) => id);
+  if (tabs.length < 2) return { tabs: [] as TableTab[], tab: undefined, shown: columns };
+  const shownTab = has.has(tab) ? tab : tabs[0];
+  const shown = { ...columns };
+  for (const [key, [columnTab, sorts]] of Object.entries(columnTabs)) {
+    shown[key as keyof typeof columnTabs] &&= columnTab === shownTab || sorts(sortBy);
+  }
+  if (shownTab !== "status") {
+    shown.statusColumns = columns.statusColumns.filter((type) => sortBy === `status:${type}`);
+  }
+  return { tabs, tab: shownTab, shown };
+}

@@ -17,6 +17,8 @@ import {
   TableHead,
   TableRow,
   TableSortLabel,
+  Tab,
+  Tabs,
   Tooltip,
   Typography,
   alpha,
@@ -45,6 +47,7 @@ import {
   sharedOutcome,
 } from "./results.ts";
 import { statusSortBy } from "./useAppState.ts";
+import { getTabColumns, tableTabs, type TableTab } from "./tableTabs.ts";
 import type { RowParts } from "./rowColumns.ts";
 import BreakdownTable from "./BreakdownTable.tsx";
 import Details, { detailsBackground, tooltipCueSx, tooltipCueUnderline } from "./Details.tsx";
@@ -268,6 +271,8 @@ export interface ResultsTableProps {
   reverse: AppState["reverse"];
   /** What the rows are grouped by (pinned rows aren't) */
   groupBy: GroupBy;
+  /** The tab of optional columns picked (the table's; cards show every field) */
+  tableTab: TableTab;
   /**
    * Assumes a row's final stats for every other row, or stops assuming them if they're the row's
    * already (key: a table row's result key, or "pin:" and a pinned row's pin ID)
@@ -1717,17 +1722,17 @@ function ResultsTable({
   valueLabel,
   pointLabel,
   notApplicableLabel,
-  showScaling,
-  showRequirements,
-  statusTypes: statusColumns,
-  showHits,
-  showStance,
-  showStamina,
-  showDamagePerStamina,
-  showStancePerStamina,
-  stanceBreak,
-  showPotential,
-  showNoRespec,
+  showScaling: scalingOn,
+  showRequirements: requirementsOn,
+  statusTypes: statusOn,
+  showHits: hitsOn,
+  showStance: stanceOn,
+  showStamina: staminaOn,
+  showDamagePerStamina: damagePerStaminaOn,
+  showStancePerStamina: stancePerStaminaOn,
+  stanceBreak: stanceBreakOn,
+  showPotential: potentialOn,
+  showNoRespec: noRespecOn,
   showDps,
   oneOffAttack,
   rowAttacks,
@@ -1736,11 +1741,61 @@ function ResultsTable({
   sortBy,
   reverse,
   groupBy,
+  tableTab,
   onAssumeStats,
   onChange,
   viewState,
 }: ResultsTableProps) {
   countRender("ResultsTable");
+  // The optional columns the settings turn on, of which the tab picked shows its own
+  const tabColumns = useMemo(
+    () =>
+      getTabColumns(
+        {
+          showHits: hitsOn,
+          showNoRespec: noRespecOn,
+          showPotential: potentialOn,
+          showStance: stanceOn,
+          showStancePerStamina: stancePerStaminaOn,
+          showStanceBreak: stanceBreakOn != null,
+          showStamina: staminaOn,
+          showDamagePerStamina: damagePerStaminaOn,
+          statusColumns: statusOn,
+          showScaling: scalingOn,
+          showRequirements: requirementsOn,
+        },
+        tableTab,
+        sortBy,
+      ),
+    [
+      hitsOn,
+      noRespecOn,
+      potentialOn,
+      stanceOn,
+      stancePerStaminaOn,
+      stanceBreakOn,
+      staminaOn,
+      damagePerStaminaOn,
+      statusOn,
+      scalingOn,
+      requirementsOn,
+      tableTab,
+      sortBy,
+    ],
+  );
+  const {
+    showHits,
+    showNoRespec,
+    showPotential,
+    showStance,
+    showStancePerStamina,
+    showStamina,
+    showDamagePerStamina,
+    showScaling,
+    showRequirements,
+  } = tabColumns.shown;
+  const statusColumns = tabColumns.shown.statusColumns as AttackPowerType[];
+  const stanceBreak = tabColumns.shown.showStanceBreak ? stanceBreakOn : undefined;
   const stickyHead = useStickyHead();
   const { lines, rowCount, shownRowCount, rowLimit, showRows, onToggleGroup } = viewState.rows;
   // Level and the reason for stopping only get columns when rows differ in them (otherwise the
@@ -2114,6 +2169,26 @@ function ResultsTable({
 
   return (
     <Paper>
+      {tabColumns.tabs.length > 0 && (
+        <Tabs
+          value={tabColumns.tab}
+          onChange={(_, tab: TableTab) => onChange({ tableTab: tab })}
+          aria-label="Columns shown"
+          sx={{
+            px: 1,
+            minHeight: 40,
+            borderBottom: 1,
+            borderColor: "divider",
+            "& .MuiTab-root": { minHeight: 40, py: 1, textTransform: "none" },
+          }}
+        >
+          {tableTabs
+            .filter(({ id }) => tabColumns.tabs.includes(id))
+            .map(({ id, label }) => (
+              <Tab key={id} value={id} label={label} />
+            ))}
+        </Tabs>
+      )}
       {/* The header sticks to the top of the page. It can't stick inside the table, since the
           box that scrolls the table sideways would also have to scroll it down, so a copy of it
           sits over the table's own (hidden) header, with the same column widths, and scrolls

@@ -205,6 +205,7 @@ export default function App() {
     weaponFilters,
     sortBy,
     groupBy: savedGroupBy,
+    tableTab,
     resultsView: savedResultsView,
     compareAxes,
     reverse,
@@ -1620,6 +1621,7 @@ export default function App() {
                           rowAttacks={rowAttacks}
                           rowParts={rowParts}
                           choiceColumns={choiceColumns}
+                          tableTab={tableTab}
                           showRequirements={showRequirements}
                           sortBy={sortBy}
                           reverse={reverse}

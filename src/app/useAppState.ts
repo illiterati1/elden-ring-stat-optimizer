@@ -1,3 +1,4 @@
+import { isTableTab, type TableTab } from "./tableTabs.ts";
 import { useEffect, useState } from "react";
 import { noteSettingsChange } from "./pickerChange.ts";
 import {
@@ -172,6 +173,8 @@ export interface AppState {
   readonly sortBy: SortBy;
   /** What the results table's rows are grouped by (a view setting, not part of share links) */
   readonly groupBy: GroupBy;
+  /** The table's tab of optional columns (a view setting, like groupBy) */
+  readonly tableTab: TableTab;
   /** Whether the results show as the table or as compare grids (a view setting, like groupBy) */
   readonly resultsView: ResultsView;
   /** The choices the compare grids' rows and columns are, where the rows vary in them */
@@ -335,6 +338,7 @@ export const defaultAppState: AppState = {
   weaponFilters: defaultWeaponFilters,
   sortBy: "total",
   groupBy: "none",
+  tableTab: "damage",
   resultsView: "table",
   compareAxes: { rows: "weapon", columns: "affinity" },
   chartWeapons: [],
@@ -581,6 +585,7 @@ export function parseStoredAppState(json: string | null): AppState {
       // Sort columns can be removed between versions
       sortBy: isSortBy(stored.sortBy) ? stored.sortBy : defaultAppState.sortBy,
       groupBy: isGroupBy(stored.groupBy) ? stored.groupBy : defaultAppState.groupBy,
+      tableTab: isTableTab(stored.tableTab) ? stored.tableTab : defaultAppState.tableTab,
       resultsView: isResultsView(stored.resultsView)
         ? stored.resultsView
         : defaultAppState.resultsView,
