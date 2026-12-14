@@ -70,6 +70,8 @@ export interface CompareItem<T> {
   parts: RowParts;
   value: number | undefined;
   row: T;
+  /** Where its values go among others of the same choice (lowest first), e.g. its attack's place in the attack picker */
+  rank?: Partial<Record<CompareDim, number>>;
 }
 
 export interface CompareCell<T> {
@@ -105,10 +107,23 @@ export interface CompareGrids<T> {
   max?: number;
 }
 
-/** Values in the order they first appear in the items (the table's order) */
-const firstSeen = <T>(items: readonly CompareItem<T>[], dim: CompareDim) => [
-  ...new Set(items.map((item) => item.parts[dim])),
-];
+/**
+ * Values in the order of their items' ranks, then the order they first appear in the items (the
+ * table's order)
+ */
+function firstSeen<T>(items: readonly CompareItem<T>[], dim: CompareDim) {
+  const ranks = new Map<string, number>();
+  for (const item of items) {
+    const value = item.parts[dim];
+    const rank = item.rank?.[dim] ?? Infinity;
+    ranks.set(value, Math.min(ranks.get(value) ?? Infinity, rank));
+  }
+  // (a stable sort, so values of the same rank stay in the table's order)
+  return [...ranks.keys()].sort((a, b) => {
+    const [rankA, rankB] = [ranks.get(a)!, ranks.get(b)!];
+    return rankA === rankB ? 0 : rankA - rankB;
+  });
+}
 
 /**
  * Pivots the results into grids: rows by one choice, columns by another, a grid per value of a

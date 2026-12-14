@@ -1349,12 +1349,18 @@ export default function App() {
       (result) => result.applicable && rowParts.has(result) && attackKeys.has(result),
     );
     const labels = attackLabels([...new Set(live.map((result) => attackKeys.get(result)!))]);
+    // Attacks in the attack picker's order
+    const attackRank = (result: BuildResult) => {
+      const index = result.row ? attacks.indexOf(parseRowKey(result.row.id).attack) : -1;
+      return index < 0 ? Infinity : index;
+    };
     return live.map((result) => ({
       parts: { ...rowParts.get(result)!, attack: labels.get(attackKeys.get(result)!)! },
       value: showDps ? result.attackDps : result.finalValue,
       row: result,
+      rank: { attack: attackRank(result) },
     }));
-  }, [sortedResults, rowParts, attackKeys, showDps]);
+  }, [sortedResults, rowParts, attackKeys, showDps, attacks]);
   const compareDims = useMemo(() => {
     const dims = getCompareDims(compareItems);
     return dims.length >= 2 ? dims : [];

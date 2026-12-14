@@ -86,6 +86,19 @@ describe("pivotCompare", () => {
     item("Long", "Heavy", "R2", 380),
   ];
 
+  it("puts ranked values in rank order, then the table's", () => {
+    const ranked = [
+      { ...item("Uchi", "Keen", "R1", 300), rank: { attack: 1 } },
+      { ...item("Uchi", "Keen", "Skill A", 350), rank: { attack: 2 } },
+      { ...item("Uchi", "Keen", "R2", 400), rank: { attack: 0 } },
+      { ...item("Uchi", "Keen", "Skill B", 380), rank: { attack: 2 } },
+      { ...item("Long", "Keen", "R1", 200), rank: { attack: 1 } },
+    ];
+    const grids = pivotCompare(ranked, { rows: "weapon", columns: "attack", panels: null });
+    expect(grids.columns).toEqual(["R2", "R1", "Skill A", "Skill B"]);
+    expect(grids.panels[0].rows.map((row) => row.key)).toEqual(["Uchi", "Long"]);
+  });
+
   it("lays out rows and columns in the table's order, a panel per value", () => {
     const grids = pivotCompare(items, { rows: "weapon", columns: "affinity", panels: "attack" });
     expect(grids.columns).toEqual(["Keen", "Heavy"]);
