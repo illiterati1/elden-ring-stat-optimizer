@@ -1130,10 +1130,13 @@ pub fn get_table_requests(
                         },
                     )
                 };
+                // (a powerstance attack is made with both weapons one handed, so it's one row with
+                // no grip label)
+                let powerstance = attack.starts_with("Powerstance");
                 let (first, second) = if grips_include(Grip::OneHanded) {
                     (
                         with_grip(false)?,
-                        if grips_include(Grip::TwoHanded) {
+                        if grips_include(Grip::TwoHanded) && !powerstance {
                             Some(with_grip(true)?)
                         } else {
                             None

@@ -479,3 +479,37 @@ fn attack_the_same_either_grip_is_labeled_with_both() {
         ]
     );
 }
+
+/// Powerstance attacks are made with both weapons one handed, so they're one row with no grip
+/// label, even with both grips picked and other rows labeled
+#[test]
+fn powerstance_attacks_have_no_grip_label() {
+    let mut state = records("appRequests")
+        .next()
+        .expect("an appRequests record")["input"]["state"]
+        .clone();
+    state["selectedWeapons"] = serde_json::json!(["Uchigatana"]);
+    state["weaponTypes"] = serde_json::json!([]);
+    state["grips"] = serde_json::json!(["1h", "2h"]);
+    state["attacks"] = serde_json::json!(["R1", "Powerstance L1", "Powerstance Jumping L1"]);
+    state["ashesOfWar"] = serde_json::json!([]);
+    let builder = RequestBuilder::new(game_data(), &serde_json::from_value(state).expect("state")).expect("builder");
+    let mut names: Vec<String> = builder
+        .app_requests()
+        .expect("requests")
+        .requests
+        .iter()
+        .map(|request| request.row.as_ref().expect("row").name.replace(LABEL_SEPARATOR, "|").replace('\u{a0}', " "))
+        .filter(|name| name.starts_with("Uchigatana"))
+        .collect();
+    names.sort();
+    assert_eq!(
+        names,
+        [
+            "Uchigatana +25|1H R1",
+            "Uchigatana +25|2H R1",
+            "Uchigatana +25|Powerstance Jumping L1",
+            "Uchigatana +25|Powerstance L1",
+        ]
+    );
+}
