@@ -390,7 +390,6 @@ function SaveImport({ data, selected, onChange, children }: Props) {
         <>
           <Typography variant="body2" color="text.secondary">
             {save.fileName}, saved {savedAtText(save.savedAt)}
-            {save.handle ? "" : " (open it again to update)"}
           </Typography>
           <FormControl fullWidth size="small">
             <InputLabel id="saveCharacterLabel">Character</InputLabel>
