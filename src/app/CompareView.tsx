@@ -47,6 +47,8 @@ const visuallyHidden = {
 } as const;
 
 const cellSx = { px: 1, whiteSpace: "nowrap" } as const;
+const valueCellSx = { ...cellSx, fontVariantNumeric: "tabular-nums" } as const;
+const emptyCellSx = { ...cellSx, color: "text.secondary" } as const;
 /** The row headers stay in view while the grid scrolls sideways (over an opaque background) */
 const stickySx = {
   ...cellSx,
@@ -87,7 +89,7 @@ function Cell({
 }) {
   if (!cell) {
     return (
-      <TableCell align="right" sx={{ ...cellSx, color: "text.secondary" }}>
+      <TableCell align="right" sx={emptyCellSx}>
         –
       </TableCell>
     );
@@ -105,9 +107,9 @@ function Cell({
     >
       <TableCell
         align="right"
-        sx={{
-          ...cellSx,
-          fontVariantNumeric: "tabular-nums",
+        sx={valueCellSx}
+        // (inline, not sx: sx makes a CSS class per shade, and every new rule restyles the whole page)
+        style={{
           // (text stays colors.text: on the strongest shade it still has a contrast of about 5.7)
           backgroundColor: alpha(colors.gold, shadeAlpha(value, min, max)),
           ...(best && { boxShadow: `inset 0 0 0 1px ${colors.goldLight}` }),
@@ -118,6 +120,22 @@ function Cell({
     </LazyTooltip>
   );
 }
+
+/**
+ * A cell renders again only when what it shows changes: the grids are worked out again whenever
+ * the requests change (each settings change, before its results come), with new cell objects for
+ * the same results, and a big grid has thousands of cells.
+ */
+const MemoCell = memo(
+  Cell,
+  (a, b) =>
+    a.min === b.min &&
+    a.max === b.max &&
+    a.startAttributes === b.startAttributes &&
+    a.cell?.row === b.cell?.row &&
+    a.cell?.value === b.cell?.value &&
+    a.cell?.best === b.cell?.best,
+);
 
 function AxisSelect({
   id,
@@ -317,7 +335,7 @@ function CompareView({
                         {compareValueLabel(row.key)}
                       </TableCell>
                       {row.cells.map((cell, i) => (
-                        <Cell
+                        <MemoCell
                           key={panel.columns[i]}
                           cell={cell}
                           min={grids.min!}
