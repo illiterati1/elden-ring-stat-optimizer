@@ -1,9 +1,11 @@
-import type {
-  AttackPowerType,
-  Attribute,
-  BuildResult,
-  StepTimes,
-  ValueCurve,
+import {
+  allAttributes,
+  type AttackPowerType,
+  type Attribute,
+  type Attributes,
+  type BuildResult,
+  type StepTimes,
+  type ValueCurve,
 } from "../engine/types.ts";
 import { getAllocation, getAllocationCount } from "../engine/allocations.ts";
 import type { BuildRequest } from "../engine/types.ts";
@@ -280,6 +282,36 @@ export interface SharedOutcome {
   finalLevel?: number;
   levels?: number;
   reason?: BuildResult["reason"];
+}
+
+/**
+ * The final stats' columns: the stats some applicable row changes from its start or has
+ * different from the table's (a pinned row's start can differ), or whose requirement it doesn't
+ * meet. A stat no row touches reads the same as the planned stats on every
+ * row, so it gets no column. Every stat if none qualifies, so a table that levels nothing still
+ * shows its stats.
+ */
+export function getStatColumns(
+  pinned: readonly { result: BuildResult; startAttributes: Attributes }[],
+  rows: readonly BuildResult[],
+  startAttributes: Attributes,
+): readonly Attribute[] {
+  const used = new Set<Attribute>();
+  const check = (result: BuildResult, start: Attributes) => {
+    if (!result.applicable) return;
+    for (const attribute of allAttributes) {
+      if (
+        result.attributes[attribute] !== start[attribute] ||
+        result.attributes[attribute] !== startAttributes[attribute] ||
+        result.ineffectiveAttributes.includes(attribute)
+      ) {
+        used.add(attribute);
+      }
+    }
+  };
+  for (const row of pinned) check(row.result, row.startAttributes);
+  for (const result of rows) check(result, startAttributes);
+  return used.size === 0 ? allAttributes : allAttributes.filter((attribute) => used.has(attribute));
 }
 
 /**

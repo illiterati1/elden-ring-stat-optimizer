@@ -9,6 +9,7 @@ import {
   formatNoRespecGap,
   getResultStatus,
   getStancePerStamina,
+  getStatColumns,
   getValueAtLevel,
   sharedOutcome,
   sortResults,
@@ -266,5 +267,48 @@ describe("sharedOutcome", () => {
   it("returns nothing without applicable rows", () => {
     expect(sharedOutcome([])).toEqual({});
     expect(sharedOutcome([row(1, 0, "limit", false)])).toEqual({});
+  });
+});
+
+describe("getStatColumns", () => {
+  const start = { str: 14, dex: 13, int: 9, fai: 9, arc: 7 };
+  const result = (
+    attributes: Partial<typeof start>,
+    ineffective: string[] = [],
+    applicable = true,
+  ) =>
+    ({
+      applicable,
+      attributes: { ...start, ...attributes },
+      ineffectiveAttributes: ineffective,
+    } as unknown as BuildResult);
+
+  it("is the stats some applicable row changes or doesn't meet the requirement of", () => {
+    expect(getStatColumns([], [result({ str: 64 }), result({ dex: 61, str: 16 })], start)).toEqual([
+      "str",
+      "dex",
+    ]);
+    expect(getStatColumns([], [result({ str: 20 }, ["int"])], start)).toEqual(["str", "int"]);
+    expect(
+      getStatColumns([], [result({ str: 20 }), result({ arc: 50 }, [], false)], start),
+    ).toEqual(["str"]);
+  });
+
+  it("counts a pinned row's stats against its own start and the table's", () => {
+    const pinStart = { ...start, fai: 20 };
+    expect(
+      getStatColumns([{ result: result({ fai: 20 }), startAttributes: pinStart }], [], start),
+    ).toEqual(["fai"]);
+    expect(
+      getStatColumns(
+        [{ result: result({ fai: 20, arc: 9 }), startAttributes: pinStart }],
+        [result({ str: 15 })],
+        start,
+      ),
+    ).toEqual(["str", "fai", "arc"]);
+  });
+
+  it("is every stat if no row changes any", () => {
+    expect(getStatColumns([], [result({})], start)).toEqual(["str", "dex", "int", "fai", "arc"]);
   });
 });

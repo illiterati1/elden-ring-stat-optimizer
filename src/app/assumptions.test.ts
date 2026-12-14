@@ -103,13 +103,23 @@ describe("getAssumptions", () => {
       row({ affinity: "Keen" }),
       row({ affinity: "Heavy", upgradeLevel: 10, attackColumn: "2H R1" }),
     ];
-    expect(getChoiceColumns(rows)).toEqual({ affinity: true, upgrade: true, attack: true });
+    expect(getChoiceColumns(rows)).toEqual({
+      affinity: true,
+      upgrade: true,
+      attack: true,
+      noRespec: false,
+    });
     const phrases = text(rows);
     expect(phrases).not.toContain("affinity");
     expect(phrases).not.toContain("at +");
 
     const same = [row({ affinity: "Keen" }), row({ affinity: "Keen" })];
-    expect(getChoiceColumns(same)).toEqual({ affinity: false, upgrade: false, attack: false });
+    expect(getChoiceColumns(same)).toEqual({
+      affinity: false,
+      upgrade: false,
+      attack: false,
+      noRespec: false,
+    });
     expect(text(same)).toContain("Keen affinity, R1 chain");
     // (Standard goes unsaid)
     expect(text([row({ affinity: "Standard" }), row({ affinity: "Standard" })])).not.toContain(
@@ -121,6 +131,26 @@ describe("getAssumptions", () => {
         row({ affinity: "Keen" }),
         row({ applicable: false, affinity: "Heavy", upgradeLevel: 10 }),
       ]),
-    ).toEqual({ affinity: false, upgrade: false, attack: false });
+    ).toEqual({
+      affinity: false,
+      upgrade: false,
+      attack: false,
+      noRespec: false,
+    });
+  });
+
+  it("shows No respec only if some row loses by never respeccing, and says so otherwise", () => {
+    const lossless = [row({ noRespecLoss: false }), row({ noRespecLoss: false })];
+    expect(getChoiceColumns(lossless).noRespec).toBe(false);
+    expect(text(lossless)).toContain("stopped by the level limit; no respec needed.");
+
+    const mixed = [row({ noRespecLoss: false }), row({ noRespecLoss: true })];
+    expect(getChoiceColumns(mixed).noRespec).toBe(true);
+    expect(text(mixed)).not.toContain("respec");
+
+    // (without the column, or a path, nothing is said)
+    expect(getChoiceColumns([row()]).noRespec).toBe(false);
+    expect(text([row()])).not.toContain("respec");
+    expect(text([row({ noRespecLoss: false }), row()])).not.toContain("respec");
   });
 });

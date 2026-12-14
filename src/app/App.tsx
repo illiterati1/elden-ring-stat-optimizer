@@ -92,6 +92,7 @@ import {
 } from "./pinActions.ts";
 import ValueChart from "./ValueChart.tsx";
 import {
+  formatNoRespecGap,
   getRequestKey,
   getResultKey,
   getStatusTypesBuiltUp,
@@ -1262,7 +1263,13 @@ export default function App() {
             "Skill"
           : choice.attack;
       const isChain = choice.attack !== ashAttack && chainAttacks.has(choice.attack);
+      // (the path's values are damage, so not with DPS)
+      const noRespecLoss =
+        showNoRespec && !showDps && result.pathFinalValue != null
+          ? formatNoRespecGap(result.pathFinalValue, result.finalValue) != null
+          : undefined;
       return {
+        noRespecLoss,
         applicable,
         finalLevel,
         levels,
@@ -1329,6 +1336,8 @@ export default function App() {
     findPinWeapon,
     ashLabels,
     buffsByKey,
+    showNoRespec,
+    showDps,
   ]);
   // (worked out again whenever the requests change, e.g. a limit, which gives the same rows the
   // same parts: kept the same so the table doesn't render again until the results come)
@@ -1601,7 +1610,7 @@ export default function App() {
                           stanceBreak={showStanceBreak ? enemyStance : undefined}
                           showPotential={showPotential}
                           // (the path's values are damage, not DPS)
-                          showNoRespec={showNoRespec && !showDps}
+                          showNoRespec={showNoRespec && !showDps && choiceColumns.noRespec}
                           showDps={showDps}
                           oneOffAttack={
                             attacks.length > 0 &&

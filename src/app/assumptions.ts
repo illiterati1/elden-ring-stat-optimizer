@@ -59,6 +59,11 @@ export interface RowAssumption {
   buffs?: readonly string[];
   /** The enemy picked, with its NG+ level; the name is undefined without one */
   enemy?: { name?: string; ngPlus: number; customDefenses: boolean };
+  /**
+   * The no-respec path loses value against the best stats (see formatNoRespecGap); undefined
+   * without the No respec column or a path
+   */
+  noRespecLoss?: boolean;
 }
 
 const titles = {
@@ -129,6 +134,10 @@ export function getAssumptions(allRows: readonly RowAssumption[]): Segment[][] {
     const lead2 = first.length ? `, ${lead}` : lead;
     first.push({ text: lead2 }, linked ? value(text, "limits") : { text });
   }
+  // Said where the table hides the No respec column for showing nothing lost
+  if (first.length && shared(rows, (row) => row.noRespecLoss) === false) {
+    first.push({ text: "; no respec needed" });
+  }
   if (first.length) first.push({ text: "." });
 
   const items: Segment[][] = [];
@@ -195,5 +204,7 @@ export function getChoiceColumns(allRows: readonly RowAssumption[]) {
     affinity: differ((row) => row.affinity),
     upgrade: differ((row) => row.upgradeLevel),
     attack: differ((row) => row.attackColumn),
+    // (not a choice, but hidden the same way: only shown if some row loses by never respeccing)
+    noRespec: rows.some((row) => row.noRespecLoss),
   };
 }

@@ -23,6 +23,7 @@ import {
 } from "@mui/material";
 import {
   allAttributes,
+  type Attribute,
   type AttackPowerType,
   type Attributes,
   type AttackResultHit,
@@ -40,6 +41,7 @@ import {
   getAttacksToBreak,
   getStancePerStamina,
   getResultStatus,
+  getStatColumns,
   sharedOutcome,
 } from "./results.ts";
 import { statusSortBy } from "./useAppState.ts";
@@ -791,6 +793,8 @@ interface RowTableOptions {
   showPotential: boolean;
   showNoRespec: boolean;
   showDps: boolean;
+  /** The final stats' columns: the stats some row changes (see getStatColumns) */
+  statAttributes: readonly Attribute[];
   /** The choice columns shown: affinity, upgrade level, and attack or skill */
   showAffinity: boolean;
   showUpgrade: boolean;
@@ -829,7 +833,8 @@ function getColumnsAfterWeapon(options: RowTableOptions) {
     +(options.stanceBreak != null) +
     +options.showPotential +
     +options.showNoRespec +
-    allAttributes.length * groupCount
+    options.statAttributes.length +
+    allAttributes.length * (groupCount - 1)
   );
 }
 
@@ -887,9 +892,14 @@ const oneOffDpsNote =
  * Each attribute column group gets a border on its left, and the last group also gets one on its
  * right. The final stats start with the button to plan them, which has the left border instead.
  */
-function groupBorderSx(i: number, lastGroup: boolean, planCell = false) {
+function groupBorderSx(
+  i: number,
+  lastGroup: boolean,
+  planCell = false,
+  count: number = allAttributes.length,
+) {
   if (i === 0) return planCell ? undefined : leftBorderSx;
-  if (lastGroup && i === allAttributes.length - 1) {
+  if (lastGroup && i === count - 1) {
     return { borderRight: 1, borderRightColor: "divider" };
   }
   return undefined;
@@ -1240,6 +1250,7 @@ const ResultRow = memo(function ResultRow({
     showPotential,
     showNoRespec,
     showDps,
+    statAttributes,
     showAffinity,
     showUpgrade,
     showAttack,
@@ -1497,7 +1508,7 @@ const ResultRow = memo(function ResultRow({
               }
             />
           </TableCell>
-          {allAttributes.map((attribute, i) => {
+          {statAttributes.map((attribute, i) => {
             const leveled = result.attributes[attribute];
             const effective = result.effectiveAttributes[attribute];
             const added = leveled - startAttributes[attribute];
@@ -1533,7 +1544,7 @@ const ResultRow = memo(function ResultRow({
                 key={attribute}
                 align="right"
                 sx={{
-                  ...groupBorderSx(i, lastGroup === "stats", true),
+                  ...groupBorderSx(i, lastGroup === "stats", true, statAttributes.length),
                   whiteSpace: "nowrap",
                   fontVariantNumeric: "tabular-nums",
                 }}
@@ -1742,6 +1753,10 @@ function ResultsTable({
     const shared = sharedOutcome([...pinnedRows.map((row) => row.result), ...sorted]);
     return { showLevel: shared.finalLevel == null, showStoppedBy: shared.reason == null };
   }, [pinnedRows, sorted]);
+  const statAttributes = useMemo(
+    () => getStatColumns(pinnedRows, sorted, startAttributes),
+    [pinnedRows, sorted, startAttributes],
+  );
   /**
    * @param compact for narrow columns: the arrow sits in the cell's left padding instead of
    * widening the column
@@ -1796,6 +1811,7 @@ function ResultsTable({
       showPotential,
       showNoRespec,
       showDps,
+      statAttributes,
       showAffinity,
       showUpgrade,
       showAttack,
@@ -1824,6 +1840,7 @@ function ResultsTable({
       showPotential,
       showNoRespec,
       showDps,
+      statAttributes,
       showAffinity,
       showUpgrade,
       showAttack,
@@ -1868,26 +1885,29 @@ function ResultsTable({
   const headerRows = groups.length > 1 ? 2 : 1;
 
   // Scaling (highest first) and requirement (lowest first) columns can be sorted by
-  const attributeHeaders = (group: typeof groups[number][0], lastGroup = false) => [
-    group === "stats" && <TableCell key="stats-plan" padding="none" sx={leftBorderSx} />,
-    ...allAttributes.map((attribute, i) => {
-      const label = getStatLabel(attribute).slice(0, 3);
-      return (
-        <TableCell
-          key={`${group}-${attribute}`}
-          align="right"
-          title={getStatLabel(attribute)}
-          sx={groupBorderSx(i, lastGroup, group === "stats")}
-        >
-          {group === "scaling"
-            ? sortLabel(`scaling:${attribute}`, label, "desc", true)
-            : group === "requirements"
-            ? sortLabel(`requirement:${attribute}`, label, "asc", true)
-            : label}
-        </TableCell>
-      );
-    }),
-  ];
+  const attributeHeaders = (group: typeof groups[number][0], lastGroup = false) => {
+    const attributes = group === "stats" ? statAttributes : allAttributes;
+    return [
+      group === "stats" && <TableCell key="stats-plan" padding="none" sx={leftBorderSx} />,
+      ...attributes.map((attribute, i) => {
+        const label = getStatLabel(attribute).slice(0, 3);
+        return (
+          <TableCell
+            key={`${group}-${attribute}`}
+            align="right"
+            title={getStatLabel(attribute)}
+            sx={groupBorderSx(i, lastGroup, group === "stats", attributes.length)}
+          >
+            {group === "scaling"
+              ? sortLabel(`scaling:${attribute}`, label, "desc", true)
+              : group === "requirements"
+              ? sortLabel(`requirement:${attribute}`, label, "asc", true)
+              : label}
+          </TableCell>
+        );
+      }),
+    ];
+  };
 
   // Values per second: a one-off attack's don't count the time to set it up again, noted briefly in
   // the hits' timings (and at length in the timing settings)
@@ -2076,7 +2096,7 @@ function ResultsTable({
           ? groups.map(([group, label]) => (
               <TableCell
                 key={group}
-                colSpan={allAttributes.length + +(group === "stats")}
+                colSpan={group === "stats" ? statAttributes.length + 1 : allAttributes.length}
                 align="center"
                 sx={group === lastGroup ? bothBordersSx : leftBorderSx}
               >
