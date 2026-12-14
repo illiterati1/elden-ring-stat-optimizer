@@ -6,7 +6,10 @@ import {
   formatGain,
   formatPathEnd,
   formatPlan,
+  formatStatChanges,
+  getGainScale,
   getLevelGains,
+  getPlanLines,
   getPlanSteps,
   summarizeGains,
   type PlanStep,
@@ -54,6 +57,20 @@ describe("getPlanSteps", () => {
     );
   });
 
+  it("merges longer runs taken in turn when there are more steps than wanted", () => {
+    // Str and Dex in turns of 5, then Arc
+    const turns = [0, 1, 2, 3].flatMap((i) => repeat(i % 2 ? "dex" : "str", 5));
+    const allocations = path([...repeat("dex", 12), ...turns, ...repeat("arc", 10)]);
+    expect(getPlanSteps({ startLevel: 20, allocations }, 100)).toHaveLength(6);
+    expect(getPlanSteps({ startLevel: 20, allocations }, 100, 3)).toEqual([
+      { attributes: ["dex"], to: { dex: 22 }, startLevel: 21, endLevel: 32 },
+      { attributes: ["str", "dex"], to: { str: 20, dex: 32 }, startLevel: 33, endLevel: 52 },
+      { attributes: ["arc"], to: { arc: 17 }, startLevel: 53, endLevel: 62 },
+    ]);
+    // (with no way to get under the limit, everything merges)
+    expect(getPlanSteps({ startLevel: 20, allocations }, 100, 1)).toHaveLength(1);
+  });
+
   it("stops at the stop level", () => {
     const allocations = path(repeat("dex", 10));
     expect(getPlanSteps({ startLevel: 20, allocations }, 24)).toEqual([
@@ -68,6 +85,46 @@ describe("getPlanSteps", () => {
     expect(formatPlan(base, first, 28, steps)).toBe(
       "Str to 18 for the requirements (level 28), then Dex to 12 (level 30).",
     );
+  });
+});
+
+describe("getPlanLines", () => {
+  it("lists the requirements, then each step, by the level reached", () => {
+    const first = { ...base, str: 18, dex: 12 };
+    const allocations = path([...repeat("dex", 3), "str", "dex", "str", "dex"], first);
+    const steps = getPlanSteps({ startLevel: 28, allocations }, 99);
+    expect(getPlanLines(base, first, 28, steps)).toEqual([
+      { level: 28, text: "Str to 18 and Dex to 12 for the requirements" },
+      { level: 31, text: "Dex to 15" },
+      { level: 35, text: "Str and Dex in turn to 20 and 17" },
+    ]);
+    expect(getPlanLines(base, base, 28, [])).toEqual([]);
+  });
+});
+
+describe("formatStatChanges", () => {
+  it("names each stat that changed, with its values before and after", () => {
+    expect(formatStatChanges(base, { ...base, dex: 11 })).toBe("Dex 10 → 11");
+    expect(formatStatChanges(base, { ...base, str: 8, dex: 13 })).toBe(
+      "Str 10 → 8 and Dex 10 → 13",
+    );
+  });
+});
+
+describe("getGainScale", () => {
+  const gains = (values: number[], pastStop = 0) =>
+    values.map((gain, i) => ({ level: 10 + i, gain, pastStop: i >= values.length - pastStop }));
+
+  it("scales to the biggest gain normally", () => {
+    expect(getGainScale(gains([5, 5, 4, 4, 4, 3, 3, 3, 2, 2]))).toEqual({ max: 5, cap: 5 });
+  });
+
+  it("caps a few towering gains at 1.5 times the usual top", () => {
+    expect(getGainScale(gains([40, 4, 4, 4, 3, 3, 3, 3, 2, 2]))).toEqual({ max: 40, cap: 6 });
+  });
+
+  it("doesn't cap a short chart", () => {
+    expect(getGainScale(gains([40, 4, 3, 2]))).toEqual({ max: 40, cap: 40 });
   });
 });
 

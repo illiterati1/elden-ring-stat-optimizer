@@ -1,33 +1,41 @@
-import { memo, useMemo } from "react";
-import { Box, TableCell, TableRow, Typography } from "@mui/material";
+import { memo, useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { Box, Popper, TableCell, TableRow, Typography } from "@mui/material";
 import { getAllocation } from "../engine/allocations.ts";
 import type { Attributes, BuildResult } from "../engine/types.ts";
-import { formatNoRespecGap } from "./results.ts";
+import { formatNoRespecGap, getAllocationAtLevel } from "./results.ts";
 import {
   formatAddedPoints,
   formatPathEnd,
   formatGain,
-  formatPlan,
+  formatStatChanges,
+  getGainScale,
   getLevelGains,
+  getPlanLines,
   getPlanSteps,
   summarizeGains,
   type LevelGain,
+  type PlanLine,
   type PlanStep,
 } from "./levelingPath.ts";
 import { colors } from "./theme.ts";
 
 const chartWidth = 520;
 const chartHeight = 80;
+/** The most steps a plan is shown in: longer paths merge their short runs */
+const maxPlanSteps = 6;
 
 /**
  * Bars of the value gained at each level, so soft caps show as the bars shrinking. Bars past the
- * stop level are dimmer, and the last bar of each plan step is brighter.
+ * stop level are dimmer, and the last bar of each plan step is brighter. Bars that tower over the
+ * rest are cut short (see getGainScale). Hovering a bar, or moving along them with the arrow keys,
+ * shows its level, gain and the stats raised.
  */
 function GainBars({
   gains,
   steps,
   label,
   bestPerLevel,
+  statsAt,
 }: {
   gains: readonly LevelGain[];
   steps: readonly PlanStep[];
@@ -35,56 +43,155 @@ function GainBars({
   label: string;
   /** The values are the best at each level (which can move points), not a path's */
   bestPerLevel: boolean;
+  /** The stats at a level, if known */
+  statsAt: (level: number) => Attributes | null;
 }) {
-  const max = Math.max(...gains.map((gain) => gain.gain), 0);
+  const [active, setActive] = useState<number | null>(null);
+  // The highlighted bar's slot, which the tooltip points at (in a portal, so the row can't clip it)
+  const [anchor, setAnchor] = useState<SVGRectElement | null>(null);
+  const { max, cap } = getGainScale(gains);
+  const clipped = cap < max;
   const shown = gains.filter((gain) => !gain.pastStop);
   const lastShown = shown[shown.length - 1];
   const stepEnds = new Set(steps.slice(0, -1).map((step) => step.endLevel));
   const slot = chartWidth / gains.length;
   const summary = summarizeGains(gains, steps);
   const description = `${label} gained per level${summary ? `: ${summary}` : ""}`;
+  const notes = [
+    max > 0 && `up to ${formatGain(max)}`,
+    clipped && `bars over ${formatGain(cap)} cut short`,
+    lastShown &&
+      lastShown.level < gains[gains.length - 1].level &&
+      `dimmer after level ${lastShown.level}, where leveling stops`,
+  ].filter(Boolean);
+
+  const activeGain = active != null ? gains[active] : undefined;
+  let activeStats = "";
+  if (activeGain) {
+    const before = statsAt(activeGain.level - 1);
+    const after = statsAt(activeGain.level);
+    if (before && after) activeStats = formatStatChanges(before, after);
+  }
+  const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const i = Math.floor(((event.clientX - box.left) / box.width) * gains.length);
+    setActive(Math.min(Math.max(i, 0), gains.length - 1));
+  };
+  const onKeyDown = (event: KeyboardEvent<SVGSVGElement>) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1, Home: -gains.length, End: gains.length }[
+      event.key
+    ];
+    if (step == null) return;
+    event.preventDefault();
+    setActive((i) => Math.min(Math.max((i ?? 0) + step, 0), gains.length - 1));
+  };
+
   return (
     <Box sx={{ flex: "0 1 520px", minWidth: 0, maxWidth: chartWidth }}>
       <Typography variant="body2" color="text.secondary" aria-hidden sx={{ mb: 0.5 }}>
         {label} gained per level{bestPerLevel && " with the best stats for each"}
-        {max > 0 && ` (up to ${formatGain(max)}`}
-        {lastShown && lastShown.level < gains[gains.length - 1].level
-          ? `${max > 0 ? "; " : " ("}dimmer after level ${lastShown.level}, where leveling stops)`
-          : max > 0 && ")"}
+        {notes.length > 0 && ` (${notes.join("; ")})`}
       </Typography>
-      <svg
-        role="img"
-        aria-label={description}
-        width="100%"
-        height={chartHeight}
-        viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-        preserveAspectRatio="none"
-        style={{ display: "block" }}
-      >
-        {max > 0 &&
-          gains.map(({ level, gain, pastStop }, i) => {
-            const height = (Math.max(0, gain) / max) * (chartHeight - 1);
-            return (
-              <rect
-                key={level}
-                x={i * slot + slot * 0.15}
-                width={Math.max(slot * 0.7, 0.5)}
-                y={chartHeight - height}
-                height={height}
-                fill={colors.gold}
-                opacity={pastStop ? 0.2 : stepEnds.has(level) ? 0.95 : 0.55}
-              />
-            );
-          })}
-        <line
-          x1={0}
-          x2={chartWidth}
-          y1={chartHeight - 0.5}
-          y2={chartHeight - 0.5}
-          stroke={colors.border}
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
+      <Box>
+        <Popper
+          open={!!activeGain && !!anchor}
+          anchorEl={anchor}
+          placement="top"
+          modifiers={[{ name: "offset", options: { offset: [0, 6] } }]}
+          sx={{ pointerEvents: "none", zIndex: "tooltip" }}
+        >
+          <Box
+            role="status"
+            sx={{
+              px: 1,
+              py: 0.5,
+              backgroundColor: colors.surfaceRaised,
+              border: 1,
+              borderColor: colors.border,
+              borderRadius: 1,
+              whiteSpace: "nowrap",
+            }}
+          >
+            <Typography variant="caption" component="div" color="text.secondary">
+              Level {activeGain?.level}
+              {activeGain?.pastStop && " (past the stop)"}
+            </Typography>
+            <Typography variant="body2" component="div">
+              +{formatGain(activeGain?.gain ?? 0)}{" "}
+              {label === label.toUpperCase() ? label : label.toLowerCase()}
+            </Typography>
+            {activeStats && (
+              <Typography variant="caption" component="div">
+                {activeStats}
+              </Typography>
+            )}
+          </Box>
+        </Popper>
+        <svg
+          role="img"
+          aria-label={`${description}. Use the arrow keys to read each level.`}
+          tabIndex={0}
+          width="100%"
+          height={chartHeight}
+          viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+          preserveAspectRatio="none"
+          style={{ display: "block", cursor: "crosshair" }}
+          onPointerMove={onPointerMove}
+          onPointerLeave={() => setActive(null)}
+          onFocus={() => setActive((i) => i ?? shown.length - 1)}
+          onBlur={() => setActive(null)}
+          onKeyDown={onKeyDown}
+        >
+          {active != null && (
+            <rect
+              ref={setAnchor}
+              x={active * slot}
+              width={slot}
+              y={0}
+              height={chartHeight}
+              fill={colors.gold}
+              opacity={0.12}
+            />
+          )}
+          {cap > 0 &&
+            gains.map(({ level, gain, pastStop }, i) => {
+              const value = Math.max(0, gain);
+              const height = (Math.min(value, cap) / cap) * (chartHeight - 1);
+              const x = i * slot + slot * 0.15;
+              const width = Math.max(slot * 0.7, 0.5);
+              return [
+                <rect
+                  key={level}
+                  x={x}
+                  width={width}
+                  y={chartHeight - height}
+                  height={height}
+                  fill={colors.gold}
+                  opacity={i === active ? 1 : pastStop ? 0.2 : stepEnds.has(level) ? 0.95 : 0.55}
+                />,
+                // A cut-short bar gets a gap near its top
+                value > cap && (
+                  <rect
+                    key={`${level}-cut`}
+                    x={x}
+                    width={width}
+                    y={6}
+                    height={3}
+                    fill={colors.surfaceRaised}
+                  />
+                ),
+              ];
+            })}
+          <line
+            x1={0}
+            x2={chartWidth}
+            y1={chartHeight - 0.5}
+            y2={chartHeight - 0.5}
+            stroke={colors.border}
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+      </Box>
       <Box
         aria-hidden
         sx={{ display: "flex", justifyContent: "space-between", color: "text.secondary" }}
@@ -92,6 +199,48 @@ function GainBars({
         <Typography variant="caption">Level {gains[0].level}</Typography>
         <Typography variant="caption">{gains[gains.length - 1].level}</Typography>
       </Box>
+    </Box>
+  );
+}
+
+/** The plan as a list: the level each step reaches, then what it raises */
+function PlanList({ lines }: { lines: readonly PlanLine[] }) {
+  return (
+    <Box
+      component="ol"
+      aria-label="Leveling order"
+      sx={{
+        m: 0,
+        p: 0,
+        listStyle: "none",
+        display: "grid",
+        gridTemplateColumns: "auto 1fr",
+        columnGap: 1.5,
+        rowGap: 0.25,
+      }}
+    >
+      <Typography
+        variant="caption"
+        color="text.secondary"
+        aria-hidden
+        sx={{ gridColumn: "1 / -1", mb: 0.25 }}
+      >
+        Level reached, then the stats to raise
+      </Typography>
+      {lines.map(({ level, text }) => (
+        <Box component="li" key={`${level}-${text}`} sx={{ display: "contents" }}>
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}
+          >
+            {level}
+          </Typography>
+          <Typography variant="body2" sx={{ whiteSpace: "normal" }}>
+            {text}
+          </Typography>
+        </Box>
+      ))}
     </Box>
   );
 }
@@ -133,8 +282,9 @@ const LevelingDetail = memo(function LevelingDetail({
       const steps = getPlanSteps(
         { startLevel: curve.startLevel, allocations: path.allocations },
         finalLevel,
+        maxPlanSteps,
       );
-      const plan = formatPlan(
+      const lines = getPlanLines(
         startAttributes,
         getAllocation(path.allocations, 0),
         curve.startLevel,
@@ -143,9 +293,11 @@ const LevelingDetail = memo(function LevelingDetail({
       const gap =
         result.pathFinalValue != null &&
         formatNoRespecGap(result.pathFinalValue, result.finalValue);
-      const last = Math.min(finalLevel - curve.startLevel, path.values.length - 1);
+      const count = path.values.length;
+      const last = Math.min(finalLevel - curve.startLevel, count - 1);
       return {
-        text: plan || "No levels to spend.",
+        lines,
+        text: lines.length === 0 ? "No levels to spend." : undefined,
         notes: [
           gap &&
             `${valueLabel} lost at level ${finalLevel} by never respeccing: ${gap}, against the best stats at that level.`,
@@ -155,10 +307,15 @@ const LevelingDetail = memo(function LevelingDetail({
         steps,
         gainsOf: valueLabel,
         bestPerLevel: false,
+        statsAt: (level: number) => {
+          const n = level - curve.startLevel;
+          return n >= 0 && n < count ? getAllocation(path.allocations, n) : null;
+        },
       };
     }
     const dps = showDps ? curve.dps : undefined;
     return {
+      lines: [],
       text: formatAddedPoints(startAttributes, result.attributes) ?? "No levels to spend.",
       notes: [
         result.reason === "assumed"
@@ -174,6 +331,8 @@ const LevelingDetail = memo(function LevelingDetail({
       steps: [],
       gainsOf: dps ? "DPS" : valueLabel,
       bestPerLevel: true,
+      statsAt: (level: number) =>
+        level < curve.startLevel ? null : getAllocationAtLevel(curve, level),
     };
   }, [result, startAttributes, showDps, fastMode, valueLabel]);
   const content = (
@@ -195,9 +354,12 @@ const LevelingDetail = memo(function LevelingDetail({
       }
     >
       <Box sx={{ flex: "1 1 280px", maxWidth: 520 }}>
-        <Typography variant="body2" sx={{ whiteSpace: "normal" }}>
-          {detail.text}
-        </Typography>
+        {detail.lines.length > 0 && <PlanList lines={detail.lines} />}
+        {detail.text && (
+          <Typography variant="body2" sx={{ whiteSpace: "normal" }}>
+            {detail.text}
+          </Typography>
+        )}
         {detail.notes.map((note) => (
           <Typography
             key={note}
@@ -215,6 +377,7 @@ const LevelingDetail = memo(function LevelingDetail({
           steps={detail.steps}
           label={detail.gainsOf}
           bestPerLevel={detail.bestPerLevel}
+          statsAt={detail.statsAt}
         />
       )}
     </Box>

@@ -18,21 +18,24 @@ export interface PlanStep {
 }
 
 /**
- * Runs of a point or two in a row are this short or shorter; consecutive ones merge into one step
- * that raises their stats in turn, so an alternating path doesn't become a step per level
+ * Runs this short or shorter merge: consecutive ones become one step that raises their stats in
+ * turn, so an alternating path doesn't become a step per level. A point or two at first; longer if
+ * that leaves more steps than wanted.
  */
-const shortRun = 2;
+const shortRuns = [2, 4, 8, 16, Infinity];
 
 /**
  * @param curve a no-respec path's allocations (each adding one point to the one before), from its
  * start level
  * @param stopLevel where leveling stops; points after it aren't planned
+ * @param maxSteps the most steps wanted: runs up to longer lengths merge until there are no more
  * @returns the path compressed into steps: consecutive levels into the same stat merge, and runs of
  * short alternating runs merge into one step
  */
 export function getPlanSteps(
   curve: { startLevel: number; allocations: Uint8Array },
   stopLevel: number,
+  maxSteps = Infinity,
 ): PlanStep[] {
   const count = getAllocationCount(curve.allocations);
   const last = Math.min(stopLevel - curve.startLevel, count - 1);
@@ -55,25 +58,28 @@ export function getPlanSteps(
     }
     previous = allocation;
   }
-  const steps: PlanStep[] = [];
-  let shortRuns = 0; // how many short runs the last step is made of
-  for (const run of runs) {
-    const short = run.endLevel - run.startLevel + 1 <= shortRun;
-    const step = steps[steps.length - 1];
-    if (short && step && shortRuns > 0) {
-      if (!step.attributes.includes(run.attribute)) step.attributes.push(run.attribute);
-      step.to[run.attribute] = run.to;
-      step.endLevel = run.endLevel;
-      shortRuns++;
-    } else {
-      steps.push({
-        attributes: [run.attribute],
-        to: { [run.attribute]: run.to },
-        startLevel: run.startLevel,
-        endLevel: run.endLevel,
-      });
-      shortRuns = short ? 1 : 0;
+  let steps: PlanStep[] = [];
+  for (const shortRun of shortRuns) {
+    steps = [];
+    let merging = false; // the last step is made of short runs
+    for (const run of runs) {
+      const short = run.endLevel - run.startLevel + 1 <= shortRun;
+      const step = steps[steps.length - 1];
+      if (short && step && merging) {
+        if (!step.attributes.includes(run.attribute)) step.attributes.push(run.attribute);
+        step.to[run.attribute] = run.to;
+        step.endLevel = run.endLevel;
+      } else {
+        steps.push({
+          attributes: [run.attribute],
+          to: { [run.attribute]: run.to },
+          startLevel: run.startLevel,
+          endLevel: run.endLevel,
+        });
+        merging = short;
+      }
     }
+    if (steps.length <= maxSteps) break;
   }
   return steps;
 }
@@ -87,20 +93,54 @@ function joinAnd(items: string[]) {
     : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
+/** @returns a step's stats in words, e.g. "Dex to 20" or "Str and Dex in turn to 30 and 28" */
+export function formatStepStats({ attributes, to }: PlanStep) {
+  return attributes.length === 1
+    ? `${statName(attributes[0])} to ${to[attributes[0]]}`
+    : `${joinAnd(attributes.map(statName))} in turn to ${joinAnd(
+        attributes.map((attribute) => `${to[attribute]}`),
+      )}`;
+}
+
 /** @returns a step in words, e.g. "Dex to 20 (level 16)" or "Str and Dex in turn to 30 and 28 (level 50)" */
-export function formatPlanStep({ attributes, to, endLevel }: PlanStep) {
-  const stats =
-    attributes.length === 1
-      ? `${statName(attributes[0])} to ${to[attributes[0]]}`
-      : `${joinAnd(attributes.map(statName))} in turn to ${joinAnd(
-          attributes.map((attribute) => `${to[attribute]}`),
-        )}`;
-  return `${stats} (level ${endLevel})`;
+export function formatPlanStep(step: PlanStep) {
+  return `${formatStepStats(step)} (level ${step.endLevel})`;
+}
+
+/** A line of a leveling plan: what to raise, by the level it reaches */
+export interface PlanLine {
+  level: number;
+  text: string;
 }
 
 /**
  * @param start the stats before leveling
  * @param first the path's first allocation (its start level's, after meeting requirements)
+ * @returns the plan as lines, e.g. level 20 "Str to 18 for the requirements", level 42 "Dex to 40"
+ */
+export function getPlanLines(
+  start: Attributes,
+  first: Attributes,
+  startLevel: number,
+  steps: readonly PlanStep[],
+): PlanLine[] {
+  const raised = allAttributes.filter((attribute) => first[attribute] > start[attribute]);
+  return [
+    ...(raised.length > 0
+      ? [
+          {
+            level: startLevel,
+            text: `${joinAnd(
+              raised.map((attribute) => `${statName(attribute)} to ${first[attribute]}`),
+            )} for the requirements`,
+          },
+        ]
+      : []),
+    ...steps.map((step) => ({ level: step.endLevel, text: formatStepStats(step) })),
+  ];
+}
+
+/**
  * @returns the plan in words, e.g. "Str to 18 for the requirements (level 20), then Dex to 40
  * (level 42), then …"
  */
@@ -110,20 +150,21 @@ export function formatPlan(
   startLevel: number,
   steps: readonly PlanStep[],
 ) {
-  const raised = allAttributes.filter((attribute) => first[attribute] > start[attribute]);
-  const parts = [
-    ...(raised.length > 0
-      ? [
-          `${joinAnd(
-            raised.map((attribute) => `${statName(attribute)} to ${first[attribute]}`),
-          )} for the requirements (level ${startLevel})`,
-        ]
-      : []),
-    ...steps.map(formatPlanStep),
-  ];
-  if (parts.length === 0) return "";
-  const text = parts.join(", then ");
+  const lines = getPlanLines(start, first, startLevel, steps);
+  if (lines.length === 0) return "";
+  const text = lines.map(({ level, text }) => `${text} (level ${level})`).join(", then ");
   return `${text[0].toUpperCase()}${text.slice(1)}.`;
+}
+
+/**
+ * @returns the stats that changed from one level's allocation to the next, e.g. "Dex 53 → 54", or
+ * "Str 30 → 28 and Dex 40 → 43" for best stats that move points
+ */
+export function formatStatChanges(before: Attributes, after: Attributes) {
+  const changed = allAttributes.filter((attribute) => before[attribute] !== after[attribute]);
+  return joinAnd(
+    changed.map((attribute) => `${statName(attribute)} ${before[attribute]} → ${after[attribute]}`),
+  );
 }
 
 /**
@@ -172,6 +213,22 @@ export function getLevelGains(
     gains.push({ level, gain: Number.isFinite(gain) ? gain : 0, pastStop: level > stopLevel });
   }
   return gains;
+}
+
+/**
+ * The height the gain bars scale to: the biggest gain, or if a few gains tower over the rest (e.g.
+ * the level a requirement is met), a cap that keeps the others readable, the taller bars cut short
+ */
+export function getGainScale(gains: readonly LevelGain[]) {
+  const values = gains
+    .filter((gain) => !gain.pastStop)
+    .map((gain) => Math.max(0, gain.gain))
+    .sort((a, b) => a - b);
+  const max = Math.max(...gains.map((gain) => gain.gain), 0);
+  // (a short chart has too few bars to tell the usual from the outliers)
+  if (values.length < 8) return { max, cap: max };
+  const usual = values[Math.floor(0.9 * (values.length - 1))];
+  return { max, cap: usual > 0 && max > usual * 3 ? usual * 1.5 : max };
 }
 
 /** @returns a gain rounded for reading: whole numbers, or one decimal under 10 */
