@@ -190,8 +190,9 @@ export function getSortOptions(options: {
   showStamina: boolean;
   statusTypes: readonly AttackPowerType[];
   showLevel: boolean;
-  showScaling: boolean;
-  showRequirements: boolean;
+  /** The stats whose scaling columns are shown, and requirement columns (none if off) */
+  scalingAttributes: readonly Attribute[];
+  requirementAttributes: readonly Attribute[];
 }): SortOption[] {
   const { showDps } = options;
   const list: SortOption[] = [
@@ -238,23 +239,19 @@ export function getSortOptions(options: {
     });
   }
   if (options.showLevel) list.push({ value: "level", label: "Level", defaultDirection: "asc" });
-  if (options.showScaling) {
-    for (const attribute of allAttributes) {
-      list.push({
-        value: `scaling:${attribute}`,
-        label: `${getStatLabel(attribute)} scaling`,
-        defaultDirection: "desc",
-      });
-    }
+  for (const attribute of options.scalingAttributes) {
+    list.push({
+      value: `scaling:${attribute}`,
+      label: `${getStatLabel(attribute)} scaling`,
+      defaultDirection: "desc",
+    });
   }
-  if (options.showRequirements) {
-    for (const attribute of allAttributes) {
-      list.push({
-        value: `requirement:${attribute}`,
-        label: `${getStatLabel(attribute)} requirement`,
-        defaultDirection: "asc",
-      });
-    }
+  for (const attribute of options.requirementAttributes) {
+    list.push({
+      value: `requirement:${attribute}`,
+      label: `${getStatLabel(attribute)} requirement`,
+      defaultDirection: "asc",
+    });
   }
   return list;
 }

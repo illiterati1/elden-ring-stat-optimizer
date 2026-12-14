@@ -100,8 +100,8 @@ describe("getSortOptions", () => {
     showStamina: false,
     statusTypes: [],
     showLevel: false,
-    showScaling: false,
-    showRequirements: false,
+    scalingAttributes: [],
+    requirementAttributes: [],
   };
 
   it("always offers the weapon and the value", () => {
@@ -123,8 +123,16 @@ describe("getSortOptions", () => {
     ]);
   });
 
-  it("offers a sort for each stat's scaling", () => {
-    const options = getSortOptions({ ...base, showScaling: true });
-    expect(options.filter((option) => option.value.startsWith("scaling:"))).toHaveLength(5);
+  it("offers a sort for each stat's scaling and requirement given", () => {
+    const options = getSortOptions({
+      ...base,
+      scalingAttributes: ["str", "dex"],
+      requirementAttributes: ["dex"],
+    });
+    expect(options.slice(2).map((option) => [option.value, option.label])).toEqual([
+      ["scaling:str", "Strength scaling"],
+      ["scaling:dex", "Dexterity scaling"],
+      ["requirement:dex", "Dexterity requirement"],
+    ]);
   });
 });

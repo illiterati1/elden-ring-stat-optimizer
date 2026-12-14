@@ -13,7 +13,7 @@ import {
   type Theme,
 } from "@mui/material";
 import type { Attributes, BuildResult, Stats } from "../engine/types.ts";
-import { sharedOutcome } from "./results.ts";
+import { getValueColumns, sharedOutcome } from "./results.ts";
 import LevelingDetail from "./LevelingDetail.tsx";
 import RowName from "./RowName.tsx";
 import LazyTooltip from "./LazyTooltip.tsx";
@@ -491,6 +491,16 @@ function ResultCards({
     const shared = sharedOutcome([...pinnedRows.map((row) => row.result), ...sorted]);
     return { showLevel: shared.finalLevel == null, showStoppedBy: shared.reason == null };
   }, [pinnedRows, sorted]);
+  // Sorts by scaling and requirements only for stats some row has a value in, like the table's columns
+  const { scalingAttributes, requirementAttributes } = useMemo(() => {
+    const results = [...pinnedRows.map((row) => row.result), ...sorted];
+    return {
+      scalingAttributes: showScaling ? getValueColumns(results, (result) => result.scaling) : [],
+      requirementAttributes: showRequirements
+        ? getValueColumns(results, (result) => result.requirements)
+        : [],
+    };
+  }, [pinnedRows, sorted, showScaling, showRequirements]);
   const { onToggleChart, chartFull } = useChartToggle(chartWeapons, onChange);
   const [expandedKeys, onToggleExpand] = viewState.expanded;
   // The column header leaves out the attack, e.g. "Total damage" rather than "Total damage (R1)"
@@ -574,8 +584,8 @@ function ResultCards({
         showStamina,
         statusTypes: statusColumns,
         showLevel,
-        showScaling,
-        showRequirements,
+        scalingAttributes,
+        requirementAttributes,
       }),
     [
       showDps,
@@ -588,8 +598,8 @@ function ResultCards({
       showStamina,
       statusColumns,
       showLevel,
-      showScaling,
-      showRequirements,
+      scalingAttributes,
+      requirementAttributes,
     ],
   );
   const sortOption = sortOptions.find((option) => option.value === sortBy);
