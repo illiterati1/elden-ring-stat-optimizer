@@ -38,9 +38,10 @@ describe("getTabColumns", () => {
       showScaling: true,
     };
     const { tabs, tab, shown } = getTabColumns(columns, "stance", "total");
-    expect(tabs).toEqual(["damage", "stance", "status", "build"]);
+    expect(tabs).toEqual(["damage", "stance", "stamina", "status", "build"]);
     expect(tab).toBe("stance");
-    expect(shown).toEqual({ ...none, showStance: true, showStamina: true });
+    expect(shown).toEqual({ ...none, showStance: true });
+    expect(getTabColumns(columns, "stamina", "total").shown).toEqual({ ...none, showStamina: true });
     expect(getTabColumns(columns, "status", "total").shown).toEqual({
       ...none,
       statusColumns: [AttackPowerType.BLEED],

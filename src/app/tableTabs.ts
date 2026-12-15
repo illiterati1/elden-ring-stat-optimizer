@@ -7,7 +7,8 @@ import type { SortBy } from "./useAppState.ts";
  */
 export const tableTabs = [
   { id: "damage", label: "Damage" },
-  { id: "stance", label: "Stance & stamina" },
+  { id: "stance", label: "Stance" },
+  { id: "stamina", label: "Stamina" },
   { id: "status", label: "Status" },
   { id: "build", label: "Build" },
 ] as const;
@@ -43,8 +44,8 @@ const columnTabs: {
   showStance: ["stance", (sortBy) => sortBy === "stance"],
   showStancePerStamina: ["stance", (sortBy) => sortBy === "stancePerStamina"],
   showStanceBreak: ["stance", () => false],
-  showStamina: ["stance", (sortBy) => sortBy === "stamina"],
-  showDamagePerStamina: ["stance", (sortBy) => sortBy === "damagePerStamina"],
+  showStamina: ["stamina", (sortBy) => sortBy === "stamina"],
+  showDamagePerStamina: ["stamina", (sortBy) => sortBy === "damagePerStamina"],
   showScaling: ["build", (sortBy) => sortBy.startsWith("scaling:")],
   showRequirements: ["build", (sortBy) => sortBy.startsWith("requirement:")],
 };
