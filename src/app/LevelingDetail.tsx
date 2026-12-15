@@ -262,8 +262,9 @@ function GainBars({
         aria-hidden
         sx={{ display: "flex", justifyContent: "space-between", color: "text.secondary" }}
       >
-        <Typography variant="caption">Level {gains[0].level}</Typography>
-        <Typography variant="caption">{gains[gains.length - 1].level}</Typography>
+        <Typography variant="caption">1</Typography>
+        <Typography variant="caption">Added damage stat levels</Typography>
+        <Typography variant="caption">{gains.length}</Typography>
       </Box>
     </Box>
   );
