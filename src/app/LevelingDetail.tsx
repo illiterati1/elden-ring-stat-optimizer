@@ -251,7 +251,8 @@ function GainBars({
                 top: chartHeight - fraction * (chartHeight - 1) - 0.5,
                 width: 6,
                 height: "1px",
-                backgroundColor: colors.border,
+                backgroundColor: colors.text,
+                opacity: 0.35,
                 pointerEvents: "none",
               }}
             />
