@@ -2172,32 +2172,41 @@ function ResultsTable({
 
   return (
     <Paper>
-      {tabColumns.tabs.length > 0 && (
-        <Tabs
-          value={tabColumns.tab}
-          onChange={(_, tab: TableTab) => onChange({ tableTab: tab })}
-          aria-label="Columns shown"
-          sx={{
-            px: 1,
-            minHeight: 40,
-            borderBottom: 1,
-            borderColor: "divider",
-            "& .MuiTab-root": { minHeight: 40, py: 1, textTransform: "none" },
-          }}
-        >
-          {tableTabs
-            .filter(({ id }) => tabColumns.tabs.includes(id))
-            .map(({ id, label }) => (
-              <Tab key={id} value={id} label={label} />
-            ))}
-        </Tabs>
-      )}
       {/* The header sticks to the top of the page. It can't stick inside the table, since the
           box that scrolls the table sideways would also have to scroll it down, so a copy of it
           sits over the table's own (hidden) header, with the same column widths, and scrolls
           sideways along with the table. The table is pulled up under it by its height. (Not a
-          box of no height that the copy overflows: Safari then leaves parts of it unpainted.) */}
-      <Box sx={{ position: "sticky", top: 0, zIndex: 3 }}>
+          box of no height that the copy overflows: Safari then leaves parts of it unpainted.) The tabs
+          stick along with it. */}
+      <Box
+        sx={(theme) => ({
+          position: "sticky",
+          top: 0,
+          zIndex: 3,
+          backgroundColor: "background.paper",
+          borderRadius: `${theme.shape.borderRadius}px ${theme.shape.borderRadius}px 0 0`,
+        })}
+      >
+        {tabColumns.tabs.length > 0 && (
+          <Tabs
+            value={tabColumns.tab}
+            onChange={(_, tab: TableTab) => onChange({ tableTab: tab })}
+            aria-label="Columns shown"
+            sx={{
+              px: 1,
+              minHeight: 40,
+              borderBottom: 1,
+              borderColor: "divider",
+              "& .MuiTab-root": { minHeight: 40, py: 1, textTransform: "none" },
+            }}
+          >
+            {tableTabs
+              .filter(({ id }) => tabColumns.tabs.includes(id))
+              .map(({ id, label }) => (
+                <Tab key={id} value={id} label={label} />
+              ))}
+          </Tabs>
+        )}
         <Box
           ref={stickyHead.overlayScrollRef}
           onScroll={stickyHead.onOverlayScroll}
