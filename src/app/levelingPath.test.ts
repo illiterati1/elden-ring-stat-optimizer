@@ -2,14 +2,11 @@ import { describe, expect, it } from "vitest";
 import { packAllocations } from "../engine/allocations.ts";
 import type { Attribute, Attributes } from "../engine/types.ts";
 import {
-  formatAddedPoints,
   formatGain,
   formatPathEnd,
-  formatPlan,
   getGainScale,
   getLevelGains,
   getLevelPotentials,
-  getPlanLines,
   getPlanSteps,
   summarizeGains,
   type PlanStep,
@@ -38,9 +35,6 @@ describe("getPlanSteps", () => {
       { attributes: ["str"], to: { str: 18 }, startLevel: 31, endLevel: 38 },
       { attributes: ["dex"], to: { dex: 25 }, startLevel: 39, endLevel: 43 },
     ]);
-    expect(formatPlan(base, base, 20, steps)).toBe(
-      "Dex to 20 (level 30), then Str to 18 (level 38), then Dex to 25 (level 43).",
-    );
   });
 
   it("merges a path that alternates stats into one step taking them in turn", () => {
@@ -52,9 +46,6 @@ describe("getPlanSteps", () => {
       { attributes: ["str", "dex"], to: { str: 15, dex: 20 }, startLevel: 26, endLevel: 35 },
       { attributes: ["arc"], to: { arc: 10 }, startLevel: 36, endLevel: 38 },
     ]);
-    expect(formatPlan(base, base, 20, steps)).toBe(
-      "Dex to 15 (level 25), then Str and Dex in turn to 15 and 20 (level 35), then Arc to 10 (level 38).",
-    );
   });
 
   it("merges longer runs taken in turn when there are more steps than wanted", () => {
@@ -98,28 +89,6 @@ describe("getPlanSteps", () => {
     ]);
     expect(getPlanSteps({ startLevel: 20, allocations }, 20)).toEqual([]);
   });
-
-  it("starts with the points that meet requirements", () => {
-    const first = { ...base, str: 18 };
-    const steps = getPlanSteps({ startLevel: 28, allocations: path(repeat("dex", 2), first) }, 99);
-    expect(formatPlan(base, first, 28, steps)).toBe(
-      "Str to 18 for the requirements (level 28), then Dex to 12 (level 30).",
-    );
-  });
-});
-
-describe("getPlanLines", () => {
-  it("lists the requirements, then each step, by the level reached", () => {
-    const first = { ...base, str: 18, dex: 12 };
-    const allocations = path([...repeat("dex", 3), "str", "dex", "str", "dex"], first);
-    const steps = getPlanSteps({ startLevel: 28, allocations }, 99);
-    expect(getPlanLines(base, first, 28, steps)).toEqual([
-      { level: 28, text: "Str to 18 and Dex to 12 for the requirements" },
-      { level: 31, text: "Dex to 15" },
-      { level: 35, text: "Str and Dex in turn to 20 and 17" },
-    ]);
-    expect(getPlanLines(base, base, 28, [])).toEqual([]);
-  });
 });
 
 describe("getLevelPotentials", () => {
@@ -155,15 +124,6 @@ describe("getGainScale", () => {
 
   it("doesn't cap a short chart", () => {
     expect(getGainScale(gains([40, 4, 3, 2]))).toEqual({ max: 40, cap: 40 });
-  });
-});
-
-describe("formatAddedPoints", () => {
-  it("lists points added, most first", () => {
-    expect(formatAddedPoints(base, { ...base, str: 20, dex: 60 })).toBe(
-      "Level Dex +50 and Str +10.",
-    );
-    expect(formatAddedPoints(base, base)).toBeNull();
   });
 });
 

@@ -117,69 +117,6 @@ function joinAnd(items: string[]) {
     : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
-/** @returns a step's stats in words, e.g. "Dex to 20" or "Str and Dex in turn to 30 and 28" */
-export function formatStepStats({ attributes, to }: PlanStep) {
-  return attributes.length === 1
-    ? `${statName(attributes[0])} to ${to[attributes[0]]}`
-    : `${joinAnd(attributes.map(statName))} in turn to ${joinAnd(
-        attributes.map((attribute) => `${to[attribute]}`),
-      )}`;
-}
-
-/** @returns a step in words, e.g. "Dex to 20 (level 16)" or "Str and Dex in turn to 30 and 28 (level 50)" */
-export function formatPlanStep(step: PlanStep) {
-  return `${formatStepStats(step)} (level ${step.endLevel})`;
-}
-
-/** A line of a leveling plan: what to raise, by the level it reaches */
-export interface PlanLine {
-  level: number;
-  text: string;
-}
-
-/**
- * @param start the stats before leveling
- * @param first the path's first allocation (its start level's, after meeting requirements)
- * @returns the plan as lines, e.g. level 20 "Str to 18 for the requirements", level 42 "Dex to 40"
- */
-export function getPlanLines(
-  start: Attributes,
-  first: Attributes,
-  startLevel: number,
-  steps: readonly PlanStep[],
-): PlanLine[] {
-  const raised = allAttributes.filter((attribute) => first[attribute] > start[attribute]);
-  return [
-    ...(raised.length > 0
-      ? [
-          {
-            level: startLevel,
-            text: `${joinAnd(
-              raised.map((attribute) => `${statName(attribute)} to ${first[attribute]}`),
-            )} for the requirements`,
-          },
-        ]
-      : []),
-    ...steps.map((step) => ({ level: step.endLevel, text: formatStepStats(step) })),
-  ];
-}
-
-/**
- * @returns the plan in words, e.g. "Str to 18 for the requirements (level 20), then Dex to 40
- * (level 42), then …"
- */
-export function formatPlan(
-  start: Attributes,
-  first: Attributes,
-  startLevel: number,
-  steps: readonly PlanStep[],
-) {
-  const lines = getPlanLines(start, first, startLevel, steps);
-  if (lines.length === 0) return "";
-  const text = lines.map(({ level, text }) => `${text} (level ${level})`).join(", then ");
-  return `${text[0].toUpperCase()}${text.slice(1)}.`;
-}
-
 /**
  * @returns the stat raised most between two allocations (the first in stat order on a tie), or null
  * if none is raised
@@ -195,20 +132,6 @@ export function getRaisedStat(before: Attributes, after: Attributes): Attribute 
     }
   }
   return best;
-}
-
-/**
- * @returns the final stats as points added, e.g. "Level Dex +50 and Str +10.", biggest first, or
- * null if none are added
- */
-export function formatAddedPoints(start: Attributes, final: Attributes) {
-  const added = allAttributes
-    .map((attribute) => ({ attribute, points: final[attribute] - start[attribute] }))
-    .filter(({ points }) => points > 0)
-    .sort((a, b) => b.points - a.points);
-  return added.length > 0
-    ? `Level ${joinAnd(added.map(({ attribute, points }) => `${statName(attribute)} +${points}`))}.`
-    : null;
 }
 
 /** The value gained by one level */

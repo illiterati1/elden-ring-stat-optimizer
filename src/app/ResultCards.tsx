@@ -398,7 +398,6 @@ const ResultCard = memo(function ResultCard({
             id={levelingDetailId(assumeKey)}
             result={result}
             block
-            startAttributes={startAttributes}
             showDps={showDps}
             fastMode={frozen ? !!frozen.settings.fastMode : options.chartDisabled}
             valueLabel={options.valueLabel.replace(/ \(.*/, "")}

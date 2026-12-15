@@ -9,18 +9,15 @@ import {
 } from "../engine/types.ts";
 import { formatNoRespecGap, getAllocationAtLevel } from "./results.ts";
 import {
-  formatAddedPoints,
   formatPathEnd,
   formatGain,
   getGainScale,
   getLevelGains,
   getLevelPotentials,
-  getPlanLines,
   getPlanSteps,
   getRaisedStat,
   summarizeGains,
   type LevelGain,
-  type PlanLine,
   type PlanStep,
 } from "./levelingPath.ts";
 import { formatPercent } from "./resultFormat.ts";
@@ -254,48 +251,6 @@ function GainBars({
   );
 }
 
-/** The plan as a list: the level each step reaches, then what it raises */
-function PlanList({ lines }: { lines: readonly PlanLine[] }) {
-  return (
-    <Box
-      component="ol"
-      aria-label="Leveling order"
-      sx={{
-        m: 0,
-        p: 0,
-        listStyle: "none",
-        display: "grid",
-        gridTemplateColumns: "auto 1fr",
-        columnGap: 1.5,
-        rowGap: 0.25,
-      }}
-    >
-      <Typography
-        variant="caption"
-        color="text.secondary"
-        aria-hidden
-        sx={{ gridColumn: "1 / -1", mb: 0.25 }}
-      >
-        Level reached, then the stats to raise
-      </Typography>
-      {lines.map(({ level, text }) => (
-        <Box component="li" key={`${level}-${text}`} sx={{ display: "contents" }}>
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            sx={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}
-          >
-            {level}
-          </Typography>
-          <Typography variant="body2" sx={{ whiteSpace: "normal" }}>
-            {text}
-          </Typography>
-        </Box>
-      ))}
-    </Box>
-  );
-}
-
 /**
  * A row's leveling path: what to level, in what order, and what each level gains. Only rendered
  * while the row is open, so it works things out then.
@@ -304,7 +259,6 @@ const LevelingDetail = memo(function LevelingDetail({
   result,
   colSpan,
   block = false,
-  startAttributes,
   id,
   showDps,
   fastMode,
@@ -317,8 +271,6 @@ const LevelingDetail = memo(function LevelingDetail({
   block?: boolean;
   /** The row's toggle controls this */
   id: string;
-  /** The stats before leveling */
-  startAttributes: Attributes;
   /**
    * Values are per second. The path and bars stay in damage: with a fixed attack time the same stats
    * are best for both, except with Black Flame Blade, whose recast speeds up with Dex.
@@ -342,12 +294,6 @@ const LevelingDetail = memo(function LevelingDetail({
         finalLevel,
         maxPlanSteps,
       );
-      const lines = getPlanLines(
-        startAttributes,
-        getAllocation(path.allocations, 0),
-        curve.startLevel,
-        steps,
-      );
       const gap =
         result.pathFinalValue != null &&
         formatNoRespecGap(result.pathFinalValue, result.finalValue);
@@ -355,9 +301,8 @@ const LevelingDetail = memo(function LevelingDetail({
       const pathGains = getLevelGains(path.values, curve.startLevel, finalLevel);
       const last = Math.min(finalLevel - curve.startLevel, count - 1);
       return {
-        lines,
-        text: lines.length === 0 ? "No levels to spend." : undefined,
         notes: [
+          pathGains.length === 0 && "No levels to spend.",
           gap &&
             `${valueLabel} lost at level ${finalLevel} by never respeccing: ${gap}, against the best stats at that level.`,
           formatPathEnd(getAllocation(path.allocations, last), result.attributes, finalLevel),
@@ -382,9 +327,8 @@ const LevelingDetail = memo(function LevelingDetail({
     const dps = showDps ? curve.dps : undefined;
     const gains = getLevelGains(dps ?? curve.values, curve.startLevel, finalLevel);
     return {
-      lines: [],
-      text: formatAddedPoints(startAttributes, result.attributes) ?? "No levels to spend.",
       notes: [
+        gains.length === 0 && "No levels to spend.",
         result.reason === "assumed"
           ? "No leveling order: these are assumed stats, worked out as they are."
           : fastMode
@@ -402,7 +346,7 @@ const LevelingDetail = memo(function LevelingDetail({
       statsAt: (level: number) =>
         level < curve.startLevel ? null : getAllocationAtLevel(curve, level),
     };
-  }, [result, startAttributes, showDps, fastMode, valueLabel]);
+  }, [result, showDps, fastMode, valueLabel]);
   const content = (
     <Box
       sx={
@@ -421,24 +365,20 @@ const LevelingDetail = memo(function LevelingDetail({
             }
       }
     >
-      <Box sx={{ flex: "1 1 280px", maxWidth: 520 }}>
-        {detail.lines.length > 0 && <PlanList lines={detail.lines} />}
-        {detail.text && (
-          <Typography variant="body2" sx={{ whiteSpace: "normal" }}>
-            {detail.text}
-          </Typography>
-        )}
-        {detail.notes.map((note) => (
-          <Typography
-            key={note}
-            variant="body2"
-            color="text.secondary"
-            sx={{ mt: 0.5, whiteSpace: "normal" }}
-          >
-            {note}
-          </Typography>
-        ))}
-      </Box>
+      {detail.notes.length > 0 && (
+        <Box sx={{ flex: "1 1 280px", maxWidth: 520 }}>
+          {detail.notes.map((note) => (
+            <Typography
+              key={note}
+              variant="body2"
+              color="text.secondary"
+              sx={{ mt: 0.5, whiteSpace: "normal" }}
+            >
+              {note}
+            </Typography>
+          ))}
+        </Box>
+      )}
       {detail.gains.length > 0 && (
         <GainBars
           gains={detail.gains}

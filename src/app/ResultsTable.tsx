@@ -1938,12 +1938,7 @@ function ResultsTable({
   );
   const columnCount = getColumnCount(rowOptions);
   /** @param frozen a frozen pin's settings, which its result was worked out with */
-  const levelingDetail = (
-    result: BuildResult,
-    key: string,
-    start: Attributes,
-    frozen?: FrozenPin,
-  ) =>
+  const levelingDetail = (result: BuildResult, key: string, frozen?: FrozenPin) =>
     expandedKeys.has(key) &&
     result.applicable && (
       <LevelingDetail
@@ -1951,7 +1946,6 @@ function ResultsTable({
         id={levelingDetailId(key)}
         result={result}
         colSpan={columnCount}
-        startAttributes={start}
         showDps={showDps}
         fastMode={frozen ? !!frozen.settings.fastMode : chartDisabled}
         valueLabel={headerLabel}
@@ -2297,12 +2291,7 @@ function ResultsTable({
                 assumePlanStats={pinned.assumePlanStats}
                 options={rowOptions}
               />,
-              levelingDetail(
-                pinned.result,
-                `pin:${pinned.pin.id}`,
-                pinned.startAttributes,
-                pinned.pin.frozen,
-              ),
+              levelingDetail(pinned.result, `pin:${pinned.pin.id}`, pinned.pin.frozen),
             ])}
             {lines.flatMap((line) => {
               if (line.kind === "more") {
@@ -2356,7 +2345,7 @@ function ResultsTable({
                   assumePlanStats={assumeSources && assumePlanStats}
                   options={rowOptions}
                 />,
-                levelingDetail(result, key, startAttributes),
+                levelingDetail(result, key),
               ];
             })}
           </TableBody>
