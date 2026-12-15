@@ -227,7 +227,7 @@ function GainBars({
               d={potentialPath}
               fill="none"
               stroke={colors.text}
-              strokeOpacity={0.8}
+              strokeOpacity={0.35}
               strokeWidth={1.5}
               strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"
