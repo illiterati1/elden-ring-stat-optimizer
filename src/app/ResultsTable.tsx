@@ -730,6 +730,8 @@ function useStickyHead() {
         0,
       )}px`;
       overlayScrollRef.current!.scrollLeft = scrollRef.current!.scrollLeft;
+      // The table starts under the copy, its own header behind it
+      scrollRef.current!.style.marginTop = `-${head.getBoundingClientRect().height}px`;
     });
     const observer = observerRef.current;
     observer.disconnect();
@@ -2234,8 +2236,9 @@ function ResultsTable({
       {/* The header sticks to the top of the page. It can't stick inside the table, since the
           box that scrolls the table sideways would also have to scroll it down, so a copy of it
           sits over the table's own (hidden) header, with the same column widths, and scrolls
-          sideways along with the table. Its box has no height, so the table starts under it. */}
-      <Box sx={{ position: "sticky", top: 0, zIndex: 3, height: 0 }}>
+          sideways along with the table. The table is pulled up under it by its height. (Not a
+          box of no height that the copy overflows: Safari then leaves parts of it unpainted.) */}
+      <Box sx={{ position: "sticky", top: 0, zIndex: 3 }}>
         <Box
           ref={stickyHead.overlayScrollRef}
           onScroll={stickyHead.onOverlayScroll}
