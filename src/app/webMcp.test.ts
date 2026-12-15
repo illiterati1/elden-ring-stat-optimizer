@@ -119,6 +119,7 @@ describe("WebMCP tools", () => {
     const { call, state } = setUp({ pins });
     const { errors, view } = await call("set_view", {
       view: {
+        groupBy: "attack",
         showStamina: true,
         tooltipTimings: { block: true },
         chartRange: { min: 150, max: 900 },
@@ -129,7 +130,8 @@ describe("WebMCP tools", () => {
       "chartRange.max should be a level from 1 to 713, or null",
       "Unknown pin: c",
     ]);
-    expect(state().showStamina).toBe(true);
+    expect(state().groupBy).toBe("attack");
+    expect(state()).not.toHaveProperty("showStamina");
     expect(state().tooltipTimings).toEqual({ ...defaultAppState.tooltipTimings, block: true });
     expect(state().chartRange).toEqual({ min: 150, max: null });
     expect(state().pins).toEqual([pins[1]]);

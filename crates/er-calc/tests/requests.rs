@@ -251,7 +251,7 @@ fn weapon_requests_match() {
 /// state is read
 #[test]
 fn request_state_reads_every_field() {
-    const READ: [&str; 44] = [
+    const READ: [&str; 43] = [
         "startingClass",
         "stats",
         "plannedStats",
@@ -279,7 +279,6 @@ fn request_state_reads_every_field() {
         "enemyTypes",
         "limits",
         "fastMode",
-        "showNoRespec",
         "meetRequirements",
         "chainLimit",
         "enemyHp",

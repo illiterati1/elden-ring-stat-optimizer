@@ -228,20 +228,15 @@ export interface ResultsTableProps {
   /** What one point of the objective is called: "damage" or "scaling" */
   pointLabel: string;
   notApplicableLabel: string;
-  showScaling: boolean;
-  showRequirements: boolean;
   /** A column for each of these status effects */
   statusTypes: AttackPowerType[];
   /** Show each hit of the chosen attack */
   showHits: boolean;
-  /** Show the chosen attack's stance damage */
-  showStance: boolean;
-  /** Show the chosen attack's stamina cost */
-  showStamina: boolean;
-  /** Show the chosen attack's damage per point of stamina */
-  showDamagePerStamina: boolean;
-  /** Show the chosen attack's stance damage per point of stamina */
-  showStancePerStamina: boolean;
+  /**
+   * Show the chosen attack's stance damage, stamina cost, and each per point of stamina (off
+   * without an attack, in spell scaling mode)
+   */
+  showAttackColumns: boolean;
   /**
    * The enemy's stance, for a column of how many of the chosen attack break it (0 if unknown), or
    * undefined without the column
@@ -1717,14 +1712,9 @@ function ResultsTable({
   valueLabel,
   pointLabel,
   notApplicableLabel,
-  showScaling: scalingOn,
-  showRequirements: requirementsOn,
   statusTypes: statusOn,
   showHits: hitsOn,
-  showStance: stanceOn,
-  showStamina: staminaOn,
-  showDamagePerStamina: damagePerStaminaOn,
-  showStancePerStamina: stancePerStaminaOn,
+  showAttackColumns: attackOn,
   stanceBreak: stanceBreakOn,
   showDps,
   oneOffAttack,
@@ -1749,8 +1739,8 @@ function ResultsTable({
       requirementAttributes: getValueColumns(results, (result) => result.requirements),
     };
   }, [pinnedRows, sorted]);
-  const hasScaling = scalingOn && scalingAttributes.length > 0;
-  const hasRequirements = requirementsOn && requirementAttributes.length > 0;
+  const hasScaling = scalingAttributes.length > 0;
+  const hasRequirements = requirementAttributes.length > 0;
   // Level and the reason for stopping only get columns when rows differ in them (otherwise the
   // page above the table can say it once). All results count, not just the first rowLimit shown,
   // so "Show more" never brings a column back, and the page above the table can make the same check
@@ -1765,11 +1755,11 @@ function ResultsTable({
         {
           showTotal: true,
           showHits: hitsOn,
-          showStance: stanceOn,
-          showStancePerStamina: stancePerStaminaOn,
+          showStance: attackOn,
+          showStancePerStamina: attackOn,
           showStanceBreak: stanceBreakOn != null,
-          showStamina: staminaOn,
-          showDamagePerStamina: damagePerStaminaOn,
+          showStamina: attackOn,
+          showDamagePerStamina: attackOn,
           statusColumns: statusOn,
           showScaling: hasScaling,
           showRequirements: hasRequirements,
@@ -1780,11 +1770,8 @@ function ResultsTable({
       ),
     [
       hitsOn,
-      stanceOn,
-      stancePerStaminaOn,
+      attackOn,
       stanceBreakOn,
-      staminaOn,
-      damagePerStaminaOn,
       statusOn,
       hasScaling,
       hasRequirements,
@@ -1867,7 +1854,7 @@ function ResultsTable({
       showStancePerStamina,
       stanceBreak,
       showTotal,
-        showDps,
+      showDps,
       statAttributes,
       scalingAttributes,
       requirementAttributes,
@@ -1897,7 +1884,7 @@ function ResultsTable({
       showStancePerStamina,
       stanceBreak,
       showTotal,
-        showDps,
+      showDps,
       statAttributes,
       scalingAttributes,
       requirementAttributes,

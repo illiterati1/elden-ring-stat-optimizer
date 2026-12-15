@@ -8,6 +8,7 @@ import type { UpdateAppState } from "./useAppState.ts";
 import {
   fromScenario,
   getScenarioDefaults,
+  legacySettings,
   listItemType,
   scenarioSchema,
   type Scenario,
@@ -89,7 +90,7 @@ export function readScenarioQuery(search: string): { scenario: unknown; errors: 
   if (version !== linkVersion) errors.push(`Unknown link version: ${version}`);
   const scenario: Record<string, unknown> = {};
   for (const [name, text] of params) {
-    if (name === "v" || otherParams.has(name)) continue;
+    if (name === "v" || otherParams.has(name) || legacySettings.has(name)) continue;
     const keys = name.split(".");
     let schemaValue: unknown = scenarioSchema;
     for (const key of keys) {

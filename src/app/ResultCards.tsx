@@ -462,14 +462,9 @@ function ResultCards({
   valueLabel,
   pointLabel,
   notApplicableLabel,
-  showScaling,
-  showRequirements,
   statusTypes: statusColumns,
   showHits,
-  showStance,
-  showStamina,
-  showDamagePerStamina,
-  showStancePerStamina,
+  showAttackColumns,
   stanceBreak,
   showDps,
   rowAttacks,
@@ -492,12 +487,10 @@ function ResultCards({
   const { scalingAttributes, requirementAttributes } = useMemo(() => {
     const results = [...pinnedRows.map((row) => row.result), ...sorted];
     return {
-      scalingAttributes: showScaling ? getValueColumns(results, (result) => result.scaling) : [],
-      requirementAttributes: showRequirements
-        ? getValueColumns(results, (result) => result.requirements)
-        : [],
+      scalingAttributes: getValueColumns(results, (result) => result.scaling),
+      requirementAttributes: getValueColumns(results, (result) => result.requirements),
     };
-  }, [pinnedRows, sorted, showScaling, showRequirements]);
+  }, [pinnedRows, sorted]);
   const { onToggleChart, chartFull } = useChartToggle(chartWeapons, onChange);
   const [expandedKeys, onToggleExpand] = viewState.expanded;
   // The column header leaves out the attack, e.g. "Total damage" rather than "Total damage (R1)"
@@ -505,30 +498,16 @@ function ResultCards({
   const fieldOptions = useMemo<CardFieldOptions>(
     () => ({
       showDps,
-          showDamagePerStamina,
-      showStance,
-      showStancePerStamina,
+      showDamagePerStamina: showAttackColumns,
+      showStance: showAttackColumns,
+      showStancePerStamina: showAttackColumns,
       stanceBreak,
-      showStamina,
+      showStamina: showAttackColumns,
       statusTypes: statusColumns,
       showLevel,
       showStoppedBy,
-      showScaling,
-      showRequirements,
     }),
-    [
-      showDps,
-          showDamagePerStamina,
-      showStance,
-      showStancePerStamina,
-      stanceBreak,
-      showStamina,
-      statusColumns,
-      showLevel,
-      showStoppedBy,
-      showScaling,
-      showRequirements,
-    ],
+    [showDps, showAttackColumns, stanceBreak, statusColumns, showLevel, showStoppedBy],
   );
   const options = useMemo<CardOptions>(
     () => ({
@@ -569,11 +548,11 @@ function ResultCards({
       getSortOptions({
         showDps,
         valueLabel: headerLabel,
-        showDamagePerStamina,
+        showDamagePerStamina: showAttackColumns,
         showHits,
-        showStance,
-        showStancePerStamina,
-        showStamina,
+        showStance: showAttackColumns,
+        showStancePerStamina: showAttackColumns,
+        showStamina: showAttackColumns,
         statusTypes: statusColumns,
         showLevel,
         scalingAttributes,
@@ -582,11 +561,8 @@ function ResultCards({
     [
       showDps,
       headerLabel,
-      showDamagePerStamina,
+      showAttackColumns,
       showHits,
-      showStance,
-      showStancePerStamina,
-      showStamina,
       statusColumns,
       showLevel,
       scalingAttributes,

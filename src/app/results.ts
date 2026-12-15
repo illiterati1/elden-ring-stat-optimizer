@@ -225,28 +225,26 @@ export function sortResults(
 }
 
 /** The columns whose being hidden decides how results are sorted */
-type SortColumns = Pick<
-  AppState,
-  | "sortBy"
-  | "showStance"
-  | "showStamina"
-  | "showDamagePerStamina"
-  | "showStancePerStamina"
->;
+interface SortColumns {
+  sortBy: SortBy;
+  /** The stance, stamina, damage per stamina, and stance per stamina columns are shown */
+  showAttackColumns: boolean;
+}
 
 /**
  * Whether the sort column is hidden: then results are sorted by the highest total first
  * @param statusShown whether a status column (by its sortBy) is shown
  */
 export function isSortHidden(
-  { sortBy, ...shown }: SortColumns,
+  { sortBy, showAttackColumns }: SortColumns,
   statusShown: (sortBy: SortBy) => boolean,
 ) {
   return (
-    (sortBy === "stance" && !shown.showStance) ||
-    (sortBy === "stamina" && !shown.showStamina) ||
-    (sortBy === "damagePerStamina" && !shown.showDamagePerStamina) ||
-    (sortBy === "stancePerStamina" && !shown.showStancePerStamina) ||
+    (!showAttackColumns &&
+      (sortBy === "stance" ||
+        sortBy === "stamina" ||
+        sortBy === "damagePerStamina" ||
+        sortBy === "stancePerStamina")) ||
     (sortBy.startsWith("status:") && !statusShown(sortBy))
   );
 }

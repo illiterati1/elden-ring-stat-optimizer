@@ -24,10 +24,14 @@ describe("saved settings", () => {
     expect(parseStoredAppState("null")).toEqual(defaultAppState);
   });
 
-  it("shows the no-respec column by default, including for saved settings without it", () => {
-    expect(defaultAppState.showNoRespec).toBe(true);
-    expect(parse({ showPotential: true }).showNoRespec).toBe(true);
-    expect(parse({ showNoRespec: false }).showNoRespec).toBe(false);
+  it("drops settings that no longer exist", () => {
+    const parsed = parse({ showNoRespec: false, showStamina: true, showScaling: true });
+    expect(parsed).not.toHaveProperty("showNoRespec");
+    expect(parsed).not.toHaveProperty("showStamina");
+    expect(parsed).not.toHaveProperty("showScaling");
+  });
+
+  it("reads groupBy and the results view", () => {
     // Rows were never grouped before groupBy, and a grouping that's gone is none
     expect(parse({}).groupBy).toBe("none");
     expect(parse({ groupBy: "attack" }).groupBy).toBe("attack");

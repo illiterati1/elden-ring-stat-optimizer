@@ -158,11 +158,7 @@ export class McpHost implements WebMcpHost {
     // Every column is there to sort by, but a status nothing builds up
     const shown = {
       sortBy: state.sortBy,
-      showStance: true,
-      showStamina: true,
-      showDamagePerStamina: true,
-      showStancePerStamina: true,
-      showPotential: true,
+      showAttackColumns: true,
     };
     const { topN } = state.weaponFilters;
     const workerTopN = topN.enabled

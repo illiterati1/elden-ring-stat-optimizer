@@ -35,8 +35,6 @@ const noFields = {
   statusTypes: [],
   showLevel: false,
   showStoppedBy: false,
-  showScaling: false,
-  showRequirements: false,
 };
 
 describe("getCardFields", () => {
@@ -50,13 +48,16 @@ describe("getCardFields", () => {
     requirements: { str: 11, dex: 18 },
   } as unknown as BuildResult;
 
+  // (scaling and requirements are always on, so these leave them out)
+  const unscaled = { ...result, scaling: {}, requirements: {} } as BuildResult;
+
   it("has nothing when no optional column is on", () => {
-    expect(getCardFields(result, noFields)).toEqual([]);
+    expect(getCardFields(unscaled, noFields)).toEqual([]);
   });
 
   it("has the values of the columns that are on", () => {
     expect(
-      getCardFields(result, {
+      getCardFields(unscaled, {
         ...noFields,
         showStance: true,
         showStamina: true,
@@ -70,14 +71,12 @@ describe("getCardFields", () => {
   });
 
   it("skips values a result doesn't have", () => {
-    const bare = { finalValue: 1 } as unknown as BuildResult;
+    const bare = { finalValue: 1, scaling: {}, requirements: {} } as unknown as BuildResult;
     expect(getCardFields(bare, { ...noFields, showStance: true })).toEqual([]);
   });
 
   it("lists scaling and requirements by stat", () => {
-    expect(
-      getCardFields(result, { ...noFields, showScaling: true, showRequirements: true }),
-    ).toEqual([
+    expect(getCardFields(result, noFields)).toEqual([
       { label: "Scaling", value: "Str 30 Dex 65" },
       { label: "Requires", value: "Str 11 Dex 18" },
     ]);

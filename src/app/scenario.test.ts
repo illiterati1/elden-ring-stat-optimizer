@@ -69,7 +69,6 @@ describe("share links", () => {
       offhandAffinityId: null,
       sortBy: "status:7" as AppState["sortBy"],
       showDps: true,
-      showNoRespec: false,
       weaponFilters: {
         ...defaultAppState.weaponFilters,
         statusTypes: [AttackPowerType.BLEED],
@@ -86,7 +85,14 @@ describe("share links", () => {
     expect(query).toContain("buffs=Lord+of+Blood's+Exultation;spell:Golden+Vow");
     expect(query).toContain("enemy.name=Godrick+the+Grafted&");
     expect(query).not.toContain("enemy.defense");
-    expect(query).toContain("neverRespec=false");
+    expect(query).not.toContain("neverRespec");
+  });
+
+  it("ignores settings that no longer exist", () => {
+    const { settings, errors } = fromScenario({ neverRespec: false, showStamina: true }, data);
+    expect(errors).toEqual([]);
+    expect(settings).not.toHaveProperty("showNoRespec");
+    expect(readScenarioQuery("?v=1&neverRespec=false")).toEqual({ scenario: {}, errors: [] });
   });
 
   it("keeps an area's defenses edited by hand", () => {

@@ -50,15 +50,6 @@ interface Props {
   /** The picked upgrade levels, lowest first */
   upgradeLevels: AppState["upgradeLevels"];
   grips: AppState["grips"];
-  showScaling: AppState["showScaling"];
-  showStatus: AppState["showStatus"];
-  showStance: AppState["showStance"];
-  showStamina: AppState["showStamina"];
-  showDamagePerStamina: AppState["showDamagePerStamina"];
-  showStancePerStamina: AppState["showStancePerStamina"];
-  showStanceBreak: AppState["showStanceBreak"];
-  showNoRespec: AppState["showNoRespec"];
-  showRequirements: AppState["showRequirements"];
   onlyBuffable: AppState["onlyBuffable"];
   weaponFilters: AppState["weaponFilters"];
   objective: AppState["objective"];
@@ -375,15 +366,6 @@ function FilterSettings({
 function BuildSettings({
   upgradeLevels,
   grips,
-  showScaling,
-  showStatus,
-  showStance,
-  showStamina,
-  showDamagePerStamina,
-  showStancePerStamina,
-  showStanceBreak,
-  showNoRespec,
-  showRequirements,
   onlyBuffable,
   weaponFilters,
   objective,
@@ -427,9 +409,7 @@ function BuildSettings({
   const ashOptions = useMemo(() => [...ashGroups.keys()], [ashGroups]);
   const pickedAshGroups = useMemo(
     () =>
-      ashOptions.filter((name) =>
-        ashGroups.get(name)!.some((value) => ashesOfWar.includes(value)),
-      ),
+      ashOptions.filter((name) => ashGroups.get(name)!.some((value) => ashesOfWar.includes(value))),
     [ashOptions, ashGroups, ashesOfWar],
   );
   return (
@@ -622,117 +602,6 @@ function BuildSettings({
           ))}
         </ToggleButtonGroup>
       </Box>
-      <CollapsibleGroup title="Columns">
-        {/* Spell scaling has no attack to show stance, stamina, or status for */}
-        <Box display="flex" flexWrap="wrap" columnGap={3}>
-          <FormControlLabel
-            label="Stance"
-            sx={{ mr: 0 }}
-            disabled={spellScaling}
-            control={
-              <Checkbox
-                size="small"
-                checked={showStance}
-                onChange={(evt) => onChange({ showStance: evt.currentTarget.checked })}
-              />
-            }
-          />
-          <FormControlLabel
-            label="Stamina cost"
-            sx={{ mr: 0 }}
-            disabled={spellScaling}
-            control={
-              <Checkbox
-                size="small"
-                checked={showStamina}
-                onChange={(evt) => onChange({ showStamina: evt.currentTarget.checked })}
-              />
-            }
-          />
-          <FormControlLabel
-            label="Damage/stamina"
-            sx={{ mr: 0 }}
-            disabled={spellScaling}
-            control={
-              <Checkbox
-                size="small"
-                checked={showDamagePerStamina}
-                onChange={(evt) => onChange({ showDamagePerStamina: evt.currentTarget.checked })}
-              />
-            }
-          />
-          <FormControlLabel
-            label="Stance/stamina"
-            sx={{ mr: 0 }}
-            disabled={spellScaling}
-            control={
-              <Checkbox
-                size="small"
-                checked={showStancePerStamina}
-                onChange={(evt) => onChange({ showStancePerStamina: evt.currentTarget.checked })}
-              />
-            }
-          />
-          <FormControlLabel
-            label="Attacks to break stance"
-            title="How many of the attack break the enemy's stance (set in Enemy)"
-            sx={{ mr: 0 }}
-            disabled={spellScaling}
-            control={
-              <Checkbox
-                size="small"
-                checked={showStanceBreak}
-                onChange={(evt) => onChange({ showStanceBreak: evt.currentTarget.checked })}
-              />
-            }
-          />
-          <FormControlLabel
-            label="Never respec"
-            sx={{ mr: 0 }}
-            control={
-              <Checkbox
-                size="small"
-                checked={showNoRespec}
-                onChange={(evt) => onChange({ showNoRespec: evt.currentTarget.checked })}
-              />
-            }
-          />
-          <FormControlLabel
-            label="Status"
-            sx={{ mr: 0 }}
-            disabled={spellScaling}
-            control={
-              <Checkbox
-                size="small"
-                checked={showStatus}
-                onChange={(evt) => onChange({ showStatus: evt.currentTarget.checked })}
-              />
-            }
-          />
-          <FormControlLabel
-            label="Scaling"
-            sx={{ mr: 0 }}
-            control={
-              <Checkbox
-                size="small"
-                checked={showScaling}
-                onChange={(evt) => onChange({ showScaling: evt.currentTarget.checked })}
-              />
-            }
-          />
-          <FormControlLabel
-            label="Requirements"
-            sx={{ mr: 0 }}
-            control={
-              <Checkbox
-                size="small"
-                checked={showRequirements}
-                onChange={(evt) => onChange({ showRequirements: evt.currentTarget.checked })}
-              />
-            }
-          />
-        </Box>
-      </CollapsibleGroup>
       <CollapsibleGroup
         title={`Weapon types${weaponTypes.length > 0 ? ` (${weaponTypes.length} selected)` : ""}`}
       >

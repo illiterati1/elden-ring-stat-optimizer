@@ -43,7 +43,6 @@ export const requestStateKeys = [
   "enemyTypes",
   "limits",
   "fastMode",
-  "showNoRespec",
   "meetRequirements",
   "chainLimit",
   "enemyHp",

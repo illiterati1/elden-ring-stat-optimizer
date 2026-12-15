@@ -126,27 +126,6 @@ export interface AppState {
   readonly upgradeLevels: readonly number[];
   /** One handed, two handed, or both, each a row of its own: at least one */
   readonly grips: readonly Grip[];
-  readonly showScaling: boolean;
-  readonly showStatus: boolean;
-  /** Show the chosen attack's stance damage */
-  readonly showStance: boolean;
-  /** Show the chosen attack's stamina cost */
-  readonly showStamina: boolean;
-  /** Show the chosen attack's damage per point of stamina */
-  readonly showDamagePerStamina: boolean;
-  /** Show the chosen attack's stance damage per point of stamina */
-  readonly showStancePerStamina: boolean;
-  /** Show how many of the chosen attack it takes to break the enemy's stance */
-  readonly showStanceBreak: boolean;
-  /**
-   * Show where each weapon's value sits between its value with each damage stat at the higher of
-   * the weapon's requirement and the class's base, and with 99 in each
-   */
-  /**
-   * Show each weapon's value at the end of its no-respec path (every stat only rises), and what it
-   * loses against the unconstrained value
-   */
-  readonly showNoRespec: boolean;
   /**
    * Show the chosen attack's damage, stance, stamina, and status per second, repeated as fast as
    * possible, instead of per attack
@@ -156,7 +135,6 @@ export interface AppState {
   readonly tooltipTimings: TooltipTimings;
   /** Chains cut short: to a number of steps, or the steps that fit a time budget */
   readonly chainLimit: ChainLimitSetting;
-  readonly showRequirements: boolean;
   /**
    * Only optimize the level the level limit stops at (faster, but no chart, and the minimum gain
    * and target value limits don't apply)
@@ -308,14 +286,6 @@ export const defaultAppState: AppState = {
   buffSetups: [],
   upgradeLevels: [25],
   grips: ["1h"],
-  showScaling: false,
-  showStatus: false,
-  showStance: true,
-  showStamina: false,
-  showDamagePerStamina: false,
-  showStancePerStamina: false,
-  showStanceBreak: false,
-  showNoRespec: true,
   showDps: false,
   tooltipTimings: {
     hits: true,
@@ -326,7 +296,6 @@ export const defaultAppState: AppState = {
     nextChain: true,
   },
   chainLimit: { mode: "none", steps: 3, seconds: 2 },
-  showRequirements: false,
   closedAlerts: [],
   fastMode: false,
   meetRequirements: true,
@@ -482,6 +451,22 @@ function getStoredChoices(stored: {
 }
 
 /**
+ * Settings that no longer exist (every column is always on, and rows never respec), dropped from
+ * saved state so they don't linger in it
+ */
+export const removedSettings = [
+  "showScaling",
+  "showStatus",
+  "showStance",
+  "showStamina",
+  "showDamagePerStamina",
+  "showStancePerStamina",
+  "showStanceBreak",
+  "showRequirements",
+  "showNoRespec",
+] as const;
+
+/**
  * @param json the settings saved in localStorage, by this or an earlier version
  * @returns the settings, with ones saved differently by earlier versions converted, and the defaults
  * for ones that weren't saved (all the defaults if they can't be read)
@@ -490,6 +475,8 @@ export function parseStoredAppState(json: string | null): AppState {
   try {
     const { attack, ashOfWar, upgradeLevel, twoHanding, criticalDamageRate, ...stored } =
       JSON.parse(json ?? "{}") as Omit<Partial<AppState>, "limits"> & {
+        [K in typeof removedSettings[number]]?: unknown;
+      } & {
         criticalDamageRate?: number;
         limits?: Record<string, unknown> & Partial<LimitSettings>;
         attack?: string;
@@ -497,6 +484,7 @@ export function parseStoredAppState(json: string | null): AppState {
         upgradeLevel?: number;
         twoHanding?: boolean;
       };
+    for (const key of removedSettings) delete stored[key];
     const choices = getStoredChoices({ ...stored, attack, ashOfWar, upgradeLevel });
     return {
       ...defaultAppState,

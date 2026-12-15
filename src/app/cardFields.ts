@@ -73,8 +73,6 @@ export interface CardFieldOptions {
   statusTypes: readonly AttackPowerType[];
   showLevel: boolean;
   showStoppedBy: boolean;
-  showScaling: boolean;
-  showRequirements: boolean;
 }
 
 /** A labelled value on a card's last line */
@@ -140,18 +138,14 @@ export function getCardFields(
     }
   }
   if (options.showLevel) add("Level", `${result.finalLevel} (+${result.levels})`);
-  if (options.showScaling) {
-    add(
-      "Scaling",
-      attributeValues(result.scaling, (n) => (n ? String(Math.round(n * 100)) : null)),
-    );
-  }
-  if (options.showRequirements) {
-    add(
-      "Requires",
-      attributeValues(result.requirements, (n) => (n == null ? null : String(n))),
-    );
-  }
+  add(
+    "Scaling",
+    attributeValues(result.scaling, (n) => (n ? String(Math.round(n * 100)) : null)),
+  );
+  add(
+    "Requires",
+    attributeValues(result.requirements, (n) => (n == null ? null : String(n))),
+  );
   if (options.showStoppedBy) add("Stopped by", limitReasonLabels[result.reason]);
   return fields;
 }

@@ -66,20 +66,7 @@ function getModelContext(): ModelContext | undefined {
 }
 
 /** Display preferences that don't change the results: View's, besides the pins */
-const viewSettings = [
-  "showScaling",
-  "showStatus",
-  "showStance",
-  "showStamina",
-  "showDamagePerStamina",
-  "showStancePerStamina",
-  "showStanceBreak",
-  "showRequirements",
-  "groupBy",
-  "resultsView",
-  "tooltipTimings",
-  "chartWeapons",
-] as const;
+const viewSettings = ["groupBy", "resultsView", "tooltipTimings", "chartWeapons"] as const;
 
 /**
  * Display preferences: the columns shown, how rows are grouped, the hits tooltip's timings, the

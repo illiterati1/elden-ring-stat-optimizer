@@ -330,7 +330,7 @@ describe("Rust request building on the page", () => {
       const two: AppState = { ...one, selectedWeapons: ["Uchigatana", "Dagger"] };
       const first = appRequests(one);
       expect(first.length).toBeGreaterThan(0);
-      expect(appRequests({ ...one, showStatus: true })).toBe(first);
+      expect(appRequests({ ...one, groupBy: "attack" })).toBe(first);
       // Another weapon added: the first's rows keep their objects
       const both = appRequests(two);
       expect(both.length).toBeGreaterThan(first.length);
@@ -470,7 +470,7 @@ describe("Rust request building on the page", () => {
       const first = stable.update(build(defaultState));
       expect(first.length).toBeGreaterThan(0);
       // (view settings: RequestState doesn't read them)
-      expect(stable.update(build({ ...defaultState, showStatus: true, sortBy: "name" }))).toBe(
+      expect(stable.update(build({ ...defaultState, groupBy: "attack", sortBy: "name" }))).toBe(
         first,
       );
       expect(stable.update(build(defaultState))).toBe(first);

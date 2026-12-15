@@ -187,18 +187,9 @@ export default function App() {
     buffSetups,
     upgradeLevels: savedUpgradeLevels,
     grips,
-    showScaling,
-    showStatus: savedShowStatus,
-    showStance: savedShowStance,
-    showStamina: savedShowStamina,
-    showDamagePerStamina: savedShowDamagePerStamina,
-    showStancePerStamina: savedShowStancePerStamina,
-    showStanceBreak: savedShowStanceBreak,
-    showNoRespec,
     showDps: savedShowDps,
     tooltipTimings,
     chainLimit,
-    showRequirements,
     meetRequirements,
     onlyBuffable,
     weaponFilters,
@@ -242,12 +233,7 @@ export default function App() {
   } = appState;
   // Spell scaling has no attack, so no stance, stamina, status, or timing (the settings are kept)
   const spellScalingMode = objective === "spellScaling";
-  const showStatus = savedShowStatus && !spellScalingMode;
-  const showStance = savedShowStance && !spellScalingMode;
-  const showStamina = savedShowStamina && !spellScalingMode;
-  const showDamagePerStamina = savedShowDamagePerStamina && !spellScalingMode;
-  const showStancePerStamina = savedShowStancePerStamina && !spellScalingMode;
-  const showStanceBreak = savedShowStanceBreak && !spellScalingMode;
+  const showAttackColumns = !spellScalingMode;
   const showDps = savedShowDps && !spellScalingMode;
 
   const weapons = pageData?.weapons ?? noWeapons;
@@ -492,12 +478,9 @@ export default function App() {
   const { topN } = weaponFilters;
   const sortColumns = {
     sortBy,
-    showStance,
-    showStamina,
-    showDamagePerStamina,
-    showStancePerStamina,
+    showAttackColumns,
   };
-  const workerSortHidden = isSortHidden(sortColumns, () => showStatus);
+  const workerSortHidden = isSortHidden(sortColumns, () => showAttackColumns);
   const workerTopN = useMemo(
     () =>
       topN.enabled
@@ -676,10 +659,10 @@ export default function App() {
   // A column for each status effect that any weapon in the table builds up
   const statusTypesShown = useStableArray(
     useMemo(() => {
-      if (!showStatus) return [];
+      if (!showAttackColumns) return [];
       const builtUp = getStatusTypesBuiltUp([...results, ...pinResults]);
       return [...statusTypes.keys()].filter((statusType) => builtUp.has(statusType));
-    }, [showStatus, results, pinResults]),
+    }, [showAttackColumns, results, pinResults]),
   );
 
   // Sorting by a hidden column falls back to the highest total first
@@ -1111,15 +1094,6 @@ export default function App() {
       <BuildSettings
         upgradeLevels={upgradeLevels}
         grips={grips}
-        showScaling={showScaling}
-        showStatus={savedShowStatus}
-        showStance={savedShowStance}
-        showStamina={savedShowStamina}
-        showDamagePerStamina={savedShowDamagePerStamina}
-        showStancePerStamina={savedShowStancePerStamina}
-        showStanceBreak={savedShowStanceBreak}
-        showNoRespec={showNoRespec}
-        showRequirements={showRequirements}
         onlyBuffable={onlyBuffable}
         weaponFilters={weaponFilters}
         weaponTypes={weaponTypes}
@@ -1597,14 +1571,10 @@ export default function App() {
                           valueLabel={valueLabel}
                           pointLabel={pointLabel}
                           notApplicableLabel={notApplicableLabel}
-                          showScaling={showScaling}
                           statusTypes={statusTypesShown}
                           showHits={showHits}
-                          showStance={showStance}
-                          showStamina={showStamina}
-                          showDamagePerStamina={showDamagePerStamina}
-                          showStancePerStamina={showStancePerStamina}
-                          stanceBreak={showStanceBreak ? enemyStance : undefined}
+                          showAttackColumns={showAttackColumns}
+                          stanceBreak={showAttackColumns ? enemyStance : undefined}
                           showDps={showDps}
                           oneOffAttack={
                             attacks.length > 0 &&
@@ -1615,7 +1585,6 @@ export default function App() {
                           rowParts={rowParts}
                           choiceColumns={choiceColumns}
                           tableTab={tableTab}
-                          showRequirements={showRequirements}
                           sortBy={sortBy}
                           reverse={reverse}
                           groupBy={groupBy}
