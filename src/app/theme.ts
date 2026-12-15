@@ -32,14 +32,20 @@ export const colors = {
   textSecondary: "#a89c84",
 };
 
-/** A bar color per stat, for charts that show which stat a level raised */
+/**
+ * A bar color per stat, for charts that show which stat a level raised. Checked in protanopia,
+ * deuteranopia and tritanopia simulation at the bars' 55% opacity: lightness keeps Dex and Arc apart.
+ */
 export const statColors = {
-  str: "#d9782d",
-  dex: "#3fae6a",
+  str: "#e07020",
+  dex: "#80e8b0",
   int: "#4a8fe7",
-  fai: "#e8d04a",
-  arc: "#c8405e",
+  fai: "#f0e050",
+  arc: "#b02848",
 } as const;
+
+/** statColors as text on tooltips: Arc's bar crimson is too dark to read (2.6:1), so lightened to 5.2:1 */
+export const statTextColors = { ...statColors, arc: "#e8607c" } as const;
 
 const typography: TypographyOptions = {
   fontFamily: `${fontFamily}, sans-serif`,

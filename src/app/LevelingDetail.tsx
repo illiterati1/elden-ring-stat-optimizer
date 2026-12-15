@@ -22,7 +22,7 @@ import {
   type PlanLine,
   type PlanStep,
 } from "./levelingPath.ts";
-import { colors, statColors } from "./theme.ts";
+import { colors, statColors, statTextColors } from "./theme.ts";
 import { getStatLabel } from "./uiUtils.ts";
 
 const chartWidth = 520;
@@ -134,7 +134,9 @@ function GainBars({
                   <span
                     key={attribute}
                     style={
-                      attribute === raised[active!] ? { color: statColors[attribute] } : undefined
+                      attribute === raised[active!]
+                        ? { color: statTextColors[attribute] }
+                        : undefined
                     }
                   >
                     {getStatLabel(attribute).slice(0, 3)} {activeStats[attribute]}
