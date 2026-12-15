@@ -268,7 +268,10 @@ const LevelingDetail = memo(function LevelingDetail({
   id: string;
   /** The stats before leveling */
   startAttributes: Attributes;
-  /** Values are per second, which the no-respec path isn't worked out for */
+  /**
+   * Values are per second. The path and bars stay in damage: with a fixed attack time the same stats
+   * are best for both, except with Black Flame Blade, whose recast speeds up with Dex.
+   */
   showDps: boolean;
   /** The row's result was worked out in fast mode (a frozen pin's own setting) */
   fastMode: boolean;
@@ -277,7 +280,11 @@ const LevelingDetail = memo(function LevelingDetail({
 }) {
   const detail = useMemo(() => {
     const { curve, finalLevel } = result;
-    const path = !showDps ? curve.path : undefined;
+    const dpsNote =
+      showDps && result.activeBuffs?.includes("Black Flame Blade")
+        ? "Black Flame Blade: stats optimized for damage, not DPS (more Dex casts it faster)."
+        : undefined;
+    const path = curve.path;
     if (path && path.values.length > 0) {
       const steps = getPlanSteps(
         { startLevel: curve.startLevel, allocations: path.allocations },
@@ -302,6 +309,7 @@ const LevelingDetail = memo(function LevelingDetail({
           gap &&
             `${valueLabel} lost at level ${finalLevel} by never respeccing: ${gap}, against the best stats at that level.`,
           formatPathEnd(getAllocation(path.allocations, last), result.attributes, finalLevel),
+          dpsNote,
         ].filter((note): note is string => !!note),
         gains: getLevelGains(path.values, curve.startLevel, finalLevel),
         steps,
@@ -320,12 +328,11 @@ const LevelingDetail = memo(function LevelingDetail({
       notes: [
         result.reason === "assumed"
           ? "No leveling order: these are assumed stats, worked out as they are."
-          : showDps
-          ? "The leveling order isn't worked out for DPS; switch DPS off to see it."
           : fastMode
           ? "The leveling order isn't worked out in fast mode."
           : "The leveling order isn't available for this row.",
-      ],
+        dpsNote,
+      ].filter((note): note is string => !!note),
       // The best value at each level, which can move points between levels
       gains: getLevelGains(dps ?? curve.values, curve.startLevel, finalLevel),
       steps: [],
