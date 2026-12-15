@@ -251,8 +251,6 @@ export interface ResultsTableProps {
    * Show where each weapon's value sits between its value with each damage stat at the higher of
    * the weapon's requirement and the class's base, and with 99 in each
    */
-  /** Show each weapon's value at the end of its no-respec path, and what it loses */
-  showNoRespec: boolean;
   /** Show the chosen attack's damage per second */
   showDps: boolean;
   /**
@@ -808,7 +806,6 @@ interface RowTableOptions {
   stanceBreak?: number;
   /** The value column (total damage or DPS) */
   showTotal: boolean;
-  showNoRespec: boolean;
   showDps: boolean;
   /** The final stats' columns: the stats some row changes (see getStatColumns) */
   statAttributes: readonly Attribute[];
@@ -851,7 +848,6 @@ function getColumnsAfterWeapon(options: RowTableOptions) {
     +options.showDamagePerStamina +
     +options.showStancePerStamina +
     +(options.stanceBreak != null) +
-    +options.showNoRespec +
     options.statAttributes.length +
     (options.showScaling ? options.scalingAttributes.length : 0) +
     (options.showRequirements ? options.requirementAttributes.length : 0)
@@ -1131,6 +1127,20 @@ const pinnedRowSx = (pin: Pin, last: boolean): SxProps<Theme> => ({
 const dimmedRowSx = { ...pinHoverSx, opacity: 0.55 };
 
 /** A row's objective value, with its breakdown and notes in its details */
+/** What never respeccing loses against the best stats at the level, under the value, if anything */
+function NoRespecGap({ result }: { result: BuildResult }) {
+  const gap = result.bestValue != null && formatNoRespecGap(result.finalValue, result.bestValue);
+  return (
+    gap && (
+      <LazyTooltip title="Lost against the best stats at this level by never respeccing.">
+        <Typography component="div" variant="body2" color="text.secondary">
+          {gap}
+        </Typography>
+      </LazyTooltip>
+    )
+  );
+}
+
 export function ResultValue({
   result,
   name,
@@ -1219,6 +1229,7 @@ export function ResultValue({
               easier to tap than a lone asterisk) */}
             {(valueNotes.length > 0 || result.uncountedHpDamage) && "*"}
           </Details>
+          {!showDps && <NoRespecGap result={result} />}
         </>
       )}
     </>
@@ -1268,7 +1279,6 @@ const ResultRow = memo(function ResultRow({
     showStancePerStamina,
     stanceBreak,
     showTotal,
-    showNoRespec,
     showDps,
     statAttributes,
     scalingAttributes,
@@ -1374,30 +1384,6 @@ const ResultRow = memo(function ResultRow({
                 showDps={showDps}
                 oneOffAttack={oneOffAttack}
               />
-            </TableCell>
-          )}
-          {showNoRespec && (
-            <TableCell align="right">
-              {result.pathFinalValue == null ? (
-                "–"
-              ) : (
-                <>
-                  {formatValue(result.pathFinalValue)}
-                  {(() => {
-                    const gap = formatNoRespecGap(result.pathFinalValue, result.finalValue);
-                    return (
-                      gap && (
-                        <LazyTooltip title="Damage lost at this level by never respeccing.">
-                          <Typography component="span" variant="body2" color="text.secondary">
-                            {" "}
-                            {gap}
-                          </Typography>
-                        </LazyTooltip>
-                      )
-                    );
-                  })()}
-                </>
-              )}
             </TableCell>
           )}
           {showDamagePerStamina && (
@@ -1740,7 +1726,6 @@ function ResultsTable({
   showDamagePerStamina: damagePerStaminaOn,
   showStancePerStamina: stancePerStaminaOn,
   stanceBreak: stanceBreakOn,
-  showNoRespec: noRespecOn,
   showDps,
   oneOffAttack,
   rowAttacks,
@@ -1780,7 +1765,6 @@ function ResultsTable({
         {
           showTotal: true,
           showHits: hitsOn,
-          showNoRespec: noRespecOn,
           showStance: stanceOn,
           showStancePerStamina: stancePerStaminaOn,
           showStanceBreak: stanceBreakOn != null,
@@ -1796,7 +1780,6 @@ function ResultsTable({
       ),
     [
       hitsOn,
-      noRespecOn,
       stanceOn,
       stancePerStaminaOn,
       stanceBreakOn,
@@ -1813,7 +1796,6 @@ function ResultsTable({
   const {
     showTotal,
     showHits,
-    showNoRespec,
     showStance,
     showStancePerStamina,
     showStamina,
@@ -1885,8 +1867,7 @@ function ResultsTable({
       showStancePerStamina,
       stanceBreak,
       showTotal,
-      showNoRespec,
-      showDps,
+        showDps,
       statAttributes,
       scalingAttributes,
       requirementAttributes,
@@ -1916,8 +1897,7 @@ function ResultsTable({
       showStancePerStamina,
       stanceBreak,
       showTotal,
-      showNoRespec,
-      showDps,
+        showDps,
       statAttributes,
       scalingAttributes,
       requirementAttributes,
@@ -2053,13 +2033,6 @@ function ResultsTable({
             ) : (
               sortLabel("total", headerLabel, "desc")
             )}
-          </TableCell>
-        )}
-        {showNoRespec && (
-          <TableCell rowSpan={headerRows} align="right">
-            <Tooltip title="The value at the end of the path that never lowers a stat (no respec), and what it loses against the best stats at that level">
-              <span>No respec</span>
-            </Tooltip>
           </TableCell>
         )}
         {showDamagePerStamina && (

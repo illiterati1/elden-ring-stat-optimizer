@@ -1263,8 +1263,8 @@ export default function App() {
       const isChain = choice.attack !== ashAttack && chainAttacks.has(choice.attack);
       // (the path's values are damage, so not with DPS)
       const noRespecLoss =
-        showNoRespec && !showDps && result.pathFinalValue != null
-          ? formatNoRespecGap(result.pathFinalValue, result.finalValue) != null
+        !showDps && result.bestValue != null
+          ? formatNoRespecGap(result.finalValue, result.bestValue) != null
           : undefined;
       return {
         noRespecLoss,
@@ -1334,7 +1334,6 @@ export default function App() {
     findPinWeapon,
     ashLabels,
     buffsByKey,
-    showNoRespec,
     showDps,
   ]);
   // (worked out again whenever the requests change, e.g. a limit, which gives the same rows the
@@ -1606,8 +1605,6 @@ export default function App() {
                           showDamagePerStamina={showDamagePerStamina}
                           showStancePerStamina={showStancePerStamina}
                           stanceBreak={showStanceBreak ? enemyStance : undefined}
-                          // (the path's values are damage, not DPS)
-                          showNoRespec={showNoRespec && !showDps && choiceColumns.noRespec}
                           showDps={showDps}
                           oneOffAttack={
                             attacks.length > 0 &&

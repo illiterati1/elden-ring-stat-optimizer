@@ -6,7 +6,6 @@ import { getTabColumns, isTableTab, type TabColumns } from "./tableTabs.ts";
 const none: TabColumns = {
   showTotal: true,
   showHits: false,
-  showNoRespec: false,
   showStance: false,
   showStancePerStamina: false,
   showStanceBreak: false,
@@ -20,7 +19,7 @@ const none: TabColumns = {
 
 describe("getTabColumns", () => {
   it("shows every column without tabs when only the damage tab has columns", () => {
-    const columns = { ...none, showHits: true, showNoRespec: true };
+    const columns = { ...none, showHits: true };
     expect(getTabColumns(columns, "stance", "total")).toEqual({
       tabs: [],
       tab: undefined,

@@ -471,7 +471,6 @@ function ResultCards({
   showDamagePerStamina,
   showStancePerStamina,
   stanceBreak,
-  showNoRespec,
   showDps,
   rowAttacks,
   rowParts,
@@ -506,8 +505,7 @@ function ResultCards({
   const fieldOptions = useMemo<CardFieldOptions>(
     () => ({
       showDps,
-      showNoRespec,
-      showDamagePerStamina,
+          showDamagePerStamina,
       showStance,
       showStancePerStamina,
       stanceBreak,
@@ -520,8 +518,7 @@ function ResultCards({
     }),
     [
       showDps,
-      showNoRespec,
-      showDamagePerStamina,
+          showDamagePerStamina,
       showStance,
       showStancePerStamina,
       stanceBreak,

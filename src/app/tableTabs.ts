@@ -23,7 +23,6 @@ export interface TabColumns {
   /** The value column (total damage or DPS), always on */
   showTotal: boolean;
   showHits: boolean;
-  showNoRespec: boolean;
   showStance: boolean;
   showStancePerStamina: boolean;
   /** The To break column (the enemy's stance) is on */
@@ -46,7 +45,6 @@ const columnTabs: {
 } = {
   showTotal: ["damage", () => false],
   showHits: ["damage", (sortBy) => sortBy === "repeatTime"],
-  showNoRespec: ["damage", () => false],
   showStance: ["stance", (sortBy) => sortBy === "stance"],
   showStancePerStamina: ["stamina", (sortBy) => sortBy === "stancePerStamina"],
   showStanceBreak: ["stance", () => false],

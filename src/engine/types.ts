@@ -451,6 +451,8 @@ export interface WeaponRequest {
   fixedAttributes?: boolean;
   /** Also give the chosen attack's damage per second at every level (ValueCurve dps), for the chart */
   dpsCurve?: boolean;
+  /** The result's stats and value are the no-respec path's end (curve.path), if it has one */
+  noRespec?: boolean;
   /** If set, the weapon isn't calculated, and this is shown instead (e.g. a bow with no arrows) */
   unavailableReason?: string;
   /** A note about the buffs applied, shown with the result */
@@ -908,6 +910,9 @@ export interface BuildResult {
   finalValue: number;
   /** The value at the end of the no-respec path (curve.path), if it has one */
   pathFinalValue?: number;
+  /** With noRespec, finalValue and attributes for the best stats at the same levels */
+  bestValue?: number;
+  bestAttributes?: Attributes;
   curve: ValueCurve;
   /** Levels gained relative to the current level */
   levels: number;

@@ -107,7 +107,6 @@ describe("getAssumptions", () => {
       affinity: true,
       upgrade: true,
       attack: true,
-      noRespec: false,
     });
     const phrases = text(rows);
     expect(phrases).not.toContain("affinity");
@@ -118,7 +117,6 @@ describe("getAssumptions", () => {
       affinity: false,
       upgrade: false,
       attack: false,
-      noRespec: false,
     });
     expect(text(same)).toContain("Keen affinity, R1 chain");
     // (Standard goes unsaid)
@@ -135,21 +133,17 @@ describe("getAssumptions", () => {
       affinity: false,
       upgrade: false,
       attack: false,
-      noRespec: false,
     });
   });
 
-  it("shows No respec only if some row loses by never respeccing, and says so otherwise", () => {
+  it("says no respec is needed only if no row loses by never respeccing", () => {
     const lossless = [row({ noRespecLoss: false }), row({ noRespecLoss: false })];
-    expect(getChoiceColumns(lossless).noRespec).toBe(false);
     expect(text(lossless)).toContain("stopped by the level limit; no respec needed.");
 
     const mixed = [row({ noRespecLoss: false }), row({ noRespecLoss: true })];
-    expect(getChoiceColumns(mixed).noRespec).toBe(true);
     expect(text(mixed)).not.toContain("respec");
 
-    // (without the column, or a path, nothing is said)
-    expect(getChoiceColumns([row()]).noRespec).toBe(false);
+    // (without no respec, or a path, nothing is said)
     expect(text([row()])).not.toContain("respec");
     expect(text([row({ noRespecLoss: false }), row()])).not.toContain("respec");
   });

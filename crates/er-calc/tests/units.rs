@@ -450,6 +450,7 @@ fn build_request(weapon: &Weapon, objective: Objective, limits: Limits) -> Build
         fast: None,
         fixed_attributes: None,
         dps_curve: None,
+        no_respec: None,
         unavailable_reason: None,
         buff_note: None,
         skill_variant: None,
@@ -828,6 +829,29 @@ fn levels_to_meet_requirements_first_when_asked() {
     assert!(result.attributes.fai >= 24.0);
     assert_eq!(result.levels, 30.0);
     assert_eq!(result.final_level, 39.0);
+}
+
+#[test]
+fn gives_the_no_respec_paths_end_when_asked() {
+    let best = build(&request());
+    let path = build(&BuildRequest {
+        no_respec: Some(true),
+        ..request()
+    });
+    assert!(best.best_value.is_none() && best.best_attributes.is_none());
+    assert_eq!(Some(path.final_value), best.path_final_value);
+    assert_eq!(path.best_value, Some(best.final_value));
+    assert_eq!(path.best_attributes.as_ref(), Some(&best.attributes));
+    assert_eq!(path.levels, best.levels);
+    assert_eq!(damage_levels(&path), damage_levels(&best));
+    assert!(path.final_value <= best.final_value);
+    // Fast mode has no path, so the best stats
+    let fast = build(&BuildRequest {
+        no_respec: Some(true),
+        fast: Some(true),
+        ..request()
+    });
+    assert!(fast.best_value.is_none());
 }
 
 #[test]

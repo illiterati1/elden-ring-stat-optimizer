@@ -687,7 +687,7 @@ function BuildSettings({
             }
           />
           <FormControlLabel
-            label="No-respec damage"
+            label="Never respec"
             sx={{ mr: 0 }}
             control={
               <Checkbox

@@ -21,6 +21,7 @@ export const pinSettingKeys = settingKeys(
   "limits",
   "meetRequirements",
   "fastMode",
+  "showNoRespec",
   "objective",
   "buffs",
   "stackTier",
@@ -301,6 +302,7 @@ export function describePinSettings(
     },
     { label: "Meet requirements first", value: (s) => yesNo(s.meetRequirements) },
     { label: "Fast mode", value: (s) => (s.fastMode ? "On" : "Off") },
+    { label: "Never respec", value: (s) => yesNo(s.showNoRespec) },
     {
       label: "Objective",
       value: (s) =>

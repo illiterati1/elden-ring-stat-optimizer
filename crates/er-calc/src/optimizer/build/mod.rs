@@ -162,6 +162,9 @@ pub struct BuildRequest<W = Weapon> {
     pub fixed_attributes: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dps_curve: Option<bool>,
+    /// The result's stats and value are the no-respec path's end (curve.path), if it has one
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub no_respec: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unavailable_reason: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -211,6 +214,7 @@ impl<W> BuildRequest<W> {
             fast,
             fixed_attributes,
             dps_curve,
+            no_respec,
             unavailable_reason,
             buff_note,
             skill_variant,
@@ -259,6 +263,7 @@ impl<W> BuildRequest<W> {
             fast,
             fixed_attributes,
             dps_curve,
+            no_respec,
             unavailable_reason,
             buff_note,
             skill_variant,
@@ -322,6 +327,11 @@ pub struct BuildResult {
     /// As final_value, but at the no-respec path's allocation for the same levels
     #[serde(skip_serializing_if = "Option::is_none")]
     pub path_final_value: Option<f64>,
+    /// With no_respec, final_value and attributes for the best stats at the same levels
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub best_value: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub best_attributes: Option<Attributes>,
     pub curve: ValueCurve,
     pub levels: f64,
     pub final_level: f64,
@@ -610,6 +620,8 @@ fn get_not_applicable_result(request: &BuildRequest, weapon: &Weapon, fields: No
         start_value: 0.0,
         final_value: 0.0,
         path_final_value: None,
+        best_value: None,
+        best_attributes: None,
         curve: ValueCurve {
             start_level: request.start_level,
             values: Vec::new(),
@@ -1140,7 +1152,11 @@ pub fn optimize_build(request: &BuildRequest, requested_find_curve: CurveFinder)
         }
     };
     let curve_index = if curve.levels.is_some() { 0 } else { levels as usize };
-    let final_attributes = get_allocation(&curve.allocations, curve_index)?;
+    let best_attributes = get_allocation(&curve.allocations, curve_index)?;
+    let final_attributes = match &curve.path {
+        Some(path) if is(request.no_respec) => get_allocation(&path.allocations, curve_index)?,
+        _ => best_attributes.clone(),
+    };
     let hp_damage = get_attack_hp_damage(attack.as_ref(), request.enemy_hp, hp_burn_damage_rate);
 
     let effective_attributes = adjust_attributes_for_two_handing(&weapon, &effective(&final_attributes), two_handing);
@@ -1416,8 +1432,8 @@ pub fn optimize_build(request: &BuildRequest, requested_find_curve: CurveFinder)
     };
     let required_value = get_value_at(&min_potential_attributes)?;
     let max_value = get_value_at(&max_potential_attributes)?;
-    let final_value = (if round_hits {
-        get_rounded_value(&final_attributes)?
+    let best_value = (if round_hits {
+        get_rounded_value(&best_attributes)?
     } else {
         curve.values.get(curve_index).copied().unwrap_or(f64::NAN)
     }) + hp_damage;
@@ -1431,6 +1447,11 @@ pub fn optimize_build(request: &BuildRequest, requested_find_curve: CurveFinder)
         ),
         None => None,
     };
+    let (final_value, best) = match path_final_value {
+        Some(path_value) if is(request.no_respec) => (path_value, Some((best_value, best_attributes))),
+        _ => (best_value, None),
+    };
+    let (best_value, best_attributes) = best.unzip();
     // If the stats can't raise the value past the requirements' (an attack that doesn't scale),
     // it's 100% once the requirements are met, and short of them measured against the
     // requirements' value instead
@@ -1507,6 +1528,8 @@ pub fn optimize_build(request: &BuildRequest, requested_find_curve: CurveFinder)
         start_value,
         final_value,
         path_final_value,
+        best_value,
+        best_attributes,
         curve: ValueCurve {
             start_level: start_level + required_levels + curve.levels.unwrap_or(0.0),
             values: curve

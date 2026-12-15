@@ -179,6 +179,8 @@ pub struct RequestState {
     pub enemy_types: Vec<EnemyType>,
     pub limits: LimitSettings,
     pub fast_mode: bool,
+    /// The results show the no-respec path's end (BuildRequest.no_respec)
+    pub show_no_respec: bool,
     pub meet_requirements: bool,
     pub chain_limit: ChainLimitSetting,
     pub enemy_hp: f64,
@@ -630,6 +632,7 @@ impl<'a> RequestBuilder<'a> {
             objective: state.objective,
             limits: get_enabled_limits(&state.limits, start_level, plan_level, state.fast_mode),
             fast_mode: state.fast_mode,
+            no_respec: state.show_no_respec,
             meet_requirements: state.meet_requirements,
             limit: get_chain_limit(state),
             counted_enemy_hp: (state.enemy_hp > 0.0).then_some(state.enemy_hp),

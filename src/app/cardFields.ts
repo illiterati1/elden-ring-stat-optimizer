@@ -7,7 +7,6 @@ import {
 } from "../engine/types.ts";
 import { getStatLabel, limitReasonLabels, statusTypes } from "./uiUtils.ts";
 import {
-  formatNoRespecGap,
   getAttacksToBreak,
   getDamagePerStamina,
   getResultStatus,
@@ -65,7 +64,6 @@ export function formatAdded(added: number) {
 /** Which of the table's optional columns are on */
 export interface CardFieldOptions {
   showDps: boolean;
-  showNoRespec: boolean;
   showDamagePerStamina: boolean;
   showStance: boolean;
   showStancePerStamina: boolean;
@@ -112,10 +110,6 @@ export function getCardFields(
     if (value) fields.push({ label, value });
   };
   const { showDps } = options;
-  if (options.showNoRespec && result.pathFinalValue != null) {
-    const gap = formatNoRespecGap(result.pathFinalValue, result.finalValue);
-    add("No respec", `${formatValue(result.pathFinalValue)}${gap ? ` ${gap}` : ""}`);
-  }
   if (options.showDamagePerStamina) {
     add(
       showDps ? "Damage/stamina/s" : "Damage/stamina",

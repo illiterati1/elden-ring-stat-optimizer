@@ -3,7 +3,7 @@ import { packAllocations } from "../engine/allocations.ts";
 import type { Attribute, Attributes } from "../engine/types.ts";
 import {
   formatGain,
-  formatPathEnd,
+  formatBestStats,
   getGainScale,
   getLevelGains,
   getLevelPotentials,
@@ -182,12 +182,12 @@ describe("summarizeGains", () => {
   });
 });
 
-describe("formatPathEnd", () => {
-  it("names the path's stats that differ from the row's, or is null when they match", () => {
-    expect(formatPathEnd({ ...base, dex: 60, str: 18 }, { ...base, dex: 63, str: 15 }, 59)).toBe(
-      "Ends at Str 18 and Dex 60; the row shows the best stats for level 59.",
+describe("formatBestStats", () => {
+  it("names the best stats that differ from the row's, or is null when they match", () => {
+    expect(formatBestStats({ ...base, dex: 60, str: 18 }, { ...base, dex: 63, str: 15 })).toBe(
+      "Str 18 and Dex 60",
     );
-    expect(formatPathEnd(base, base, 59)).toBeNull();
+    expect(formatBestStats(base, base)).toBeNull();
   });
 });
 

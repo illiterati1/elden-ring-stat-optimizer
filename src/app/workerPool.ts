@@ -131,6 +131,8 @@ function hash(text: string) {
  * results the same way: fast mode only applies the level and rune limits
  */
 function fastModeRanksExactly(request: BuildRequest) {
+  // (fast mode has no no-respec path, so it ranks by the best stats)
+  if (request.noRespec) return false;
   const {
     minGainPerLevel,
     minRelativeGainPerLevel,

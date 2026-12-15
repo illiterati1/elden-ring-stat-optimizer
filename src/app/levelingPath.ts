@@ -260,14 +260,12 @@ export function summarizeGains(gains: readonly LevelGain[], steps: readonly Plan
 }
 
 /**
- * @param pathEnd the path's leveled stats at the stop level
- * @param shown the row's stats (the best at that level, which can move points)
- * @returns a line saying where the path ends, if it isn't at the row's stats, e.g. "Ends at Dex 60
- * and Str 18; the row shows the best stats for level 59.", or null
+ * @param best the best leveled stats at the row's level
+ * @param shown the row's stats (the no-respec path's end)
+ * @returns the best stats where they differ from the row's, e.g. "Dex 60 and Str 18", or null
  */
-export function formatPathEnd(pathEnd: Attributes, shown: Attributes, level: number) {
-  const differ = allAttributes.filter((attribute) => pathEnd[attribute] !== shown[attribute]);
+export function formatBestStats(best: Attributes, shown: Attributes) {
+  const differ = allAttributes.filter((attribute) => best[attribute] !== shown[attribute]);
   if (differ.length === 0) return null;
-  const stats = differ.map((attribute) => `${statName(attribute)} ${pathEnd[attribute]}`);
-  return `Ends at ${joinAnd(stats)}; the row shows the best stats for level ${level}.`;
+  return joinAnd(differ.map((attribute) => `${statName(attribute)} ${best[attribute]}`));
 }

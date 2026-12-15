@@ -455,6 +455,8 @@ pub struct WeaponRequestContext<'a> {
     /// The optimizer's limits (get_enabled_limits)
     pub limits: Limits,
     pub fast_mode: bool,
+    /// Rows show the no-respec path's end (BuildRequest.no_respec)
+    pub no_respec: bool,
     pub meet_requirements: bool,
     /// Chains cut short, if set
     pub limit: Option<ChainLimit>,
@@ -854,6 +856,7 @@ impl WeaponRequestContext<'_> {
                 fast: Some(self.fast_mode),
                 fixed_attributes: None,
                 dps_curve: None,
+                no_respec: self.no_respec.then_some(true),
                 unavailable_reason: reason,
                 buff_note,
                 skill_variant: variant.as_ref().map(|variant| SkillVariant {

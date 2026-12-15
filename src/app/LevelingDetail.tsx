@@ -9,7 +9,7 @@ import {
 } from "../engine/types.ts";
 import { formatNoRespecGap, getAllocationAtLevel } from "./results.ts";
 import {
-  formatPathEnd,
+  formatBestStats,
   formatGain,
   getGainScale,
   getLevelGains,
@@ -294,18 +294,16 @@ const LevelingDetail = memo(function LevelingDetail({
         finalLevel,
         maxPlanSteps,
       );
-      const gap =
-        result.pathFinalValue != null &&
-        formatNoRespecGap(result.pathFinalValue, result.finalValue);
+      const { bestValue, bestAttributes } = result;
+      const gap = bestValue != null && formatNoRespecGap(result.finalValue, bestValue);
+      const bestStats = bestAttributes && formatBestStats(bestAttributes, result.attributes);
       const count = path.values.length;
       const pathGains = getLevelGains(path.values, curve.startLevel, finalLevel);
-      const last = Math.min(finalLevel - curve.startLevel, count - 1);
       return {
         notes: [
           pathGains.length === 0 && "No levels to spend.",
           gap &&
-            `${valueLabel} lost at level ${finalLevel} by never respeccing: ${gap}, against the best stats at that level.`,
-          formatPathEnd(getAllocation(path.allocations, last), result.attributes, finalLevel),
+            `${valueLabel} lost at level ${finalLevel} by never respeccing: ${Math.round(bestValue! - result.finalValue)} (${gap}), against the best stats at that level${bestStats ? ` (${bestStats})` : ""}.`,
           dpsNote,
         ].filter((note): note is string => !!note),
         gains: pathGains,

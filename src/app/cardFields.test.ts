@@ -28,7 +28,6 @@ describe("getChangedStats", () => {
 
 const noFields = {
   showDps: false,
-  showNoRespec: false,
   showDamagePerStamina: false,
   showStance: false,
   showStancePerStamina: false,
