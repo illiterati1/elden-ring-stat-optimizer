@@ -303,7 +303,7 @@ const LevelingDetail = memo(function LevelingDetail({
         notes: [
           pathGains.length === 0 && "No levels to spend.",
           gap &&
-            `${valueLabel} lost at level ${finalLevel} by never respeccing: ${Math.round(bestValue! - result.finalValue)} (${gap}), against the best stats at that level${bestStats ? ` (${bestStats})` : ""}.`,
+            `${valueLabel} lost at level ${finalLevel} by never respeccing: ${Math.round(bestValue! - result.finalValue)}, against the best stats at that level${bestStats ? ` (${bestStats})` : ""}.`,
           dpsNote,
         ].filter((note): note is string => !!note),
         gains: pathGains,
