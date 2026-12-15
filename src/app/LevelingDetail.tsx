@@ -1,13 +1,17 @@
 import { memo, useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Box, Popper, TableCell, TableRow, Typography } from "@mui/material";
 import { getAllocation } from "../engine/allocations.ts";
-import type { Attributes, BuildResult } from "../engine/types.ts";
+import {
+  allAttributes,
+  type Attribute,
+  type Attributes,
+  type BuildResult,
+} from "../engine/types.ts";
 import { formatNoRespecGap, getAllocationAtLevel } from "./results.ts";
 import {
   formatAddedPoints,
   formatPathEnd,
   formatGain,
-  formatStatChanges,
   getGainScale,
   getLevelGains,
   getPlanLines,
@@ -19,6 +23,7 @@ import {
   type PlanStep,
 } from "./levelingPath.ts";
 import { colors, statColors } from "./theme.ts";
+import { getStatLabel } from "./uiUtils.ts";
 
 const chartWidth = 520;
 const chartHeight = 80;
@@ -29,7 +34,8 @@ const maxPlanSteps = 6;
  * Bars of the value gained at each level, so soft caps show as the bars shrinking. Each bar takes
  * the color of the stat its level raises (the most-raised one when points move). Bars past the
  * stop level are dimmer. Bars that tower over the rest are cut short (see getGainScale). Hovering a
- * bar, or moving along them with the arrow keys, shows its level, gain and the stats raised.
+ * bar, or moving along them with the arrow keys, shows its level, gain and the leveled stats
+ * there.
  */
 function GainBars({
   gains,
@@ -56,23 +62,25 @@ function GainBars({
   const summary = summarizeGains(gains, steps);
   const description = `${label} gained per level${summary ? `: ${summary}` : ""}`;
 
-  const raised = useMemo(
-    () =>
-      gains.map(({ level }) => {
-        const before = statsAt(level - 1);
-        const after = statsAt(level);
-        return before && after ? getRaisedStat(before, after) : null;
-      }),
-    [gains, statsAt],
-  );
+  // The stat each bar's level raises, and the stats raised anywhere on the chart
+  const { raised, leveled } = useMemo(() => {
+    const start = statsAt(gains[0].level - 1);
+    const changed = new Set<Attribute>();
+    const raised = gains.map(({ level }) => {
+      const before = statsAt(level - 1);
+      const after = statsAt(level);
+      if (start && after) {
+        for (const attribute of allAttributes) {
+          if (after[attribute] !== start[attribute]) changed.add(attribute);
+        }
+      }
+      return before && after ? getRaisedStat(before, after) : null;
+    });
+    return { raised, leveled: allAttributes.filter((attribute) => changed.has(attribute)) };
+  }, [gains, statsAt]);
 
   const activeGain = active != null ? gains[active] : undefined;
-  let activeStats = "";
-  if (activeGain) {
-    const before = statsAt(activeGain.level - 1);
-    const after = statsAt(activeGain.level);
-    if (before && after) activeStats = formatStatChanges(before, after);
-  }
+  const activeStats = activeGain ? statsAt(activeGain.level) : null;
   const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     const i = Math.floor(((event.clientX - box.left) / box.width) * gains.length);
@@ -120,9 +128,18 @@ function GainBars({
               +{formatGain(activeGain?.gain ?? 0)}{" "}
               {label === label.toUpperCase() ? label : label.toLowerCase()}
             </Typography>
-            {activeStats && (
-              <Typography variant="caption" component="div">
-                {activeStats}
+            {activeStats && leveled.length > 0 && (
+              <Typography variant="caption" component="div" sx={{ display: "flex", gap: 1 }}>
+                {leveled.map((attribute) => (
+                  <span
+                    key={attribute}
+                    style={
+                      attribute === raised[active!] ? { color: statColors[attribute] } : undefined
+                    }
+                  >
+                    {getStatLabel(attribute).slice(0, 3)} {activeStats[attribute]}
+                  </span>
+                ))}
               </Typography>
             )}
           </Box>

@@ -181,17 +181,6 @@ export function formatPlan(
 }
 
 /**
- * @returns the stats that changed from one level's allocation to the next, e.g. "Dex 53 → 54", or
- * "Str 30 → 28 and Dex 40 → 43" for best stats that move points
- */
-export function formatStatChanges(before: Attributes, after: Attributes) {
-  const changed = allAttributes.filter((attribute) => before[attribute] !== after[attribute]);
-  return joinAnd(
-    changed.map((attribute) => `${statName(attribute)} ${before[attribute]} → ${after[attribute]}`),
-  );
-}
-
-/**
  * @returns the stat raised most between two allocations (the first in stat order on a tie), or null
  * if none is raised
  */

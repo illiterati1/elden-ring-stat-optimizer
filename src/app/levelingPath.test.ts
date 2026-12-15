@@ -6,7 +6,6 @@ import {
   formatGain,
   formatPathEnd,
   formatPlan,
-  formatStatChanges,
   getGainScale,
   getLevelGains,
   getPlanLines,
@@ -119,15 +118,6 @@ describe("getPlanLines", () => {
       { level: 35, text: "Str and Dex in turn to 20 and 17" },
     ]);
     expect(getPlanLines(base, base, 28, [])).toEqual([]);
-  });
-});
-
-describe("formatStatChanges", () => {
-  it("names each stat that changed, with its values before and after", () => {
-    expect(formatStatChanges(base, { ...base, dex: 11 })).toBe("Dex 10 → 11");
-    expect(formatStatChanges(base, { ...base, str: 8, dex: 13 })).toBe(
-      "Str 10 → 8 and Dex 10 → 13",
-    );
   });
 });
 
