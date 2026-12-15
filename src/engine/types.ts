@@ -1003,6 +1003,11 @@ export interface BuildResult {
    * value at the requirements (-1 for 0 damage)
    */
   potential?: number;
+  /**
+   * The values at 0% and 100% potential, on the curve values' footing (HP damage included), so the
+   * potential at each level can be charted
+   */
+  potentialRange?: { min: number; max: number };
   /** The weapon's scaling for each attribute at its upgrade level (1 = 100) */
   scaling: Partial<Record<Attribute, number>>;
   /**

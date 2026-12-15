@@ -246,6 +246,23 @@ export function getLevelGains(
 }
 
 /**
+ * @returns the potential of each gain's level (1 = 100%), from the values at each level, or
+ * undefined if there's no range to measure it in (an attack the stats can't raise)
+ */
+export function getLevelPotentials(
+  gains: readonly LevelGain[],
+  values: ArrayLike<number>,
+  startLevel: number,
+  range: { min: number; max: number } | undefined,
+): (number | null)[] | undefined {
+  if (!range || range.max - range.min <= 1e-9) return undefined;
+  return gains.map(({ level }) => {
+    const value = values[level - startLevel];
+    return Number.isFinite(value) ? (value - range.min) / (range.max - range.min) : null;
+  });
+}
+
+/**
  * The height the gain bars scale to: the biggest gain, or if a few gains tower over the rest (e.g.
  * the level a requirement is met), a cap that keeps the others readable, the taller bars cut short
  */

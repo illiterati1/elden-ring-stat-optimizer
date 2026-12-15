@@ -8,6 +8,7 @@ import {
   formatPlan,
   getGainScale,
   getLevelGains,
+  getLevelPotentials,
   getPlanLines,
   getPlanSteps,
   summarizeGains,
@@ -118,6 +119,25 @@ describe("getPlanLines", () => {
       { level: 35, text: "Str and Dex in turn to 20 and 17" },
     ]);
     expect(getPlanLines(base, base, 28, [])).toEqual([]);
+  });
+});
+
+describe("getLevelPotentials", () => {
+  const gains = [11, 12, 13].map((level) => ({ level, gain: 0, pastStop: false }));
+
+  it("places each level's value between the values at 0% and 100%", () => {
+    expect(getLevelPotentials(gains, [100, 150, 200, NaN], 10, { min: 100, max: 300 })).toEqual([
+      0.25,
+      0.5,
+      null,
+    ]);
+  });
+
+  it("has no line when the stats can't raise the value", () => {
+    expect(getLevelPotentials(gains, [100, 100, 100, 100], 10, { min: 100, max: 100 })).toBe(
+      undefined,
+    );
+    expect(getLevelPotentials(gains, [100, 100, 100, 100], 10, undefined)).toBe(undefined);
   });
 });
 

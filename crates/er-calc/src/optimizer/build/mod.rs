@@ -375,6 +375,10 @@ pub struct BuildResult {
     pub status_by_arcane: Option<StatusByArcane>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub potential: Option<f64>,
+    /// The values at 0% and 100% potential, on the curve values' footing (HP damage included), so
+    /// the potential at each level can be charted
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub potential_range: Option<PotentialRange>,
     pub scaling: ByAttribute<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mixed_scaling: Option<ByAttribute<Vec<ScalingSource>>>,
@@ -648,6 +652,7 @@ fn get_not_applicable_result(request: &BuildRequest, weapon: &Weapon, fields: No
         attack_status: None,
         status_by_arcane: None,
         potential: None,
+        potential_range: None,
         scaling: fields.scaling,
         mixed_scaling: None,
     }
@@ -1602,5 +1607,9 @@ pub fn optimize_build(request: &BuildRequest, requested_find_curve: CurveFinder)
         ineffective_attributes,
         status_by_arcane,
         potential: Some(potential),
+        potential_range: Some(PotentialRange {
+            min: js_round((required_value + hp_damage) * 100.0) / 100.0,
+            max: js_round((max_value + hp_damage) * 100.0) / 100.0,
+        }),
     })
 }

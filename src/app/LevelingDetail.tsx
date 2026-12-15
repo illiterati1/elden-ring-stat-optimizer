@@ -14,6 +14,7 @@ import {
   formatGain,
   getGainScale,
   getLevelGains,
+  getLevelPotentials,
   getPlanLines,
   getPlanSteps,
   getRaisedStat,
@@ -22,6 +23,7 @@ import {
   type PlanLine,
   type PlanStep,
 } from "./levelingPath.ts";
+import { formatPercent } from "./resultFormat.ts";
 import { colors, statColors, statTextColors } from "./theme.ts";
 import { getStatLabel } from "./uiUtils.ts";
 
@@ -43,6 +45,7 @@ function GainBars({
   label,
   bestPerLevel,
   statsAt,
+  potentials,
 }: {
   gains: readonly LevelGain[];
   steps: readonly PlanStep[];
@@ -52,6 +55,8 @@ function GainBars({
   bestPerLevel: boolean;
   /** The stats at a level, if known */
   statsAt: (level: number) => Attributes | null;
+  /** The potential at each bar's level (1 = 100%), drawn as a line on its own 0-100% scale */
+  potentials?: readonly (number | null)[];
 }) {
   const [active, setActive] = useState<number | null>(null);
   // The highlighted bar's slot, which the tooltip points at (in a portal, so the row can't clip it)
@@ -81,6 +86,16 @@ function GainBars({
 
   const activeGain = active != null ? gains[active] : undefined;
   const activeStats = activeGain ? statsAt(activeGain.level) : null;
+  const activePotential = active != null ? potentials?.[active] : null;
+  // The potential line through the bars' centers, broken where a value is missing
+  const potentialPath = potentials
+    ?.map((potential, i) => {
+      if (potential == null) return "";
+      const y = chartHeight - Math.min(Math.max(potential, 0), 1) * (chartHeight - 1);
+      const command = i > 0 && potentials[i - 1] != null ? "L" : "M";
+      return `${command}${(i + 0.5) * slot},${y}`;
+    })
+    .join("");
   const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     const i = Math.floor(((event.clientX - box.left) / box.width) * gains.length);
@@ -99,6 +114,7 @@ function GainBars({
     <Box sx={{ flex: "0 1 520px", minWidth: 0, maxWidth: chartWidth }}>
       <Typography variant="body2" color="text.secondary" aria-hidden sx={{ mb: 0.5 }}>
         {label} gained per level{bestPerLevel && " with the best stats for each"}
+        {potentials && ", line: potential"}
       </Typography>
       <Box>
         <Popper
@@ -128,6 +144,11 @@ function GainBars({
               +{formatGain(activeGain?.gain ?? 0)}{" "}
               {label === label.toUpperCase() ? label : label.toLowerCase()}
             </Typography>
+            {activePotential != null && (
+              <Typography variant="caption" component="div">
+                Potential {formatPercent(activePotential)}
+              </Typography>
+            )}
             {activeStats && leveled.length > 0 && (
               <Typography variant="caption" component="div" sx={{ display: "flex", gap: 1 }}>
                 {leveled.map((attribute) => (
@@ -201,6 +222,17 @@ function GainBars({
                 ),
               ];
             })}
+          {potentialPath && (
+            <path
+              d={potentialPath}
+              fill="none"
+              stroke={colors.text}
+              strokeOpacity={0.8}
+              strokeWidth={1.5}
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          )}
           <line
             x1={0}
             x2={chartWidth}
@@ -320,6 +352,7 @@ const LevelingDetail = memo(function LevelingDetail({
         result.pathFinalValue != null &&
         formatNoRespecGap(result.pathFinalValue, result.finalValue);
       const count = path.values.length;
+      const pathGains = getLevelGains(path.values, curve.startLevel, finalLevel);
       const last = Math.min(finalLevel - curve.startLevel, count - 1);
       return {
         lines,
@@ -330,7 +363,13 @@ const LevelingDetail = memo(function LevelingDetail({
           formatPathEnd(getAllocation(path.allocations, last), result.attributes, finalLevel),
           dpsNote,
         ].filter((note): note is string => !!note),
-        gains: getLevelGains(path.values, curve.startLevel, finalLevel),
+        gains: pathGains,
+        potentials: getLevelPotentials(
+          pathGains,
+          path.values,
+          curve.startLevel,
+          result.potentialRange,
+        ),
         steps,
         gainsOf: valueLabel,
         bestPerLevel: false,
@@ -341,6 +380,7 @@ const LevelingDetail = memo(function LevelingDetail({
       };
     }
     const dps = showDps ? curve.dps : undefined;
+    const gains = getLevelGains(dps ?? curve.values, curve.startLevel, finalLevel);
     return {
       lines: [],
       text: formatAddedPoints(startAttributes, result.attributes) ?? "No levels to spend.",
@@ -353,7 +393,9 @@ const LevelingDetail = memo(function LevelingDetail({
         dpsNote,
       ].filter((note): note is string => !!note),
       // The best value at each level, which can move points between levels
-      gains: getLevelGains(dps ?? curve.values, curve.startLevel, finalLevel),
+      gains,
+      // (in damage, also when the bars are DPS)
+      potentials: getLevelPotentials(gains, curve.values, curve.startLevel, result.potentialRange),
       steps: [],
       gainsOf: dps ? "DPS" : valueLabel,
       bestPerLevel: true,
@@ -404,6 +446,7 @@ const LevelingDetail = memo(function LevelingDetail({
           label={detail.gainsOf}
           bestPerLevel={detail.bestPerLevel}
           statsAt={detail.statsAt}
+          potentials={detail.potentials}
         />
       )}
     </Box>
