@@ -156,13 +156,16 @@ pub(crate) fn find_no_respec_path(
     (path, values)
 }
 
-/// Forward walks whose worst level falls this far below the curve's optimum also try the
-/// reverse walk and splice the two
+/// Forward walks whose levels fall this far below the curve's optimum in total (Σ of each
+/// level's shortfall as a fraction of its optimum) also try the reverse walk and splice the two.
+/// A total, not the worst level: a small lag over many levels (Occult Shotel keeping Dex 20
+/// through Arc 60-80, 0.05% a level for 20 levels) costs as much as a short cliff
 const SPLICE_GATE: f64 = 0.005;
 
-/// The forward walk, and if its worst level is `SPLICE_GATE` or more below `optimum` (the
-/// curve's value per path index), the best splice of it with the reverse walk: between each two
-/// indices where the walks are at the same point, the stretch with the larger Σ value / optimum
+/// The forward walk, and if its levels' total shortfall below `optimum` (the curve's value per
+/// path index) is `SPLICE_GATE` or more, the best splice of it with the reverse walk: between
+/// each two indices where the walks are at the same point, the stretch with the larger
+/// Σ value / optimum
 pub(crate) fn find_spliced_path(
     start: &[usize],
     end: &[usize],
@@ -172,13 +175,13 @@ pub(crate) fn find_spliced_path(
     evaluate: &mut dyn FnMut(&[usize]) -> f64,
 ) -> (Vec<Vec<usize>>, Vec<f64>) {
     let forward = find_no_respec_path(start, end, stops, run, evaluate);
-    let worst = forward
+    let shortfall: f64 = forward
         .1
         .iter()
         .zip(optimum)
         .map(|(&v, &o)| if o > 0.0 { (o - v) / o } else { 0.0 })
-        .fold(0.0, f64::max);
-    if worst < SPLICE_GATE {
+        .sum();
+    if shortfall < SPLICE_GATE {
         return forward;
     }
     let backward = find_no_respec_path_reverse(start, end, stops, evaluate);
@@ -541,7 +544,7 @@ mod tests {
     }
 
     /// Dimension 1 gains nothing for 3 points, then 3 a point: the forward walk spends
-    /// dimension 0 first (worst level far below the optimum), the reverse walk dimension 1, and
+    /// dimension 0 first (far below the optimum in total), the reverse walk dimension 1, and
     /// with only the start and end in common the reverse track wins whole. A forward walk at the
     /// optimum skips the reverse walk.
     #[test]
