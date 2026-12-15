@@ -782,6 +782,16 @@ function useStickyHead() {
 }
 
 /** What a row is shown with: the table's columns and actions, the same for every row */
+/** A final stat's change ("+12"), a slot the width of "+99" after the value, also left empty
+ *  after the stat's header so the header lines up with the values */
+const statChangeSlotSx = {
+  display: "inline-block",
+  width: "2.4em",
+  textAlign: "left",
+  fontSize: "0.75em",
+  ml: "0.25em",
+} as const;
+
 interface RowTableOptions {
   chartDisabled: boolean;
   valueLabel: string;
@@ -1566,17 +1576,7 @@ const ResultRow = memo(function ResultRow({
                   value
                 )}
                 {/* A slot the width of "+99", always there, so values line up across rows */}
-                <Box
-                  component="span"
-                  color="primary.main"
-                  sx={{
-                    display: "inline-block",
-                    width: "2.4em",
-                    textAlign: "left",
-                    fontSize: "0.75em",
-                    ml: "0.25em",
-                  }}
-                >
+                <Box component="span" color="primary.main" sx={statChangeSlotSx}>
                   {added === 0 ? "" : added > 0 ? `+${added}` : `\u2212${-added}`}
                 </Box>
               </TableCell>
@@ -1982,13 +1982,18 @@ function ResultsTable({
             key={`${group}-${attribute}`}
             align="right"
             title={getStatLabel(attribute)}
-            sx={groupBorderSx(i, lastGroup, group === "stats", attributes.length)}
+            sx={{
+              ...groupBorderSx(i, lastGroup, group === "stats", attributes.length),
+              whiteSpace: "nowrap",
+            }}
           >
             {group === "scaling"
               ? sortLabel(`scaling:${attribute}`, label, "desc", true)
               : group === "requirements"
               ? sortLabel(`requirement:${attribute}`, label, "asc", true)
               : label}
+            {/* The cells' change slot, empty, so the label sits over the value */}
+            {group === "stats" && <Box component="span" sx={statChangeSlotSx} />}
           </TableCell>
         );
       }),
