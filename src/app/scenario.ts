@@ -69,6 +69,8 @@ export interface Scenario {
   /** "Total damage", "Spell scaling" or "<damage type> damage" */
   objective: string;
   meetRequirements: boolean;
+  /** The rows' stats and values are where the best path that never lowers a stat ends */
+  neverRespec: boolean;
   onlyBuffable: boolean;
   /** As in the app, but with damage types and statuses by name */
   weaponFilters: Omit<WeaponFilters, "damageTypes" | "statusTypes"> & {
@@ -126,6 +128,7 @@ export type ScenarioSettings = Pick<
   | "limits"
   | "objective"
   | "meetRequirements"
+  | "showNoRespec"
   | "onlyBuffable"
   | "weaponFilters"
   | "selectedWeapons"
@@ -266,6 +269,7 @@ export function toScenario(state: AppState, data: ScenarioNames): Scenario {
     limits: state.limits,
     objective: objectiveLabel(state.objective),
     meetRequirements: state.meetRequirements,
+    neverRespec: state.showNoRespec,
     onlyBuffable: state.onlyBuffable,
     weaponFilters: {
       ...state.weaponFilters,
@@ -657,6 +661,7 @@ export function fromScenario(
     },
     objective,
     meetRequirements: scenario.meetRequirements,
+    showNoRespec: scenario.neverRespec,
     onlyBuffable: scenario.onlyBuffable,
     weaponFilters: {
       ...scenario.weaponFilters,
@@ -822,6 +827,8 @@ const scenarioDescriptions: Record<string, string> = {
   health: "HP percentage, for buffs that depend on it",
   chainWeight: "How much each step of a chain counts relative to the one before it",
   sumChains: "Add up a chain's steps rather than taking their weighted average",
+  neverRespec:
+    "Each row's stats and values are where the best leveling path that never lowers a stat (no respec) ends, rather than the best stats at that level",
   showDps: "Damage and the rest per second, repeating the attack as fast as possible",
   reverse: "Reverse the sort column's order",
 };

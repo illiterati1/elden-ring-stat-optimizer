@@ -69,6 +69,7 @@ describe("share links", () => {
       offhandAffinityId: null,
       sortBy: "status:7" as AppState["sortBy"],
       showDps: true,
+      showNoRespec: false,
       weaponFilters: {
         ...defaultAppState.weaponFilters,
         statusTypes: [AttackPowerType.BLEED],
@@ -85,6 +86,7 @@ describe("share links", () => {
     expect(query).toContain("buffs=Lord+of+Blood's+Exultation;spell:Golden+Vow");
     expect(query).toContain("enemy.name=Godrick+the+Grafted&");
     expect(query).not.toContain("enemy.defense");
+    expect(query).toContain("neverRespec=false");
   });
 
   it("keeps an area's defenses edited by hand", () => {

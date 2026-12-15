@@ -74,7 +74,6 @@ const viewSettings = [
   "showDamagePerStamina",
   "showStancePerStamina",
   "showStanceBreak",
-  "showNoRespec",
   "showRequirements",
   "groupBy",
   "resultsView",
