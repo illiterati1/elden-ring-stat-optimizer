@@ -17,7 +17,6 @@ import { statusSortBy, type SortBy } from "./useAppState.ts";
 import {
   formatAttacksToBreak,
   formatDamagePerStamina,
-  formatPercent,
   formatStamina,
   formatStance,
   formatStancePerStamina,
@@ -68,7 +67,6 @@ export interface CardFieldOptions {
   showDps: boolean;
   showNoRespec: boolean;
   showDamagePerStamina: boolean;
-  showPotential: boolean;
   showStance: boolean;
   showStancePerStamina: boolean;
   /** The enemy's stance, for how many attacks break it (0 if unknown), or undefined without it */
@@ -123,9 +121,6 @@ export function getCardFields(
       showDps ? "Damage/stamina/s" : "Damage/stamina",
       perStaminaCell(getDamagePerStamina(result, showDps), formatDamagePerStamina),
     );
-  }
-  if (options.showPotential && result.potential != null) {
-    add("Potential", formatPercent(result.potential));
   }
   if (options.showStance) {
     const stance = showDps ? result.attackStancePerSecond : result.attackStance;
@@ -183,7 +178,6 @@ export function getSortOptions(options: {
   showDps: boolean;
   valueLabel: string;
   showDamagePerStamina: boolean;
-  showPotential: boolean;
   showHits: boolean;
   showStance: boolean;
   showStancePerStamina: boolean;
@@ -205,9 +199,6 @@ export function getSortOptions(options: {
       label: showDps ? "Damage/stamina/s" : "Damage/stamina",
       defaultDirection: "desc",
     });
-  }
-  if (options.showPotential) {
-    list.push({ value: "potential", label: "Potential", defaultDirection: "desc" });
   }
   if (options.showHits) list.push({ value: "repeatTime", label: "Hits", defaultDirection: "asc" });
   if (options.showStance) {

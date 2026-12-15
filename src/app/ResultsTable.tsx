@@ -66,7 +66,6 @@ import { useChartToggle, rowLimitStep, type ResultsViewState } from "./rowLines.
 import {
   formatAttacksToBreak,
   formatDamagePerStamina,
-  formatPercent,
   formatStamina,
   formatStance,
   formatStancePerStamina,
@@ -252,7 +251,6 @@ export interface ResultsTableProps {
    * Show where each weapon's value sits between its value with each damage stat at the higher of
    * the weapon's requirement and the class's base, and with 99 in each
    */
-  showPotential: boolean;
   /** Show each weapon's value at the end of its no-respec path, and what it loses */
   showNoRespec: boolean;
   /** Show the chosen attack's damage per second */
@@ -808,7 +806,8 @@ interface RowTableOptions {
   showDamagePerStamina: boolean;
   showStancePerStamina: boolean;
   stanceBreak?: number;
-  showPotential: boolean;
+  /** The value column (total damage or DPS) */
+  showTotal: boolean;
   showNoRespec: boolean;
   showDps: boolean;
   /** The final stats' columns: the stats some row changes (see getStatColumns) */
@@ -838,7 +837,8 @@ interface RowTableOptions {
  */
 function getColumnsAfterWeapon(options: RowTableOptions) {
   return (
-    2 +
+    1 +
+    +options.showTotal +
     +options.showAffinity +
     +options.showUpgrade +
     +options.showAttack +
@@ -851,7 +851,6 @@ function getColumnsAfterWeapon(options: RowTableOptions) {
     +options.showDamagePerStamina +
     +options.showStancePerStamina +
     +(options.stanceBreak != null) +
-    +options.showPotential +
     +options.showNoRespec +
     options.statAttributes.length +
     (options.showScaling ? options.scalingAttributes.length : 0) +
@@ -1268,7 +1267,7 @@ const ResultRow = memo(function ResultRow({
     showDamagePerStamina,
     showStancePerStamina,
     stanceBreak,
-    showPotential,
+    showTotal,
     showNoRespec,
     showDps,
     statAttributes,
@@ -1362,19 +1361,21 @@ const ResultRow = memo(function ResultRow({
       )}
       {result.applicable ? (
         <>
-          <TableCell
-            align="right"
-            sx={result.ineffectiveAttributes.length > 0 ? { color: "error.main" } : undefined}
-          >
-            <ResultValue
-              result={result}
-              name={name}
-              valueLabel={valueLabel}
-              pointLabel={pointLabel}
-              showDps={showDps}
-              oneOffAttack={oneOffAttack}
-            />
-          </TableCell>
+          {showTotal && (
+            <TableCell
+              align="right"
+              sx={result.ineffectiveAttributes.length > 0 ? { color: "error.main" } : undefined}
+            >
+              <ResultValue
+                result={result}
+                name={name}
+                valueLabel={valueLabel}
+                pointLabel={pointLabel}
+                showDps={showDps}
+                oneOffAttack={oneOffAttack}
+              />
+            </TableCell>
+          )}
           {showNoRespec && (
             <TableCell align="right">
               {result.pathFinalValue == null ? (
@@ -1402,11 +1403,6 @@ const ResultRow = memo(function ResultRow({
           {showDamagePerStamina && (
             <TableCell align="right">
               {perStaminaCell(getDamagePerStamina(result, showDps), formatDamagePerStamina)}
-            </TableCell>
-          )}
-          {showPotential && (
-            <TableCell align="right">
-              {result.potential != null ? formatPercent(result.potential) : ""}
             </TableCell>
           )}
           {showHits && (
@@ -1744,7 +1740,6 @@ function ResultsTable({
   showDamagePerStamina: damagePerStaminaOn,
   showStancePerStamina: stancePerStaminaOn,
   stanceBreak: stanceBreakOn,
-  showPotential: potentialOn,
   showNoRespec: noRespecOn,
   showDps,
   oneOffAttack,
@@ -1771,14 +1766,21 @@ function ResultsTable({
   }, [pinnedRows, sorted]);
   const hasScaling = scalingOn && scalingAttributes.length > 0;
   const hasRequirements = requirementsOn && requirementAttributes.length > 0;
+  // Level and the reason for stopping only get columns when rows differ in them (otherwise the
+  // page above the table can say it once). All results count, not just the first rowLimit shown,
+  // so "Show more" never brings a column back, and the page above the table can make the same check
+  const { showLevel: levelOn, showStoppedBy } = useMemo(() => {
+    const shared = sharedOutcome([...pinnedRows.map((row) => row.result), ...sorted]);
+    return { showLevel: shared.finalLevel == null, showStoppedBy: shared.reason == null };
+  }, [pinnedRows, sorted]);
   // The optional columns the settings turn on, of which the tab picked shows its own
   const tabColumns = useMemo(
     () =>
       getTabColumns(
         {
+          showTotal: true,
           showHits: hitsOn,
           showNoRespec: noRespecOn,
-          showPotential: potentialOn,
           showStance: stanceOn,
           showStancePerStamina: stancePerStaminaOn,
           showStanceBreak: stanceBreakOn != null,
@@ -1787,6 +1789,7 @@ function ResultsTable({
           statusColumns: statusOn,
           showScaling: hasScaling,
           showRequirements: hasRequirements,
+          showLevel: levelOn,
         },
         tableTab,
         sortBy,
@@ -1794,7 +1797,6 @@ function ResultsTable({
     [
       hitsOn,
       noRespecOn,
-      potentialOn,
       stanceOn,
       stancePerStaminaOn,
       stanceBreakOn,
@@ -1803,35 +1805,30 @@ function ResultsTable({
       statusOn,
       hasScaling,
       hasRequirements,
+      levelOn,
       tableTab,
       sortBy,
     ],
   );
   const {
+    showTotal,
     showHits,
     showNoRespec,
-    showPotential,
     showStance,
     showStancePerStamina,
     showStamina,
     showDamagePerStamina,
     showScaling,
     showRequirements,
+    showLevel,
   } = tabColumns.shown;
   const statusColumns = tabColumns.shown.statusColumns as AttackPowerType[];
   const stanceBreak = tabColumns.shown.showStanceBreak ? stanceBreakOn : undefined;
   const stickyHead = useStickyHead();
   const { lines, rowCount, shownRowCount, rowLimit, showRows, onToggleGroup } = viewState.rows;
-  // Level and the reason for stopping only get columns when rows differ in them (otherwise the
-  // page above the table can say it once). All results count, not just the first rowLimit shown,
-  // so "Show more" never brings a column back, and the page above the table can make the same check
   const showAffinity = choiceColumns.affinity;
   const showUpgrade = choiceColumns.upgrade;
   const showAttack = choiceColumns.attack;
-  const { showLevel, showStoppedBy } = useMemo(() => {
-    const shared = sharedOutcome([...pinnedRows.map((row) => row.result), ...sorted]);
-    return { showLevel: shared.finalLevel == null, showStoppedBy: shared.reason == null };
-  }, [pinnedRows, sorted]);
   const statAttributes = useMemo(
     () => getStatColumns(pinnedRows, sorted, startAttributes),
     [pinnedRows, sorted, startAttributes],
@@ -1887,7 +1884,7 @@ function ResultsTable({
       showDamagePerStamina,
       showStancePerStamina,
       stanceBreak,
-      showPotential,
+      showTotal,
       showNoRespec,
       showDps,
       statAttributes,
@@ -1918,7 +1915,7 @@ function ResultsTable({
       showDamagePerStamina,
       showStancePerStamina,
       stanceBreak,
-      showPotential,
+      showTotal,
       showNoRespec,
       showDps,
       statAttributes,
@@ -2041,21 +2038,23 @@ function ResultsTable({
         {showAffinity && <TableCell rowSpan={headerRows}>Affinity</TableCell>}
         {showUpgrade && <TableCell rowSpan={headerRows}>Upgrade</TableCell>}
         {showAttack && <TableCell rowSpan={headerRows}>Attack</TableCell>}
-        <TableCell rowSpan={headerRows} align="right">
-          {showDps ? (
-            <Tooltip
-              title={
-                oneOffAttack
-                  ? `Damage per second${perSecondOver}, from its animations`
-                  : `Damage per second${perSecondOver} (a chain starts again after its last step), from its animations`
-              }
-            >
-              {sortLabel("total", "DPS", "desc")}
-            </Tooltip>
-          ) : (
-            sortLabel("total", headerLabel, "desc")
-          )}
-        </TableCell>
+        {showTotal && (
+          <TableCell rowSpan={headerRows} align="right">
+            {showDps ? (
+              <Tooltip
+                title={
+                  oneOffAttack
+                    ? `Damage per second${perSecondOver}, from its animations`
+                    : `Damage per second${perSecondOver} (a chain starts again after its last step), from its animations`
+                }
+              >
+                {sortLabel("total", "DPS", "desc")}
+              </Tooltip>
+            ) : (
+              sortLabel("total", headerLabel, "desc")
+            )}
+          </TableCell>
+        )}
         {showNoRespec && (
           <TableCell rowSpan={headerRows} align="right">
             <Tooltip title="The value at the end of the path that never lowers a stat (no respec), and what it loses against the best stats at that level">
@@ -2077,13 +2076,6 @@ function ResultsTable({
                 showDps ? "Damage/stamina/s" : "Damage/stamina",
                 "desc",
               )}
-            </Tooltip>
-          </TableCell>
-        )}
-        {showPotential && (
-          <TableCell rowSpan={headerRows} align="right">
-            <Tooltip title="How much of the weapon's potential the stats reach: 0% with each damage stat at the higher of the weapon's requirement and the class's base, 100% with 99 in each">
-              {sortLabel("potential", "Potential", "desc")}
             </Tooltip>
           </TableCell>
         )}

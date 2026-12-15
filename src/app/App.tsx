@@ -194,7 +194,6 @@ export default function App() {
     showDamagePerStamina: savedShowDamagePerStamina,
     showStancePerStamina: savedShowStancePerStamina,
     showStanceBreak: savedShowStanceBreak,
-    showPotential,
     showNoRespec,
     showDps: savedShowDps,
     tooltipTimings,
@@ -497,7 +496,6 @@ export default function App() {
     showStamina,
     showDamagePerStamina,
     showStancePerStamina,
-    showPotential,
   };
   const workerSortHidden = isSortHidden(sortColumns, () => showStatus);
   const workerTopN = useMemo(
@@ -1120,7 +1118,6 @@ export default function App() {
         showDamagePerStamina={savedShowDamagePerStamina}
         showStancePerStamina={savedShowStancePerStamina}
         showStanceBreak={savedShowStanceBreak}
-        showPotential={showPotential}
         showNoRespec={showNoRespec}
         showRequirements={showRequirements}
         onlyBuffable={onlyBuffable}
@@ -1609,7 +1606,6 @@ export default function App() {
                           showDamagePerStamina={showDamagePerStamina}
                           showStancePerStamina={showStancePerStamina}
                           stanceBreak={showStanceBreak ? enemyStance : undefined}
-                          showPotential={showPotential}
                           // (the path's values are damage, not DPS)
                           showNoRespec={showNoRespec && !showDps && choiceColumns.noRespec}
                           showDps={showDps}

@@ -794,7 +794,6 @@ function getSortByNames() {
     "stamina",
     "damagePerStamina",
     "stancePerStamina",
-    "potential",
     "repeatTime",
     ...[...statusTypes.values()].map(({ label }) => `status:${label}`),
     ...["scaling", "requirement"].flatMap((kind) =>

@@ -209,7 +209,7 @@ describe("sortResults", () => {
     expect(names(sortResults(results, "requirement:str", false))).toEqual(["b", "c", "a"]);
   });
 
-  it("puts the highest scaling, status, stance, and potential first", () => {
+  it("puts the highest scaling, status, and stance first", () => {
     const results = [
       result("a", { scaling: { dex: 0.5 }, statusBuildup: { 6: 40 }, attackStance: 20 }),
       result("b", { scaling: { dex: 0.9 }, potential: 0.5 }),
@@ -218,7 +218,6 @@ describe("sortResults", () => {
     expect(names(sortResults(results, "scaling:dex", false))).toEqual(["b", "a", "c"]);
     expect(names(sortResults(results, "status:6", false))).toEqual(["c", "a", "b"]);
     expect(names(sortResults(results, "stance", false))).toEqual(["c", "a", "b"]);
-    expect(names(sortResults(results, "potential", false))).toEqual(["c", "b", "a"]);
   });
 
   it("breaks ties by total", () => {

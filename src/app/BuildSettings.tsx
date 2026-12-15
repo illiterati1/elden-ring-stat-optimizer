@@ -57,7 +57,6 @@ interface Props {
   showDamagePerStamina: AppState["showDamagePerStamina"];
   showStancePerStamina: AppState["showStancePerStamina"];
   showStanceBreak: AppState["showStanceBreak"];
-  showPotential: AppState["showPotential"];
   showNoRespec: AppState["showNoRespec"];
   showRequirements: AppState["showRequirements"];
   onlyBuffable: AppState["onlyBuffable"];
@@ -383,7 +382,6 @@ function BuildSettings({
   showDamagePerStamina,
   showStancePerStamina,
   showStanceBreak,
-  showPotential,
   showNoRespec,
   showRequirements,
   onlyBuffable,
@@ -685,17 +683,6 @@ function BuildSettings({
                 size="small"
                 checked={showStanceBreak}
                 onChange={(evt) => onChange({ showStanceBreak: evt.currentTarget.checked })}
-              />
-            }
-          />
-          <FormControlLabel
-            label="Potential"
-            sx={{ mr: 0 }}
-            control={
-              <Checkbox
-                size="small"
-                checked={showPotential}
-                onChange={(evt) => onChange({ showPotential: evt.currentTarget.checked })}
               />
             }
           />

@@ -159,8 +159,6 @@ function getSortKey(result: BuildResult, sortBy: SortBy, perSecond: boolean) {
       return getDamagePerStamina(result, perSecond) ?? -Infinity;
     case "stancePerStamina":
       return getStancePerStamina(result, perSecond) ?? -Infinity;
-    case "potential":
-      return result.potential ?? -Infinity;
     // The soonest the attack repeats (or its chain ends) first
     case "repeatTime": {
       if (!result.attackStepTimes) return -Infinity;
@@ -234,7 +232,6 @@ type SortColumns = Pick<
   | "showStamina"
   | "showDamagePerStamina"
   | "showStancePerStamina"
-  | "showPotential"
 >;
 
 /**
@@ -250,7 +247,6 @@ export function isSortHidden(
     (sortBy === "stamina" && !shown.showStamina) ||
     (sortBy === "damagePerStamina" && !shown.showDamagePerStamina) ||
     (sortBy === "stancePerStamina" && !shown.showStancePerStamina) ||
-    (sortBy === "potential" && !shown.showPotential) ||
     (sortBy.startsWith("status:") && !statusShown(sortBy))
   );
 }

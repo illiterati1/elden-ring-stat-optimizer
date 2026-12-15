@@ -3,7 +3,7 @@ import type { SortBy } from "./useAppState.ts";
 
 /**
  * The table's optional columns, split into tabs so turning many on doesn't make the table too wide
- * to read. Weapon, the choice columns, the value, level and final stats are on every tab.
+ * to read. Weapon, the choice columns and final stats are on every tab.
  */
 export const tableTabs = [
   { id: "damage", label: "Damage" },
@@ -20,9 +20,10 @@ export const isTableTab = (value: unknown): value is TableTab =>
 
 /** The optional columns the settings turn on */
 export interface TabColumns {
+  /** The value column (total damage or DPS), always on */
+  showTotal: boolean;
   showHits: boolean;
   showNoRespec: boolean;
-  showPotential: boolean;
   showStance: boolean;
   showStancePerStamina: boolean;
   /** The To break column (the enemy's stance) is on */
@@ -32,22 +33,28 @@ export interface TabColumns {
   statusColumns: readonly AttackPowerType[];
   showScaling: boolean;
   showRequirements: boolean;
+  /** The final level column (on when rows differ in it) */
+  showLevel: boolean;
 }
 
-/** Each optional column's tab, and the sort it's the column of, if any */
+/**
+ * Each optional column's tab, and the sort it's the column of, if any. The value column has none:
+ * it's the default sort, so keeping it on every tab for its sort would keep it on every tab.
+ */
 const columnTabs: {
   [K in Exclude<keyof TabColumns, "statusColumns">]: [TableTab, (sortBy: SortBy) => boolean];
 } = {
+  showTotal: ["damage", () => false],
   showHits: ["damage", (sortBy) => sortBy === "repeatTime"],
   showNoRespec: ["damage", () => false],
-  showPotential: ["damage", (sortBy) => sortBy === "potential"],
   showStance: ["stance", (sortBy) => sortBy === "stance"],
-  showStancePerStamina: ["stance", (sortBy) => sortBy === "stancePerStamina"],
+  showStancePerStamina: ["stamina", (sortBy) => sortBy === "stancePerStamina"],
   showStanceBreak: ["stance", () => false],
   showStamina: ["stamina", (sortBy) => sortBy === "stamina"],
   showDamagePerStamina: ["stamina", (sortBy) => sortBy === "damagePerStamina"],
   showScaling: ["build", (sortBy) => sortBy.startsWith("scaling:")],
   showRequirements: ["build", (sortBy) => sortBy.startsWith("requirement:")],
+  showLevel: ["build", (sortBy) => sortBy === "level"],
 };
 
 /**

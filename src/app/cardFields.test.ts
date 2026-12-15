@@ -30,7 +30,6 @@ const noFields = {
   showDps: false,
   showNoRespec: false,
   showDamagePerStamina: false,
-  showPotential: false,
   showStance: false,
   showStancePerStamina: false,
   showStamina: false,
@@ -62,11 +61,9 @@ describe("getCardFields", () => {
         ...noFields,
         showStance: true,
         showStamina: true,
-        showPotential: true,
         statusTypes: [AttackPowerType.BLEED, AttackPowerType.FROST],
       }),
     ).toEqual([
-      { label: "Potential", value: "46%" },
       { label: "Stance", value: "31.5" },
       { label: "Stamina", value: "22" },
       { label: "Bleed", value: "120" },
@@ -75,7 +72,7 @@ describe("getCardFields", () => {
 
   it("skips values a result doesn't have", () => {
     const bare = { finalValue: 1 } as unknown as BuildResult;
-    expect(getCardFields(bare, { ...noFields, showStance: true, showPotential: true })).toEqual([]);
+    expect(getCardFields(bare, { ...noFields, showStance: true })).toEqual([]);
   });
 
   it("lists scaling and requirements by stat", () => {
@@ -93,7 +90,6 @@ describe("getSortOptions", () => {
     showDps: false,
     valueLabel: "Total damage",
     showDamagePerStamina: false,
-    showPotential: false,
     showHits: false,
     showStance: false,
     showStancePerStamina: false,
