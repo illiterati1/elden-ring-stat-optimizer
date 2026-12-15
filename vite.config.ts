@@ -44,6 +44,8 @@ export default defineConfig({
     setupFiles: ["test/setupEngine.ts"],
   },
   server: {
+    // Listen on all interfaces so other computers on the network can open the dev server
+    host: true,
     // File change notifications are unreliable on WSL, so poll for changes instead
     watch: { usePolling: true, interval: 300 },
   },
