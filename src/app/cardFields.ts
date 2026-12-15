@@ -110,6 +110,10 @@ export function getCardFields(
     if (value) fields.push({ label, value });
   };
   const { showDps } = options;
+  if (options.showStamina) {
+    const stamina = showDps ? result.attackStaminaPerSecond : result.attackStamina;
+    add(showDps ? "Stamina/s" : "Stamina", stamina != null ? formatStamina(stamina) : "");
+  }
   if (options.showDamagePerStamina) {
     add(
       showDps ? "Damage/stamina/s" : "Damage/stamina",
@@ -128,10 +132,6 @@ export function getCardFields(
   }
   if (options.stanceBreak != null) {
     add("To break", formatAttacksToBreak(getAttacksToBreak(enemyStance, result.attackStance)));
-  }
-  if (options.showStamina) {
-    const stamina = showDps ? result.attackStaminaPerSecond : result.attackStamina;
-    add(showDps ? "Stamina/s" : "Stamina", stamina != null ? formatStamina(stamina) : "");
   }
   for (const statusType of options.statusTypes) {
     const buildup = getResultStatus(result, showDps)[statusType];
@@ -187,6 +187,13 @@ export function getSortOptions(options: {
     { value: "name", label: "Weapon", defaultDirection: "asc" },
     { value: "total", label: showDps ? "DPS" : options.valueLabel, defaultDirection: "desc" },
   ];
+  if (options.showStamina) {
+    list.push({
+      value: "stamina",
+      label: showDps ? "Stamina/s" : "Stamina",
+      defaultDirection: "asc",
+    });
+  }
   if (options.showDamagePerStamina) {
     list.push({
       value: "damagePerStamina",
@@ -207,13 +214,6 @@ export function getSortOptions(options: {
       value: "stancePerStamina",
       label: showDps ? "Stance/stamina/s" : "Stance/stamina",
       defaultDirection: "desc",
-    });
-  }
-  if (options.showStamina) {
-    list.push({
-      value: "stamina",
-      label: showDps ? "Stamina/s" : "Stamina",
-      defaultDirection: "asc",
     });
   }
   for (const statusType of options.statusTypes) {

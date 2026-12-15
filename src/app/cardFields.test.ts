@@ -63,8 +63,8 @@ describe("getCardFields", () => {
         statusTypes: [AttackPowerType.BLEED, AttackPowerType.FROST],
       }),
     ).toEqual([
-      { label: "Stance", value: "31.5" },
       { label: "Stamina", value: "22" },
+      { label: "Stance", value: "31.5" },
       { label: "Bleed", value: "120" },
     ]);
   });

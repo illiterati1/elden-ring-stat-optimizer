@@ -1386,6 +1386,17 @@ const ResultRow = memo(function ResultRow({
               />
             </TableCell>
           )}
+          {showStamina && (
+            <TableCell align="right">
+              {showDps
+                ? result.attackStaminaPerSecond != null
+                  ? formatStamina(result.attackStaminaPerSecond)
+                  : ""
+                : result.attackStamina != null
+                ? formatStamina(result.attackStamina)
+                : ""}
+            </TableCell>
+          )}
           {showDamagePerStamina && (
             <TableCell align="right">
               {perStaminaCell(getDamagePerStamina(result, showDps), formatDamagePerStamina)}
@@ -1428,17 +1439,6 @@ const ResultRow = memo(function ResultRow({
           {stanceBreak != null && (
             <TableCell align="right">
               {formatAttacksToBreak(getAttacksToBreak(enemyStance ?? 0, result.attackStance))}
-            </TableCell>
-          )}
-          {showStamina && (
-            <TableCell align="right">
-              {showDps
-                ? result.attackStaminaPerSecond != null
-                  ? formatStamina(result.attackStaminaPerSecond)
-                  : ""
-                : result.attackStamina != null
-                ? formatStamina(result.attackStamina)
-                : ""}
             </TableCell>
           )}
           {statusColumns.map((statusType) => {
@@ -2035,6 +2035,19 @@ function ResultsTable({
             )}
           </TableCell>
         )}
+        {showStamina && (
+          <TableCell rowSpan={headerRows} align="right">
+            <Tooltip
+              title={
+                showDps
+                  ? `Stamina spent per second${perSecondOver} (not counting stamina recovery)`
+                  : "Stamina cost, weighted across a chain the same way as damage"
+              }
+            >
+              {sortLabel("stamina", showDps ? "Stamina/s" : "Stamina", "asc")}
+            </Tooltip>
+          </TableCell>
+        )}
         {showDamagePerStamina && (
           <TableCell rowSpan={headerRows} align="right">
             <Tooltip
@@ -2099,19 +2112,6 @@ function ResultsTable({
               }
             >
               <span>To break</span>
-            </Tooltip>
-          </TableCell>
-        )}
-        {showStamina && (
-          <TableCell rowSpan={headerRows} align="right">
-            <Tooltip
-              title={
-                showDps
-                  ? `Stamina spent per second${perSecondOver} (not counting stamina recovery)`
-                  : "Stamina cost, weighted across a chain the same way as damage"
-              }
-            >
-              {sortLabel("stamina", showDps ? "Stamina/s" : "Stamina", "asc")}
             </Tooltip>
           </TableCell>
         )}
