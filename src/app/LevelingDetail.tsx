@@ -21,7 +21,7 @@ import { colors } from "./theme.ts";
 
 const chartWidth = 520;
 const chartHeight = 80;
-/** The most steps a plan is shown in: longer paths merge their short runs */
+/** The most steps a plan is shown in: longer paths merge their shortest adjacent steps */
 const maxPlanSteps = 6;
 
 /**
@@ -49,21 +49,12 @@ function GainBars({
   const [active, setActive] = useState<number | null>(null);
   // The highlighted bar's slot, which the tooltip points at (in a portal, so the row can't clip it)
   const [anchor, setAnchor] = useState<SVGRectElement | null>(null);
-  const { max, cap } = getGainScale(gains);
-  const clipped = cap < max;
+  const { cap } = getGainScale(gains);
   const shown = gains.filter((gain) => !gain.pastStop);
-  const lastShown = shown[shown.length - 1];
   const stepEnds = new Set(steps.slice(0, -1).map((step) => step.endLevel));
   const slot = chartWidth / gains.length;
   const summary = summarizeGains(gains, steps);
   const description = `${label} gained per level${summary ? `: ${summary}` : ""}`;
-  const notes = [
-    max > 0 && `up to ${formatGain(max)}`,
-    clipped && `bars over ${formatGain(cap)} cut short`,
-    lastShown &&
-      lastShown.level < gains[gains.length - 1].level &&
-      `dimmer after level ${lastShown.level}, where leveling stops`,
-  ].filter(Boolean);
 
   const activeGain = active != null ? gains[active] : undefined;
   let activeStats = "";
@@ -90,7 +81,6 @@ function GainBars({
     <Box sx={{ flex: "0 1 520px", minWidth: 0, maxWidth: chartWidth }}>
       <Typography variant="body2" color="text.secondary" aria-hidden sx={{ mb: 0.5 }}>
         {label} gained per level{bestPerLevel && " with the best stats for each"}
-        {notes.length > 0 && ` (${notes.join("; ")})`}
       </Typography>
       <Box>
         <Popper
