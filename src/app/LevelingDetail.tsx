@@ -113,7 +113,7 @@ function GainBars({
         {label} gained per level{bestPerLevel && " with the best stats for each"}
         {potentials && ", line: potential"}
       </Typography>
-      <Box>
+      <Box sx={{ position: "relative" }}>
         <Popper
           open={!!activeGain && !!anchor}
           anchorEl={anchor}
@@ -239,6 +239,23 @@ function GainBars({
             vectorEffect="non-scaling-stroke"
           />
         </svg>
+        {/* Potential ticks at 25%, 50%, 75% and 100%, in pixels so the stretched SVG can't widen them */}
+        {potentials &&
+          [0.25, 0.5, 0.75, 1].map((fraction) => (
+            <Box
+              key={fraction}
+              aria-hidden
+              sx={{
+                position: "absolute",
+                right: 0,
+                top: chartHeight - fraction * (chartHeight - 1) - 0.5,
+                width: 6,
+                height: "1px",
+                backgroundColor: colors.border,
+                pointerEvents: "none",
+              }}
+            />
+          ))}
       </Box>
       <Box
         aria-hidden
