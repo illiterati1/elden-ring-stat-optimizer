@@ -32,6 +32,15 @@ export const colors = {
   textSecondary: "#a89c84",
 };
 
+/** A bar color per stat, for charts that show which stat a level raised */
+export const statColors = {
+  str: "#d9782d",
+  dex: "#3fae6a",
+  int: "#4a8fe7",
+  fai: "#e8d04a",
+  arc: "#c8405e",
+} as const;
+
 const typography: TypographyOptions = {
   fontFamily: `${fontFamily}, sans-serif`,
   h1: {

@@ -192,6 +192,23 @@ export function formatStatChanges(before: Attributes, after: Attributes) {
 }
 
 /**
+ * @returns the stat raised most between two allocations (the first in stat order on a tie), or null
+ * if none is raised
+ */
+export function getRaisedStat(before: Attributes, after: Attributes): Attribute | null {
+  let best: Attribute | null = null;
+  let bestPoints = 0;
+  for (const attribute of allAttributes) {
+    const points = after[attribute] - before[attribute];
+    if (points > bestPoints) {
+      best = attribute;
+      bestPoints = points;
+    }
+  }
+  return best;
+}
+
+/**
  * @returns the final stats as points added, e.g. "Level Dex +50 and Str +10.", biggest first, or
  * null if none are added
  */

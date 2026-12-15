@@ -1,7 +1,7 @@
 import { memo, useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Box, Popper, TableCell, TableRow, Typography } from "@mui/material";
 import { getAllocation } from "../engine/allocations.ts";
-import type { Attributes, BuildResult } from "../engine/types.ts";
+import { allAttributes, type Attributes, type BuildResult } from "../engine/types.ts";
 import { formatNoRespecGap, getAllocationAtLevel } from "./results.ts";
 import {
   formatAddedPoints,
@@ -12,12 +12,14 @@ import {
   getLevelGains,
   getPlanLines,
   getPlanSteps,
+  getRaisedStat,
   summarizeGains,
   type LevelGain,
   type PlanLine,
   type PlanStep,
 } from "./levelingPath.ts";
-import { colors } from "./theme.ts";
+import { colors, statColors } from "./theme.ts";
+import { getStatLabel } from "./uiUtils.ts";
 
 const chartWidth = 520;
 const chartHeight = 80;
@@ -25,7 +27,8 @@ const chartHeight = 80;
 const maxPlanSteps = 6;
 
 /**
- * Bars of the value gained at each level, so soft caps show as the bars shrinking. Bars past the
+ * Bars of the value gained at each level, so soft caps show as the bars shrinking. Each bar takes
+ * the color of the stat its level raises (the most-raised one when points move). Bars past the
  * stop level are dimmer, and the last bar of each plan step is brighter. Bars that tower over the
  * rest are cut short (see getGainScale). Hovering a bar, or moving along them with the arrow keys,
  * shows its level, gain and the stats raised.
@@ -55,6 +58,17 @@ function GainBars({
   const slot = chartWidth / gains.length;
   const summary = summarizeGains(gains, steps);
   const description = `${label} gained per level${summary ? `: ${summary}` : ""}`;
+
+  const raised = useMemo(
+    () =>
+      gains.map(({ level }) => {
+        const before = statsAt(level - 1);
+        const after = statsAt(level);
+        return before && after ? getRaisedStat(before, after) : null;
+      }),
+    [gains, statsAt],
+  );
+  const legend = allAttributes.filter((attribute) => raised.includes(attribute));
 
   const activeGain = active != null ? gains[active] : undefined;
   let activeStats = "";
@@ -156,7 +170,7 @@ function GainBars({
                   width={width}
                   y={chartHeight - height}
                   height={height}
-                  fill={colors.gold}
+                  fill={raised[i] ? statColors[raised[i]!] : colors.gold}
                   opacity={i === active ? 1 : pastStop ? 0.2 : stepEnds.has(level) ? 0.95 : 0.55}
                 />,
                 // A cut-short bar gets a gap near its top
@@ -187,6 +201,23 @@ function GainBars({
         sx={{ display: "flex", justifyContent: "space-between", color: "text.secondary" }}
       >
         <Typography variant="caption">Level {gains[0].level}</Typography>
+        {legend.length > 1 && (
+          <Box sx={{ display: "flex", gap: 1.25 }}>
+            {legend.map((attribute) => (
+              <Typography
+                key={attribute}
+                variant="caption"
+                sx={{ display: "flex", alignItems: "center", gap: 0.5 }}
+              >
+                <Box
+                  component="span"
+                  sx={{ width: 8, height: 8, borderRadius: "2px", bgcolor: statColors[attribute] }}
+                />
+                {getStatLabel(attribute).slice(0, 3)}
+              </Typography>
+            ))}
+          </Box>
+        )}
         <Typography variant="caption">{gains[gains.length - 1].level}</Typography>
       </Box>
     </Box>
