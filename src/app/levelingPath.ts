@@ -18,17 +18,21 @@ export interface PlanStep {
 }
 
 /**
- * Runs this short or shorter merge: consecutive ones become one step that raises their stats in
- * turn, so an alternating path doesn't become a step per level. A point or two at first; longer if
- * that leaves more steps than wanted.
+ * Runs this short or shorter always merge: consecutive ones become one step that raises their stats
+ * in turn, so a path that alternates a point or two at a time doesn't become a step per level
  */
-const shortRuns = [2, 4, 8, 16, Infinity];
+const shortRun = 2;
+
+/** @returns the number of levels a step spans */
+const stepLength = (step: PlanStep) => step.endLevel - step.startLevel + 1;
 
 /**
  * @param curve a no-respec path's allocations (each adding one point to the one before), from its
  * start level
  * @param stopLevel where leveling stops; points after it aren't planned
- * @param maxSteps the most steps wanted: runs up to longer lengths merge until there are no more
+ * @param maxSteps the most steps wanted: while there are more, the adjacent pair spanning the fewest
+ * levels merges (on a tie, the pair adding the fewest stats, then the earliest), so long runs stay
+ * their own steps
  * @returns the path compressed into steps: consecutive levels into the same stat merge, and runs of
  * short alternating runs merge into one step
  */
@@ -58,28 +62,48 @@ export function getPlanSteps(
     }
     previous = allocation;
   }
-  let steps: PlanStep[] = [];
-  for (const shortRun of shortRuns) {
-    steps = [];
-    let merging = false; // the last step is made of short runs
-    for (const run of runs) {
-      const short = run.endLevel - run.startLevel + 1 <= shortRun;
-      const step = steps[steps.length - 1];
-      if (short && step && merging) {
-        if (!step.attributes.includes(run.attribute)) step.attributes.push(run.attribute);
-        step.to[run.attribute] = run.to;
-        step.endLevel = run.endLevel;
-      } else {
-        steps.push({
-          attributes: [run.attribute],
-          to: { [run.attribute]: run.to },
-          startLevel: run.startLevel,
-          endLevel: run.endLevel,
-        });
-        merging = short;
+  const steps: PlanStep[] = [];
+  let merging = false; // the last step is made of short runs
+  for (const run of runs) {
+    const short = run.endLevel - run.startLevel + 1 <= shortRun;
+    const step = steps[steps.length - 1];
+    if (short && step && merging) {
+      if (!step.attributes.includes(run.attribute)) step.attributes.push(run.attribute);
+      step.to[run.attribute] = run.to;
+      step.endLevel = run.endLevel;
+    } else {
+      steps.push({
+        attributes: [run.attribute],
+        to: { [run.attribute]: run.to },
+        startLevel: run.startLevel,
+        endLevel: run.endLevel,
+      });
+      merging = short;
+    }
+  }
+  while (steps.length > Math.max(maxSteps, 1)) {
+    let best = 0;
+    let bestLength = Infinity;
+    let bestAdded = Infinity;
+    for (let i = 0; i + 1 < steps.length; i++) {
+      const length = stepLength(steps[i]) + stepLength(steps[i + 1]);
+      const added = steps[i + 1].attributes.filter((a) => !steps[i].attributes.includes(a)).length;
+      if (length < bestLength || (length === bestLength && added < bestAdded)) {
+        best = i;
+        bestLength = length;
+        bestAdded = added;
       }
     }
-    if (steps.length <= maxSteps) break;
+    const [first, second] = steps.splice(best, 2);
+    steps.splice(best, 0, {
+      attributes: [
+        ...first.attributes,
+        ...second.attributes.filter((a) => !first.attributes.includes(a)),
+      ],
+      to: { ...first.to, ...second.to },
+      startLevel: first.startLevel,
+      endLevel: second.endLevel,
+    });
   }
   return steps;
 }

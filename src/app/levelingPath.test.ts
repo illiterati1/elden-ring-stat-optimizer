@@ -67,8 +67,28 @@ describe("getPlanSteps", () => {
       { attributes: ["str", "dex"], to: { str: 20, dex: 32 }, startLevel: 33, endLevel: 52 },
       { attributes: ["arc"], to: { arc: 17 }, startLevel: 53, endLevel: 62 },
     ]);
-    // (with no way to get under the limit, everything merges)
     expect(getPlanSteps({ startLevel: 20, allocations }, 100, 1)).toHaveLength(1);
+  });
+
+  it("merges the shortest adjacent steps first, keeping long runs on a long path", () => {
+    // Runs too long to merge as alternation, with the shortest pair in the middle
+    const lengths = [20, 17, 20, 5, 6, 17, 20];
+    const allocations = path(lengths.flatMap((n, i) => repeat(i % 2 ? "str" : "dex", n)));
+    const steps = getPlanSteps({ startLevel: 1, allocations }, 713, 6);
+    expect(steps.map((step) => step.attributes)).toEqual([
+      ["dex"],
+      ["str"],
+      ["dex"],
+      ["str", "dex"],
+      ["str"],
+      ["dex"],
+    ]);
+    expect(steps[3]).toEqual({
+      attributes: ["str", "dex"],
+      to: { str: 32, dex: 56 },
+      startLevel: 59,
+      endLevel: 69,
+    });
   });
 
   it("stops at the stop level", () => {
