@@ -259,7 +259,7 @@ export function describePinSettings(
       always: true,
     },
     {
-      label: "Planned stats",
+      label: "Minimum stats",
       value: (s) =>
         allStats
           .filter((stat) => s.plannedStats[stat] != null)

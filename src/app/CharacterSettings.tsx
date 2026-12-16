@@ -85,7 +85,7 @@ function CharacterSettings({
 
       <Box display="flex" alignItems="center" justifyContent="space-between" mt={2} mb={0.5}>
         <Typography variant="subtitle2" color="text.secondary">
-          Planned stats — level {getCharacterLevel(plan)}
+          Minimum stats — level {getCharacterLevel(plan)}
         </Typography>
         <Button
           size="small"
@@ -95,9 +95,6 @@ function CharacterSettings({
           Reset
         </Button>
       </Box>
-      <Typography variant="body2" color="text.secondary" gutterBottom>
-        Stats to respec into or level towards before damage stats are optimized
-      </Typography>
       <Box display="grid" gridTemplateColumns="repeat(4, 1fr)" gap={1}>
         {allStats.map((stat) => (
           <NumberTextField
