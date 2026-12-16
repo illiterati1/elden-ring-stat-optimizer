@@ -1090,14 +1090,13 @@ fn hit_damage_by_type_splits_each_hit() {
     let mut checked = 0;
     for hit in result.attack_steps.as_ref().unwrap().iter().flatten() {
         let by_type = hit.damage_by_type.as_ref().expect("damage by type");
-        let mut floored = 0.0;
         let mut sum = 0.0;
         for (damage_type, &damage) in by_type.entries() {
             assert!(ALL_DAMAGE_TYPES.contains(&damage_type) && damage > 0.0);
-            floored += damage.floor();
             sum += damage;
         }
-        assert!(floored <= hit.damage && hit.damage <= sum + 1e-6, "{floored} {} {sum}", hit.damage);
+        // (the hit's damage is the types' sum, rounded down once)
+        assert_eq!((sum + 1e-9).floor(), hit.damage, "{by_type:?}");
         checked += 1;
     }
     assert!(checked > 0);
@@ -1133,8 +1132,7 @@ fn hit_damage_by_type_includes_buff_only_types() {
     for hit in result.attack_steps.as_ref().unwrap().iter().flatten() {
         let by_type = hit.damage_by_type.as_ref().expect("damage by type");
         assert!(by_type.0[FIRE].is_some_and(|d| d > 0.0), "{by_type:?}");
-        let floored: f64 = by_type.entries().map(|(_, &d)| d.floor()).sum();
         let sum: f64 = by_type.entries().map(|(_, &d)| d).sum();
-        assert!(floored <= hit.damage && hit.damage <= sum + 1e-6, "{floored} {} {sum}", hit.damage);
+        assert_eq!((sum + 1e-9).floor(), hit.damage, "{by_type:?}");
     }
 }

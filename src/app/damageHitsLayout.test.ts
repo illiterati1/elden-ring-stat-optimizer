@@ -50,7 +50,7 @@ describe("getDamageHitsLayout", () => {
       [hitRow(390, { [AttackPowerType.PHYSICAL]: 301.7, [AttackPowerType.FIRE]: 88.9 })],
       "damage",
     );
-    expect(hitCells[0]).toEqual({ cells: ["301", "88"], total: "390" });
+    expect(hitCells[0]).toEqual({ cells: ["301", "88"] });
   });
 
   it("adds hit-only types after the breakdown's, with empty AR cells and a Buff row", () => {
@@ -86,7 +86,7 @@ describe("getDamageHitsLayout", () => {
 
   it("gives null cells for a row without a hit", () => {
     const l = getDamageHitsLayout([phys, fire], [hitRow(undefined)], "damage");
-    expect(l.hitCells[0]).toEqual({ cells: [null, null], total: null });
+    expect(l.hitCells[0]).toEqual({ cells: [null, null] });
   });
 
   it("never makes status types columns", () => {

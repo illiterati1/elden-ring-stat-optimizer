@@ -294,7 +294,3 @@ export const statusTypes = new Map<AttackPowerType, { label: string; icon: strin
   [AttackPowerType.DEATH_BLIGHT, { label: "Death Blight", icon: deathBlightStatusIcon }],
 ]);
 
-/** Rounds a damage or attack power value down, as the game's menu does (allowing for float error) */
-export function formatFloor(value: number) {
-  return Math.floor(value + 1e-9).toString();
-}

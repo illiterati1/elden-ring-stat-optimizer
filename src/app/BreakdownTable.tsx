@@ -2,7 +2,8 @@ import { memo } from "react";
 import { Box, Table, TableBody, TableCell, TableHead, TableRow } from "@mui/material";
 import { allAttributes, type BreakdownRow } from "../engine/types.ts";
 import { getStatLabel } from "./uiUtils.ts";
-import { damageTypeIcons, damageTypeLabels, formatFloor } from "./uiUtils.ts";
+import { damageTypeIcons, damageTypeLabels } from "./uiUtils.ts";
+import { formatValue } from "./hitsText.ts";
 
 interface Props {
   rows: BreakdownRow[];
@@ -11,7 +12,7 @@ interface Props {
   pointLabel: string;
 }
 
-const format = formatFloor;
+const format = formatValue;
 
 const cellSx = { color: "inherit", px: 1, py: 0.25, borderBottomColor: "divider" };
 

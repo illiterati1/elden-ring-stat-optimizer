@@ -49,7 +49,8 @@ import { statusSortBy } from "./useAppState.ts";
 import { getTabColumns, tableTabs, type TableTab } from "./tableTabs.ts";
 import type { RowParts } from "./rowColumns.ts";
 import BreakdownTable from "./BreakdownTable.tsx";
-import DamageHitsTable, {
+import DamageHitsTable from "./DamageHitsTable.tsx";
+import {
   HitDetailCells,
   HitDetailHeadCells,
   HitFooterRows,
@@ -61,7 +62,7 @@ import DamageHitsTable, {
   formatHitDamage,
   hitCellSx,
   hitLabelCellSx,
-} from "./DamageHitsTable.tsx";
+} from "./hitCells.tsx";
 import Details, { tooltipCueSx, tooltipCueUnderline } from "./Details.tsx";
 import type { AppState, SortBy, TooltipTimings, UpdateAppState } from "./useAppState.ts";
 import LazyTooltip from "./LazyTooltip.tsx";
@@ -899,7 +900,12 @@ function valueDetails(
   { breakdown = true }: { breakdown?: boolean } = {},
 ) {
   return (
-    (result.breakdown.length > 0 || valueNotes.length > 0 || !!result.activeBuffs) && (
+    ((breakdown && result.breakdown.length > 0) ||
+      valueNotes.length > 0 ||
+      !!result.activeBuffs ||
+      !!result.hpDamage ||
+      !!result.uncountedHpDamage ||
+      !!result.menuAttackPower) && (
       <>
         {valueNotes.map((note) => (
           <Box key={note} sx={{ maxWidth: 360, px: 1, mb: 1 }}>
@@ -1033,7 +1039,7 @@ function DetailTables({
         Hits: {result.attackStepsText}
       </Typography>
       <DamageHitsTable
-        result={result}
+        result={result.skillRequirementsUnmet ? { ...result, breakdown: [] } : result}
         timings={tooltipTimings}
         skill={skill}
         notes={[hitsNote, showDps && oneOffAttack && oneOffNote].filter(

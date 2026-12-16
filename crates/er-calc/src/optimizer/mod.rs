@@ -681,7 +681,11 @@ pub fn get_hit_damage_by_type(
     let damage_options = DamageOptions::from_options(&options);
     let combine = needs_combining(&terms, &options);
     for damage_type in ALL_DAMAGE_TYPES {
-        let type_terms: Vec<Term> = terms.iter().filter(|term| term.damage_type == damage_type).cloned().collect();
+        let type_terms: Vec<Term> = terms
+            .iter()
+            .filter(|term| term.damage_type == damage_type)
+            .cloned()
+            .collect();
         if type_terms.is_empty() {
             continue;
         }
@@ -2492,7 +2496,10 @@ fn find_path(
         })
         .collect();
     let read = |attributes: &Attributes| -> Vec<usize> {
-        dimensions.iter().map(|&attribute| attributes.get(attribute) as usize).collect()
+        dimensions
+            .iter()
+            .map(|&attribute| attributes.get(attribute) as usize)
+            .collect()
     };
     let start = read(&allocations[0]);
     let end = read(&allocations[end_index]);
@@ -2549,9 +2556,12 @@ fn find_path(
         from -= 1;
     }
     run_points.reverse();
-    let run = path::FinalRun { from, points: &run_points, values: &values[from..=end_index] };
-    let (points, point_values) =
-        path::find_spliced_path(&start, &end, &stops, Some(&run), values, &mut evaluate);
+    let run = path::FinalRun {
+        from,
+        points: &run_points,
+        values: &values[from..=end_index],
+    };
+    let (points, point_values) = path::find_spliced_path(&start, &end, &stops, Some(&run), values, &mut evaluate);
     if points.len() > values.len() {
         return Err(CalcError(format!(
             "A no-respec path of {} allocations is longer than its curve's {}",
@@ -2570,7 +2580,10 @@ fn find_path(
         }
         path_allocations.push(attributes);
     }
-    Ok(NoRespecPath { values: path_values, allocations: pack_allocations(&path_allocations)? })
+    Ok(NoRespecPath {
+        values: path_values,
+        allocations: pack_allocations(&path_allocations)?,
+    })
 }
 
 /// One damage type's contribution to the objective, split into base attack and the bonus from

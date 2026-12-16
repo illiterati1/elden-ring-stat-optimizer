@@ -5,7 +5,8 @@ import {
   type BreakdownRow,
 } from "../engine/types.ts";
 import type { HitRow } from "./hitRows.ts";
-import { formatFloor, getStatLabel } from "./uiUtils.ts";
+import { formatValue } from "./hitsText.ts";
+import { getStatLabel } from "./uiUtils.ts";
 
 export interface DamageHitsLayout {
   columns: { damageType: AttackPowerType; penalized: boolean; maximized: boolean }[];
@@ -14,7 +15,7 @@ export interface DamageHitsLayout {
   arRows: { label: string; cells: (string | null)[]; total: string | null }[];
 
   /** One per hit row, each type's damage floored on its own (null if the row has no hit) */
-  hitCells: { cells: (string | null)[]; total: string | null }[];
+  hitCells: { cells: (string | null)[] }[];
 }
 
 /**
@@ -59,8 +60,8 @@ export function getDamageHitsLayout(
   const arRows: DamageHitsLayout["arRows"] = [
     {
       label: "Base",
-      cells: cellsFor((row) => (row.flatOnly ? null : formatFloor(row.base))),
-      total: damageRows.length ? formatFloor(sum((row) => row.base)) : null,
+      cells: cellsFor((row) => (row.flatOnly ? null : formatValue(row.base))),
+      total: damageRows.length ? formatValue(sum((row) => row.base)) : null,
     },
   ];
   for (const attribute of allAttributes) {
@@ -69,35 +70,30 @@ export function getDamageHitsLayout(
       label: getStatLabel(attribute).slice(0, 3),
       cells: cellsFor((row) => {
         const bonus = row.attributes[attribute];
-        return bonus ? `+${formatFloor(bonus)}` : null;
+        return bonus ? `+${formatValue(bonus)}` : null;
       }),
-      total: `+${formatFloor(sum((row) => row.attributes[attribute]))}`,
+      total: `+${formatValue(sum((row) => row.attributes[attribute]))}`,
     });
   }
   if (damageRows.some((row) => row.buff)) {
     arRows.push({
       label: "Buff",
-      cells: cellsFor((row) => (row.buff ? `+${formatFloor(row.buff)}` : null)),
-      total: `+${formatFloor(sum((row) => row.buff))}`,
+      cells: cellsFor((row) => (row.buff ? `+${formatValue(row.buff)}` : null)),
+      total: `+${formatValue(sum((row) => row.buff))}`,
     });
   }
   arRows.push({
     label: spellScaling ? "Scaling" : "AR",
-    cells: cellsFor((row) => (row.flatOnly && !row.buff ? null : formatFloor(row.total))),
-    total: damageRows.length ? formatFloor(sum((row) => row.total)) : null,
+    cells: cellsFor((row) => (row.flatOnly && !row.buff ? null : formatValue(row.total))),
+    total: damageRows.length ? formatValue(sum((row) => row.total)) : null,
   });
 
-  const hitCells = hitRows.map(({ hit }) =>
-    hit
-      ? {
-          cells: types.map((type) => {
-            const value = hit.damageByType?.[type];
-            return value != null ? formatFloor(value) : null;
-          }),
-          total: formatFloor(hit.damage),
-        }
-      : { cells: types.map(() => null), total: null },
-  );
+  const hitCells = hitRows.map(({ hit }) => ({
+    cells: types.map((type) => {
+      const value = hit?.damageByType?.[type];
+      return value != null ? formatValue(value) : null;
+    }),
+  }));
 
   return { columns, arRows, hitCells };
 }
