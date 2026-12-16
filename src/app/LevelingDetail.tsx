@@ -84,13 +84,16 @@ function GainBars({
   const activeGain = active != null ? gains[active] : undefined;
   const activeStats = activeGain ? statsAt(activeGain.level) : null;
   const activePotential = active != null ? potentials?.[active] : null;
-  // The potential line through the bars' centers, broken where a value is missing
+  // The potential line through the bars' centers, broken where a value is missing, and carried
+  // flat out to the chart's edges from the first and last bars
   const potentialPath = potentials
     ?.map((potential, i) => {
       if (potential == null) return "";
       const y = chartHeight - Math.min(Math.max(potential, 0), 1) * (chartHeight - 1);
       const command = i > 0 && potentials[i - 1] != null ? "L" : "M";
-      return `${command}${(i + 0.5) * slot},${y}`;
+      const start = i === 0 ? `M0,${y}L` : command;
+      const end = i === potentials.length - 1 ? `L${chartWidth},${y}` : "";
+      return `${start}${(i + 0.5) * slot},${y}${end}`;
     })
     .join("");
   const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
