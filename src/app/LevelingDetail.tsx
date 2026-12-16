@@ -1,4 +1,11 @@
-import { memo, useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
+import {
+  memo,
+  useMemo,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import { Box, Popper, TableCell, TableRow, Typography } from "@mui/material";
 import { getAllocation } from "../engine/allocations.ts";
 import {
@@ -285,6 +292,7 @@ const LevelingDetail = memo(function LevelingDetail({
   showDps,
   fastMode,
   valueLabel,
+  children,
 }: {
   result: BuildResult;
   /** The columns of the table row it fills (not used as a block) */
@@ -302,6 +310,8 @@ const LevelingDetail = memo(function LevelingDetail({
   fastMode: boolean;
   /** What the values are, e.g. "Total damage" */
   valueLabel: string;
+  /** More details after the leveling path, e.g. the damage and hits tables */
+  children?: ReactNode;
 }) {
   const detail = useMemo(() => {
     const { curve, finalLevel } = result;
@@ -325,7 +335,9 @@ const LevelingDetail = memo(function LevelingDetail({
         notes: [
           pathGains.length === 0 && "No levels to spend.",
           gap &&
-            `${valueLabel} lost at level ${finalLevel} by never respeccing: ${Math.round(bestValue! - result.finalValue)}, against the best stats at that level${bestStats ? ` (${bestStats})` : ""}.`,
+            `${valueLabel} lost at level ${finalLevel} by never respeccing: ${Math.round(
+              bestValue! - result.finalValue,
+            )}, against the best stats at that level${bestStats ? ` (${bestStats})` : ""}.`,
           dpsNote,
         ].filter((note): note is string => !!note),
         gains: pathGains,
@@ -409,6 +421,7 @@ const LevelingDetail = memo(function LevelingDetail({
           potentials={detail.potentials}
         />
       )}
+      {children}
     </Box>
   );
   if (block) {

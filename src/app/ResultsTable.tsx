@@ -1136,6 +1136,56 @@ function NoRespecGap({ result }: { result: BuildResult }) {
   );
 }
 
+/** A value's notes on it */
+function getValueNotes(result: BuildResult, showDps: boolean, oneOffAttack: boolean) {
+  return [result.attackNote, result.buffNote, showDps && oneOffAttack && oneOffDpsNote]
+    .filter((note): note is string => !!note)
+    .map((note) => (note.endsWith(".") ? note : `${note}.`));
+}
+
+/** A value's details: its notes, damage breakdown and buffs (false if there's nothing to show) */
+function valueDetails(result: BuildResult, valueNotes: string[], pointLabel: string) {
+  return (
+    (result.breakdown.length > 0 || valueNotes.length > 0 || !!result.activeBuffs) && (
+      <>
+        {valueNotes.map((note) => (
+          <Box key={note} sx={{ maxWidth: 360, px: 1, mb: 1 }}>
+            {note}
+          </Box>
+        ))}
+        {result.hpDamage && (
+          <Box sx={{ maxWidth: 360, px: 1, mb: 1 }}>
+            Includes {formatValue(result.hpDamage.damage)} {result.hpDamage.label.toLowerCase()}{" "}
+            damage, a percentage of the enemy&apos;s max HP, which stats don&apos;t change.
+          </Box>
+        )}
+        {result.uncountedHpDamage && (
+          <Box sx={{ maxWidth: 360, px: 1, mb: 1 }}>
+            {result.uncountedHpDamage.label} isn&apos;t counted: it does{" "}
+            {result.uncountedHpDamage.rate * 100}% of the enemy&apos;s max HP
+            {result.uncountedHpDamage.flat ? ` plus ${result.uncountedHpDamage.flat}` : ""}{" "}
+            {result.uncountedHpDamage.ticks} times after each hit. Enter the enemy&apos;s HP in the
+            enemy defenses, or pick an enemy, to include it.
+          </Box>
+        )}
+        {result.breakdown.length > 0 && (
+          <BreakdownTable rows={result.breakdown} pointLabel={pointLabel} />
+        )}
+        {result.activeBuffs && (
+          <Box sx={{ maxWidth: 360, px: 1, mt: 1 }}>Buffs: {result.activeBuffs.join("; ")}</Box>
+        )}
+        {result.menuAttackPower && (
+          <Box sx={{ maxWidth: 360, px: 1, mt: 1 }}>
+            This is the attack power the game&apos;s menu shows, which uses the catalyst&apos;s own
+            scaling, but its melee attacks scale like regular weapons (Strength and Dexterity), so
+            it&apos;s misleading. Choose the R1 chain attack to see its actual melee damage.
+          </Box>
+        )}
+      </>
+    )
+  );
+}
+
 export function ResultValue({
   result,
   name,
@@ -1152,9 +1202,7 @@ export function ResultValue({
   oneOffAttack: boolean;
 }) {
   // Notes on the value, shown above its breakdown
-  const valueNotes = [result.attackNote, result.buffNote, showDps && oneOffAttack && oneOffDpsNote]
-    .filter((note): note is string => !!note)
-    .map((note) => (note.endsWith(".") ? note : `${note}.`));
+  const valueNotes = getValueNotes(result, showDps, oneOffAttack);
   return (
     <>
       {result.skillRequirementsUnmet ? (
@@ -1169,51 +1217,7 @@ export function ResultValue({
           )}
           <Details
             title={`${name}: ${valueLabel}`}
-            content={
-              (result.breakdown.length > 0 || valueNotes.length > 0 || !!result.activeBuffs) && (
-                <>
-                  {valueNotes.map((note) => (
-                    <Box key={note} sx={{ maxWidth: 360, px: 1, mb: 1 }}>
-                      {note}
-                    </Box>
-                  ))}
-                  {result.hpDamage && (
-                    <Box sx={{ maxWidth: 360, px: 1, mb: 1 }}>
-                      Includes {formatValue(result.hpDamage.damage)}{" "}
-                      {result.hpDamage.label.toLowerCase()} damage, a percentage of the enemy&apos;s
-                      max HP, which stats don&apos;t change.
-                    </Box>
-                  )}
-                  {result.uncountedHpDamage && (
-                    <Box sx={{ maxWidth: 360, px: 1, mb: 1 }}>
-                      {result.uncountedHpDamage.label} isn&apos;t counted: it does{" "}
-                      {result.uncountedHpDamage.rate * 100}% of the enemy&apos;s max HP
-                      {result.uncountedHpDamage.flat
-                        ? ` plus ${result.uncountedHpDamage.flat}`
-                        : ""}{" "}
-                      {result.uncountedHpDamage.ticks} times after each hit. Enter the enemy&apos;s
-                      HP in the enemy defenses, or pick an enemy, to include it.
-                    </Box>
-                  )}
-                  {result.breakdown.length > 0 && (
-                    <BreakdownTable rows={result.breakdown} pointLabel={pointLabel} />
-                  )}
-                  {result.activeBuffs && (
-                    <Box sx={{ maxWidth: 360, px: 1, mt: 1 }}>
-                      Buffs: {result.activeBuffs.join("; ")}
-                    </Box>
-                  )}
-                  {result.menuAttackPower && (
-                    <Box sx={{ maxWidth: 360, px: 1, mt: 1 }}>
-                      This is the attack power the game&apos;s menu shows, which uses the
-                      catalyst&apos;s own scaling, but its melee attacks scale like regular weapons
-                      (Strength and Dexterity), so it&apos;s misleading. Choose the R1 chain attack
-                      to see its actual melee damage.
-                    </Box>
-                  )}
-                </>
-              )
-            }
+            content={valueDetails(result, valueNotes, pointLabel)}
           >
             {showDps
               ? result.attackDps != null
@@ -1226,6 +1230,61 @@ export function ResultValue({
           </Details>
           {!showDps && <NoRespecGap result={result} />}
         </>
+      )}
+    </>
+  );
+}
+
+// The table hides its own head (a sticky copy shows instead), which would hide these tables' heads
+const detailTableSx = {
+  flex: "0 1 auto",
+  minWidth: 0,
+  overflowX: "auto",
+  "& .MuiTableHead-root": { visibility: "visible" },
+} as const;
+
+/** A row's damage breakdown and hits tables, shown in its expanded section after the leveling path */
+function DetailTables({
+  result,
+  attack,
+  pointLabel,
+  showDps,
+}: {
+  result: BuildResult;
+  attack: RowAttack;
+  pointLabel: string;
+  showDps: boolean;
+}) {
+  const { skill, oneOffAttack, hitsNote, tooltipTimings } = attack;
+  const damage =
+    !result.skillRequirementsUnmet &&
+    valueDetails(result, getValueNotes(result, showDps, oneOffAttack), pointLabel);
+  return (
+    <>
+      {damage && (
+        <Box sx={detailTableSx}>
+          <Typography variant="subtitle2" sx={{ px: 1, mb: 0.5 }}>
+            Damage
+          </Typography>
+          {damage}
+        </Box>
+      )}
+      {result.attackStepsText != null && (
+        <Box sx={detailTableSx}>
+          <Typography variant="subtitle2" sx={{ px: 1, mb: 0.5 }}>
+            Hits: {result.attackStepsText}
+          </Typography>
+          <AttackHitsTable
+            result={result}
+            stepTimes={result.attackStepTimes}
+            repeatFrom={result.attackRepeatFrom}
+            timings={tooltipTimings}
+            skill={skill}
+            notes={[hitsNote, showDps && oneOffAttack && oneOffNote].filter(
+              (note): note is string => !!note,
+            )}
+          />
+        </Box>
       )}
     </>
   );
@@ -1902,7 +1961,12 @@ function ResultsTable({
   );
   const columnCount = getColumnCount(rowOptions);
   /** @param frozen a frozen pin's settings, which its result was worked out with */
-  const levelingDetail = (result: BuildResult, key: string, frozen?: FrozenPin) =>
+  const levelingDetail = (
+    result: BuildResult,
+    key: string,
+    attack: RowAttack,
+    frozen?: FrozenPin,
+  ) =>
     expandedKeys.has(key) &&
     result.applicable && (
       <LevelingDetail
@@ -1913,7 +1977,9 @@ function ResultsTable({
         showDps={showDps}
         fastMode={frozen ? !!frozen.settings.fastMode : chartDisabled}
         valueLabel={headerLabel}
-      />
+      >
+        <DetailTables result={result} attack={attack} pointLabel={pointLabel} showDps={showDps} />
+      </LevelingDetail>
     );
 
   // Columns for each attribute, grouped: final stats, then scaling and requirements if shown
@@ -2252,7 +2318,7 @@ function ResultsTable({
                 assumePlanStats={pinned.assumePlanStats}
                 options={rowOptions}
               />,
-              levelingDetail(pinned.result, `pin:${pinned.pin.id}`, pinned.pin.frozen),
+              levelingDetail(pinned.result, `pin:${pinned.pin.id}`, pinned, pinned.pin.frozen),
             ])}
             {lines.flatMap((line) => {
               if (line.kind === "more") {
@@ -2273,12 +2339,14 @@ function ResultsTable({
               const key = result.row?.id ?? result.weaponName;
               // A live pin's row is the pin's line, so it's checked with the pin
               const chartKey = pin && !pin.frozen ? getPinChartKey(pin) : key;
-              const { skill, oneOffAttack, hitsNote, tooltipTimings } = rowAttacks.get(result)!;
+              const attack = rowAttacks.get(result)!;
+              const { skill, oneOffAttack, hitsNote, tooltipTimings } = attack;
+              const name = result.row?.name ?? result.weaponName;
               return [
                 <ResultRow
                   key={key}
                   result={result}
-                  name={result.row?.name ?? result.weaponName}
+                  name={name}
                   parts={rowParts.get(result)}
                   chartKey={chartKey}
                   charted={chartWeapons.includes(chartKey)}
@@ -2306,7 +2374,7 @@ function ResultsTable({
                   assumePlanStats={assumeSources && assumePlanStats}
                   options={rowOptions}
                 />,
-                levelingDetail(result, key),
+                levelingDetail(result, key, attack),
               ];
             })}
           </TableBody>
