@@ -1035,9 +1035,6 @@ function DetailTables({
     valueDetails(result, valueNotes, pointLabel, { breakdown: false });
   return (
     <Box sx={detailTableSx}>
-      <Typography variant="subtitle2" sx={{ px: 1, mb: 0.5 }}>
-        Hits: {result.attackStepsText}
-      </Typography>
       <DamageHitsTable
         result={result.skillRequirementsUnmet ? { ...result, breakdown: [] } : result}
         timings={tooltipTimings}
