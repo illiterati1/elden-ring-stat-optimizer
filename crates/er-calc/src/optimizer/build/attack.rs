@@ -361,6 +361,9 @@ pub type CriticalEffects = IndexMap<String, Option<CriticalEffect>>;
 #[serde(rename_all = "camelCase")]
 pub struct AttackResultHit {
     pub damage: f64,
+    /// The hit's unrounded damage of each damage type that has any, only when requested
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub damage_by_type: Option<ByType<f64>>,
     pub stance: f64,
     pub status: StatusBuildup,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1011,6 +1014,7 @@ pub fn get_attack_steps(
     attack: &AttackData,
     attack_power: &ByType<f64>,
     get_hit_damage_for: &dyn Fn(usize, usize) -> f64,
+    get_hit_damage_by_type: Option<&dyn Fn(usize, usize) -> ByType<f64>>,
     enemy_hp: Option<f64>,
     hit_status_of: HitStatusOf,
     stance_damage_rate: f64,
@@ -1043,6 +1047,7 @@ pub fn get_attack_steps(
                     });
                     AttackResultHit {
                         damage: get_hit_damage_for(step_index, hit_index),
+                        damage_by_type: get_hit_damage_by_type.map(|f| f(step_index, hit_index)),
                         tick: ticked.then_some(true),
                         tick_interval: hit.tick_interval.filter(|&i| ticked && i > 0.0),
                         tick_duration: hit.tick_duration.filter(|&d| ticked && truthy(d)),

@@ -21,7 +21,7 @@ use super::defense::{ByPhysicalType, Defenses};
 use super::limits::{apply_limits, LimitReason, Limits, PotentialRange};
 use super::runes::{get_cumulative_level_up_costs, MAX_CHARACTER_LEVEL};
 use super::{
-    evaluate_objective, get_attack_scaling, get_breakdown, get_effective_attributes, get_hit_damage, AttackHit,
+    evaluate_objective, get_attack_scaling, get_breakdown, get_effective_attributes, get_hit_damage, get_hit_damage_with, AttackHit,
     BreakdownRow, Objective, OptimizationCurve, OptimizeOptions, ScalingSource, MAX_ATTRIBUTE_VALUE,
 };
 use crate::attack_power::{AttackPowerType, ByType, ALL_DAMAGE_TYPES, ALL_STATUS_TYPES};
@@ -160,6 +160,9 @@ pub struct BuildRequest<W = Weapon> {
     pub fast: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fixed_attributes: Option<bool>,
+    /// Also give each hit's damage by type (AttackResultHit damageByType)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub damage_by_type: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dps_curve: Option<bool>,
     /// The result's stats and value are the no-respec path's end (curve.path), if it has one
@@ -213,6 +216,7 @@ impl<W> BuildRequest<W> {
             buffs,
             fast,
             fixed_attributes,
+            damage_by_type,
             dps_curve,
             no_respec,
             unavailable_reason,
@@ -262,6 +266,7 @@ impl<W> BuildRequest<W> {
             buffs,
             fast,
             fixed_attributes,
+            damage_by_type,
             dps_curve,
             no_respec,
             unavailable_reason,
@@ -1358,11 +1363,31 @@ pub fn optimize_build(request: &BuildRequest, requested_find_curve: CurveFinder)
         }
         Ok(total)
     };
+    // Each hit's unrounded damage of each damage type that has any (the types floor on their own)
+    let hit_damage_by_type = |step: usize, hit: usize| -> ByType<f64> {
+        let mut by_type = ByType::default();
+        if let Some(unit_hits) = &unit_hits {
+            for damage_type in ALL_DAMAGE_TYPES {
+                let damage = get_hit_damage_with(
+                    &options,
+                    Objective::DamageType(damage_type),
+                    &unit_hits[step][hit],
+                    &final_attributes,
+                )
+                .unwrap_or(0.0);
+                if damage > 0.0 {
+                    by_type.0[damage_type] = Some(damage);
+                }
+            }
+        }
+        by_type
+    };
     let attack_steps = match (&result_attack, &final_hit_damages) {
         (Some(result_attack), Some(damages)) => Some(get_attack_steps(
             result_attack,
             &attack_power,
             &|step, hit| damages[step][hit],
+            is(request.damage_by_type).then_some(&hit_damage_by_type as &dyn Fn(usize, usize) -> ByType<f64>),
             request.enemy_hp,
             &*hit_status_of,
             stance_damage_rate,

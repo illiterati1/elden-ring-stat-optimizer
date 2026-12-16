@@ -145,7 +145,17 @@ describe("the optimizer's worker", () => {
         expect(result.attackSteps).toBeUndefined();
         expect(result.attackStepsText).toBe(attackSteps && formatAttackSteps(attackSteps));
         expect(result.attackHitCount).toBe(attackSteps?.flat().length);
-        expect(getAttackSteps(result)).toEqual(attackSteps);
+        // (the page's also have each hit's damage by type, which the worker's don't)
+        const { attackSteps: withTypes } = optimizeBuildNamed({
+          ...requests[i],
+          attributes: result.attributes,
+          fixedAttributes: true,
+          damageByType: true,
+          dpsCurve: false,
+        });
+        expect(getAttackSteps(result)).toEqual(withTypes);
+        expect((withTypes ?? []).flat().every((hit) => hit.damageByType)).toBe(true);
+        expect((attackSteps ?? []).flat().some((hit) => hit.damageByType)).toBe(false);
         // (once worked out, kept)
         expect(getAttackSteps(result)).toBe(getAttackSteps(result));
       });

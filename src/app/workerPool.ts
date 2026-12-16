@@ -106,6 +106,7 @@ export function getAttackSteps(result: BuildResult) {
       ...request,
       attributes: result.attributes,
       fixedAttributes: true,
+      damageByType: true,
       dpsCurve: false,
     });
     resultSteps.set(result, attackSteps);

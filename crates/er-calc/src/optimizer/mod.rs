@@ -644,11 +644,21 @@ fn get_hit_groups(
 
 /// The damage of one hit with the given leveled attributes, including its flat attack
 pub fn get_hit_damage(options: &OptimizeOptions, hit: &AttackHit, leveled: &Attributes) -> Result<f64, CalcError> {
+    get_hit_damage_with(options, Objective::TotalAttack, hit, leveled)
+}
+
+/// [`get_hit_damage`] for another objective (a damage type's damage, say)
+pub fn get_hit_damage_with(
+    options: &OptimizeOptions,
+    objective: Objective,
+    hit: &AttackHit,
+    leveled: &Attributes,
+) -> Result<f64, CalcError> {
     let hit = AttackHit {
         weight: 1.0,
         ..hit.clone()
     };
-    let options = options.with_hits(Objective::TotalAttack, Some(vec![hit]));
+    let options = options.with_hits(objective, Some(vec![hit]));
     Ok(evaluate_objective(&options, leveled)?.unwrap_or(0.0))
 }
 

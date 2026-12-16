@@ -449,6 +449,7 @@ fn build_request(weapon: &Weapon, objective: Objective, limits: Limits) -> Build
         buffs: None,
         fast: None,
         fixed_attributes: None,
+        damage_by_type: None,
         dps_curve: None,
         no_respec: None,
         unavailable_reason: None,
@@ -1067,4 +1068,45 @@ fn match_the_starting_levels_in_the_game_data() {
     for (name, level) in levels {
         assert_eq!(get_character_level(&name.stats()), level, "{name:?}");
     }
+}
+
+// The hits' damage by type is worked out only when the request asks
+#[test]
+fn hit_damage_by_type_splits_each_hit() {
+    let weapon = weapon("Fire Longsword");
+    let attack = get_attack_data(game_data(), &weapon, "R1", false, 0.5, false, None).unwrap();
+    let mut request = build_request(&weapon, Objective::TotalAttack, no_limits());
+    request.attack = Some(attack);
+    request.defenses = Some(defenses());
+    request.fixed_attributes = Some(true);
+
+    let result = optimize_build(&request, &mut |options| optimize_attributes(options)).unwrap();
+    for hit in result.attack_steps.iter().flatten().flatten() {
+        assert!(hit.damage_by_type.is_none());
+    }
+
+    request.damage_by_type = Some(true);
+    let result = optimize_build(&request, &mut |options| optimize_attributes(options)).unwrap();
+    let mut checked = 0;
+    for hit in result.attack_steps.as_ref().unwrap().iter().flatten() {
+        let by_type = hit.damage_by_type.as_ref().expect("damage by type");
+        let mut floored = 0.0;
+        let mut sum = 0.0;
+        for (damage_type, &damage) in by_type.entries() {
+            assert!(ALL_DAMAGE_TYPES.contains(&damage_type) && damage > 0.0);
+            floored += damage.floor();
+            sum += damage;
+        }
+        assert!(floored <= hit.damage && hit.damage <= sum + 1e-6, "{floored} {} {sum}", hit.damage);
+        checked += 1;
+    }
+    assert!(checked > 0);
+    let types: Vec<_> = result.attack_steps.unwrap()[0][0]
+        .damage_by_type
+        .as_ref()
+        .unwrap()
+        .entries()
+        .map(|(t, _)| t)
+        .collect();
+    assert_eq!(types, vec![PHYSICAL, FIRE]);
 }

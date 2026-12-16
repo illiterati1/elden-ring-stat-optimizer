@@ -855,6 +855,7 @@ impl WeaponRequestContext<'_> {
                 buffs: Some(buffs),
                 fast: Some(self.fast_mode),
                 fixed_attributes: None,
+                damage_by_type: None,
                 dps_curve: None,
                 no_respec: self.no_respec.then_some(true),
                 unavailable_reason: reason,

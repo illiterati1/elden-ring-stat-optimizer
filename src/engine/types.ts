@@ -449,6 +449,8 @@ export interface WeaponRequest {
    * stats.
    */
   fixedAttributes?: boolean;
+  /** Also give each hit's damage by type (AttackResultHit damageByType) */
+  damageByType?: boolean;
   /** Also give the chosen attack's damage per second at every level (ValueCurve dps), for the chart */
   dpsCurve?: boolean;
   /** The result's stats and value are the no-respec path's end (curve.path), if it has one */
@@ -875,6 +877,8 @@ export interface SkillUpkeep {
 /** One hit of an attack with the final stats */
 export interface AttackResultHit {
   damage: number;
+  /** Unrounded damage of each damage type that has any; only if the request set damageByType */
+  damageByType?: Partial<Record<AttackPowerType, number>>;
   stance: number;
   status: Partial<Record<AttackPowerType, number>>;
   /** Unset for hits with no physical damage, e.g. a magic projectile */
