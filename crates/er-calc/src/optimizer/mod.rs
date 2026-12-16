@@ -644,22 +644,57 @@ fn get_hit_groups(
 
 /// The damage of one hit with the given leveled attributes, including its flat attack
 pub fn get_hit_damage(options: &OptimizeOptions, hit: &AttackHit, leveled: &Attributes) -> Result<f64, CalcError> {
-    get_hit_damage_with(options, Objective::TotalAttack, hit, leveled)
-}
-
-/// [`get_hit_damage`] for another objective (a damage type's damage, say)
-pub fn get_hit_damage_with(
-    options: &OptimizeOptions,
-    objective: Objective,
-    hit: &AttackHit,
-    leveled: &Attributes,
-) -> Result<f64, CalcError> {
     let hit = AttackHit {
         weight: 1.0,
         ..hit.clone()
     };
-    let options = options.with_hits(objective, Some(vec![hit]));
+    let options = options.with_hits(Objective::TotalAttack, Some(vec![hit]));
     Ok(evaluate_objective(&options, leveled)?.unwrap_or(0.0))
+}
+
+/// One hit's unrounded damage of each damage type that has any, from every term of that type that
+/// the total counts (weapon, flat attack and buffs, even for types the weapon itself lacks)
+pub fn get_hit_damage_by_type(
+    options: &OptimizeOptions,
+    hit: &AttackHit,
+    leveled: &Attributes,
+) -> Result<ByType<f64>, CalcError> {
+    let hit = AttackHit {
+        weight: 1.0,
+        ..hit.clone()
+    };
+    let options = options.with_hits(Objective::TotalAttack, Some(vec![hit]));
+    let mut result = ByType::default();
+    let Some(terms) = get_term_groups(&options, true)?.and_then(|groups| groups.into_iter().next()) else {
+        return Ok(result);
+    };
+    // (like the total, an attack that needs the requirements does nothing while any is unmet)
+    if options.needs_requirements() {
+        let effective = get_effective_attributes(leveled, &options.bonus_attributes);
+        if !get_attack(&options, &options.weapon, effective, false, None)?
+            .ineffective_attributes
+            .is_empty()
+        {
+            return Ok(result);
+        }
+    }
+    let damage_options = DamageOptions::from_options(&options);
+    let combine = needs_combining(&terms, &options);
+    for damage_type in ALL_DAMAGE_TYPES {
+        let type_terms: Vec<Term> = terms.iter().filter(|term| term.damage_type == damage_type).cloned().collect();
+        if type_terms.is_empty() {
+            continue;
+        }
+        let attack_powers = type_terms
+            .iter()
+            .map(|term| get_term_attack_power(&options, term, leveled))
+            .collect::<Result<Vec<_>, _>>()?;
+        let damage = get_terms_damage(&type_terms, &attack_powers, &damage_options, combine);
+        if damage > 0.0 {
+            result.0[damage_type] = Some(damage);
+        }
+    }
+    Ok(result)
 }
 
 /// Terms for hits' flat attack: each hit's flat attack of each damage type is like a weapon base

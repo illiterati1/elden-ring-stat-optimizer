@@ -21,7 +21,7 @@ use super::defense::{ByPhysicalType, Defenses};
 use super::limits::{apply_limits, LimitReason, Limits, PotentialRange};
 use super::runes::{get_cumulative_level_up_costs, MAX_CHARACTER_LEVEL};
 use super::{
-    evaluate_objective, get_attack_scaling, get_breakdown, get_effective_attributes, get_hit_damage, get_hit_damage_with, AttackHit,
+    evaluate_objective, get_attack_scaling, get_breakdown, get_effective_attributes, get_hit_damage, get_hit_damage_by_type, AttackHit,
     BreakdownRow, Objective, OptimizationCurve, OptimizeOptions, ScalingSource, MAX_ATTRIBUTE_VALUE,
 };
 use crate::attack_power::{AttackPowerType, ByType, ALL_DAMAGE_TYPES, ALL_STATUS_TYPES};
@@ -1365,22 +1365,11 @@ pub fn optimize_build(request: &BuildRequest, requested_find_curve: CurveFinder)
     };
     // Each hit's unrounded damage of each damage type that has any (the types floor on their own)
     let hit_damage_by_type = |step: usize, hit: usize| -> ByType<f64> {
-        let mut by_type = ByType::default();
-        if let Some(unit_hits) = &unit_hits {
-            for damage_type in ALL_DAMAGE_TYPES {
-                let damage = get_hit_damage_with(
-                    &options,
-                    Objective::DamageType(damage_type),
-                    &unit_hits[step][hit],
-                    &final_attributes,
-                )
-                .unwrap_or(0.0);
-                if damage > 0.0 {
-                    by_type.0[damage_type] = Some(damage);
-                }
-            }
+        match &unit_hits {
+            Some(unit_hits) => get_hit_damage_by_type(&options, &unit_hits[step][hit], &final_attributes)
+                .unwrap_or_default(),
+            None => ByType::default(),
         }
-        by_type
     };
     let attack_steps = match (&result_attack, &final_hit_damages) {
         (Some(result_attack), Some(damages)) => Some(get_attack_steps(

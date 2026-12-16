@@ -1110,3 +1110,31 @@ fn hit_damage_by_type_splits_each_hit() {
         .collect();
     assert_eq!(types, vec![PHYSICAL, FIRE]);
 }
+
+// Types that only a buff or flat attack deals are in the split too
+#[test]
+fn hit_damage_by_type_includes_buff_only_types() {
+    let weapon = weapon("Uchigatana");
+    let attack = get_attack_data(game_data(), &weapon, "R1", false, 0.5, false, None).unwrap();
+    let mut request = build_request(&weapon, Objective::TotalAttack, no_limits());
+    request.attack = Some(attack);
+    request.defenses = Some(defenses());
+    request.fixed_attributes = Some(true);
+    request.damage_by_type = Some(true);
+    // (a flat fire attack, like a grease's)
+    let mut flat = vec![None; 12];
+    flat[FIRE] = Some(85.0);
+    request.buffs = Some(vec![er_calc::optimizer::build::buffs::BuffEffect {
+        flat: Some(flat),
+        ..Default::default()
+    }]);
+
+    let result = optimize_build(&request, &mut |options| optimize_attributes(options)).unwrap();
+    for hit in result.attack_steps.as_ref().unwrap().iter().flatten() {
+        let by_type = hit.damage_by_type.as_ref().expect("damage by type");
+        assert!(by_type.0[FIRE].is_some_and(|d| d > 0.0), "{by_type:?}");
+        let floored: f64 = by_type.entries().map(|(_, &d)| d.floor()).sum();
+        let sum: f64 = by_type.entries().map(|(_, &d)| d).sum();
+        assert!(floored <= hit.damage && hit.damage <= sum + 1e-6, "{floored} {} {sum}", hit.damage);
+    }
+}
