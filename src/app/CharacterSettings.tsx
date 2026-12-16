@@ -85,7 +85,7 @@ function CharacterSettings({
 
       <Box display="flex" alignItems="center" justifyContent="space-between" mt={2} mb={0.5}>
         <Typography variant="subtitle2" color="text.secondary">
-          Minimum stats — level {getCharacterLevel(plan)}
+          Minimum stats
         </Typography>
         <Button
           size="small"
