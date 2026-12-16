@@ -50,6 +50,7 @@ function GainBars({
   bestPerLevel,
   statsAt,
   potentials,
+  fill = false,
 }: {
   gains: readonly LevelGain[];
   steps: readonly PlanStep[];
@@ -61,6 +62,8 @@ function GainBars({
   statsAt: (level: number) => Attributes | null;
   /** The potential at each bar's level (1 = 100%), drawn as a line on its own 0-100% scale */
   potentials?: readonly (number | null)[];
+  /** Stretches to its column's width (the hits table's), at least its usual width */
+  fill?: boolean;
 }) {
   const [active, setActive] = useState<number | null>(null);
   // The highlighted bar's slot, which the tooltip points at (in a portal, so the row can't clip it)
@@ -118,7 +121,13 @@ function GainBars({
   };
 
   return (
-    <Box sx={{ flex: "0 1 520px", minWidth: 0, maxWidth: chartWidth }}>
+    <Box
+      sx={
+        fill
+          ? { minWidth: `min(${chartWidth}px, 100%)` }
+          : { flex: "0 1 520px", minWidth: 0, maxWidth: chartWidth }
+      }
+    >
       <Typography variant="body2" color="text.secondary" aria-hidden sx={{ mb: 0.5 }}>
         {label} gained per level{bestPerLevel && " with the best stats for each"}
         {potentials && ", line: potential"}
@@ -390,9 +399,9 @@ const LevelingDetail = memo(function LevelingDetail({
               left: 16,
               // The table's visible width (it's a size container), less the cell's padding
               width: "min(1100px, calc(100cqw - 32px))",
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "flex-start",
+              // One column as wide as the hits table, so the graph matches its width
+              display: "grid",
+              gridTemplateColumns: "fit-content(100%)",
               gap: 3,
             }
       }
@@ -419,6 +428,7 @@ const LevelingDetail = memo(function LevelingDetail({
           bestPerLevel={detail.bestPerLevel}
           statsAt={detail.statsAt}
           potentials={detail.potentials}
+          fill={!block}
         />
       )}
       {children}
