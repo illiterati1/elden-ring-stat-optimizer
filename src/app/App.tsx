@@ -1401,13 +1401,8 @@ export default function App() {
             Enter your current stats and the weapons you're considering to see where your next
             levels should go. Patch 1.17.2.
           </Typography>
-          <InfoButton label="About the levels and attack names">
+          <InfoButton label="About the attack names">
             <Typography variant="body2">
-              Levels build on each other: along the path, stats only rise, so you never need to
-              respec. Where a level&apos;s best allocation differs, the total shows how much the
-              path loses (e.g. &minus;0.3%), and the expanded row gives the best stats.
-            </Typography>
-            <Typography variant="body2" sx={{ mt: 1 }}>
               For mouse &amp; keyboard players: R1 is light attack, R2 is heavy attack, L1 is left
               hand or powerstance attack, and L2 is weapon skill.
             </Typography>
