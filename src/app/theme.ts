@@ -44,6 +44,18 @@ export const statColors = {
   arc: "#b02848",
 } as const;
 
+/**
+ * A color per damage type, for the hits timeline's stacked bars (by AttackPowerType: physical,
+ * magic, fire, lightning, holy). Physical and holy are kept apart by lightness, as are the yellows.
+ */
+export const damageTypeColors: Readonly<Record<number, string>> = {
+  0: "#9a9488",
+  1: "#5b8fe0",
+  2: "#e0703a",
+  3: "#e8cf3a",
+  4: "#f6efd9",
+};
+
 /** statColors as text on tooltips: Arc's bar crimson is too dark to read (2.6:1), so lightened to 5.2:1 */
 export const statTextColors = { ...statColors, arc: "#e8607c" } as const;
 

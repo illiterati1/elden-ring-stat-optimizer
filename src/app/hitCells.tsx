@@ -171,17 +171,42 @@ export function HitDetailCells({ info, row }: { info: HitRowsInfo; row: HitRow }
   );
 }
 
+/** When step 1 (or the loop) starts, if it's after the press and timings are shown */
+export function getOpeningText({ opening, loop, show }: HitRowsInfo) {
+  if (opening == null || !(show.hitTimes || show.nextChain)) return null;
+  return `${loop ? "Loop starts" : "Step 1 starts (after the stance)"} at ${formatSeconds(
+    opening,
+  )}`;
+}
+
 /** The row saying when step 1 (or the loop) starts, shown above the hits */
 export function OpeningRow({ info, topBorder }: { info: HitRowsInfo; topBorder?: boolean }) {
-  const { opening, loop, show } = info;
-  if (opening == null || !(show.hitTimes || show.nextChain)) return null;
+  const text = getOpeningText(info);
+  if (text == null) return null;
   return (
     <TableRow sx={topBorder ? dividerRowSx : undefined}>
       <TableCell sx={hitCellSx} colSpan={99}>
-        {loop ? "Loop starts" : "Step 1 starts (after the stance)"} at {formatSeconds(opening)}
+        {text}
       </TableCell>
     </TableRow>
   );
+}
+
+/** When the chain ends or repeats, if that timing is shown */
+export function getChainEndText(
+  { chainTime, recastTime, loop, show }: HitRowsInfo,
+  stepTimes: StepTimes[] | undefined,
+  repeatFrom: number | undefined,
+  skill: boolean,
+) {
+  if (!show.nextChain) return null;
+  return stepTimes?.[stepTimes.length - 1]?.cutShort
+    ? `${stepTimes.length > 1 ? "Chain over" : "Over"} at ${formatSeconds(chainTime!)}`
+    : repeatFrom
+    ? `Back to step ${repeatFrom + 1} at ${formatSeconds(chainTime!)}`
+    : loop
+    ? `Next pass at ${formatSeconds(chainTime!)}`
+    : `Same ${skill ? "skill" : "attack"} at ${formatSeconds(recastTime ?? chainTime!)}`;
 }
 
 /** The rows under the hits: when the chain ends or repeats, and the attack's notes */
@@ -198,19 +223,13 @@ export function HitFooterRows({
   skill: boolean;
   notes: string[];
 }) {
-  const { chainTime, recastTime, loop, show } = info;
+  const end = getChainEndText(info, stepTimes, repeatFrom, skill);
   return (
     <>
-      {show.nextChain && (
+      {end != null && (
         <TableRow>
           <TableCell sx={hitCellSx} colSpan={99}>
-            {stepTimes?.[stepTimes.length - 1]?.cutShort
-              ? `${stepTimes.length > 1 ? "Chain over" : "Over"} at ${formatSeconds(chainTime!)}`
-              : repeatFrom
-              ? `Back to step ${repeatFrom + 1} at ${formatSeconds(chainTime!)}`
-              : loop
-              ? `Next pass at ${formatSeconds(chainTime!)}`
-              : `Same ${skill ? "skill" : "attack"} at ${formatSeconds(recastTime ?? chainTime!)}`}
+            {end}
           </TableCell>
         </TableRow>
       )}

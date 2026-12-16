@@ -1,4 +1,14 @@
-import { Box, Table, TableBody, TableCell, TableHead, TableRow } from "@mui/material";
+import {
+  Box,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from "@mui/material";
 import type { BuildResult } from "../engine/types.ts";
 import { getDamageHitsLayout } from "./damageHitsLayout.ts";
 import {
@@ -12,11 +22,15 @@ import {
   PhysicalHead,
   dividerRowSx,
   formatHitDamage,
+  getChainEndText,
   getHitDetailColumnCount,
   hitCellSx,
   hitLabelCellSx,
 } from "./hitCells.tsx";
 import { getHitRows, type HitTimings } from "./hitRows.ts";
+import HitsTimeline, { canShowTimeline } from "./HitsTimeline.tsx";
+import type { HitsView } from "./useAppState.ts";
+import { damageTypeColors } from "./theme.ts";
 import { damageTypeIcons, damageTypeLabels } from "./uiUtils.ts";
 
 const typeTooltip =
@@ -31,16 +45,110 @@ export default function DamageHitsTable({
   skill,
   notes,
   pointLabel,
+  view = "table",
+  onViewChange,
 }: {
   result: BuildResult;
   timings: HitTimings;
   skill: boolean;
   notes: string[];
   pointLabel: string;
+  /** The hits as table rows, or on a timeline under the attack power rows */
+  view?: HitsView;
+  /** Shows a toggle between the views, where the hits can go on a timeline */
+  onViewChange?: (view: HitsView) => void;
 }) {
   const info = getHitRows(result, result.attackStepTimes, timings);
   const { rows, show } = info;
   const { columns, arRows, hitCells } = getDamageHitsLayout(result.breakdown, rows, pointLabel);
+  const timelineShown = canShowTimeline(info) && !!result.attackStepTimes;
+  const toggle = onViewChange && timelineShown && (
+    <ToggleButtonGroup
+      size="small"
+      exclusive
+      value={view}
+      onChange={(_, value: HitsView | null) => value && onViewChange(value)}
+      aria-label="Hits shown as"
+      sx={{ mb: 1, "& .MuiToggleButton-root": { py: 0.25, px: 1.25, textTransform: "none" } }}
+    >
+      <ToggleButton value="table">Table</ToggleButton>
+      <ToggleButton value="timeline">Timeline</ToggleButton>
+    </ToggleButtonGroup>
+  );
+  if (view === "timeline" && timelineShown) {
+    const mutedCell = { ...hitCellSx, color: "text.secondary" };
+    return (
+      <Box>
+        {toggle}
+        {arRows.length > 0 && (
+          <Table size="small" sx={{ width: "auto", mb: 1.5 }}>
+            <TableHead>
+              <TableRow>
+                <TableCell sx={hitLabelCellSx}></TableCell>
+                {columns.map(({ damageType, penalized, maximized }) => (
+                  <TableCell
+                    key={damageType}
+                    sx={{
+                      ...hitCellSx,
+                      color: penalized ? "error.light" : maximized ? "primary.main" : "inherit",
+                    }}
+                    align="right"
+                    title={penalized ? "Requirements not met: base reduced by 40%" : undefined}
+                  >
+                    <Box display="flex" alignItems="center" justifyContent="flex-end" gap={0.5}>
+                      <Box
+                        component="span"
+                        sx={{
+                          width: 9,
+                          height: 9,
+                          backgroundColor: damageTypeColors[damageType],
+                          flexShrink: 0,
+                        }}
+                      />
+                      {damageTypeLabels.get(damageType)}
+                    </Box>
+                  </TableCell>
+                ))}
+                <TableCell sx={hitCellSx} align="right">
+                  Total
+                </TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {arRows.map(({ label, cells, total }) => (
+                <TableRow key={label}>
+                  <TableCell sx={mutedCell}>{label}</TableCell>
+                  {cells.map((cell, i) => (
+                    <TableCell
+                      key={columns[i].damageType}
+                      sx={{ ...mutedCell, ...(columns[i].penalized && { color: "error.light" }) }}
+                      align="right"
+                    >
+                      {cell ?? "–"}
+                    </TableCell>
+                  ))}
+                  <TableCell sx={mutedCell} align="right">
+                    {total ?? "–"}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        <HitsTimeline
+          info={info}
+          stepTimes={result.attackStepTimes!}
+          types={columns.map(({ damageType }) => damageType)}
+          endLabel={getChainEndText(info, result.attackStepTimes, result.attackRepeatFrom, skill)}
+        />
+        {notes.map((note) => (
+          <Typography key={note} variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            {note}
+          </Typography>
+        ))}
+      </Box>
+    );
+  }
   const showKind = show.kind;
   // Cells of the hit-only columns, empty in the attack power rows
   const hitOnlyCount = 1 + (showKind ? 1 : 0) + getHitDetailColumnCount(info);
@@ -49,7 +157,7 @@ export default function DamageHitsTable({
   ));
   const muted = { ...hitCellSx, color: "text.secondary" };
   const hasOpening = info.opening != null && (show.hitTimes || show.nextChain);
-  return (
+  const table = (
     <Table size="small">
       <TableHead>
         <TableRow>
@@ -138,5 +246,13 @@ export default function DamageHitsTable({
         />
       </TableBody>
     </Table>
+  );
+  return toggle ? (
+    <Box>
+      {toggle}
+      {table}
+    </Box>
+  ) : (
+    table
   );
 }

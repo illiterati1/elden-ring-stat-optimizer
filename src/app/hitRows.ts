@@ -133,6 +133,8 @@ export function getHitRows(
   const hpDamageLabel = rows.find(({ hit }) => hit?.hpDamage)?.hit!.hpDamage!.label;
   return {
     rows,
+    /** When each step starts, as for the rows' times (undefined once a step's length isn't known) */
+    stepStarts,
     opening,
     loop,
     chainTime,

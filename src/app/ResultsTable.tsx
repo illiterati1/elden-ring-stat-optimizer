@@ -64,7 +64,7 @@ import {
   hitLabelCellSx,
 } from "./hitCells.tsx";
 import Details, { tooltipCueSx, tooltipCueUnderline } from "./Details.tsx";
-import type { AppState, SortBy, TooltipTimings, UpdateAppState } from "./useAppState.ts";
+import type { AppState, HitsView, SortBy, TooltipTimings, UpdateAppState } from "./useAppState.ts";
 import LazyTooltip from "./LazyTooltip.tsx";
 import { maxSeries } from "./ValueChart.tsx";
 import { getPinChartKey, type FrozenPin, type Pin, type PinSettingLine } from "./pins.ts";
@@ -277,6 +277,8 @@ export interface ResultsTableProps {
   groupBy: GroupBy;
   /** The tab of optional columns picked (the table's; cards show every field) */
   tableTab: TableTab;
+  /** Whether rows' expanded hits show as a table or a timeline */
+  hitsView: HitsView;
   /**
    * Assumes a row's final stats for every other row, or stops assuming them if they're the row's
    * already (key: a table row's result key, or "pin:" and a pinned row's pin ID)
@@ -1008,11 +1010,15 @@ function DetailTables({
   attack,
   pointLabel,
   showDps,
+  hitsView,
+  onHitsViewChange,
 }: {
   result: BuildResult;
   attack: RowAttack;
   pointLabel: string;
   showDps: boolean;
+  hitsView: HitsView;
+  onHitsViewChange: (view: HitsView) => void;
 }) {
   const { skill, oneOffAttack, hitsNote, tooltipTimings } = attack;
   const valueNotes = getValueNotes(result, showDps, oneOffAttack);
@@ -1043,6 +1049,8 @@ function DetailTables({
           (note): note is string => !!note,
         )}
         pointLabel={pointLabel}
+        view={hitsView}
+        onViewChange={onHitsViewChange}
       />
       {rest && <Box sx={{ mt: 1 }}>{rest}</Box>}
     </Box>
@@ -1543,6 +1551,7 @@ function ResultsTable({
   reverse,
   groupBy,
   tableTab,
+  hitsView,
   onAssumeStats,
   onChange,
   viewState,
@@ -1737,7 +1746,14 @@ function ResultsTable({
         fastMode={frozen ? !!frozen.settings.fastMode : chartDisabled}
         valueLabel={headerLabel}
       >
-        <DetailTables result={result} attack={attack} pointLabel={pointLabel} showDps={showDps} />
+        <DetailTables
+          result={result}
+          attack={attack}
+          pointLabel={pointLabel}
+          showDps={showDps}
+          hitsView={hitsView}
+          onHitsViewChange={(view) => onChange({ hitsView: view })}
+        />
       </LevelingDetail>
     );
 

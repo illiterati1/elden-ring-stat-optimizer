@@ -196,6 +196,7 @@ export default function App() {
     sortBy,
     groupBy: savedGroupBy,
     tableTab,
+    hitsView,
     resultsView: savedResultsView,
     compareAxes,
     reverse,
@@ -1579,6 +1580,7 @@ export default function App() {
                           rowParts={rowParts}
                           choiceColumns={choiceColumns}
                           tableTab={tableTab}
+                          hitsView={hitsView}
                           sortBy={sortBy}
                           reverse={reverse}
                           groupBy={groupBy}

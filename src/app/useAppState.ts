@@ -1,4 +1,6 @@
 import { isTableTab, type TableTab } from "./tableTabs.ts";
+
+export type HitsView = "table" | "timeline";
 import { useEffect, useState } from "react";
 import { noteSettingsChange } from "./pickerChange.ts";
 import {
@@ -152,6 +154,8 @@ export interface AppState {
   readonly groupBy: GroupBy;
   /** The table's tab of optional columns (a view setting, like groupBy) */
   readonly tableTab: TableTab;
+  /** Whether a row's expanded hits show as a table or a timeline (a view setting, like groupBy) */
+  readonly hitsView: HitsView;
   /** Whether the results show as the table or as compare grids (a view setting, like groupBy) */
   readonly resultsView: ResultsView;
   /** The choices the compare grids' rows and columns are, where the rows vary in them */
@@ -304,6 +308,7 @@ export const defaultAppState: AppState = {
   sortBy: "total",
   groupBy: "none",
   tableTab: "damage",
+  hitsView: "table",
   resultsView: "table",
   compareAxes: { rows: "weapon", columns: "affinity" },
   chartWeapons: [],
@@ -570,6 +575,7 @@ export function parseStoredAppState(json: string | null): AppState {
       sortBy: isSortBy(stored.sortBy) ? stored.sortBy : defaultAppState.sortBy,
       groupBy: isGroupBy(stored.groupBy) ? stored.groupBy : defaultAppState.groupBy,
       tableTab: isTableTab(stored.tableTab) ? stored.tableTab : defaultAppState.tableTab,
+      hitsView: stored.hitsView === "timeline" ? "timeline" : "table",
       resultsView: isResultsView(stored.resultsView)
         ? stored.resultsView
         : defaultAppState.resultsView,
