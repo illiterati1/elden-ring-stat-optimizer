@@ -1403,10 +1403,9 @@ export default function App() {
           </Typography>
           <InfoButton label="About the levels and attack names">
             <Typography variant="body2">
-              The best allocation at each level is found separately, so levels don&apos;t
-              necessarily build on each other: one more level can move points between stats rather
-              than just adding one. A level can also have several allocations with the same best
-              value, of which only one is shown.
+              Levels build on each other: along the path, stats only rise, so you never need to
+              respec. Where a level&apos;s best allocation differs, the total shows how much the
+              path loses (e.g. &minus;0.3%), and the expanded row gives the best stats.
             </Typography>
             <Typography variant="body2" sx={{ mt: 1 }}>
               For mouse &amp; keyboard players: R1 is light attack, R2 is heavy attack, L1 is left
