@@ -27,13 +27,33 @@ import type { WeaponFilters } from "../app/weaponFilters.ts";
 
 let started: Promise<void> | undefined;
 let dataLoaded = false;
+let compiled: Promise<WebAssembly.Module> | undefined;
+
+/**
+ * The WASM file, fetched and compiled once for the page and its workers (see workerPool.ts), which
+ * would otherwise each fetch it
+ * @throws (rejects) if it can't be fetched or compiled; a later call tries again
+ */
+export function compileEngine(): Promise<WebAssembly.Module> {
+  compiled ??= fetch(wasmUrl).then((res) => {
+    if (!res.ok) throw new Error(`${wasmUrl}: ${res.status} ${res.statusText}`);
+    // (streaming needs the WASM MIME type, which a dev server may not send)
+    return res.headers.get("Content-Type") === "application/wasm"
+      ? WebAssembly.compileStreaming(res)
+      : res.arrayBuffer().then((bytes) => WebAssembly.compile(bytes));
+  });
+  compiled.catch(() => (compiled = undefined));
+  return compiled;
+}
 
 /**
  * Starts the WASM (once), fetching its file
  * @throws (rejects) if it can't be fetched or instantiated; a later call tries again
  */
 export function initEngine(): Promise<void> {
-  started ??= wasm.default({ module_or_path: wasmUrl }).then(() => {});
+  started ??= compileEngine()
+    .then((module) => wasm.default({ module_or_path: module }))
+    .then(() => {});
   started.catch(() => (started = undefined));
   return started;
 }

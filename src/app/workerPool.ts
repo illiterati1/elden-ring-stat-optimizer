@@ -3,10 +3,12 @@ import type { AttackResultHit, BuildRequest, BuildResult } from "../engine/types
 import type {
   DpsCurveRequest,
   DpsCurveResponse,
+  EngineFilesMessage,
   WorkerRequest,
   WorkerResponse,
 } from "../optimizer/worker.ts";
 import { sortResults } from "./results.ts";
+import { fetchGameData } from "./gameDataUrl.ts";
 import type { SortBy } from "./useAppState.ts";
 
 /** Only the first results by a sort column are wanted, as the table sorts them */
@@ -45,8 +47,21 @@ export interface OptimizerWorker {
  * (The name "rust" tells the worker it's the page's, which runs the Rust engine like the MCP
  * server's.)
  */
-const createWebWorker = (): OptimizerWorker =>
-  new Worker(new URL("../optimizer/worker.ts", import.meta.url), { type: "module", name: "rust" });
+function createWebWorker(): OptimizerWorker {
+  const worker = new Worker(new URL("../optimizer/worker.ts", import.meta.url), {
+    type: "module",
+    name: "rust",
+  });
+  // The WASM and game data, fetched once for the page and every worker (requests sent before they
+  // arrive wait for them in the worker)
+  const send = (message: EngineFilesMessage) => worker.postMessage(message);
+  Promise.all([engine.compileEngine(), fetchGameData()]).then(
+    ([module, archive]) => send({ engineFiles: { module, archive } }),
+    (error: unknown) =>
+      send({ engineFilesError: error instanceof Error ? error.message : String(error) }),
+  );
+  return worker;
+}
 
 /**
  * The result for a request the engine threw for (a bug, e.g. a weapon name it doesn't know): not

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { loadRustRequests } from "./rustRequests.ts";
-import { gameDataUrl } from "./gameDataUrl.ts";
+import { fetchGameData } from "./gameDataUrl.ts";
 
 let rustRequestsPromise: Promise<void> | undefined;
 
@@ -9,12 +9,7 @@ let rustRequestsPromise: Promise<void> | undefined;
  * once
  */
 function loadPageRustRequests() {
-  rustRequestsPromise ??= fetch(gameDataUrl())
-    .then((res) => {
-      if (!res.ok) throw new Error(`game-data.rkyv: ${res.status} ${res.statusText}`);
-      return res.arrayBuffer();
-    })
-    .then((bytes) => loadRustRequests(new Uint8Array(bytes)));
+  rustRequestsPromise ??= fetchGameData().then((archive) => loadRustRequests(archive));
   rustRequestsPromise.catch(() => (rustRequestsPromise = undefined));
   return rustRequestsPromise;
 }

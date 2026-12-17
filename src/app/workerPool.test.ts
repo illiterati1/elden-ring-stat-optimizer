@@ -4,6 +4,7 @@ import type { BuildRequest } from "../engine/types.ts";
 import type {
   DpsCurveRequest,
   DpsCurveResponse,
+  EngineFilesMessage,
   NamedRequest,
   WorkerRequest,
   WorkerResponse,
@@ -12,6 +13,8 @@ import WorkerPool, { type RunProgress, type TopN } from "./workerPool.ts";
 
 /** What each fake worker was sent */
 let sent: { shard: number; requests: NamedRequest[] }[];
+/** The engine files message each worker got (by shard) */
+let engineFiles: { shard: number; message: EngineFilesMessage }[];
 
 /**
  * A stand-in for the optimizer worker: a request's result has the value in its weapon's name
@@ -23,7 +26,11 @@ class FakeWorker {
   readonly shard = FakeWorker.count++;
   onmessage: ((evt: MessageEvent<WorkerResponse | DpsCurveResponse>) => void) | undefined;
 
-  postMessage(message: WorkerRequest | DpsCurveRequest) {
+  postMessage(message: WorkerRequest | DpsCurveRequest | EngineFilesMessage) {
+    if (!("requests" in message)) {
+      engineFiles.push({ shard: this.shard, message });
+      return;
+    }
     const reply = (data: WorkerResponse | DpsCurveResponse) =>
       setTimeout(() => this.onmessage?.({ data } as MessageEvent));
     sent.push({ shard: this.shard, requests: message.requests });
@@ -80,6 +87,7 @@ let pool: WorkerPool;
 
 beforeEach(() => {
   sent = [];
+  engineFiles = [];
   FakeWorker.count = 0;
   vi.stubGlobal("Worker", FakeWorker);
   pool = new WorkerPool(3);
@@ -91,6 +99,24 @@ afterEach(() => {
 });
 
 describe("WorkerPool", () => {
+  it("sends each worker the engine files fetched once, or why they couldn't be", async () => {
+    // (beforeEach's pool's fetches finished, so they aren't shared with this one's)
+    await vi.waitFor(() => expect(engineFiles).toHaveLength(3));
+    pool.terminate();
+    engineFiles = [];
+    let fetches = 0;
+    vi.stubGlobal("fetch", async () => {
+      fetches++;
+      return new Response("gone", { status: 404, statusText: "Not Found" });
+    });
+    pool = new WorkerPool(3);
+    await vi.waitFor(() => expect(engineFiles).toHaveLength(3));
+    expect(new Set(engineFiles.map(({ shard }) => shard)).size).toBe(3);
+    for (const { message } of engineFiles) expect(message).toHaveProperty("engineFilesError");
+    // (the WASM and the game data, once each, for all three)
+    expect(fetches).toBe(2);
+  });
+
   it("returns the results in the requests' order, shared out between the workers", async () => {
     const requests = Array.from({ length: 50 }, (_, i) => request(`w${i}`));
     const results = await pool.optimize(1, requests);

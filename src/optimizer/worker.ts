@@ -1,6 +1,5 @@
 import type { BuildRequest, BuildResult } from "../engine/types.ts";
 import { formatAttackSteps } from "../app/hitsText.ts";
-import { gameDataUrl } from "../app/gameDataUrl.ts";
 
 /**
  * A request as the workers get it (the page's): its weapon, off hand weapon and catalyst by name,
@@ -44,6 +43,14 @@ export interface DpsCurveResponse {
   curves: (Float64Array | undefined)[];
 }
 
+/**
+ * What the page sends each worker first: the compiled WASM and the game data's bytes, fetched once
+ * for all of them (workerPool.ts), or why they couldn't be
+ */
+export type EngineFilesMessage =
+  | { engineFiles: { module: WebAssembly.Module; archive: Uint8Array } }
+  | { engineFilesError: string };
+
 /** Yield to incoming messages at least this often, so a newer request can cancel this one */
 const yieldIntervalMs = 15;
 
@@ -71,24 +78,25 @@ declare const rustWasm: BufferSource | undefined;
 /** public/game-data.rkyv's bytes, when the scope has them (Node) */
 declare const rustGameData: Uint8Array | undefined;
 
+let receiveEngineFiles: (message: EngineFilesMessage) => void;
+/** The page's EngineFilesMessage (the first message it sends) */
+const pageEngineFiles = new Promise<EngineFilesMessage>(
+  (resolve) => (receiveEngineFiles = resolve),
+);
+
 async function loadRustEngine() {
   const engine = await import("../../crates/er-calc-wasm/pkg/er_calc_wasm.js");
-  const wasm =
-    typeof rustWasm !== "undefined"
-      ? rustWasm
-      : (await import("../../crates/er-calc-wasm/pkg/er_calc_wasm_bg.wasm?url")).default;
-  const [, archive] = await Promise.all([
-    engine.default({ module_or_path: wasm }),
-    typeof rustGameData !== "undefined" ? rustGameData : fetchGameData(),
-  ]);
-  engine.loadGameData(archive);
+  let files: { module: BufferSource | WebAssembly.Module; archive: Uint8Array };
+  if (typeof rustWasm !== "undefined" && typeof rustGameData !== "undefined") {
+    files = { module: rustWasm, archive: rustGameData };
+  } else {
+    const message = await pageEngineFiles;
+    if ("engineFilesError" in message) throw new Error(message.engineFilesError);
+    files = message.engineFiles;
+  }
+  await engine.default({ module_or_path: files.module });
+  engine.loadGameData(files.archive);
   return engine;
-}
-
-async function fetchGameData() {
-  const res = await fetch(gameDataUrl());
-  if (!res.ok) throw new Error(`game-data.rkyv: ${res.status} ${res.statusText}`);
-  return new Uint8Array(await res.arrayBuffer());
 }
 
 type RustEngine = Awaited<ReturnType<typeof loadRustEngine>>;
@@ -223,7 +231,11 @@ async function handleDpsRequest({ dpsId, requests }: DpsCurveRequest) {
   });
 }
 
-self.onmessage = (evt: MessageEvent<WorkerRequest | DpsCurveRequest>) => {
+self.onmessage = (evt: MessageEvent<WorkerRequest | DpsCurveRequest | EngineFilesMessage>) => {
+  if ("engineFiles" in evt.data || "engineFilesError" in evt.data) {
+    receiveEngineFiles(evt.data);
+    return;
+  }
   if ("dpsId" in evt.data) {
     void handleDpsRequest(evt.data);
     return;

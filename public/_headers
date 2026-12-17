@@ -2,3 +2,10 @@
 # (measured 2026-12-07: 557 KB of movesets → 130 KB). The page reads it as bytes either way.
 /game-data.rkyv
   Content-Type: application/json
+
+# Hashed names (and the archive's ?v=hash URL), so never revalidated: without this, Pages makes the
+# browser check every file on every load
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/game-data.rkyv
+  Cache-Control: public, max-age=31536000, immutable

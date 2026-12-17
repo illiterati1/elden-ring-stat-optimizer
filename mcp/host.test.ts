@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { optimizeBuildNamed } from "../src/engine/engine.ts";
 import WorkerPool, { getAttackSteps, type OptimizerWorker } from "../src/app/workerPool.ts";
-import type { WorkerRequest } from "../src/optimizer/worker.ts";
+import type { EngineFilesMessage, WorkerRequest } from "../src/optimizer/worker.ts";
 import { formatAttackSteps } from "../src/app/hitsText.ts";
 import { createServerTools, loadGameData, McpHost } from "./host.ts";
 
@@ -126,9 +126,12 @@ describe("the optimizer's worker", () => {
       postMessage: (data: unknown) =>
         setTimeout(() => worker.onmessage?.({ data: structuredClone(data) } as MessageEvent)),
     };
-    // (the game data's bytes, as mcp/workerScope.ts gives them)
+    // (the WASM's and the game data's bytes, as mcp/workerScope.ts gives them)
+    const rustWasm = readFileSync(
+      new URL("../crates/er-calc-wasm/pkg/er_calc_wasm_bg.wasm", import.meta.url),
+    );
     const rustGameData = readFileSync(new URL("../public/game-data.rkyv", import.meta.url));
-    Object.assign(globalThis, { self: scope, rustGameData });
+    Object.assign(globalThis, { self: scope, rustWasm, rustGameData });
     try {
       await import("../src/optimizer/worker.ts");
       const host = new McpHost(data, createWorker);
@@ -166,7 +169,7 @@ describe("the optimizer's worker", () => {
     }
   });
 
-  it("answers requests that arrive before its game data has loaded, once it has", async () => {
+  it("answers requests that arrive before the page's engine files, once they have", async () => {
     vi.resetModules();
     const worker: OptimizerWorker = {
       onmessage: null,
@@ -178,20 +181,18 @@ describe("the optimizer's worker", () => {
       postMessage: (data: unknown) =>
         setTimeout(() => worker.onmessage?.({ data } as MessageEvent)),
     };
-    // (the page's worker fetches game-data.rkyv: here it arrives late)
-    let arrive = () => {};
-    const archive = readFileSync(new URL("../public/game-data.rkyv", import.meta.url));
-    const fetched: string[] = [];
-    vi.stubGlobal("self", scope);
-    // (the WASM file's bytes, as mcp/workerScope.ts gives them: the reset modules start it again)
-    vi.stubGlobal(
-      "rustWasm",
+    // (the page's worker has no rustWasm or rustGameData: the page sends the files, here late)
+    const module = await WebAssembly.compile(
       readFileSync(new URL("../crates/er-calc-wasm/pkg/er_calc_wasm_bg.wasm", import.meta.url)),
     );
+    const archive = new Uint8Array(
+      readFileSync(new URL("../public/game-data.rkyv", import.meta.url)),
+    );
+    const fetched: string[] = [];
+    vi.stubGlobal("self", scope);
     vi.stubGlobal("fetch", async (url: string) => {
       fetched.push(url);
-      await new Promise<void>((resolve) => (arrive = resolve));
-      return new Response(archive);
+      return new Response("not fetched by the worker", { status: 500 });
     });
     try {
       await import("../src/optimizer/worker.ts");
@@ -208,19 +209,19 @@ describe("the optimizer's worker", () => {
         answered = true;
         return results;
       });
-      await vi.waitFor(() => expect(fetched).toHaveLength(1));
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(answered).toBe(false);
-      arrive();
+      const message: EngineFilesMessage = { engineFiles: { module, archive } };
+      scope.onmessage?.({ data: message });
       const expected = requests.map((request) => optimizeBuildNamed(request).finalValue);
       expect((await results).map((result) => result.finalValue)).toEqual(expected);
-      expect(fetched[0]).toMatch(/^\/game-data\.rkyv\?v=/);
+      expect(fetched).toEqual([]);
     } finally {
       vi.unstubAllGlobals();
     }
   });
 
-  it("answers with the error when its game data can't be loaded", async () => {
+  it("answers with the error when the page couldn't get the engine files", async () => {
     vi.resetModules();
     const worker: OptimizerWorker = {
       onmessage: null,
@@ -233,14 +234,6 @@ describe("the optimizer's worker", () => {
         setTimeout(() => worker.onmessage?.({ data } as MessageEvent)),
     };
     vi.stubGlobal("self", scope);
-    vi.stubGlobal(
-      "rustWasm",
-      readFileSync(new URL("../crates/er-calc-wasm/pkg/er_calc_wasm_bg.wasm", import.meta.url)),
-    );
-    vi.stubGlobal(
-      "fetch",
-      async () => new Response("gone", { status: 404, statusText: "Not Found" }),
-    );
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       await import("../src/optimizer/worker.ts");
@@ -251,6 +244,9 @@ describe("the optimizer's worker", () => {
         ashesOfWar: [],
       });
       const pool = new WorkerPool(1, () => worker);
+      // (what the page sends when its fetch fails)
+      const message: EngineFilesMessage = { engineFilesError: "game-data.rkyv: 404 Not Found" };
+      scope.onmessage?.({ data: message });
       const results = await pool.optimize(1, requests);
       expect(results.map((result) => [result.applicable, result.unavailableReason])).toEqual(
         requests.map(() => [
