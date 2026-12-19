@@ -1054,22 +1054,22 @@ function DetailTables({
       )}
       {info && (
         <Box sx={detailTableSx}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 1, mb: 0.5 }}>
-            <Typography variant="subtitle2">Hits: {result.attackStepsText}</Typography>
-            {timelineShown && (
-              <ToggleButtonGroup
-                size="small"
-                exclusive
-                value={hitsView}
-                onChange={(_, value: HitsView | null) => value && onHitsViewChange(value)}
-                aria-label="Hits shown as"
-                sx={{ "& .MuiToggleButton-root": { py: 0.25, px: 1.25, textTransform: "none" } }}
-              >
-                <ToggleButton value="table">Table</ToggleButton>
-                <ToggleButton value="timeline">Timeline</ToggleButton>
-              </ToggleButtonGroup>
-            )}
-          </Box>
+          {timelineShown && (
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              value={hitsView}
+              onChange={(_, value: HitsView | null) => value && onHitsViewChange(value)}
+              aria-label="Hits shown as"
+              sx={{
+                mb: 1,
+                "& .MuiToggleButton-root": { py: 0.25, px: 1.25, textTransform: "none" },
+              }}
+            >
+              <ToggleButton value="table">Table</ToggleButton>
+              <ToggleButton value="timeline">Timeline</ToggleButton>
+            </ToggleButtonGroup>
+          )}
           {timeline ? (
             <>
               <HitsTimeline
