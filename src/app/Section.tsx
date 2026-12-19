@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Box, ButtonBase, Collapse, Paper, Typography } from "@mui/material";
 
-export type SectionId = "character" | "limits" | "weapon" | "timing" | "buffs" | "enemy";
+export type SectionId = "character" | "limits" | "weapon" | "buffs" | "enemy";
 
 const openEvent = "open-section";
 

@@ -1,4 +1,5 @@
 import { memo, useMemo, useState, type Key, type ReactNode } from "react";
+import ChainCutoff from "./ChainCutoff.tsx";
 import {
   Autocomplete,
   Box,
@@ -57,6 +58,9 @@ interface Props {
   attacks: AppState["attacks"];
   chainWeight: AppState["chainWeight"];
   sumChains: AppState["sumChains"];
+  chainLimit: AppState["chainLimit"];
+  /** The chosen attack is on horseback, where there's no rolling (so no time to dodge) */
+  mounted: boolean;
   /** True if any weapon's attack is a chain, e.g. a weapon's own skill, so its options apply */
   hasChain: boolean;
   ashesOfWar: AppState["ashesOfWar"];
@@ -373,6 +377,8 @@ function BuildSettings({
   attacks,
   chainWeight,
   sumChains,
+  chainLimit,
+  mounted,
   hasChain,
   ashesOfWar,
   ashChoices,
@@ -533,6 +539,7 @@ function BuildSettings({
                 />
               }
             />
+            <ChainCutoff chainLimit={chainLimit} mounted={mounted} onChange={onChange} />
           </>
         )}
 

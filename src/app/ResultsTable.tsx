@@ -1848,7 +1848,7 @@ function ResultsTable({
   };
 
   // Values per second: a one-off attack's don't count the time to set it up again, noted briefly in
-  // the hits' timings (and at length in the timing settings)
+  // the hits' timings (and at length on the value)
   const perSecondOver = oneOffAttack
     ? " over the attack itself, until anything can follow it, not counting the time to repeat it"
     : ", repeating the attack as fast as the game allows";

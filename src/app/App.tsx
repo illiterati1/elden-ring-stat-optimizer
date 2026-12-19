@@ -53,7 +53,6 @@ import { toScenario } from "./scenario.ts";
 import { getScenarioLink, useScenarioLink } from "./scenarioLink.ts";
 import { useWebMcp } from "./webMcp.ts";
 import BuildSettings from "./BuildSettings.tsx";
-import TimingSettings from "./TimingSettings.tsx";
 import LimitSettings from "./LimitSettings.tsx";
 import DefenseSettings from "./DefenseSettings.tsx";
 import WeaponPicker from "./WeaponPicker.tsx";
@@ -1094,6 +1093,8 @@ export default function App() {
         attacks={attacks}
         chainWeight={chainWeight}
         sumChains={sumChains}
+        chainLimit={chainLimit}
+        mounted={attacks.some((attackName) => mountedAttacks.has(attackName))}
         hasChain={requests.some((request) => request.attack?.chain)}
         ashesOfWar={ashesOfWar}
         ashChoices={ashChoices}
@@ -1152,12 +1153,6 @@ export default function App() {
         pointLabel={pointLabel}
         currentLevel={startLevel}
         planLevel={planLevel}
-        onChange={updateAppState}
-      />
-      <TimingSettings
-        showDps={showDps}
-        chainLimit={chainLimit}
-        mounted={attacks.some((attackName) => mountedAttacks.has(attackName))}
         onChange={updateAppState}
       />
     </Stack>
