@@ -4,12 +4,15 @@ import { allAttributes, type BreakdownRow } from "../engine/types.ts";
 import { getStatLabel } from "./uiUtils.ts";
 import { damageTypeIcons, damageTypeLabels } from "./uiUtils.ts";
 import { formatValue } from "./hitsText.ts";
+import { damageTypeColors } from "./theme.ts";
 
 interface Props {
   rows: BreakdownRow[];
 
   /** What one point of the objective is called: "damage" or "scaling" */
   pointLabel: string;
+  /** Marks each damage type with its color (damageTypeColors), as a legend for the hits timeline */
+  typeColors?: boolean;
 }
 
 const format = formatValue;
@@ -19,7 +22,7 @@ const cellSx = { color: "inherit", px: 1, py: 0.25, borderBottomColor: "divider"
 /**
  * Table showing how much each attribute adds to each damage type
  */
-function BreakdownTable({ rows: allRows, pointLabel }: Props) {
+function BreakdownTable({ rows: allRows, pointLabel, typeColors = false }: Props) {
   // Spell scaling isn't really a damage type, so just show the school that's used (the best one)
   const spellScaling = pointLabel === "scaling";
   const rows = spellScaling
@@ -83,6 +86,17 @@ function BreakdownTable({ rows: allRows, pointLabel }: Props) {
             {!spellScaling && (
               <TableCell sx={cellSx}>
                 <Box display="flex" alignItems="center" gap={0.5}>
+                  {typeColors && (
+                    <Box
+                      component="span"
+                      sx={{
+                        width: 9,
+                        height: 9,
+                        flexShrink: 0,
+                        backgroundColor: damageTypeColors[row.damageType],
+                      }}
+                    />
+                  )}
                   <img src={damageTypeIcons.get(row.damageType)} alt="" width={16} height={16} />
                   {damageTypeLabels.get(row.damageType)}
                 </Box>

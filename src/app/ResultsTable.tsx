@@ -19,6 +19,8 @@ import {
   TableSortLabel,
   Tab,
   Tabs,
+  ToggleButton,
+  ToggleButtonGroup,
   Tooltip,
   Typography,
   alpha,
@@ -49,7 +51,8 @@ import { statusSortBy } from "./useAppState.ts";
 import { getTabColumns, tableTabs, type TableTab } from "./tableTabs.ts";
 import type { RowParts } from "./rowColumns.ts";
 import BreakdownTable from "./BreakdownTable.tsx";
-import DamageHitsTable from "./DamageHitsTable.tsx";
+import HitsTimeline, { canShowTimeline } from "./HitsTimeline.tsx";
+import { getDamageHitsLayout } from "./damageHitsLayout.ts";
 import {
   HitDetailCells,
   HitDetailHeadCells,
@@ -60,6 +63,7 @@ import {
   PhysicalCell,
   PhysicalHead,
   formatHitDamage,
+  getChainEndText,
   hitCellSx,
   hitLabelCellSx,
 } from "./hitCells.tsx";
@@ -899,10 +903,10 @@ function valueDetails(
   result: BuildResult,
   valueNotes: string[],
   pointLabel: string,
-  { breakdown = true }: { breakdown?: boolean } = {},
+  { typeColors = false }: { typeColors?: boolean } = {},
 ) {
   return (
-    ((breakdown && result.breakdown.length > 0) ||
+    (result.breakdown.length > 0 ||
       valueNotes.length > 0 ||
       !!result.activeBuffs ||
       !!result.hpDamage ||
@@ -929,8 +933,8 @@ function valueDetails(
             enemy defenses, or pick an enemy, to include it.
           </Box>
         )}
-        {breakdown && result.breakdown.length > 0 && (
-          <BreakdownTable rows={result.breakdown} pointLabel={pointLabel} />
+        {result.breakdown.length > 0 && (
+          <BreakdownTable rows={result.breakdown} pointLabel={pointLabel} typeColors={typeColors} />
         )}
         {result.activeBuffs && (
           <Box sx={{ maxWidth: 360, px: 1, mt: 1 }}>Buffs: {result.activeBuffs.join("; ")}</Box>
@@ -1004,7 +1008,10 @@ const detailTableSx = {
   "& .MuiTableHead-root": { visibility: "visible" },
 } as const;
 
-/** A row's damage and hits table, shown in its expanded section after the leveling path */
+/**
+ * A row's damage breakdown and hits tables, shown in its expanded section after the leveling path;
+ * the hits as a table or, where every hit's time is known, a timeline
+ */
 function DetailTables({
   result,
   attack,
@@ -1021,38 +1028,76 @@ function DetailTables({
   onHitsViewChange: (view: HitsView) => void;
 }) {
   const { skill, oneOffAttack, hitsNote, tooltipTimings } = attack;
-  const valueNotes = getValueNotes(result, showDps, oneOffAttack);
-  if (result.attackStepsText == null) {
-    // No attack, so no hits: just the damage breakdown
-    const damage = !result.skillRequirementsUnmet && valueDetails(result, valueNotes, pointLabel);
-    return (
-      damage && (
+  const notes = [hitsNote, showDps && oneOffAttack && oneOffNote].filter(
+    (note): note is string => !!note,
+  );
+  const stepTimes = result.attackStepTimes;
+  const info =
+    result.attackStepsText != null ? getHitRows(result, stepTimes, tooltipTimings) : undefined;
+  const timelineShown = !!info && !!stepTimes && canShowTimeline(info);
+  const timeline = timelineShown && hitsView === "timeline";
+  const damage =
+    !result.skillRequirementsUnmet &&
+    valueDetails(result, getValueNotes(result, showDps, oneOffAttack), pointLabel, {
+      // (the timeline's bars are colored by damage type, so the table is its legend)
+      typeColors: timeline,
+    });
+  return (
+    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 3 }}>
+      {damage && (
         <Box sx={detailTableSx}>
           <Typography variant="subtitle2" sx={{ px: 1, mb: 0.5 }}>
             Damage
           </Typography>
           {damage}
         </Box>
-      )
-    );
-  }
-  const rest =
-    !result.skillRequirementsUnmet &&
-    valueDetails(result, valueNotes, pointLabel, { breakdown: false });
-  return (
-    <Box sx={detailTableSx}>
-      <DamageHitsTable
-        result={result.skillRequirementsUnmet ? { ...result, breakdown: [] } : result}
-        timings={tooltipTimings}
-        skill={skill}
-        notes={[hitsNote, showDps && oneOffAttack && oneOffNote].filter(
-          (note): note is string => !!note,
-        )}
-        pointLabel={pointLabel}
-        view={hitsView}
-        onViewChange={onHitsViewChange}
-      />
-      {rest && <Box sx={{ mt: 1 }}>{rest}</Box>}
+      )}
+      {info && (
+        <Box sx={detailTableSx}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 1, mb: 0.5 }}>
+            <Typography variant="subtitle2">Hits: {result.attackStepsText}</Typography>
+            {timelineShown && (
+              <ToggleButtonGroup
+                size="small"
+                exclusive
+                value={hitsView}
+                onChange={(_, value: HitsView | null) => value && onHitsViewChange(value)}
+                aria-label="Hits shown as"
+                sx={{ "& .MuiToggleButton-root": { py: 0.25, px: 1.25, textTransform: "none" } }}
+              >
+                <ToggleButton value="table">Table</ToggleButton>
+                <ToggleButton value="timeline">Timeline</ToggleButton>
+              </ToggleButtonGroup>
+            )}
+          </Box>
+          {timeline ? (
+            <>
+              <HitsTimeline
+                info={info}
+                stepTimes={stepTimes}
+                types={getDamageHitsLayout(result.breakdown, info.rows, pointLabel).columns.map(
+                  ({ damageType }) => damageType,
+                )}
+                endLabel={getChainEndText(info, stepTimes, result.attackRepeatFrom, skill)}
+              />
+              {notes.map((note) => (
+                <Typography key={note} variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                  {note}
+                </Typography>
+              ))}
+            </>
+          ) : (
+            <AttackHitsTable
+              result={result}
+              stepTimes={stepTimes}
+              repeatFrom={result.attackRepeatFrom}
+              timings={tooltipTimings}
+              skill={skill}
+              notes={notes}
+            />
+          )}
+        </Box>
+      )}
     </Box>
   );
 }

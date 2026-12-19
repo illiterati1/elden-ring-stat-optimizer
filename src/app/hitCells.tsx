@@ -38,8 +38,8 @@ export function KindHead() {
 export function KindCell({ hit }: { hit: AttackResultHit | undefined }) {
   return <TableCell sx={hitCellSx}>{hit ? hit.kind ?? "Weapon" : "–"}</TableCell>;
 }
-export function PhysicalHead({ label = "Physical" }: { label?: string }) {
-  return <TableCell sx={hitCellSx}>{label}</TableCell>;
+export function PhysicalHead() {
+  return <TableCell sx={hitCellSx}>Physical</TableCell>;
 }
 export function PhysicalCell({ hit }: { hit: AttackResultHit | undefined }) {
   return (
@@ -180,11 +180,11 @@ export function getOpeningText({ opening, loop, show }: HitRowsInfo) {
 }
 
 /** The row saying when step 1 (or the loop) starts, shown above the hits */
-export function OpeningRow({ info, topBorder }: { info: HitRowsInfo; topBorder?: boolean }) {
+export function OpeningRow({ info }: { info: HitRowsInfo }) {
   const text = getOpeningText(info);
   if (text == null) return null;
   return (
-    <TableRow sx={topBorder ? dividerRowSx : undefined}>
+    <TableRow>
       <TableCell sx={hitCellSx} colSpan={99}>
         {text}
       </TableCell>
@@ -241,21 +241,5 @@ export function HitFooterRows({
         </TableRow>
       ))}
     </>
-  );
-}
-
-/** A line above the first hit, under the attack power rows */
-export const dividerRowSx = {
-  "& > .MuiTableCell-root": { borderTop: 1, borderTopColor: "text.secondary" },
-} as const;
-
-/** How many columns HitDetailHeadCells has, for rows that leave them empty */
-export function getHitDetailColumnCount({ hpDamageLabel, statusTypesShown, show }: HitRowsInfo) {
-  return (
-    (hpDamageLabel ? 1 : 0) +
-    1 +
-    (show.stamina ? 1 : 0) +
-    statusTypesShown.length +
-    [show.hitTimes, show.earliest, show.roll, show.block, show.move].filter(Boolean).length
   );
 }
