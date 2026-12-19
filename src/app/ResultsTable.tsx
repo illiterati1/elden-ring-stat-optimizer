@@ -69,6 +69,7 @@ import {
 } from "./hitCells.tsx";
 import Details, { tooltipCueSx, tooltipCueUnderline } from "./Details.tsx";
 import type { AppState, HitsView, SortBy, UpdateAppState } from "./useAppState.ts";
+import DpsSwitch from "./DpsSwitch.tsx";
 import LazyTooltip from "./LazyTooltip.tsx";
 import { maxSeries } from "./ValueChart.tsx";
 import { getPinChartKey, type FrozenPin, type Pin, type PinSettingLine } from "./pins.ts";
@@ -261,6 +262,8 @@ export interface ResultsTableProps {
    */
   /** Show the chosen attack's damage per second */
   showDps: boolean;
+  /** Offer the DPS switch (not for spell scaling, which has no attack to time) */
+  dpsSwitch: boolean;
   /**
    * Every row's attack is done once from a block or a critical hit
    * (oneOffAttacks): its values per second only count the attack itself, not setting it up again
@@ -1585,6 +1588,7 @@ function ResultsTable({
   showAttackColumns: attackOn,
   stanceBreak: stanceBreakOn,
   showDps,
+  dpsSwitch,
   oneOffAttack,
   rowAttacks,
   rowParts,
@@ -2057,25 +2061,39 @@ function ResultsTable({
           borderRadius: `${theme.shape.borderRadius}px ${theme.shape.borderRadius}px 0 0`,
         })}
       >
-        {tabColumns.tabs.length > 0 && (
-          <Tabs
-            value={tabColumns.tab}
-            onChange={(_, tab: TableTab) => onChange({ tableTab: tab })}
-            aria-label="Columns shown"
-            sx={{
-              px: 1,
-              minHeight: 40,
-              borderBottom: 1,
-              borderColor: "divider",
-              "& .MuiTab-root": { minHeight: 40, py: 1, textTransform: "none" },
-            }}
+        {(tabColumns.tabs.length > 0 || dpsSwitch) && (
+          <Box
+            display="flex"
+            alignItems="center"
+            minHeight={40}
+            px={1}
+            pr={1.5}
+            borderBottom={1}
+            borderColor="divider"
           >
-            {tableTabs
-              .filter(({ id }) => tabColumns.tabs.includes(id))
-              .map(({ id, label }) => (
-                <Tab key={id} value={id} label={label} />
-              ))}
-          </Tabs>
+            {tabColumns.tabs.length > 0 && (
+              <Tabs
+                value={tabColumns.tab}
+                onChange={(_, tab: TableTab) => onChange({ tableTab: tab })}
+                aria-label="Columns shown"
+                variant="scrollable"
+                scrollButtons={false}
+                sx={{
+                  flex: "1 1 auto",
+                  minWidth: 0,
+                  minHeight: 40,
+                  "& .MuiTab-root": { minHeight: 40, py: 1, textTransform: "none" },
+                }}
+              >
+                {tableTabs
+                  .filter(({ id }) => tabColumns.tabs.includes(id))
+                  .map(({ id, label }) => (
+                    <Tab key={id} value={id} label={label} />
+                  ))}
+              </Tabs>
+            )}
+            {dpsSwitch && <DpsSwitch checked={showDps} onChange={onChange} sx={{ ml: "auto" }} />}
+          </Box>
         )}
         <Box
           ref={stickyHead.overlayScrollRef}

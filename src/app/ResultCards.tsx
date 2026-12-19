@@ -50,6 +50,7 @@ import {
 } from "./cardFields.ts";
 import type { GroupBy } from "./rowGroups.ts";
 import type { SortBy } from "./useAppState.ts";
+import DpsSwitch from "./DpsSwitch.tsx";
 
 /** Buttons are at least this big to tap */
 const touchSize = 40;
@@ -466,6 +467,7 @@ function ResultCards({
   showAttackColumns,
   stanceBreak,
   showDps,
+  dpsSwitch,
   rowAttacks,
   rowParts,
   choiceColumns,
@@ -588,7 +590,7 @@ function ResultCards({
           component="label"
           htmlFor="card-sort"
           variant="body2"
-          sx={{ color: "text.secondary" }}
+          sx={{ color: "text.secondary", whiteSpace: "nowrap" }}
         >
           Sort by
         </Typography>
@@ -619,16 +621,18 @@ function ResultCards({
         >
           <ArrowIcon up={flipped} />
         </IconButton>
+        <Box flex="1 1 0" />
         {pinnedRows.length > 0 && (
           <Button
             size="small"
             color="inherit"
-            sx={{ ml: "auto", color: "text.secondary", minHeight: touchSize }}
+            sx={{ color: "text.secondary", minHeight: touchSize }}
             onClick={pinActions.unpinAll}
           >
             Unpin all
           </Button>
         )}
+        {dpsSwitch && <DpsSwitch checked={showDps} onChange={onChange} sx={{ pr: 1 }} />}
       </Box>
       <Box component="ul" role="list" aria-label="Results" sx={{ listStyle: "none", m: 0, p: 0 }}>
         {pinnedRows.flatMap((pinned, i) => {

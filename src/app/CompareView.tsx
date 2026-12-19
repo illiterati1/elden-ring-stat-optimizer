@@ -18,6 +18,7 @@ import {
 import { allAttributes, type Attributes, type BuildResult } from "../engine/types.ts";
 import type { AppState, UpdateAppState } from "./useAppState.ts";
 import LazyTooltip from "./LazyTooltip.tsx";
+import DpsSwitch from "./DpsSwitch.tsx";
 import { formatValue } from "./hitsText.ts";
 import { getStatLabel } from "./uiUtils.ts";
 import { colors } from "./theme.ts";
@@ -181,6 +182,7 @@ function CompareView({
   varying,
   savedAxes,
   showDps,
+  dpsSwitch,
   valueLabel,
   startAttributes,
   hasPins,
@@ -192,6 +194,8 @@ function CompareView({
   varying: readonly CompareDim[];
   savedAxes: AppState["compareAxes"];
   showDps: boolean;
+  /** Offer the DPS switch (not for spell scaling, which has no attack to time) */
+  dpsSwitch: boolean;
   valueLabel: string;
   startAttributes: Attributes;
   /** Pinned rows aren't in the grids, which says so */
@@ -269,6 +273,14 @@ function CompareView({
             />
             higher
           </Box>
+        )}
+        {dpsSwitch && (
+          <DpsSwitch
+            checked={showDps}
+            onChange={onChange}
+            // (after the legend, which is already pushed right)
+            sx={{ ml: grids.min !== undefined && grids.min !== grids.max ? 1.5 : "auto" }}
+          />
         )}
       </Box>
       {notes.length > 0 && (

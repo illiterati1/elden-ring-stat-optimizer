@@ -1,24 +1,14 @@
 import { memo } from "react";
-import {
-  Box,
-  FormControl,
-  FormControlLabel,
-  InputLabel,
-  MenuItem,
-  Select,
-  Switch,
-  Typography,
-} from "@mui/material";
+import { Box, FormControl, InputLabel, MenuItem, Select, Typography } from "@mui/material";
 import NumberTextField from "./NumberTextField.tsx";
 import Section from "./Section.tsx";
 import InfoButton from "./InfoButton.tsx";
 import type { AppState, ChainLimitSetting, UpdateAppState } from "./useAppState.ts";
 
 interface Props {
-  showDps: AppState["showDps"];
+  /** Values are per second (the DPS switch over the results) */
+  showDps: boolean;
   chainLimit: AppState["chainLimit"];
-  /** Spell scaling has no attack to time, so values aren't per second */
-  spellScaling: boolean;
   /** The chosen attack is on horseback, where there's no rolling (so no time to dodge) */
   mounted: boolean;
   onChange: UpdateAppState;
@@ -31,15 +21,16 @@ const chainLimitModes: [ChainLimitSetting["mode"], string][] = [
 ];
 
 /**
- * Settings for attacks' timing: showing values per second, and cutting chains short
+ * Settings for attacks' timing: cutting chains short (values per second are switched on over the
+ * results)
  */
-function TimingSettings({ showDps, chainLimit, spellScaling, mounted, onChange }: Props) {
+function TimingSettings({ showDps, chainLimit, mounted, onChange }: Props) {
   return (
     <Section
       id="timing"
       title="Timing"
       info={
-        showDps && !spellScaling ? (
+        showDps ? (
           <InfoButton label="About timing one-off attacks">
             <Typography variant="body2">
               Guard counter and critical attacks are timed from the attack press until anything can
@@ -48,22 +39,6 @@ function TimingSettings({ showDps, chainLimit, spellScaling, mounted, onChange }
             </Typography>
           </InfoButton>
         ) : undefined
-      }
-      action={
-        <FormControlLabel
-          label="DPS"
-          labelPlacement="start"
-          title="Scale values by time"
-          disabled={spellScaling}
-          sx={{ mr: 0 }}
-          control={
-            <Switch
-              size="small"
-              checked={showDps}
-              onChange={(evt) => onChange({ showDps: evt.currentTarget.checked })}
-            />
-          }
-        />
       }
     >
       <Box display="grid" gap={1}>

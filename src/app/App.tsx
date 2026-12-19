@@ -1155,8 +1155,7 @@ export default function App() {
         onChange={updateAppState}
       />
       <TimingSettings
-        showDps={savedShowDps}
-        spellScaling={spellScalingMode}
+        showDps={showDps}
         chainLimit={chainLimit}
         mounted={attacks.some((attackName) => mountedAttacks.has(attackName))}
         onChange={updateAppState}
@@ -1537,6 +1536,7 @@ export default function App() {
                           varying={compareDims}
                           savedAxes={compareAxes}
                           showDps={showDps}
+                          dpsSwitch={!spellScalingMode}
                           valueLabel={valueLabel}
                           startAttributes={resultTableContext.startAttributes}
                           hasPins={pinnedRows.length > 0}
@@ -1563,6 +1563,7 @@ export default function App() {
                           showAttackColumns={showAttackColumns}
                           stanceBreak={showAttackColumns ? enemyStance : undefined}
                           showDps={showDps}
+                          dpsSwitch={!spellScalingMode}
                           oneOffAttack={
                             attacks.length > 0 &&
                             !ashesOfWar.length &&
