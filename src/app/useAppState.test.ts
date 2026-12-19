@@ -86,7 +86,6 @@ describe("saved settings", () => {
       ...old,
       defenses: { [AttackPowerType.FIRE]: { defense: 80, negation: 20 } },
       weaponFilters: { baseGameOnly: true },
-      tooltipTimings: {},
       chainLimit: {},
     });
     expect(state.defenses[AttackPowerType.FIRE]).toEqual({ defense: 80, negation: 20 });
@@ -95,7 +94,6 @@ describe("saved settings", () => {
     );
     expect(state.physicalNegation).toEqual(defaultAppState.physicalNegation);
     expect(state.weaponFilters).toEqual({ ...defaultAppState.weaponFilters, baseGameOnly: true });
-    expect(state.tooltipTimings).toEqual(defaultAppState.tooltipTimings);
     expect(state.chainLimit).toEqual(defaultAppState.chainLimit);
   });
 

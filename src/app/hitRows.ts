@@ -1,17 +1,14 @@
 import type { AttackPowerType, AttackResultHit, BuildResult } from "../engine/types.ts";
 import { getChainTimes } from "./results.ts";
-import type { TooltipTimings } from "./useAppState.ts";
 import { statusTypes } from "./uiUtils.ts";
 import { getAttackSteps } from "./workerPool.ts";
-
-/** Which of the hits' timing columns are on (the tooltip timings setting) */
-export type HitTimings = TooltipTimings;
 
 /** Everything an attack's hits table shows, worked out from the result's hits and step times */
 export function getHitRows(
   result: BuildResult,
   stepTimes: BuildResult["attackStepTimes"],
-  timings: HitTimings,
+  /** A one-off attack (oneOffAttacks), which doesn't say when it could start again */
+  oneOffAttack: boolean,
 ) {
   const steps = getAttackSteps(result) ?? [];
   // When each step starts, from the start of the chain (as far as the steps' lengths are known),
@@ -117,12 +114,12 @@ export function getHitRows(
       move: last ? at(row.step, times?.move) : undefined,
     };
   });
-  const showHitTimes = timings.hits && rows.some((row) => row.hitAt != null);
-  const showEarliest = timings.cancel && rows.some((row) => row.earliest?.time != null);
-  const showRoll = timings.roll && rows.some((row) => row.roll != null);
-  const showBlock = timings.block && rows.some((row) => row.block != null);
-  const showMove = timings.move && rows.some((row) => row.move != null);
-  const showNextChain = timings.nextChain && chainTime != null;
+  const showHitTimes = rows.some((row) => row.hitAt != null);
+  const showEarliest = rows.some((row) => row.earliest?.time != null);
+  const showRoll = rows.some((row) => row.roll != null);
+  const showBlock = rows.some((row) => row.block != null);
+  const showMove = rows.some((row) => row.move != null);
+  const showNextChain = !oneOffAttack && chainTime != null;
   const statusTypesShown = [...statusTypes].filter(([statusType]) =>
     rows.some(({ hit }) => hit?.status[statusType]),
   );

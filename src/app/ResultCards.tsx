@@ -124,7 +124,6 @@ const ResultCard = memo(function ResultCard({
   skill,
   oneOffAttack,
   hitsNote,
-  tooltipTimings,
   startAttributes,
   planStats,
   assumeResult,
@@ -313,7 +312,7 @@ const ResultCard = memo(function ResultCard({
                 text={result.attackStepsText}
                 stepTimes={result.attackStepTimes}
                 repeatFrom={result.attackRepeatFrom}
-                timings={tooltipTimings}
+                oneOffAttack={oneOffAttack}
                 skill={skill}
                 title={`${name}: hits`}
                 wrap
@@ -651,7 +650,6 @@ function ResultCards({
               skill={pinned.skill}
               oneOffAttack={pinned.oneOffAttack}
               hitsNote={pinned.hitsNote}
-              tooltipTimings={pinned.tooltipTimings}
               startAttributes={pinned.startAttributes}
               planStats={pinned.planStats}
               assumeResult={pinned.assumeResult}
@@ -678,7 +676,7 @@ function ResultCards({
           const key = result.row?.id ?? result.weaponName;
           // A live pin's row is the pin's line, so it's checked with the pin
           const chartKey = pin && !pin.frozen ? getPinChartKey(pin) : key;
-          const { skill, oneOffAttack, hitsNote, tooltipTimings } = rowAttacks.get(result)!;
+          const { skill, oneOffAttack, hitsNote } = rowAttacks.get(result)!;
           return (
             <ResultCard
               key={key}
@@ -704,7 +702,6 @@ function ResultCards({
               skill={skill}
               oneOffAttack={oneOffAttack}
               hitsNote={hitsNote}
-              tooltipTimings={tooltipTimings}
               startAttributes={startAttributes}
               planStats={planStats}
               assumeResult={assumeSources?.get(key)}

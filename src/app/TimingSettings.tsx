@@ -1,7 +1,6 @@
 import { memo } from "react";
 import {
   Box,
-  Checkbox,
   FormControl,
   FormControlLabel,
   InputLabel,
@@ -13,11 +12,10 @@ import {
 import NumberTextField from "./NumberTextField.tsx";
 import Section from "./Section.tsx";
 import InfoButton from "./InfoButton.tsx";
-import type { AppState, ChainLimitSetting, TooltipTimings, UpdateAppState } from "./useAppState.ts";
+import type { AppState, ChainLimitSetting, UpdateAppState } from "./useAppState.ts";
 
 interface Props {
   showDps: AppState["showDps"];
-  tooltipTimings: AppState["tooltipTimings"];
   chainLimit: AppState["chainLimit"];
   /** Spell scaling has no attack to time, so values aren't per second */
   spellScaling: boolean;
@@ -26,16 +24,6 @@ interface Props {
   onChange: UpdateAppState;
 }
 
-// The hits tooltip's timings, each cumulative from the start of the chain
-const tooltipTimingLabels: [keyof TooltipTimings, string][] = [
-  ["hits", "Hit times"],
-  ["nextChain", "Same attack/skill"],
-  ["cancel", "Earliest attack"],
-  ["roll", "Roll"],
-  ["block", "Block"],
-  ["move", "Movement"],
-];
-
 const chainLimitModes: [ChainLimitSetting["mode"], string][] = [
   ["none", "Whole chain"],
   ["steps", "Steps"],
@@ -43,17 +31,9 @@ const chainLimitModes: [ChainLimitSetting["mode"], string][] = [
 ];
 
 /**
- * Settings for attacks' timing: showing values per second, which timings the hits tooltip shows,
- * and cutting chains short
+ * Settings for attacks' timing: showing values per second, and cutting chains short
  */
-function TimingSettings({
-  showDps,
-  tooltipTimings,
-  chainLimit,
-  spellScaling,
-  mounted,
-  onChange,
-}: Props) {
+function TimingSettings({ showDps, chainLimit, spellScaling, mounted, onChange }: Props) {
   return (
     <Section
       id="timing"
@@ -87,30 +67,7 @@ function TimingSettings({
       }
     >
       <Box display="grid" gap={1}>
-        <Typography variant="body2" color="text.secondary">
-          In the hits tooltip, from the start of the chain
-        </Typography>
-        <Box display="flex" flexWrap="wrap" columnGap={2}>
-          {tooltipTimingLabels.map(([key, label]) => (
-            <FormControlLabel
-              key={key}
-              label={label}
-              sx={{ mr: 0 }}
-              control={
-                <Checkbox
-                  size="small"
-                  checked={tooltipTimings[key]}
-                  onChange={(evt) =>
-                    onChange({
-                      tooltipTimings: { ...tooltipTimings, [key]: evt.currentTarget.checked },
-                    })
-                  }
-                />
-              }
-            />
-          ))}
-        </Box>
-        <Box display="grid" gridTemplateColumns="1fr 1fr" gap={1} mt={1}>
+        <Box display="grid" gridTemplateColumns="1fr 1fr" gap={1}>
           <FormControl fullWidth size="small">
             <InputLabel id="chainLimitLabel">Chain cutoff</InputLabel>
             <Select

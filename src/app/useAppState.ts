@@ -70,21 +70,6 @@ export type DamageTypeDefenses = Record<
 
 export { allPhysicalTypes, type PhysicalType };
 
-export interface TooltipTimings {
-  /** When each hit lands */
-  readonly hits: boolean;
-  /** When each step can first be cancelled into another attack, and which */
-  readonly cancel: boolean;
-  /** When each step can be rolled out of */
-  readonly roll: boolean;
-  /** When each step can be blocked out of */
-  readonly block: boolean;
-  /** When moving can end each step */
-  readonly move: boolean;
-  /** When the same attack can start again (the next chain) */
-  readonly nextChain: boolean;
-}
-
 export interface ChainLimitSetting {
   readonly mode: "none" | "steps" | "seconds";
   readonly steps: number;
@@ -134,7 +119,6 @@ export interface AppState {
    */
   readonly showDps: boolean;
   /** Timings shown in the hits tooltip, from the start of the chain */
-  readonly tooltipTimings: TooltipTimings;
   /** Chains cut short: to a number of steps, or the steps that fit a time budget */
   readonly chainLimit: ChainLimitSetting;
   /**
@@ -291,14 +275,6 @@ export const defaultAppState: AppState = {
   upgradeLevels: [25],
   grips: ["1h"],
   showDps: false,
-  tooltipTimings: {
-    hits: true,
-    cancel: true,
-    roll: true,
-    block: false,
-    move: false,
-    nextChain: true,
-  },
   chainLimit: { mode: "none", steps: 3, seconds: 2 },
   closedAlerts: [],
   fastMode: false,
@@ -456,7 +432,8 @@ function getStoredChoices(stored: {
 }
 
 /**
- * Settings that no longer exist (every column is always on, and rows never respec), dropped from
+ * Settings that no longer exist (every column and hits timing is always on, and rows never respec),
+ * dropped from
  * saved state so they don't linger in it
  */
 export const removedSettings = [
@@ -469,6 +446,7 @@ export const removedSettings = [
   "showStanceBreak",
   "showRequirements",
   "showNoRespec",
+  "tooltipTimings",
 ] as const;
 
 /**
@@ -525,7 +503,6 @@ export function parseStoredAppState(json: string | null): AppState {
         Object.entries(stored.plannedStats ?? {}).filter(([, value]) => value > 0),
       ),
       defenses: { ...defaultAppState.defenses, ...stored.defenses },
-      tooltipTimings: { ...defaultAppState.tooltipTimings, ...stored.tooltipTimings },
       weaponFilters: { ...defaultAppState.weaponFilters, ...stored.weaponFilters },
       chainLimit: { ...defaultAppState.chainLimit, ...stored.chainLimit },
       physicalNegation: { ...defaultAppState.physicalNegation, ...stored.physicalNegation },

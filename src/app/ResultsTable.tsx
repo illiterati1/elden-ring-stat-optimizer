@@ -68,7 +68,7 @@ import {
   hitLabelCellSx,
 } from "./hitCells.tsx";
 import Details, { tooltipCueSx, tooltipCueUnderline } from "./Details.tsx";
-import type { AppState, HitsView, SortBy, TooltipTimings, UpdateAppState } from "./useAppState.ts";
+import type { AppState, HitsView, SortBy, UpdateAppState } from "./useAppState.ts";
 import LazyTooltip from "./LazyTooltip.tsx";
 import { maxSeries } from "./ValueChart.tsx";
 import { getPinChartKey, type FrozenPin, type Pin, type PinSettingLine } from "./pins.ts";
@@ -105,7 +105,6 @@ export interface PinnedRow {
   skill: boolean;
   oneOffAttack: boolean;
   hitsNote?: string;
-  tooltipTimings: TooltipTimings;
   startAttributes: Attributes;
   planStats: Stats;
   /**
@@ -131,8 +130,6 @@ export interface RowAttack {
   oneOffAttack: boolean;
   /** A note on the attack's timing, shown under its hits */
   hitsNote?: string;
-  /** Timings shown in the hits tooltip */
-  tooltipTimings: TooltipTimings;
 }
 
 /** The actions on pinned rows, from App */
@@ -301,7 +298,8 @@ interface AttackHitsTableProps {
   stepTimes?: StepTimes[];
   /** The step the chain goes back to, if not the first */
   repeatFrom?: number;
-  timings: TooltipTimings;
+  /** A one-off attack, without the time it could start again */
+  oneOffAttack: boolean;
   /** The attack is a skill, repeated as the same skill rather than the same attack */
   skill: boolean;
   /** Notes on the attack's timing, under its hits */
@@ -343,11 +341,11 @@ function AttackHitsTable({
   result,
   stepTimes,
   repeatFrom,
-  timings,
+  oneOffAttack,
   skill,
   notes,
 }: AttackHitsTableProps) {
-  const info = getHitRows(result, stepTimes, timings);
+  const info = getHitRows(result, stepTimes, oneOffAttack);
   return (
     <Table size="small">
       <TableHead>
@@ -1027,13 +1025,13 @@ function DetailTables({
   hitsView: HitsView;
   onHitsViewChange: (view: HitsView) => void;
 }) {
-  const { skill, oneOffAttack, hitsNote, tooltipTimings } = attack;
+  const { skill, oneOffAttack, hitsNote } = attack;
   const notes = [hitsNote, showDps && oneOffAttack && oneOffNote].filter(
     (note): note is string => !!note,
   );
   const stepTimes = result.attackStepTimes;
   const info =
-    result.attackStepsText != null ? getHitRows(result, stepTimes, tooltipTimings) : undefined;
+    result.attackStepsText != null ? getHitRows(result, stepTimes, oneOffAttack) : undefined;
   const timelineShown = !!info && !!stepTimes && canShowTimeline(info);
   const timeline = timelineShown && hitsView === "timeline";
   const damage =
@@ -1091,7 +1089,7 @@ function DetailTables({
               result={result}
               stepTimes={stepTimes}
               repeatFrom={result.attackRepeatFrom}
-              timings={tooltipTimings}
+              oneOffAttack={oneOffAttack}
               skill={skill}
               notes={notes}
             />
@@ -1123,7 +1121,6 @@ const ResultRow = memo(function ResultRow({
   skill,
   oneOffAttack,
   hitsNote,
-  tooltipTimings,
   startAttributes,
   planStats,
   assumeResult,
@@ -1276,7 +1273,7 @@ const ResultRow = memo(function ResultRow({
                   text={result.attackStepsText}
                   stepTimes={result.attackStepTimes}
                   repeatFrom={result.attackRepeatFrom}
-                  timings={tooltipTimings}
+                  oneOffAttack={oneOffAttack}
                   skill={skill}
                   title={`${name}: hits`}
                   notes={[hitsNote, showDps && oneOffAttack && oneOffNote].filter(
@@ -2131,7 +2128,6 @@ function ResultsTable({
                 skill={pinned.skill}
                 oneOffAttack={pinned.oneOffAttack}
                 hitsNote={pinned.hitsNote}
-                tooltipTimings={pinned.tooltipTimings}
                 startAttributes={pinned.startAttributes}
                 planStats={pinned.planStats}
                 assumeResult={pinned.assumeResult}
@@ -2160,7 +2156,7 @@ function ResultsTable({
               // A live pin's row is the pin's line, so it's checked with the pin
               const chartKey = pin && !pin.frozen ? getPinChartKey(pin) : key;
               const attack = rowAttacks.get(result)!;
-              const { skill, oneOffAttack, hitsNote, tooltipTimings } = attack;
+              const { skill, oneOffAttack, hitsNote } = attack;
               const name = result.row?.name ?? result.weaponName;
               return [
                 <ResultRow
@@ -2187,7 +2183,6 @@ function ResultsTable({
                   skill={skill}
                   oneOffAttack={oneOffAttack}
                   hitsNote={hitsNote}
-                  tooltipTimings={tooltipTimings}
                   startAttributes={startAttributes}
                   planStats={planStats}
                   assumeResult={assumeSources?.get(key)}

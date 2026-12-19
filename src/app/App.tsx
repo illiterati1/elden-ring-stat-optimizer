@@ -188,7 +188,6 @@ export default function App() {
     upgradeLevels: savedUpgradeLevels,
     grips,
     showDps: savedShowDps,
-    tooltipTimings,
     chainLimit,
     meetRequirements,
     onlyBuffable,
@@ -743,7 +742,6 @@ export default function App() {
         skill: pin.attack === ashAttack,
         oneOffAttack,
         hitsNote: attackTimingNotes[pin.attack],
-        tooltipTimings: oneOffAttack ? { ...tooltipTimings, nextChain: false } : tooltipTimings,
         startAttributes: Object.fromEntries(
           allAttributes.map((attribute) => [attribute, settings.stats[attribute]]),
         ) as Attributes,
@@ -811,7 +809,6 @@ export default function App() {
     upgradeLevels,
     grips,
     pageData,
-    tooltipTimings,
     findPinWeapon,
     effectiveSortBy,
     effectiveReverse,
@@ -1021,9 +1018,6 @@ export default function App() {
     (objective !== "spellScaling" &&
       sortedResults.some((result) => (result.attackHitCount ?? 0) > 1));
   const objectiveLabel = objectiveOptions.find(([value]) => value === objective)![1];
-  // One-off attacks (running, guard counters, critical hits) don't say when they could
-  // start again
-  const oneOffTimings = useMemo(() => ({ ...tooltipTimings, nextChain: false }), [tooltipTimings]);
   // What each row's attack is shown with
   const rowAttacks = useMemo(
     () =>
@@ -1037,12 +1031,11 @@ export default function App() {
               skill: attack === ashAttack,
               oneOffAttack,
               hitsNote: attackTimingNotes[attack],
-              tooltipTimings: oneOffAttack ? oneOffTimings : tooltipTimings,
             },
           ];
         }),
       ),
-    [sortedResults, oneOffTimings, tooltipTimings],
+    [sortedResults],
   );
   // (the attack is in each row's name)
   const valueLabel = objectiveLabel;
@@ -1164,7 +1157,6 @@ export default function App() {
       <TimingSettings
         showDps={savedShowDps}
         spellScaling={spellScalingMode}
-        tooltipTimings={tooltipTimings}
         chainLimit={chainLimit}
         mounted={attacks.some((attackName) => mountedAttacks.has(attackName))}
         onChange={updateAppState}

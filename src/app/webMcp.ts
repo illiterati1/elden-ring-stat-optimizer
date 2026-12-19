@@ -66,12 +66,9 @@ function getModelContext(): ModelContext | undefined {
 }
 
 /** Display preferences that don't change the results: View's, besides the pins */
-const viewSettings = ["groupBy", "resultsView", "tooltipTimings", "chartWeapons"] as const;
+const viewSettings = ["groupBy", "resultsView", "chartWeapons"] as const;
 
-/**
- * Display preferences: the columns shown, how rows are grouped, the hits tooltip's timings, the
- * chart, and the pins
- */
+/** Display preferences: how rows are grouped, the results view, the chart, and the pins */
 export interface View extends Pick<AppState, typeof viewSettings[number] | "chartRange"> {
   /** Rows kept at the top of the table */
   pins: {
@@ -127,9 +124,6 @@ export function fromView(input: unknown, state: AppState) {
     ...checked,
     ...(isGroupBy(groupBy) && { groupBy }),
     ...(isResultsView(resultsView) && { resultsView }),
-    ...(valid.tooltipTimings && {
-      tooltipTimings: { ...state.tooltipTimings, ...valid.tooltipTimings },
-    }),
   };
 
   if (chartRange !== undefined) {
@@ -352,12 +346,12 @@ const setViewTool = (host: WebMcpHost): ModelContextTool => ({
   name: "set_view",
   title: "Change display",
   description:
-    "Changes what the page shows without changing the results: columns (show*), how the table's " +
-    "rows are grouped (groupBy: none, weapon, affinity or attack), whether the results show " +
-    "as the table or as grids comparing one choice against another (resultsView: table or " +
-    "compare; compare needs the rows to differ in two choices), the hits " +
-    "tooltip's timings, the weapons charted (chartWeapons: result keys from optimize), the " +
-    "chart's level range (null for automatic), and the pins (their IDs, to keep and reorder).",
+    "Changes what the page shows without changing the results: how the table's rows are " +
+    "grouped (groupBy: none, weapon, affinity or attack), whether the results show as the " +
+    "table or as grids comparing one choice against another (resultsView: table or compare; " +
+    "compare needs the rows to differ in two choices), the weapons charted (chartWeapons: " +
+    "result keys from optimize), the chart's level range (null for automatic), and the pins " +
+    "(their IDs, to keep and reorder).",
   inputSchema: {
     type: "object",
     properties: {
@@ -373,17 +367,6 @@ const setViewTool = (host: WebMcpHost): ModelContextTool => ({
                 ? { type: "string", enum: groupByOptions }
                 : key === "resultsView"
                 ? { type: "string", enum: resultsViews }
-                : key === "tooltipTimings"
-                ? {
-                    type: "object",
-                    properties: Object.fromEntries(
-                      Object.keys(defaultAppState.tooltipTimings).map((timing) => [
-                        timing,
-                        { type: "boolean" },
-                      ]),
-                    ),
-                    additionalProperties: false,
-                  }
                 : { type: "boolean" },
             ]),
           ),

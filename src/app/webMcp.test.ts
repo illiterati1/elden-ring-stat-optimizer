@@ -121,7 +121,6 @@ describe("WebMCP tools", () => {
       view: {
         groupBy: "attack",
         showStamina: true,
-        tooltipTimings: { block: true },
         chartRange: { min: 150, max: 900 },
         pins: ["b", "c"],
       },
@@ -132,7 +131,6 @@ describe("WebMCP tools", () => {
     ]);
     expect(state().groupBy).toBe("attack");
     expect(state()).not.toHaveProperty("showStamina");
-    expect(state().tooltipTimings).toEqual({ ...defaultAppState.tooltipTimings, block: true });
     expect(state().chartRange).toEqual({ min: 150, max: null });
     expect(state().pins).toEqual([pins[1]]);
     expect(view.pins).toEqual([expect.objectContaining({ id: "b", frozen: false })]);
