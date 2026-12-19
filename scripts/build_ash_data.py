@@ -700,8 +700,12 @@ NOT_COUNTED_ROWS = {
     # projectile hits, growing to 1 m in 0.2s) doesn't hit the target its projectile did (tested in
     # game on Rennala's second phase: 831, the projectile's alone)
     "303208906",
-    # Ground Slam's, Golden Slam's and Erdtree Slam's shockwaves, which hit instead of their tushes when
-    # the enemy is further off (MAIN_HIT_KINDS)
+}
+
+# Hits shown but not counted because they hit instead of the counted ones, by AtkId: Ground Slam's,
+# Golden Slam's and Erdtree Slam's shockwaves, which hit instead of their tushes when the enemy is
+# further off (MAIN_HIT_KINDS). Marked "instead" too, so the page shows them as one or the other
+INSTEAD_ROWS = {
     "300000791",
     "300000796",
     "300000802",
@@ -709,6 +713,7 @@ NOT_COUNTED_ROWS = {
     "302307902",
     "302307906",
 }
+NOT_COUNTED_ROWS |= INSTEAD_ROWS
 
 # Hits left out of the hits and total but whose damage is shown in the skill's note, by AtkId: the
 # Greatsword of Radahn (Lord)'s Promised Consort's small light beams (tested in game on the
@@ -1672,6 +1677,8 @@ def parse_hit(row, tick_bullets, hp_damage, attack_categories, hit_status, bulle
         details["uncounted"] = True
     if row["AtkId"] in NOT_COUNTED_ROWS:
         details["notCounted"] = True
+    if row["AtkId"] in INSTEAD_ROWS:
+        details["instead"] = True
     # Flat stance damage, for hits without a stance motion value (tested in game: Sacred Blade's
     # projectile does 13). A hit with both uses the motion value's alone if its flat attack is fixed:
     # the Dragon Halberd's Spinning Slash projectile (stance motion value 100, flat 10) does 5, its

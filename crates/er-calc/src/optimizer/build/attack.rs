@@ -55,6 +55,9 @@ pub struct AttackDataHit {
     pub tick_delay: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub not_counted: Option<bool>,
+    /// True for a not counted hit that hits instead of the counted ones (e.g. Golden Slam's shockwave)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub instead: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub critical: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -113,6 +116,7 @@ impl AttackDataHit {
             tick_duration: None,
             tick_delay: None,
             not_counted: None,
+            instead: None,
             critical: None,
             flat_stance: None,
             buff_attack: None,
@@ -374,6 +378,8 @@ pub struct AttackResultHit {
     pub tick: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub not_counted: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub instead: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tick_interval: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1057,6 +1063,7 @@ pub fn get_attack_steps(
                         physical_type: physical.then_some(hit.physical_type),
                         kind: hit.kind.clone(),
                         not_counted: is(hit.not_counted).then_some(true),
+                        instead: is(hit.instead).then_some(true),
                         hp_damage: match (&hit.hp_damage, hp_damages) {
                             (Some(hp_damage), Some(hp_damages)) => Some(HitHpDamage {
                                 label: hp_damage.label.clone(),

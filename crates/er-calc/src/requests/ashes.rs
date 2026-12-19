@@ -1294,6 +1294,9 @@ fn to_hit(ashes: &Ashes, info: &AshWeapon, hit: &AshHit) -> AttackDataHit {
     if rarer.not_counted {
         result.not_counted = Some(true);
     }
+    if rarer.instead {
+        result.instead = Some(true);
+    }
     if rarer.critical {
         result.critical = Some(true);
     }

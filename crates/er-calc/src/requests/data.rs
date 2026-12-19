@@ -1615,6 +1615,8 @@ pub struct RarerAshHit {
     pub critical: bool,
     pub uncounted: bool,
     pub not_counted: bool,
+    /// True for a not counted hit that hits instead of the counted ones (e.g. Golden Slam's shockwave)
+    pub instead: bool,
 }
 
 static NO_RARE_HIT: RareAshHit = RareAshHit {
@@ -1638,6 +1640,7 @@ static NO_RARER_HIT: RarerAshHit = RarerAshHit {
     critical: false,
     uncounted: false,
     not_counted: false,
+    instead: false,
 };
 
 impl AshHit {
@@ -2082,6 +2085,8 @@ mod ashes_json {
         #[serde(skip_serializing_if = "Option::is_none")]
         pub not_counted: Option<bool>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        pub instead: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         pub categories: Option<Vec<u16>>,
         #[serde(skip_serializing_if = "Option::is_none")]
         pub status: Option<ByType<f64>>,
@@ -2345,6 +2350,7 @@ impl<'a> AshesReader<'a> {
             critical: only_true(details.critical, "critical").map_err(in_hit)?,
             uncounted: only_true(details.uncounted, "uncounted").map_err(in_hit)?,
             not_counted: only_true(details.not_counted, "notCounted").map_err(in_hit)?,
+            instead: only_true(details.instead, "instead").map_err(in_hit)?,
         };
         let correct = details.correct.map(|correct| {
             self.corrects
@@ -2655,6 +2661,7 @@ fn json_ash_hit(file: &Ashes, hit: &AshHit) -> ashes_json::AshHit {
         hp_damage: rarer.hp_damage.clone(),
         uncounted: flag(rarer.uncounted),
         not_counted: flag(rarer.not_counted),
+        instead: flag(rarer.instead),
         categories: Some(file.categories(hit))
             .filter(|list| !list.is_empty())
             .map(<[u16]>::to_vec),
@@ -3831,7 +3838,7 @@ mod ashes_json_tests {
 
     #[test]
     fn refuses_false_flags() {
-        for flag in ["noTwoHandBonus", "tick", "fixed", "critical", "uncounted", "notCounted"] {
+        for flag in ["noTwoHandBonus", "tick", "fixed", "critical", "uncounted", "notCounted", "instead"] {
             refused(with_details(json!({ flag: false })), &format!("{flag}: false"));
         }
         refused(

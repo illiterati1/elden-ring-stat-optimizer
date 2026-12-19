@@ -28,25 +28,35 @@ export const formatHit = (hit: AttackResultHit) =>
 
 /**
  * Damage of a percentage of the enemy's HP (e.g. black flame) follows the hit in parentheses. A hit
- * that isn't counted (e.g. Dragonform Flame's ground fire) is in parentheses.
+ * that isn't counted (e.g. Dragonform Flame's ground fire) is in parentheses, unless it hits instead
+ * of the others (then it follows "or").
  */
 function formatHitWithHpDamage(hit: AttackResultHit) {
   const text = formatHit(hit) + (hit.hpDamage ? ` (+${formatValue(hit.hpDamage.damage)})` : "");
-  return hit.notCounted ? `(${text})` : text;
+  return hit.notCounted && !hit.instead ? `(${text})` : text;
 }
 
 /**
  * Hits that only do stance damage (e.g. War Cry's charged R2 ticks) are left out of the text, but
- * shown in the tooltip. Repeated hits are shown once with how many there are, e.g. "619 + 125×4".
+ * shown in the tooltip. Repeated hits are shown once with how many there are, e.g. "619 + 125×4". A
+ * hit instead of the others follows them with "or", e.g. Golden Slam's "1584 or 1132".
  */
 function formatStep(step: AttackResultHit[]) {
   if (!step.length) return "–";
   const damaging = step.filter((hit) => hit.damage > 0);
-  const counts = new Map<string, number>();
-  for (const text of (damaging.length ? damaging : step).map(formatHitWithHpDamage)) {
-    counts.set(text, (counts.get(text) ?? 0) + 1);
+  const counts = new Map<string, { count: number; instead: boolean }>();
+  for (const hit of damaging.length ? damaging : step) {
+    const text = formatHitWithHpDamage(hit);
+    const entry = counts.get(text);
+    if (entry) entry.count++;
+    else counts.set(text, { count: 1, instead: !!hit.instead });
   }
-  return [...counts].map(([text, count]) => (count > 1 ? `${text}×${count}` : text)).join(" + ");
+  return [...counts]
+    .map(([text, { count, instead }], i) => {
+      const separator = i === 0 ? "" : instead ? " or " : " + ";
+      return separator + (count > 1 ? `${text}×${count}` : text);
+    })
+    .join("");
 }
 
 /** Each step's hits, kept on one line since wrapped chains are hard to read */

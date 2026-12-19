@@ -57,6 +57,25 @@ const sumOf = (rows: HitRow[], get: (hit: AttackResultHit) => number | undefined
   rows.reduce((total, { hit }) => total + ((hit && get(hit)) ?? 0), 0);
 
 /**
+ * A value of hits drawn together: the counted hits', then "or" the hits instead of them (e.g. Golden
+ * Slam's tush or its shockwave), then any other not counted hits' in parentheses
+ */
+function combine(rows: HitRow[], value: (rows: HitRow[]) => string) {
+  const counted = rows.filter(({ hit }) => !hit?.notCounted);
+  const instead = rows.filter(({ hit }) => hit?.notCounted && hit.instead);
+  const extra = rows.filter(({ hit }) => hit?.notCounted && !hit.instead);
+  let text = counted.length ? value(counted) : "";
+  const add = (separator: string, part: string) => {
+    text = text ? text + separator + part : part;
+  };
+  const insteadValue = instead.length ? value(instead) : "";
+  if (insteadValue) add(" ", `or ${insteadValue}`);
+  const extraValue = extra.length ? value(extra) : "";
+  if (extraValue) add(" + ", `(${extraValue})`);
+  return text;
+}
+
+/**
  * An attack's hits along its time: each step as a band, a bar per hit (as tall as its damage, split
  * by type), and lanes of each hit's stance, stamina and status under it, then when each step can be
  * rolled, blocked or moved out of
@@ -112,6 +131,8 @@ export default function HitsTimeline({
 
   // Hits too close for their own labels are drawn thin, with one label for them all
   const label = (row: HitRow) => formatHitDamage(row.hit!);
+  const damageText = (rs: HitRow[]) =>
+    rs.length > 1 ? `${rs.length}× ${formatValue(sumOf(rs, (hit) => hit.damage))}` : label(rs[0]);
   const groups: HitRow[][] = [];
   for (const row of hitRows) {
     const group = groups[groups.length - 1];
@@ -392,7 +413,8 @@ export default function HitsTimeline({
                       y={top}
                       width={w}
                       height={segment}
-                      fill={hit.notCounted ? "none" : color}
+                      fill={hit.notCounted && !hit.instead ? "none" : color}
+                      fillOpacity={hit.instead ? 0.4 : undefined}
                       stroke={hit.notCounted ? color : undefined}
                     />
                   );
@@ -445,7 +467,7 @@ export default function HitsTimeline({
                 fill={colors.text}
                 textAnchor="middle"
               >
-                {label(first)}
+                {combine(group, damageText)}
               </text>
             );
           }
@@ -458,7 +480,7 @@ export default function HitsTimeline({
                 stroke={colors.textSecondary}
               />
               <text x={mid} y={y - 5} fontSize={13} fill={colors.text} textAnchor="middle">
-                {group.length}× {formatValue(sumOf(group, (hit) => hit.damage))}
+                {combine(group, damageText)}
               </text>
             </g>
           );
@@ -475,7 +497,7 @@ export default function HitsTimeline({
               fill={lane.color ?? colors.text}
               textAnchor="middle"
             >
-              {lane.value(group)}
+              {combine(group, lane.value)}
             </text>
           )),
         )}
@@ -540,6 +562,18 @@ function HitTooltip({
   entries.push(["Total", formatHitDamage(hit)]);
   if (hit.physicalType) entries.push(["Physical type", physicalTypeLabels[hit.physicalType]]);
   if (hit.kind) entries.push(["Kind", hit.kind]);
+  if (hit.notCounted) {
+    // The hits it lands instead of: its step's counted hits
+    const counted = info.rows
+      .filter((other) => other.step === row.step && other.hit && !other.hit.notCounted)
+      .map((other) => other.label);
+    entries.push([
+      "Counted",
+      hit.instead && counted.length
+        ? `No, hits instead of hit${counted.length > 1 ? "s" : ""} ${counted.join(", ")}`
+        : "No",
+    ]);
+  }
   if (hpDamageLabel && hit.hpDamage)
     entries.push([hpDamageLabel, formatValue(hit.hpDamage.damage)]);
   entries.push(["Stance", formatStance(hit.stance)]);

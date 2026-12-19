@@ -551,6 +551,8 @@ export interface AttackDataHit {
   tickDelay?: number;
   /** True for a hit shown but not counted, e.g. one that only hits in some situations */
   notCounted?: boolean;
+  /** True for a not counted hit that hits instead of the counted ones (e.g. Golden Slam's shockwave) */
+  instead?: boolean;
   /**
    * True for a skill's critical hit (AtkParam throwFlag 2, e.g. a throw's), which gets critical-hit
    * buffs like the Dagger Talisman's and enemies' critical damage rates (tested on Lifesteal Fist,
@@ -887,6 +889,8 @@ export interface AttackResultHit {
   tick?: boolean;
   /** True for a hit shown but not counted in the totals */
   notCounted?: boolean;
+  /** True for a not counted hit that hits instead of the counted ones (e.g. Golden Slam's shockwave) */
+  instead?: boolean;
   /** For damage over time, the seconds between ticks and how long it lasts, if known */
   tickInterval?: number;
   tickDuration?: number;
@@ -1246,6 +1250,8 @@ type AshHit = [
     uncounted?: boolean;
     /** True for a hit shown with the others but not counted in the total */
     notCounted?: boolean;
+    /** True for a not counted hit that hits instead of the counted ones */
+    instead?: boolean;
     /** Attack subcategories, which some buffs only apply to (e.g. 112 Skill Attack) */
     categories?: number[];
     /**
