@@ -152,6 +152,9 @@ export default createTheme({
         "*": {
           scrollbarColor: `${alpha(colors.gold, 0.4)} ${colors.surface}`,
         },
+        // Focusable charts (timeline, leveling graph): no focus ring; the tooltip
+        // they open on focus already shows it
+        "svg[tabindex]:focus": { outline: "none" },
         "::selection": {
           backgroundColor: colors.gold,
           color: colors.background,
